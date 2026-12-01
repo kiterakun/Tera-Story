@@ -1,9 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
 import AchievementsPage from '../../pages/AchievementsPage';
-import { renderWithRouter, screen } from '../test-utils';
+import { renderWithRouter, screen, within, fireEvent, waitFor } from '../test-utils';
 
 vi.mock('../../hooks/useAchievements', () => ({
   useAchievements: vi.fn(),
+}));
+
+// The recent-unlock strip has its own hook; it is context only, so the page
+// tests keep it empty and cover its own behaviour in the wiring test.
+vi.mock('../../hooks/useRecentAchievements', () => ({
+  useRecentAchievements: () => ({ recent: [], isLoading: false, error: null, refetch: vi.fn() }),
 }));
 
 import { useAchievements } from '../../hooks/useAchievements';
@@ -100,14 +108,14 @@ describe('AchievementsPage', () => {
 
     renderWithRouter(<AchievementsPage />);
 
-    // "All" filter + 6 category tabs
-    expect(screen.getByRole('button', { name: 'Tất cả' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Khám phá' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Chiến đấu' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sưu tập' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cột mốc' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xã hội' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ẩn' })).toBeInTheDocument();
+    // "All" filter + 6 category tabs — tabs, per Design/achievements.html.
+    const tablist = screen.getByRole('tablist', { name: /Lọc thành tựu theo nhóm/i });
+    expect(within(tablist).getByRole('tab', { name: 'Tất cả' })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: 'Khám phá' })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: 'Chiến đấu' })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: 'Sưu tập' })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: 'Cột mốc' })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: 'Ẩn' })).toBeInTheDocument();
   });
 
   it('shows stats summary when achievements loaded', () => {
@@ -163,6 +171,104 @@ describe('AchievementsPage', () => {
 
     renderWithRouter(<AchievementsPage />);
 
-    expect(screen.getByText('Thành tựu ẩn')).toBeInTheDocument();
+    // The card body and its accessible name both read "Thành tựu ẩn" — the
+    // real name must never leak for a hidden achievement.
+    expect(screen.getAllByText('Thành tựu ẩn').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Bí mật')).not.toBeInTheDocument();
+  });
+
+  it('renders the unlock bar as a real progressbar with current/target', () => {
+    const partial: AchievementWithProgress = {
+      ...mockAchievement,
+      _id: 'ach_p',
+      key: 'partial',
+      unlocked: false,
+      unlockedAt: null,
+      progress: 3,
+      unlockCriteria: { type: 'count', field: 'chapters', threshold: 10 },
+    };
+    vi.mocked(useAchievements).mockReturnValue({
+      achievements: [partial],
+      stats: { total: 1, unlocked: 0, percentComplete: 0 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter(<AchievementsPage />);
+
+    const bar = screen.getByRole('progressbar', { name: /3\/10 \(30%\)/ });
+    expect(bar).toHaveAttribute('aria-valuenow', '30');
+    expect(bar).toHaveAttribute('aria-valuemin', '0');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    expect(screen.getByText('3/10')).toBeInTheDocument();
+  });
+
+  it('shows the locked state explicitly, not a "0/undefined" bar', () => {
+    const locked: AchievementWithProgress = {
+      ...mockAchievement,
+      _id: 'ach_l',
+      key: 'locked',
+      unlocked: false,
+      unlockedAt: null,
+      progress: 0,
+    };
+    vi.mocked(useAchievements).mockReturnValue({
+      achievements: [locked],
+      stats: { total: 1, unlocked: 0, percentComplete: 0 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter(<AchievementsPage />);
+
+    expect(screen.getByText('Chưa mở khóa')).toBeInTheDocument();
+    // No track at all — an empty bar would read as "0 out of nothing".
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('opens the detail modal in an accessible dialog and closes it on ESC', async () => {
+    vi.mocked(useAchievements).mockReturnValue({
+      achievements: [mockAchievement],
+      stats: { total: 1, unlocked: 1, percentComplete: 100 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderWithRouter(<AchievementsPage />);
+
+    await userEvent.click(screen.getByRole('button', { name: /Xem thành tựu — Kiểm tra/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('has no axe violations with cards on screen', async () => {
+    vi.mocked(useAchievements).mockReturnValue({
+      achievements: [mockAchievement],
+      stats: { total: 1, unlocked: 1, percentComplete: 100 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    const { container } = renderWithRouter(<AchievementsPage />);
+
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('has no axe violations in the error state', async () => {
+    vi.mocked(useAchievements).mockReturnValue({
+      achievements: [],
+      stats: null,
+      isLoading: false,
+      error: 'Failed to load achievements',
+      refetch: vi.fn(),
+    });
+    const { container } = renderWithRouter(<AchievementsPage />);
+
+    expect((await axe(container)).violations).toEqual([]);
   });
 });
