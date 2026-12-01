@@ -2,6 +2,7 @@ export default {
   worldList: {
     title: 'Thế giới của tôi',
     subtitle: 'Tạo và quản lý các vũ trụ câu chuyện',
+    eyebrow: 'Thư viện',
     createWorld: 'Tạo thế giới',
     loading: 'Đang tải thế giới...',
     noWorldsTitle: 'Chưa có thế giới nào',
@@ -18,6 +19,15 @@ export default {
     templateSciFi: 'Vũ trụ Sci-Fi',
     templateSciFiDesc: 'Thế giới không gian với Tín dụng, Năng lượng, Cấp công nghệ và Danh tiếng.',
     failedToCreate: 'Tạo thế giới thất bại',
+    filterLabel: 'Lọc thế giới',
+    filters: {
+      all: 'Tất cả',
+      active: 'Đang chơi',
+      draft: 'Bản nháp',
+    },
+    badgeActive: 'Đang hoạt động',
+    badgeDraft: 'Bản nháp',
+    count: '{count} thế giới',
   },
   worldDetail: {
     backToWorlds: 'Quay lại danh sách',

@@ -23,5 +23,15 @@ export default {
     todayQuests: 'Nhiệm vụ hôm nay',
     allQuestsDone: 'Tuyệt vời! Hoàn thành hết nhiệm vụ hôm nay',
     backTomorrow: 'Quay lại vào ngày mai để nhận nhiệm vụ mới',
+    // Hub strip labels (W3-S01)
+    today: 'Hôm nay',
+    checkInCta: 'Điểm danh để giữ chuỗi ngày',
+    checkedInToday: 'Đã điểm danh hôm nay',
+    checkInHint: 'Điểm danh mỗi ngày để giữ chuỗi và nhận phần thưởng của ngày thứ bảy.',
+    progress: 'Tiến trình',
+    quests: 'Nhiệm vụ & bản nháp',
+    claimable: '{count} nhiệm vụ chờ nhận',
+    viewProgress: 'Tiến trình',
+    openDrafts: 'Mở bản nháp',
   },
 };

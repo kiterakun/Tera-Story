@@ -41,8 +41,11 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
     }
   };
 
-  // Find today's index (0-6) — use first false as "today" if not claimed
-  const todayIndex = status.weekProgress.findIndex((claimed) => !claimed);
+  // Find today's index (0-6) — use first false as "today" if not claimed.
+  // Guard: a partial error response can leave the array undefined, and the
+  // week grid below maps over it index-by-index.
+  const week = status.weekProgress ?? [];
+  const todayIndex = week.findIndex((claimed) => !claimed);
   const todayDay = todayIndex >= 0 ? todayIndex : -1;
 
   return (
@@ -97,7 +100,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
             {/* 7-day grid */}
             <div className="grid grid-cols-7 gap-2 mb-5">
               {t.daily.dayLabels.map((label, i) => {
-                const isPast = status.weekProgress[i];
+                const isPast = week[i];
                 const isToday = i === todayDay;
 
                 return (

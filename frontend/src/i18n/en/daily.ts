@@ -23,5 +23,15 @@ export default {
     todayQuests: 'Today\'s Quests',
     allQuestsDone: 'Great job! Completed all quests for today',
     backTomorrow: 'Come back tomorrow for new quests',
+    // Hub strip labels (W3-S01)
+    today: 'Today',
+    checkInCta: 'Check in to keep your streak',
+    checkedInToday: 'Checked in today',
+    checkInHint: 'Check in once a day to keep the streak alive and earn the day-seven reward.',
+    progress: 'Progress',
+    quests: 'Quests & drafts',
+    claimable: '{count} claimable',
+    viewProgress: 'Progress',
+    openDrafts: 'Open drafts',
   },
 };

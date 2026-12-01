@@ -2,6 +2,7 @@ export default {
   worldList: {
     title: 'My Worlds',
     subtitle: 'Create and manage your story universes',
+    eyebrow: 'Library',
     createWorld: 'Create World',
     loading: 'Loading worlds...',
     noWorldsTitle: 'No worlds yet',
@@ -18,6 +19,15 @@ export default {
     templateSciFi: 'Sci-Fi Universe',
     templateSciFiDesc: 'Space setting with Credits, Energy, Tech Level, and Reputation.',
     failedToCreate: 'Failed to create world',
+    filterLabel: 'Filter worlds',
+    filters: {
+      all: 'All',
+      active: 'Active',
+      draft: 'Draft',
+    },
+    badgeActive: 'Active',
+    badgeDraft: 'Draft',
+    count: '{count} worlds',
   },
   worldDetail: {
     backToWorlds: 'Back to Worlds',
