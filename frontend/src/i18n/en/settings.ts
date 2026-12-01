@@ -5,6 +5,12 @@ export default {
     privacy: 'Privacy',
     language: 'Language',
     theme: 'Theme',
+    themeLabels: {
+      mist: 'Mist (light)',
+      dusk: 'Dusk (warm dark)',
+      library: 'Library (aged paper)',
+      moon: 'Moon (cool night)',
+    } as const,
     themeDark: 'Dark',
     themeLight: 'Light',
     themeCyberpunk: 'Cyberpunk (Neon)',

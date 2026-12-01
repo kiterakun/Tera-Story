@@ -1,17 +1,18 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useUIStore } from '../../stores/uiStore';
+import { DEFAULT_APP_THEME } from '../../types/theme';
+import type { AppTheme } from '../../types/theme';
 
 beforeEach(() => {
   localStorage.clear();
-  useUIStore.setState({ theme: 'dark', sidebarOpen: false });
+  useUIStore.setState({ theme: DEFAULT_APP_THEME, sidebarOpen: false });
 });
 
 describe('uiStore', () => {
   describe('initial state', () => {
-    it('has dark theme by default', () => {
+    it('defaults to the mist theme', () => {
       const fresh = useUIStore.getState();
-      // After reset via setState, theme is set to dark
-      expect(fresh.theme).toBe('dark');
+      expect(fresh.theme).toBe('mist');
     });
 
     it('has sidebarOpen false', () => {
@@ -20,56 +21,61 @@ describe('uiStore', () => {
   });
 
   describe('setTheme', () => {
-    it('sets theme and updates DOM classList', () => {
-      useUIStore.getState().setTheme('cyberpunk');
+    it('sets theme and writes data-theme on <html>', () => {
+      useUIStore.getState().setTheme('moon');
 
-      expect(useUIStore.getState().theme).toBe('cyberpunk');
+      expect(useUIStore.getState().theme).toBe('moon');
       const html = document.documentElement;
-      expect(html.classList.contains('theme-cyberpunk')).toBe(true);
+      expect(html.dataset.theme).toBe('moon');
       expect(html.classList.contains('dark')).toBe(true);
     });
 
-    it('removes previous theme class', () => {
-      useUIStore.getState().setTheme('cyberpunk');
-      useUIStore.getState().setTheme('sepia');
+    it('replaces the previous theme instead of accumulating classes', () => {
+      useUIStore.getState().setTheme('dusk');
+      useUIStore.getState().setTheme('library');
 
       const html = document.documentElement;
-      expect(html.classList.contains('theme-cyberpunk')).toBe(false);
-      expect(html.classList.contains('theme-sepia')).toBe(true);
+      expect(html.dataset.theme).toBe('library');
+      // `dark` is only for Tailwind's dark: variant — dusk leaves it on.
       expect(html.classList.contains('dark')).toBe(false);
     });
 
-    it('sets light theme without dark class', () => {
-      useUIStore.getState().setTheme('light');
+    it('light themes do not get the dark class', () => {
+      useUIStore.getState().setTheme('mist');
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
 
-      const html = document.documentElement;
-      expect(html.classList.contains('theme-light')).toBe(true);
-      expect(html.classList.contains('dark')).toBe(false);
+      useUIStore.getState().setTheme('library');
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
     });
 
-    it('dark themes have dark class', () => {
-      for (const theme of ['dark', 'cyberpunk', 'abyssal'] as const) {
+    it('dark themes get the dark class', () => {
+      for (const theme of ['dusk', 'moon'] as AppTheme[]) {
         useUIStore.getState().setTheme(theme);
         expect(document.documentElement.classList.contains('dark')).toBe(true);
       }
     });
+
+    it('never persists an unknown theme id', () => {
+      // Simulates a corrupt persisted value reaching the store.
+      useUIStore.getState().setTheme('neon' as AppTheme);
+      expect(useUIStore.getState().theme).toBe(DEFAULT_APP_THEME);
+    });
   });
 
   describe('toggleTheme', () => {
-    it('toggles dark to light', () => {
-      useUIStore.setState({ theme: 'dark' });
+    it('cycles through the 4 themes in order', () => {
+      useUIStore.setState({ theme: 'mist' });
+      useUIStore.getState().toggleTheme();
+      expect(useUIStore.getState().theme).toBe('dusk');
 
       useUIStore.getState().toggleTheme();
-
-      expect(useUIStore.getState().theme).toBe('light');
-    });
-
-    it('toggles light to dark', () => {
-      useUIStore.setState({ theme: 'light' });
+      expect(useUIStore.getState().theme).toBe('library');
 
       useUIStore.getState().toggleTheme();
+      expect(useUIStore.getState().theme).toBe('moon');
 
-      expect(useUIStore.getState().theme).toBe('dark');
+      useUIStore.getState().toggleTheme();
+      expect(useUIStore.getState().theme).toBe('mist');
     });
   });
 
@@ -78,7 +84,6 @@ describe('uiStore', () => {
       expect(useUIStore.getState().sidebarOpen).toBe(false);
 
       useUIStore.getState().toggleSidebar();
-
       expect(useUIStore.getState().sidebarOpen).toBe(true);
     });
 
@@ -86,7 +91,6 @@ describe('uiStore', () => {
       useUIStore.setState({ sidebarOpen: true });
 
       useUIStore.getState().toggleSidebar();
-
       expect(useUIStore.getState().sidebarOpen).toBe(false);
     });
   });
@@ -106,7 +110,7 @@ describe('uiStore', () => {
 
   describe('persist middleware', () => {
     it('partialize only saves theme, not sidebarOpen', async () => {
-      useUIStore.setState({ theme: 'sepia', sidebarOpen: true });
+      useUIStore.setState({ theme: 'library', sidebarOpen: true });
 
       // Force persist write by simulating the middleware
       // Since persist middleware writes to localStorage on state change,
@@ -117,6 +121,30 @@ describe('uiStore', () => {
         expect(parsed.state).toHaveProperty('theme');
         expect(parsed.state).not.toHaveProperty('sidebarOpen');
       }
+    });
+  });
+
+  describe('legacy theme migration', () => {
+    it('maps a persisted legacy theme id through the bridge', () => {
+      // A user who last visited with the old 5 themes has this in storage.
+      localStorage.setItem(
+        'tera-story-ui',
+        JSON.stringify({ state: { theme: 'light' }, version: 1 }),
+      );
+
+      const migrated = useUIStore.persist.getOptions().migrate?.(
+        { theme: 'light' } as never,
+        1,
+      ) as { theme: AppTheme } | undefined;
+
+      expect(migrated?.theme).toBe('mist');
+    });
+
+    it('maps a legacy dark-ish id to moon and keeps a valid new id', () => {
+      const migrate = useUIStore.persist.getOptions().migrate;
+      expect((migrate?.({ theme: 'abyssal' } as never, 1) as { theme: AppTheme }).theme).toBe('moon');
+      expect((migrate?.({ theme: 'mist' } as never, 2) as { theme: AppTheme }).theme).toBe('mist');
+      expect((migrate?.({ theme: 'garbage' } as never, 1) as { theme: AppTheme }).theme).toBe('mist');
     });
   });
 });

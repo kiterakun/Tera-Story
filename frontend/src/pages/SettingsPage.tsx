@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useUIStore } from '../stores/uiStore';
 import type { AppTheme } from '../stores/uiStore';
+import { DEFAULT_APP_THEME } from '../types/theme';
+import { fromWireTheme, toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
 import type { AgentConfig, AISettings } from '../stores/settingsStore';
@@ -172,9 +174,10 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
 
 export default function SettingsPage() {
   const t = useTranslation();
+  const themeLabels = (t.settings?.themeLabels ?? {}) as Partial<Record<AppTheme, string>>;
   const { settings, isLoading, fetchSettings, updateSettings } = useSettingsStore();
   const { theme } = useUIStore();
-  const [generalSettings, setGeneralSettings] = useState<{ language: string; theme: AppTheme }>({ language: 'en', theme: 'dark' });
+  const [generalSettings, setGeneralSettings] = useState<{ language: string; theme: AppTheme }>({ language: 'en', theme: DEFAULT_APP_THEME });
   const [privacySettings, setPrivacySettings] = useState<PrivacySettingsData | null>(null);
   const [privacyLoading, setPrivacyLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -193,7 +196,11 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (settings) {
-      setGeneralSettings({ language: settings.language || 'en', theme: settings.theme || 'dark' });
+      // Server only knows the frozen legacy enum — map it, never trust it raw.
+      setGeneralSettings({
+        language: settings.language || 'en',
+        theme: fromWireTheme(settings.theme),
+      });
     }
   }, [settings]);
 
@@ -216,7 +223,11 @@ export default function SettingsPage() {
   const saveGeneral = async () => {
     setIsSaving(true);
     try {
-      await updateSettings(generalSettings);
+      // Never send the new theme id to the server — the backend enum is frozen.
+      await updateSettings({
+        ...generalSettings,
+        theme: toWireTheme(generalSettings.theme),
+      });
       showSuccess(t.toast.settingsSaved);
     } catch {
       showError(t.toast.settingsSaveFailed);
@@ -353,11 +364,10 @@ export default function SettingsPage() {
                 onChange={handleThemeChange}
                 className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all"
               >
-                <option value="dark">{t.settings.themeDark}</option>
-                <option value="light">{t.settings.themeLight}</option>
-                <option value="cyberpunk">{t.settings.themeCyberpunk || 'Cyberpunk (Neon)'}</option>
-                <option value="sepia">{t.settings.themeSepia || 'Classic Sepia'}</option>
-                <option value="abyssal">{t.settings.themeAbyssal || 'Abyssal (Teal)'}</option>
+                <option value="mist">{themeLabels.mist}</option>
+                <option value="dusk">{themeLabels.dusk}</option>
+                <option value="library">{themeLabels.library}</option>
+                <option value="moon">{themeLabels.moon}</option>
               </select>
             </div>
           </div>

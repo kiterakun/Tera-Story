@@ -2,14 +2,18 @@ import React, { Suspense, useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { useAuthStore } from './stores/authStore'
-import { useUIStore } from './stores/uiStore'
+import { initTheme, useUIStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { persistLanguage } from './i18n'
-import type { AppTheme } from './stores/uiStore'
+import { fromWireTheme } from './utils/themeBridge'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Spinner } from './design-system/Spinner'
+
+// Apply the persisted theme before React renders (avoids a flash of
+// unstyled content). See stores/uiStore.ts initTheme().
+initTheme()
 
 const LoginPage = React.lazy(() => import('./pages/LoginPage'))
 const RegisterPage = React.lazy(() => import('./pages/RegisterPage'))
@@ -50,21 +54,27 @@ function App() {
     }
   }, [isAuthenticated, fetchSettings])
 
-  // Sync theme to DOM whenever it changes (zustand persist hydrates state but doesn't touch DOM)
+  // Sync theme to DOM whenever it changes (zustand persist hydrates state
+  // but doesn't touch the DOM). uiStore.setTheme already writes
+  // data-theme; this effect keeps React state and DOM in sync if a theme
+  // is applied from outside the store.
   useEffect(() => {
-    const html = document.documentElement;
-    html.classList.remove('theme-light', 'theme-dark', 'theme-cyberpunk', 'theme-sepia', 'theme-abyssal');
-    html.classList.add(`theme-${theme}`);
-    html.classList.toggle('dark', ['dark', 'cyberpunk', 'abyssal'].includes(theme));
+    useUIStore.getState().setTheme(theme)
   }, [theme])
 
-  // Sync server settings → local stores once fetched
+  // Sync server settings → local stores once fetched.
+  // The server value is only a preference: the local theme stays the
+  // source of truth unless the user has no valid local choice yet
+  // (see utils/themeBridge.fromWireTheme clamping).
   useEffect(() => {
     if (serverLanguage) {
       persistLanguage(serverLanguage)
     }
-    if (serverTheme && serverTheme !== theme) {
-      setTheme(serverTheme as AppTheme)
+    if (serverTheme) {
+      const mapped = fromWireTheme(serverTheme)
+      if (mapped !== theme) {
+        setTheme(mapped)
+      }
     }
   }, [serverLanguage, serverTheme, theme, setTheme])
 

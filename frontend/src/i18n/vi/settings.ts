@@ -5,6 +5,12 @@ export default {
     privacy: 'Quyền riêng tư',
     language: 'Ngôn ngữ',
     theme: 'Giao diện',
+    themeLabels: {
+      mist: 'Sương sáng',
+      dusk: 'Hoàng hôn',
+      library: 'Thư viện',
+      moon: 'Đêm trăng',
+    } as const,
     themeDark: 'Tối',
     themeLight: 'Sáng',
     themeCyberpunk: 'Cyberpunk (Neon)',
