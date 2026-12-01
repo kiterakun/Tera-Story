@@ -17,8 +17,9 @@
  */
 
 import { Link, useParams } from 'react-router-dom';
-import { Landmark, Radio, Sparkles, Swords, Users } from 'lucide-react';
-import { useEchoes, type EchoItem } from '../../hooks/useEchoes';
+import { Landmark, Sparkles, Swords, Users } from 'lucide-react';
+import { EchoIndicator } from '../echoes/EchoIndicator';
+import { useEchoes } from '../../hooks/useEchoes';
 import { useWhispers } from '../../hooks/useWhispers';
 import type { Character, Item, SpecialItem } from '../../types';
 import { DynamicStatList } from '../DynamicStatDisplay';
@@ -57,20 +58,6 @@ export interface ReaderContextDockProps {
   className?: string;
 }
 
-/**
- * Delayed-consequence ("echo") timing.
- *
- * BE-04: `/echoes/upcoming` counts chapters against
- * `playthrough.currentArcIndex`, not against the chapter list, so the
- * chip reuses the same anchor. When the echo is due we show the
- * localised "now" string instead of "in 0 ch".
- */
-function echoCountdown(echo: EchoItem, currentChapterIndex: number, template: string, now: string): string {
-  const delta = echo.targetChapterIndex - currentChapterIndex;
-  if (delta <= 0) return now;
-  return template.replace('{count}', String(delta));
-}
-
 export function ReaderContextDock({
   protagonist,
   npcs,
@@ -100,9 +87,6 @@ export function ReaderContextDock({
   const activeEchoes = [...allEchoes, ...pendingEchoes].filter(
     (echo) => echo.status !== 'resolved',
   );
-  const nextEcho = activeEchoes
-    .slice()
-    .sort((a, b) => a.targetChapterIndex - b.targetChapterIndex)[0];
   const unreadWhispers = whispers?.hasNew ? (whispers.whispers?.length ?? 0) : 0;
 
   if (!playthroughId) return null;
@@ -182,30 +166,18 @@ export function ReaderContextDock({
         </ul>
       </section>
 
-      {/* Echo chip — BE-04 arc marker */}
+      {/* Echo list — `EchoIndicator` was defined but never mounted (W2-S06).
+            It carries the same BE-04 anchor, so the dock reuses it
+            instead of hand-rolling a second chip. */}
       <section aria-labelledby="dock-echo" className="p-4 border-b border-line">
         <h3 id="dock-echo" className="font-display text-xs uppercase tracking-wider text-ink-2 mb-2">
           {t.echoes.indicatorTitle}
         </h3>
-        {nextEcho ? (
-          <button
-            type="button"
-            onClick={onOpenEchoes}
-            className="w-full text-left rounded-xl border border-line bg-surface p-3 hover:border-accent/40 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <span className="flex items-start gap-2">
-              <Radio className="w-3.5 h-3.5 mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-xs text-ink line-clamp-2">{nextEcho.description}</span>
-                <span className="block text-[10px] text-ink-2 mt-1">
-                  {echoCountdown(nextEcho, currentChapterIndex, t.echoes.inChapters, t.echoes.now)}
-                </span>
-              </span>
-            </span>
-          </button>
-        ) : (
-          <p className="text-xs text-ink-2 italic">{t.echoes.empty}</p>
-        )}
+        <EchoIndicator
+          echoes={activeEchoes}
+          currentChapterIndex={currentChapterIndex}
+          onOpenList={onOpenEchoes}
+        />
       </section>
 
       {/* Whisper entry — only when the playthrough has been away */}

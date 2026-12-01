@@ -76,7 +76,7 @@ const baseProps = {
  * instead of an exact phrase.
  */
 const t = {
-  viEchoEmpty: 'Chưa có Echo nào — những lựa chọn của bạn sẽ tạo nên gợn sóng thời gian.',
+  viEchoIndicator: 'Echoes',
 };
 
 function renderDock(path = '/play/pt-1', props = {}) {
@@ -133,9 +133,12 @@ describe('ReaderContextDock', () => {
     expect(screen.queryByText('plain')).not.toBeInTheDocument();
   });
 
-  it('shows the empty echo state when there are no echoes', () => {
+  it('renders no echo entry when there are no echoes (indicator stays quiet)', () => {
     renderDock();
-    expect(screen.getByText(t.viEchoEmpty)).toBeInTheDocument();
+    // EchoIndicator returns null instead of an empty-state line: the
+    // dock section header stays, the body is empty.
+    expect(screen.queryByRole('button', { name: /debt|no echoes/i })).not.toBeInTheDocument();
+    expect(screen.getByText(t.viEchoIndicator)).toBeInTheDocument();
   });
 
   it('opens the echo list through a named button when an echo exists', () => {

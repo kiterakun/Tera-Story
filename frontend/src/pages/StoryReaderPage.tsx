@@ -694,7 +694,6 @@ export default function StoryReaderPage() {
         isLatestToolsFailed={isLatestToolsFailed}
         isNewGame={isNewGame}
         handleBeginStory={handleBeginStory}
-        navigateBack={() => navigate(-1)}
         rpgTab={rpgTab}
         setRpgTab={setRpgTab}
         tabLabels={tabLabels}
