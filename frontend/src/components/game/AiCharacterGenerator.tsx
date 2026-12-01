@@ -44,6 +44,7 @@ export function AiCharacterGenerator({
   previewDescription,
 }: AiCharacterGeneratorProps) {
   const t = useTranslation();
+  const retryLabel = t.common?.retry ?? 'Retry';
   const [selectedRoles, setSelectedRoles] = useState<Array<(typeof ROLE_CHIPS)[number]>>([]);
   const [selectedTones, setSelectedTones] = useState<Array<(typeof TONE_CHIPS)[number]>>([]);
 
@@ -80,7 +81,7 @@ export function AiCharacterGenerator({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <fieldset>
             <legend className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">Role</legend>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Role chips">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiRoleChips}>
               {ROLE_CHIPS.map((role) => {
                 const active = selectedRoles.includes(role);
                 return (
@@ -105,7 +106,7 @@ export function AiCharacterGenerator({
           </fieldset>
           <fieldset>
             <legend className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">Tone</legend>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tone chips">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiToneChips}>
               {TONE_CHIPS.map((tone) => {
                 const active = selectedTones.includes(tone);
                 return (
@@ -161,6 +162,8 @@ export function AiCharacterGenerator({
 
         {errorMessage && (
           <div
+            id="ai-character-error"
+            data-testid="ai-character-error"
             role="alert"
             className="mt-3 flex items-start gap-2 p-3 rounded-xl border border-danger/30 bg-danger/10 text-danger"
           >
@@ -171,11 +174,11 @@ export function AiCharacterGenerator({
                 type="button"
                 onClick={onClearError}
                 className="inline-flex items-center gap-1 text-danger/80 hover:text-danger text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md px-2 py-1"
-                aria-label={t.common.retry ?? 'Retry'}
+                aria-label={retryLabel}
                 data-testid="ai-retry-button"
               >
                 <RefreshCw size={12} aria-hidden="true" />
-                {t.common.retry ?? 'Retry'}
+                {retryLabel}
               </button>
             )}
           </div>
@@ -187,7 +190,9 @@ export function AiCharacterGenerator({
             data-testid="ai-character-preview"
             aria-live="polite"
           >
-            <p className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">Live preview</p>
+            <p className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">
+              {t.characterCreate.aiLivePreview}
+            </p>
             {previewName && <p className="text-sm font-display text-ink-100">{previewName}</p>}
             {previewRole && <p className="text-xs text-accent-300 capitalize">{previewRole}</p>}
             {previewDescription && <p className="text-xs text-ink-200/60 mt-1 line-clamp-3">{previewDescription}</p>}
