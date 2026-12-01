@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChoiceCards } from '../../components/ChoiceCards';
 
 vi.mock('../../i18n', () => ({
@@ -10,6 +10,10 @@ vi.mock('../../i18n', () => ({
       go: 'Đi',
       aiSuggestions: 'Gợi ý từ AI',
       enrichTooltip: 'Làm phong phú lựa chọn bằng AI',
+      newArc: 'Mở đầu một hồi truyện mới',
+      travelTo: 'Đi đến {destination}',
+      resolvingDestination: 'Đang xác định điểm đến...',
+      dismiss: 'Bỏ qua cảnh báo',
     },
     toast: {
       aiEnrichFailed: 'Không thể làm phong phú lựa chọn',
@@ -25,10 +29,18 @@ vi.mock('../../services/supportApi', () => ({
   enrichCustomChoice: vi.fn(),
 }));
 
+// The card resolves `travelTo` (a location id) to a display name via the
+// map API — mock it so tests don't hit the network.
+vi.mock('../../services/mapApi', () => ({
+  getPlaythroughLocations: vi.fn().mockResolvedValue({
+    locations: [{ _id: 'loc-1', name: 'Khu rừng' }],
+  }),
+}));
+
 const defaultChoices = [
   { text: 'Mở cửa', type: 'continue' as const },
   { text: 'Chạy đi', type: 'continue' as const },
-  { text: 'Khám phá khu rừng', type: 'new_arc' as const, impact: 'Bạn sẽ bước vào một cuộc phiêu lưu mới', travelHint: 'Đi đến Khu rừng' },
+  { text: 'Khám phá khu rừng', type: 'new_arc' as const, travelTo: 'loc-1' },
 ];
 
 describe('ChoiceCards', () => {
@@ -205,7 +217,7 @@ describe('ChoiceCards', () => {
   });
 
   describe('Visual hierarchy', () => {
-    it('renders choice text in font-serif', () => {
+    it('renders choice text in the reading face (font-read)', () => {
       const { container } = render(
         <ChoiceCards
           choices={defaultChoices}
@@ -214,12 +226,12 @@ describe('ChoiceCards', () => {
           onChoiceSelect={() => {}}
         />,
       );
-      const choiceText = container.querySelector('.font-serif');
+      const choiceText = container.querySelector('.font-read');
       expect(choiceText).toBeInTheDocument();
     });
 
-    it('renders impact preview below choice text when provided', () => {
-      const { container } = render(
+    it('marks new-arc choices for assistive tech', () => {
+      render(
         <ChoiceCards
           choices={defaultChoices}
           isGenerating={false}
@@ -227,10 +239,44 @@ describe('ChoiceCards', () => {
           onChoiceSelect={() => {}}
         />,
       );
-      expect(container.textContent).toContain('Bạn sẽ bước vào một cuộc phiêu lưu mới');
+      expect(screen.getByText(/Mở đầu một hồi truyện mới/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('travelTo hint (backend schema)', () => {
+    it('shows nothing for choices without travelTo', () => {
+      const { container } = render(
+        <ChoiceCards
+          choices={[{ text: 'Chờ đến sáng', type: 'continue' }]}
+          isGenerating={false}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      expect(container.textContent).not.toContain('Đi đến');
     });
 
-    it('renders travel hint for new_arc choices', () => {
+    it('resolves the travelTo id to the destination name', async () => {
+      const { getPlaythroughLocations } = await import('../../services/mapApi');
+      render(
+        <ChoiceCards
+          choices={defaultChoices}
+          isGenerating={false}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      // Resolve is lazy (grid onMouseEnter) — trigger it, then let the
+      // microtask resolve.
+      const radios = screen.getAllByRole('radio');
+      fireEvent.mouseEnter(radios[0].closest('.grid') as HTMLElement);
+      await waitFor(() => {
+        expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
+      });
+      expect(getPlaythroughLocations).toHaveBeenCalledWith('p1');
+    });
+
+    it('never leaks a raw location id to the reader', async () => {
       const { container } = render(
         <ChoiceCards
           choices={defaultChoices}
@@ -239,7 +285,39 @@ describe('ChoiceCards', () => {
           onChoiceSelect={() => {}}
         />,
       );
-      expect(container.textContent).toContain('Đi đến Khu rừng');
+      fireEvent.mouseEnter(container.querySelector('.grid') as HTMLElement);
+      await waitFor(() => {
+        expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
+      });
+      expect(container.textContent).not.toContain('loc-1');
+    });
+  });
+
+  describe('Generating state', () => {
+    it('marks every choice aria-disabled while generating', () => {
+      render(
+        <ChoiceCards
+          choices={defaultChoices}
+          isGenerating={true}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      screen.getAllByRole('radio').forEach((r) => {
+        expect(r).toHaveAttribute('aria-disabled', 'true');
+      });
+    });
+
+    it('keeps the custom input interactive again after generation ends', () => {
+      render(
+        <ChoiceCards
+          choices={defaultChoices}
+          isGenerating={false}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      expect(screen.getByPlaceholderText(/Hoặc nhập/i)).not.toBeDisabled();
     });
   });
 

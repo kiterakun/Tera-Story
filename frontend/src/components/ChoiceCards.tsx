@@ -1,18 +1,21 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { Star, ArrowRight, Sparkles, AlertTriangle, X } from 'lucide-react';
+import { Star, ArrowRight, Sparkles, AlertTriangle, X, MapPin, Loader2 } from 'lucide-react';
 import { Spinner } from '../design-system/Spinner';
 import { cn } from '../design-system';
 import { useTranslation } from '../i18n';
 import { showError } from '../lib/toast';
 import * as supportApi from '../services/supportApi';
+import { getPlaythroughLocations, type Location } from '../services/mapApi';
 
+/**
+ * Matches the writer agent's `generateChoices` schema exactly
+ * (backend/src/tools/generateChoices.ts): `text`, `type`, optional
+ * `travelTo` (a location id).
+ */
 interface Choice {
   text: string;
   type: 'continue' | 'new_arc' | 'custom';
-  /** Optional impact preview shown beneath the choice text. */
-  impact?: string;
-  /** Optional travel hint when the choice leads to a new location. */
-  travelHint?: string;
+  travelTo?: string;
 }
 
 interface ChoiceCardsProps {
@@ -35,7 +38,41 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
   const [isEnriching, setIsEnriching] = useState(false);
   const [enrichResult, setEnrichResult] = useState<EnrichResult | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(0);
+  /**
+   * Destination names keyed by location id. `travelTo` is only an id in
+   * the chapter payload, so the card resolves the display name lazily —
+   * the alternative (showing the raw id) would leak a Mongo id to the user.
+   */
+  const [travelNames, setTravelNames] = useState<Record<string, string>>({});
+  const [travelLoading, setTravelLoading] = useState(false);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const travelIds = choices
+    .map((c) => c.travelTo)
+    .filter((id): id is string => Boolean(id));
+
+  const resolveTravelNames = async () => {
+    if (travelIds.length === 0) return;
+    setTravelLoading(true);
+    try {
+      const { locations } = await getPlaythroughLocations(playthroughId);
+      const byId: Record<string, Location> = {};
+      for (const loc of locations) byId[loc._id] = loc;
+      setTravelNames((prev) => {
+        const next = { ...prev };
+        for (const id of travelIds) {
+          const loc = byId[id];
+          if (loc) next[id] = loc.name;
+        }
+        return next;
+      });
+    } catch {
+      // Travel hints are decoration: if the map data can't load the card
+      // still works, it just shows no destination label.
+    } finally {
+      setTravelLoading(false);
+    }
+  };
 
   const handleEnrichChoice = async () => {
     if (!customChoice.trim() || isEnriching) return;
@@ -106,19 +143,21 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
 
   return (
     <div
-      className="mt-8 border-t border-ink-700 pt-6"
+      className="mt-8 border-t border-line pt-6"
       role="radiogroup"
       aria-label={t.choiceCards.whatWillYouDo}
     >
-      <h3 className="font-display text-lg text-ink-100 mb-4">
+      <h3 className="font-display text-lg text-ink mb-4">
         {t.choiceCards.whatWillYouDo}
       </h3>
 
       {/* AI-generated choices */}
-      <div className="grid gap-3 mb-4">
+      <div className="grid gap-3 mb-4" onMouseEnter={resolveTravelNames}>
         {choices.map((choice, i) => {
-          const Icon = choice.type === 'new_arc' ? Star : ArrowRight;
+          const isNewArc = choice.type === 'new_arc';
+          const Icon = isNewArc ? Star : ArrowRight;
           const isFocused = focusedIndex === i;
+          const travelName = choice.travelTo ? travelNames[choice.travelTo] : undefined;
           return (
             <button
               key={i}
@@ -126,52 +165,55 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
               type="button"
               role="radio"
               aria-checked={isFocused}
+              aria-disabled={isGenerating}
               tabIndex={isFocused ? 0 : -1}
               onClick={() => !isGenerating && onChoiceSelect(choice.text)}
               onFocus={() => setFocusedIndex(i)}
               onKeyDown={handleChoiceKey}
               disabled={isGenerating}
               className={cn(
-                'group relative w-full text-left rounded-xl border',
+                'group relative w-full text-left rounded-xl border border-line bg-surface',
                 'min-h-[88px] p-4',
-                'transition-all duration-base ease-standard',
-                'bg-ink-800/50 border-ink-700 text-ink-100',
-                'active:scale-[0.98]',
+                'transition-colors duration-fast ease-standard',
                 !isGenerating && [
-                  'hover:border-accent-400/40 hover:bg-ink-800',
-                  'hover:shadow-lg hover:shadow-accent-400/5',
+                  'hover:border-accent/50 hover:bg-surface-2',
                   'cursor-pointer',
                 ],
                 isFocused && [
-                  'ring-2 ring-accent-500 ring-offset-2 ring-offset-ink-950',
-                  'border-accent-500/50',
+                  'ring-2 ring-accent ring-offset-2 ring-offset-bg',
+                  'border-accent/60',
                 ],
                 isGenerating && 'opacity-50 cursor-not-allowed',
               )}
             >
               <div className="flex items-start gap-3">
                 <span className={cn(
-                  'mt-0.5 shrink-0 transition-colors duration-base',
-                  isFocused ? 'text-accent-300' : 'text-accent-400',
+                  'mt-0.5 shrink-0 transition-colors duration-fast',
+                  isFocused ? 'text-accent' : 'text-ink-2',
                 )}>
-                  <Icon size={16} />
+                  <Icon size={16} aria-hidden="true" />
                 </span>
                 <div className="flex-1 min-w-0">
-                  <span className="font-serif text-base leading-relaxed block">
+                  <span className="font-read text-base leading-relaxed block text-ink">
                     {choice.text}
                   </span>
-                  {choice.impact && (
-                    <span className="block mt-1 text-xs text-ink-200/60 italic">
-                      {choice.impact}
+                  {travelName && (
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-xs text-accent">
+                      <MapPin size={12} aria-hidden="true" />
+                      {t.choiceCards.travelTo.replace('{destination}', travelName)}
                     </span>
                   )}
-                  {choice.travelHint && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-xs text-accent-400/80">
-                      <ArrowRight size={12} />
-                      {choice.travelHint}
+                  {!travelName && choice.travelTo && travelLoading && (
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-xs text-ink-2">
+                      <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                      {t.choiceCards.resolvingDestination}
                     </span>
                   )}
                 </div>
+                {/* New-arc marker is decorative — the text carries the meaning. */}
+                {isNewArc && (
+                  <span className="sr-only">{t.choiceCards.newArc}</span>
+                )}
               </div>
             </button>
           );
@@ -188,7 +230,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
             onKeyDown={e => e.key === 'Enter' && handleSubmitChoice()}
             placeholder={t.choiceCards.customPlaceholder}
             disabled={isGenerating || isEnriching}
-            className="flex-1 bg-ink-950 border border-ink-700 text-ink-100 p-3 rounded-xl focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none placeholder:text-ink-500 disabled:opacity-50 text-sm transition-all"
+            className="flex-1 bg-bg border border-line text-ink p-3 rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/30 outline-none placeholder:text-ink-2 disabled:opacity-50 text-sm transition-colors duration-fast ease-standard"
           />
           {/* AI Enrich button */}
           <button
@@ -196,16 +238,16 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
             onClick={handleEnrichChoice}
             disabled={isGenerating || isEnriching || !customChoice.trim()}
             aria-label={t.choiceCards.enrichTooltip}
-            className="px-3 py-3 bg-purple-600/20 text-purple-400 border border-purple-500/30 hover:bg-purple-600/30 rounded-xl transition-all duration-base ease-standard disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-3 py-3 min-h-[44px] bg-surface-2 text-ink-2 border border-line hover:border-accent/40 hover:text-ink rounded-xl transition-colors duration-fast ease-standard disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            {isEnriching ? <Spinner size="sm" /> : <Sparkles size={16} />}
+            {isEnriching ? <Spinner size="sm" /> : <Sparkles size={16} aria-hidden="true" />}
           </button>
           {/* Go button */}
           <button
             type="button"
             onClick={handleSubmitChoice}
             disabled={isGenerating || !customChoice.trim()}
-            className="px-5 py-3 bg-accent-600 hover:bg-accent-500 text-white rounded-xl transition-all duration-base ease-standard disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm shadow-sm"
+            className="px-5 py-3 min-h-[44px] bg-accent hover:bg-accent/90 text-accent-ink rounded-xl transition-colors duration-fast ease-standard disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm"
           >
             {t.choiceCards.go}
           </button>
@@ -213,20 +255,20 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
 
         {/* Enrich Result Panel */}
         {enrichResult && (
-          <div className="animate-fade-in space-y-3">
+          <div className="space-y-3">
             {/* Warnings */}
             {enrichResult.warnings.length > 0 && (
               <div
                 className={cn(
                   'p-3 rounded-xl border text-sm',
                   enrichResult.isValid
-                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                    : 'bg-red-500/10 border-red-500/30 text-red-300',
+                    ? 'bg-warning/10 border-warning/30 text-ink'
+                    : 'bg-danger/10 border-danger/30 text-ink',
                 )}
                 role={enrichResult.isValid ? 'status' : 'alert'}
               >
                 <div className="flex items-start gap-2">
-                  <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
                   <div className="space-y-1">
                     {enrichResult.warnings.map((warning, i) => (
                       <p key={i}>{warning}</p>
@@ -235,10 +277,10 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
                   <button
                     type="button"
                     onClick={dismissEnrichResult}
-                    aria-label="Dismiss warnings"
-                    className="ml-auto shrink-0 opacity-60 hover:opacity-100 transition-opacity"
+                    aria-label={t.choiceCards.dismiss}
+                    className="ml-auto shrink-0 opacity-60 hover:opacity-100 transition-opacity min-h-[44px] min-w-[44px] flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
                   >
-                    <X size={14} />
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -247,7 +289,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
             {/* Suggestions */}
             {enrichResult.suggestions.length > 0 && (
               <div>
-                <p className="text-xs text-ink-200/50 mb-2 font-medium uppercase tracking-wider">
+                <p className="text-xs text-ink-2 mb-2 font-medium uppercase tracking-wider">
                   {t.choiceCards.aiSuggestions}
                 </p>
                 <div className="space-y-1.5">
@@ -256,11 +298,11 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
                       key={i}
                       type="button"
                       onClick={() => handleSelectSuggestion(suggestion)}
-                      className="w-full text-left p-3 rounded-xl bg-ink-800/40 border border-ink-700/50 hover:border-purple-400/30 hover:bg-ink-800/60 text-sm text-ink-200/80 hover:text-ink-100 transition-all duration-base ease-standard"
+                      className="w-full text-left p-3 rounded-xl bg-surface-2 border border-line hover:border-accent/40 text-sm text-ink transition-colors duration-fast ease-standard min-h-[44px]"
                     >
                       <div className="flex items-start gap-2">
-                        <Sparkles size={14} className="text-purple-400/60 mt-0.5 shrink-0" />
-                        <span className="font-serif">{suggestion}</span>
+                        <Sparkles size={14} className="text-ink-2 mt-0.5 shrink-0" aria-hidden="true" />
+                        <span className="font-read">{suggestion}</span>
                       </div>
                     </button>
                   ))}

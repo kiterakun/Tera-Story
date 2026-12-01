@@ -80,6 +80,10 @@ export default {
     go: 'Đi',
     enrichTooltip: 'AI sẽ kiểm tra lựa chọn của bạn có phù hợp với mạch truyện và đề xuất cải thiện',
     aiSuggestions: 'Gợi ý từ AI',
+    newArc: 'Mở đầu một hồi truyện mới',
+    travelTo: 'Đi đến {destination}',
+    resolvingDestination: 'Đang xác định điểm đến...',
+    dismiss: 'Bỏ qua cảnh báo',
   },
   storyNav: {
     storyProgress: 'Tiến trình',

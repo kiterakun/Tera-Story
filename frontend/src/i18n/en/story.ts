@@ -81,6 +81,10 @@ export default {
     go: 'Go',
     enrichTooltip: 'AI will check your choice for story consistency and suggest improvements',
     aiSuggestions: 'AI Suggestions',
+    newArc: 'Starts a new arc',
+    travelTo: 'Travels to {destination}',
+    resolvingDestination: 'Resolving destination...',
+    dismiss: 'Dismiss warnings',
   },
   storyNav: {
     storyProgress: 'Story Progress',

@@ -7,7 +7,7 @@ export interface GenerateChapterResponse {
     _id: string;
     content: string;
     chapterIndex: number;
-    choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom' }>;
+    choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string }>;
     status: 'generating' | 'completed' | 'failed';
     toolsStatus?: 'pending' | 'running' | 'completed' | 'failed';
     playerChoice: string;
