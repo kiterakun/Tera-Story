@@ -82,7 +82,7 @@ export function ReaderContent({
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <article className="max-w-[65ch] mx-auto font-serif text-ink-100 leading-[1.8] text-lg py-8 px-4 md:py-16">
+      <article className="max-w-[68ch] mx-auto prose-read text-ink leading-[1.75] text-lg py-8 px-4 md:py-16">
         {/* Begin Story — fresh playthrough with no chapters */}
         {isNewGame && chapters.length === 0 && !isGenerating && (
           <div className="text-center py-16 animate-fade-in">

@@ -77,7 +77,7 @@ export function TypewriterText({
       {isActive && displayed.length < text.length && (
         <span
           aria-hidden="true"
-          className="inline-block w-0.5 h-[1em] bg-accent-400 ml-0.5 align-middle animate-pulse"
+          className="inline-block w-0.5 h-[1em] bg-accent ml-0.5 align-middle"
         />
       )}
     </span>

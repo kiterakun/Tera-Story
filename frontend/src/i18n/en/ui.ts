@@ -149,5 +149,6 @@ export default {
     character: 'Character',
     item: 'Item',
     specialItem: 'Special Item',
+    organization: 'Organization',
   },
 };

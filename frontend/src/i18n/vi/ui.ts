@@ -149,5 +149,6 @@ export default {
     character: 'Nhân vật',
     item: 'Vật phẩm',
     specialItem: 'Vật phẩm đặc biệt',
+    organization: 'Tổ chức',
   },
 };
