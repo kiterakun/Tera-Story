@@ -18,7 +18,10 @@ export default {
       // Color palette
       // ============================================================
       colors: {
-        // Theme-aware neutral surface
+        // Theme-aware neutral surface — v2 tokens (Design/DESIGN.md §1.2)
+        bg: 'var(--bg)',
+        surface: 'var(--surface)',
+        'surface-2': 'var(--surface-2)',
         ink: {
           950: 'var(--ink-950)',
           900: 'var(--ink-900)',
@@ -28,7 +31,11 @@ export default {
           500: 'var(--ink-500)',
           200: 'var(--ink-200)',
           100: 'var(--ink-100)',
+          // Semantic aliases from the new token set
+          DEFAULT: 'var(--ink)',
+          muted: 'var(--ink-2)',
         },
+        line: 'var(--line)',
         // Warm/parchment palette for story prose
         parchment: {
           50:  'var(--parchment-50)',
@@ -41,14 +48,17 @@ export default {
           400: 'var(--accent-400)',
           500: 'var(--accent-500)',
           600: 'var(--accent-600)',
+          DEFAULT: 'var(--accent)',
+          ink: 'var(--accent-ink)',
+          soft: 'var(--accent-soft)',
         },
-        // NEW — gold palette (was broken: bg-gold used but undefined)
+        // Legendary/collectible accent (was "gold")
         gold: {
           400: 'var(--gold-400)',
           500: 'var(--gold-500)',
           600: 'var(--gold-600)',
         },
-        // Semantic rarity — invariant across themes
+        // Semantic rarity — per-theme, border + soft fill (no glow)
         rarity: {
           common:    'var(--rarity-common)',
           uncommon:  'var(--rarity-uncommon)',
@@ -56,6 +66,11 @@ export default {
           epic:      'var(--rarity-epic)',
           legendary: 'var(--rarity-legendary)',
         },
+        'rar-common':    'var(--rar-common)',
+        'rar-uncommon':  'var(--rar-uncommon)',
+        'rar-rare':      'var(--rar-rare)',
+        'rar-epic':      'var(--rar-epic)',
+        'rar-legendary': 'var(--rar-legendary)',
         // Semantic status — invariant across themes
         status: {
           active:  'var(--status-active)',
@@ -68,24 +83,27 @@ export default {
         success: 'var(--success)',
         info:    'var(--info)',
         warning: 'var(--warning)',
+        secondary: 'var(--secondary)',
         // Scrim — modal/drawer overlay. Replaces bg-black/{50,60,70}.
         scrim: 'var(--scrim)',
       },
 
       // ============================================================
-      // Typography
+      // Typography — DESIGN.md §1.3 (self-hosted @fontsource faces)
       // ============================================================
       fontFamily: {
-        sans:    ['Inter', 'system-ui', 'sans-serif'],
-        serif:   ['Lora', 'Georgia', 'serif'],
-        display: ['Playfair Display', 'Georgia', 'serif'],
+        sans:    ['var(--font-sans)'],
+        serif:   ['var(--font-read)'],
+        read:    ['var(--font-read)'],
+        display: ['var(--font-display)'],
+        ui:      ['var(--font-sans)'],
       },
       maxWidth: {
-        story:    '65ch',
+        story:    'var(--measure-read)',
         'story-lg': '75ch',
       },
       lineHeight: {
-        story: '1.7',
+        story: '1.75',
       },
 
       // ============================================================
@@ -125,18 +143,19 @@ export default {
 
       // ============================================================
       // Motion — keyframes + named animations (token-mapped durations)
+      // DESIGN.md §1.4: hero enters once on load, no scroll-reveal.
       // ============================================================
       keyframes: {
         'fade-in': {
-          '0%':   { opacity: '0', transform: 'translateY(8px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
+          '0%':   { opacity: '0' },
+          '100%': { opacity: '1' },
         },
         'fade-out': {
           '0%':   { opacity: '1' },
           '100%': { opacity: '0' },
         },
         'scale-in': {
-          '0%':   { opacity: '0', transform: 'scale(0.95)' },
+          '0%':   { opacity: '0', transform: 'scale(0.98)' },
           '100%': { opacity: '1', transform: 'scale(1)' },
         },
         'slide-in-right': {
@@ -155,35 +174,39 @@ export default {
           '0%':   { transform: 'translateY(100%)' },
           '100%': { transform: 'translateY(0)' },
         },
-        'fly-up': {
-          '0%':   { opacity: '0', transform: 'translateY(20px)' },
+        /** Hero entrance — applied once via `data-enter` (DESIGN.md §1.4). */
+        'enter': {
+          '0%':   { opacity: '0', transform: 'translateY(8px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
-        'pulse-glow': {
-          '0%, 100%': { boxShadow: '0 0 0 0 var(--accent-500)' },
-          '50%':      { boxShadow: '0 0 16px 4px var(--accent-500)' },
+        /** Focus-mode / panel expansion: soft scale, no bounce. */
+        'unfold': {
+          '0%':   { opacity: '0', transform: 'scaleY(0.98)' },
+          '100%': { opacity: '1', transform: 'scaleY(1)' },
         },
       },
       animation: {
-        'fade-in':        'fade-in var(--duration-base) var(--ease-decelerate)',
-        'fade-out':       'fade-out var(--duration-base) var(--ease-accelerate)',
-        'scale-in':       'scale-in var(--duration-slow) var(--ease-spring)',
-        'slide-in-right': 'slide-in-right var(--duration-slow) var(--ease-standard)',
-        'slide-in-left':  'slide-in-left var(--duration-slow) var(--ease-standard)',
-        'slide-in-top':   'slide-in-top var(--duration-slow) var(--ease-standard)',
-        'slide-in-bottom':'slide-in-bottom var(--duration-slow) var(--ease-standard)',
-        'fly-up':         'fly-up 1500ms var(--ease-standard)',
-        'pulse-glow':     'pulse-glow 2000ms var(--ease-standard) infinite',
+        'fade-in':        'fade-in var(--duration-base) var(--ease-standard)',
+        'fade-out':       'fade-out var(--duration-base) var(--ease-standard)',
+        'scale-in':       'scale-in var(--duration-base) var(--ease-standard)',
+        'slide-in-right': 'slide-in-right var(--duration-panel) var(--ease-standard)',
+        'slide-in-left':  'slide-in-left var(--duration-panel) var(--ease-standard)',
+        'slide-in-top':   'slide-in-top var(--duration-panel) var(--ease-standard)',
+        'slide-in-bottom':'slide-in-bottom var(--duration-panel) var(--ease-standard)',
+        'enter':          'enter var(--duration-slow) var(--ease-standard) both',
+        'unfold':         'unfold var(--duration-panel) var(--ease-standard) both',
       },
 
       // ============================================================
       // Transition duration — token-mapped
+      // DESIGN.md §1.4: 160ms micro / 200ms base / 240ms panel.
       // ============================================================
       transitionDuration: {
-        fast:   'var(--duration-fast)',   // 120ms
+        fast:   'var(--duration-fast)',   // 160ms
         base:   'var(--duration-base)',   // 200ms
-        slow:   'var(--duration-slow)',   // 320ms
-        slower: 'var(--duration-slower)', // 500ms
+        slow:   'var(--duration-slow)',   // 240ms
+        slower: 'var(--duration-slower)', // 240ms
+        panel:  'var(--duration-panel)',  // 240ms
       },
 
       // ============================================================
@@ -192,6 +215,7 @@ export default {
       transitionTimingFunction: {
         linear:     'var(--ease-linear)',
         standard:   'var(--ease-standard)',
+        out:        'var(--ease-out)',
         decelerate: 'var(--ease-decelerate)',
         accelerate: 'var(--ease-accelerate)',
         spring:     'var(--ease-spring)',

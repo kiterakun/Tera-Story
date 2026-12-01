@@ -78,8 +78,11 @@ describe('design-system barrel export', () => {
   });
 
   it('exports motion constants + helpers', () => {
-    expect(DURATION.fast).toBe(120);
+    expect(DURATION.fast).toBe(160);
+    expect(DURATION.base).toBe(200);
+    expect(DURATION.panel).toBe(240);
     expect(EASING.linear).toBe('linear');
+    expect(EASING.standard).toBe('cubic-bezier(.22,.61,.36,1)');
     expect(typeof motionClass).toBe('function');
     expect(typeof motionProps).toBe('function');
     expect(typeof transitionStyle).toBe('function');
