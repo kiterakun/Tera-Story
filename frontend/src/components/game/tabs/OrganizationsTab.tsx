@@ -1,21 +1,65 @@
+import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { EntityData } from '../../EntityDetailModal';
 import type { useTranslation } from '../../../i18n';
 import { useStoryStore } from '../../../stores/storyStore';
 import { ORGANIZATION_STATUS_STYLES } from '../../../design-system/colors';
+import { Spinner } from '../../../design-system/Spinner';
+import type { Organization } from '@/types';
 
 interface OrganizationsTabProps {
+  /**
+   * Both ids are required: the endpoint is
+   * `/worlds/:worldId/playthroughs/:playthroughId/organizations`.
+   * The store's `fetchOrganizations` needs both, and the Reader never
+   * calls it — so this tab fetches on mount (W2-S04).
+   */
+  worldId: string;
+  playthroughId: string;
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   t: ReturnType<typeof useTranslation>;
 }
 
-export function OrganizationsTab({ setDetailEntity, t }: OrganizationsTabProps) {
-  const { organizations } = useStoryStore();
+export function OrganizationsTab({
+  worldId,
+  playthroughId,
+  setDetailEntity,
+  t,
+}: OrganizationsTabProps) {
+  const organizations = useStoryStore((s) => s.organizations);
+  const fetchOrganizations = useStoryStore((s) => s.fetchOrganizations);
+
+  /**
+   * The store's `fetchOrganizations` resolves into the org list itself,
+   * so "loaded" is "the list is non-empty OR the fetch settled with no
+   * error". We avoid a local `isLoading` state (which would mean calling
+   * setState inside an effect) by tracking the fetch promise instead.
+   */
+  const fetchRef = useRef<Promise<void> | null>(null);
+  const [fetchState, setFetchState] = useState<'loading' | 'done'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    const promise = fetchOrganizations(worldId, playthroughId);
+    fetchRef.current = promise;
+    void promise
+      .catch(() => { /* store logs; empty state covers it */ })
+      .then(() => { if (!cancelled) setFetchState('done'); });
+    return () => { cancelled = true; };
+  }, [worldId, playthroughId, fetchOrganizations]);
+
+  if (fetchState === 'loading') {
+    return (
+      <div className="flex items-center justify-center h-48">
+        <Spinner size="md" />
+      </div>
+    );
+  }
 
   if (organizations.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-200/40">
-        <p className="text-sm font-sans">
+      <div className="flex items-center justify-center h-48">
+        <p className="text-sm text-ink-2">
           {t.playthrough.noOrganizations ?? 'No organizations discovered yet.'}
         </p>
       </div>
@@ -23,31 +67,31 @@ export function OrganizationsTab({ setDetailEntity, t }: OrganizationsTabProps) 
   }
 
   return (
-    <div className="space-y-3 animate-fade-in">
-      {organizations.map((org) => {
+    <div className="space-y-3">
+      {organizations.map((org: Organization) => {
         const statusStyle =
           ORGANIZATION_STATUS_STYLES[org.status as keyof typeof ORGANIZATION_STATUS_STYLES] ||
-          'text-ink-200/50 bg-ink-800';
+          'text-ink-2 bg-surface-2';
         return (
           <button
             key={org._id}
             type="button"
             onClick={() => setDetailEntity({ type: 'organization', data: org })}
-            className="w-full bg-ink-950/50 rounded-xl border border-ink-700/50 p-4 cursor-pointer hover:border-accent-400/30 transition-all text-left"
+            className="w-full bg-surface-2 rounded-xl border border-line p-4 cursor-pointer hover:border-accent/40 transition-colors duration-fast ease-standard text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h4 className="text-sm font-medium text-ink-100 truncate">{org.name}</h4>
-                <p className="text-xs text-ink-200/50 mt-0.5 capitalize">{org.type}</p>
+                <h4 className="text-sm font-medium text-ink truncate">{org.name}</h4>
+                <p className="text-xs text-ink-2 mt-0.5 capitalize">{org.type}</p>
               </div>
               <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusStyle}`}>
                 {t.entityStatus[org.status as keyof typeof t.entityStatus] || org.status}
               </span>
             </div>
             {org.description && (
-              <p className="text-xs text-ink-200/60 mt-2 line-clamp-2">{org.description}</p>
+              <p className="text-xs text-ink-2 mt-2 line-clamp-2">{org.description}</p>
             )}
-            <div className="flex items-center gap-3 mt-2 text-xs text-ink-200/40">
+            <div className="flex items-center gap-3 mt-2 text-xs text-ink-2">
               <span>
                 {t.characterPanel.membersCount.replace(
                   '{count}',

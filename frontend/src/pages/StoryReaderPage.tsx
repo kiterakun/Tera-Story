@@ -684,6 +684,7 @@ export default function StoryReaderPage() {
         <GamePanel
           isOpen={gamePanelOpen}
           onClose={() => setGamePanelOpen(false)}
+          worldId={resolvedWorldId}
           playthroughId={playthroughId!}
           protagonist={protagonist}
           sortedNpcs={sortedNpcs}

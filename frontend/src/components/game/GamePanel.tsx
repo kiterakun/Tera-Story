@@ -10,6 +10,7 @@ import { GamePanelContent } from './GamePanelContent';
 interface GamePanelProps {
   isOpen: boolean;
   onClose: () => void;
+  worldId: string;
   playthroughId: string;
   protagonist: Character | null;
   sortedNpcs: Character[];
@@ -22,7 +23,7 @@ interface GamePanelProps {
   t: ReturnType<typeof useTranslation>;
 }
 
-export default function GamePanel({ isOpen, onClose, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t }: GamePanelProps) {
+export default function GamePanel({ isOpen, onClose, worldId, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t }: GamePanelProps) {
   const [activeTab, setActiveTab] = useState<GameTab>('character');
   const { archived, isLoading: archiveLoading, fetchArchived, restoreEntity } = useArchive(playthroughId);
 
@@ -36,6 +37,7 @@ export default function GamePanel({ isOpen, onClose, playthroughId, protagonist,
     <GameShell activeTab={activeTab} onTabChange={setActiveTab} onClose={onClose} t={t}>
       <GamePanelContent
         activeTab={activeTab}
+        worldId={worldId}
         playthroughId={playthroughId}
         protagonist={protagonist}
         sortedNpcs={sortedNpcs}

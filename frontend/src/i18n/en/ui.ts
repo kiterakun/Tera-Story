@@ -28,6 +28,7 @@ export default {
     autosaveSaved: 'Draft saved',
     draftsTitle: 'Drafts',
     draftsEmpty: 'No drafts yet. Your in-progress forms and choices will appear here.',
+    directorTab: 'Director',
     playVideo: 'Play hero video',
     pauseVideo: 'Pause hero video',
   },

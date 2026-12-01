@@ -16,6 +16,7 @@ import { DirectorTabContent } from './DirectorTabContent';
 
 interface GamePanelContentProps {
   activeTab: GameTab;
+  worldId: string;
   playthroughId: string;
   protagonist: Character | null;
   sortedNpcs: Character[];
@@ -33,6 +34,7 @@ interface GamePanelContentProps {
 
 export function GamePanelContent({
   activeTab,
+  worldId,
   playthroughId,
   protagonist,
   sortedNpcs,
@@ -61,7 +63,7 @@ export function GamePanelContent({
     case 'abilities':
       return <AbilitiesTab sortedSpecialItems={sortedSpecialItems} setDetailEntity={setDetailEntity} t={t} />;
     case 'organizations':
-      return <OrganizationsTab setDetailEntity={setDetailEntity} t={t} />;
+      return <OrganizationsTab worldId={worldId} playthroughId={playthroughId} setDetailEntity={setDetailEntity} t={t} />;
     case 'archive':
       return <ArchiveTab archived={archived} isLoading={archiveLoading} restoreEntity={restoreEntity} t={t} />;
     case 'director':

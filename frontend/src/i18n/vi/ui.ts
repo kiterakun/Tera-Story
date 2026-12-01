@@ -28,6 +28,7 @@ export default {
     autosaveSaved: 'Đã lưu bản nháp',
     draftsTitle: 'Bản nháp',
     draftsEmpty: 'Chưa có bản nháp nào. Các biểu mẫu và lựa chọn đang thực hiện sẽ xuất hiện ở đây.',
+    directorTab: 'Đạo diễn',
     playVideo: 'Phát video trang chủ',
     pauseVideo: 'Tạm dừng video trang chủ',
   },
