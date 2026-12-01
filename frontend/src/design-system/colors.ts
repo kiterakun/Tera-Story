@@ -1,14 +1,19 @@
 /**
- * Canonical color maps — single source of truth for rarity + status + role
- * semantic styles. Components import from here instead of redefining inline.
+ * Semantic color maps — single source of truth for rarity + status + role
+ * styles. Components import from here instead of redefining inline.
  *
- * Spec: .kite-docs/spec/design-system-spec.md (sections 2.5, 11)
+ * v2 (Design/DESIGN.md §1.2): every style points at a per-theme semantic
+ * token (`--rar-*`, `--success`, `--warning`, `--danger`) so all four themes
+ * resolve automatically. Rarity uses **border + soft fill, no glow**. The
+ * canvas-only palettes (relationship graph, fate threads, node graph) stay
+ * as literal hex because canvas can't consume CSS variables — they are read
+ * back through the tokens at runtime by the theme-aware consumers in W1-S02.
  */
 
 import type { ItemRarity, CharacterStatus } from '../services/playthroughApi';
 
 // ============================================================
-// Rarity
+// Rarity — soft fill + border, NEVER a glow (DESIGN.md §1.2)
 // ============================================================
 
 export interface RarityStyle {
@@ -18,7 +23,7 @@ export interface RarityStyle {
   bg: string;
   /** Border color class */
   border: string;
-  /** Optional shadow/glow class (drop-shadow or box-shadow) */
+  /** Kept for backwards compatibility — always empty now (no glow). */
   glow: string;
   /** Glyph icon for compact chips */
   icon: string;
@@ -26,38 +31,38 @@ export interface RarityStyle {
 
 export const RARITY_STYLES: Record<ItemRarity, RarityStyle> = {
   common: {
-    text: 'text-gray-300',
-    bg: 'bg-gray-500/10',
-    border: 'border-gray-500/40',
+    text: 'text-rar-common',
+    bg: 'bg-rar-common/10',
+    border: 'border-rar-common/40',
     glow: '',
     icon: '○',
   },
   uncommon: {
-    text: 'text-green-400',
-    bg: 'bg-green-500/10',
-    border: 'border-green-500/40',
+    text: 'text-rar-uncommon',
+    bg: 'bg-rar-uncommon/10',
+    border: 'border-rar-uncommon/40',
     glow: '',
     icon: '◇',
   },
   rare: {
-    text: 'text-blue-400',
-    bg: 'bg-blue-500/10',
-    border: 'border-blue-500/40',
-    glow: 'shadow-[0_0_15px_rgba(96,165,250,0.15)]',
+    text: 'text-rar-rare',
+    bg: 'bg-rar-rare/10',
+    border: 'border-rar-rare/40',
+    glow: '',
     icon: '◆',
   },
   epic: {
-    text: 'text-purple-400',
-    bg: 'bg-purple-500/10',
-    border: 'border-purple-500/40',
-    glow: 'shadow-[0_0_20px_rgba(192,132,252,0.2)]',
+    text: 'text-rar-epic',
+    bg: 'bg-rar-epic/10',
+    border: 'border-rar-epic/40',
+    glow: '',
     icon: '★',
   },
   legendary: {
-    text: 'text-amber-400',
-    bg: 'bg-amber-500/10',
-    border: 'border-amber-500/40',
-    glow: 'shadow-[0_0_25px_rgba(251,191,36,0.25)]',
+    text: 'text-rar-legendary',
+    bg: 'bg-rar-legendary/10',
+    border: 'border-rar-legendary/40',
+    glow: '',
     icon: '✦',
   },
 };
@@ -105,10 +110,10 @@ export interface StatusStyle {
 }
 
 export const CHARACTER_STATUS_STYLES: Record<CharacterStatus, StatusStyle> = {
-  active:   { text: 'text-green-400', bg: 'bg-green-500/10' },
-  injured:  { text: 'text-amber-400', bg: 'bg-amber-500/10' },
-  missing:  { text: 'text-gray-400',  bg: 'bg-gray-500/10' },
-  dead:     { text: 'text-red-400',   bg: 'bg-red-500/10' },
+  active:   { text: 'text-success', bg: 'bg-success/10' },
+  injured:  { text: 'text-warning', bg: 'bg-warning/10' },
+  missing:  { text: 'text-ink-2',   bg: 'bg-ink-2/10' },
+  dead:     { text: 'text-danger',  bg: 'bg-danger/10' },
 };
 
 export function getCharacterStatusStyle(status: string | undefined | null): StatusStyle {
@@ -124,17 +129,17 @@ export type ItemStatusKind = 'active' | 'destroyed' | 'lost' | 'consumed';
 export type SpecialItemStatusKind = 'active' | 'sealed' | 'lost' | 'consumed';
 
 export const ITEM_STATUS_STYLES: Record<ItemStatusKind, StatusStyle> = {
-  active:    { text: 'text-green-400', bg: 'bg-green-500/10' },
-  destroyed: { text: 'text-red-400',   bg: 'bg-red-500/10' },
-  lost:      { text: 'text-gray-400',  bg: 'bg-gray-500/10' },
-  consumed:  { text: 'text-amber-400', bg: 'bg-amber-500/10' },
+  active:    { text: 'text-success', bg: 'bg-success/10' },
+  destroyed: { text: 'text-danger',  bg: 'bg-danger/10' },
+  lost:      { text: 'text-ink-2',   bg: 'bg-ink-2/10' },
+  consumed:  { text: 'text-warning', bg: 'bg-warning/10' },
 };
 
 export const SPECIAL_STATUS_STYLES: Record<SpecialItemStatusKind, StatusStyle> = {
-  active:   { text: 'text-green-400', bg: 'bg-green-500/10' },
-  sealed:   { text: 'text-red-400',   bg: 'bg-red-500/10' },
-  lost:     { text: 'text-gray-400',  bg: 'bg-gray-500/10' },
-  consumed: { text: 'text-amber-400', bg: 'bg-amber-500/10' },
+  active:   { text: 'text-success', bg: 'bg-success/10' },
+  sealed:   { text: 'text-danger',  bg: 'bg-danger/10' },
+  lost:     { text: 'text-ink-2',   bg: 'bg-ink-2/10' },
+  consumed: { text: 'text-warning', bg: 'bg-warning/10' },
 };
 
 // ============================================================
@@ -144,9 +149,9 @@ export const SPECIAL_STATUS_STYLES: Record<SpecialItemStatusKind, StatusStyle> =
 export type OrganizationStatusKind = 'active' | 'disbanded' | 'hidden';
 
 export const ORGANIZATION_STATUS_STYLES: Record<OrganizationStatusKind, StatusStyle> = {
-  active:    { text: 'text-green-400', bg: 'bg-green-500/10' },
-  disbanded: { text: 'text-red-400',   bg: 'bg-red-500/10' },
-  hidden:    { text: 'text-amber-400', bg: 'bg-amber-500/10' },
+  active:    { text: 'text-success', bg: 'bg-success/10' },
+  disbanded: { text: 'text-danger',  bg: 'bg-danger/10' },
+  hidden:    { text: 'text-warning', bg: 'bg-warning/10' },
 };
 
 export function getOrganizationStatusStyle(status: string | undefined | null): StatusStyle {

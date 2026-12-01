@@ -73,7 +73,7 @@ describe('design-system barrel export', () => {
     expect(typeof rarityTextBorder).toBe('function');
     expect(typeof rarityBorderBg).toBe('function');
     expect(typeof rarityGlow).toBe('function');
-    expect(getRarityStyle('legendary').text).toBe('text-amber-400');
+    expect(getRarityStyle('legendary').text).toBe('text-rar-legendary');
     expect(getRarityStyle('not-real').text).toBe(RARITY_STYLES.common.text);
   });
 

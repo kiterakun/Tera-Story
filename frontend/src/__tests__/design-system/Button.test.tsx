@@ -7,17 +7,17 @@ describe('Button primitive', () => {
     render(<Button>Save</Button>);
     const btn = screen.getByRole('button', { name: /save/i });
     expect(btn).toBeInTheDocument();
-    expect(btn).toHaveClass('bg-accent-600');
+    expect(btn).toHaveClass('bg-accent');
     expect(btn).toHaveClass('h-11');
   });
 
   it('renders all 5 variants with the expected class signature', () => {
     const variants = [
-      { v: 'primary',   classNeedle: 'bg-accent-600' },
-      { v: 'secondary', classNeedle: 'bg-ink-800' },
+      { v: 'primary',   classNeedle: 'bg-accent' },
+      { v: 'secondary', classNeedle: 'bg-surface' },
       { v: 'ghost',     classNeedle: 'bg-transparent' },
       { v: 'danger',    classNeedle: 'bg-danger' },
-      { v: 'gold',      classNeedle: 'bg-gold-500' },
+      { v: 'gold',      classNeedle: 'bg-rar-legendary' },
     ] as const;
     for (const { v, classNeedle } of variants) {
       const { unmount } = render(<Button variant={v}>x</Button>);

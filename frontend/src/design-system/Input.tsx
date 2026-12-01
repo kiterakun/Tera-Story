@@ -6,7 +6,7 @@
  * - Error state: aria-invalid="true" + aria-describedby pointing to error
  * - Helper text: optional, paired via aria-describedby
  * - Required state: aria-required + visual asterisk
- * - Focus ring: focus-visible:ring-2 ring-accent-500
+ * - Focus ring: focus-visible:ring-2 ring-accent
  *
  * Use `<Input>` for single-line text/numeric/email/password/...
  * Use `<Textarea>` for multi-line input.
@@ -52,7 +52,7 @@ function FieldWrapper({
     <div className={cn('flex flex-col gap-1.5', className)}>
       <label
         htmlFor={id}
-        className="text-sm font-medium text-ink-100 flex items-center gap-1"
+        className="text-sm font-medium text-ink flex items-center gap-1"
       >
         {label}
         {required && (
@@ -81,12 +81,12 @@ function FieldWrapper({
 // ============================================================
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] px-3 py-2 rounded-md bg-ink-950 border border-ink-700 ' +
-  'text-ink-100 placeholder:text-ink-500 ' +
-  'transition-colors duration-base ease-standard ' +
-  'focus:outline-none focus:border-accent-500 focus-visible:ring-2 ' +
-  'focus-visible:ring-accent-500 focus-visible:ring-offset-2 ' +
-  'focus-visible:ring-offset-ink-950 ' +
+  'w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line ' +
+  'text-ink placeholder:text-ink-500 ' +
+  'transition-colors duration-fast ease-standard ' +
+  'focus:outline-none focus:border-accent focus-visible:ring-2 ' +
+  'focus-visible:ring-accent focus-visible:ring-offset-2 ' +
+  'focus-visible:ring-offset-bg ' +
   'disabled:opacity-50 disabled:cursor-not-allowed ' +
   'aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger ' +
   'aria-[invalid=true]:focus-visible:ring-danger';
@@ -146,12 +146,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 // ============================================================
 
 const TEXTAREA_CLASS =
-  'w-full min-h-[80px] px-3 py-2 rounded-md bg-ink-950 border border-ink-700 ' +
-  'text-ink-100 placeholder:text-ink-500 resize-y ' +
-  'transition-colors duration-base ease-standard ' +
-  'focus:outline-none focus:border-accent-500 focus-visible:ring-2 ' +
-  'focus-visible:ring-accent-500 focus-visible:ring-offset-2 ' +
-  'focus-visible:ring-offset-ink-950 ' +
+  'w-full min-h-[80px] px-3 py-2 rounded-lg bg-bg border border-line ' +
+  'text-ink placeholder:text-ink-500 resize-y ' +
+  'transition-colors duration-fast ease-standard ' +
+  'focus:outline-none focus:border-accent focus-visible:ring-2 ' +
+  'focus-visible:ring-accent focus-visible:ring-offset-2 ' +
+  'focus-visible:ring-offset-bg ' +
   'disabled:opacity-50 disabled:cursor-not-allowed ' +
   'aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger ' +
   'aria-[invalid=true]:focus-visible:ring-danger';

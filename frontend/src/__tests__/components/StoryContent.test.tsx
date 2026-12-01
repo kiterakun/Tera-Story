@@ -93,7 +93,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[char:Alice]] went home.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-accent-400');
+      expect(btn).toHaveClass('text-accent');
     });
 
     it('legendary item markup uses gold color', () => {
@@ -101,7 +101,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[item:Excalibur:legendary]] gleamed.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-amber-400');
+      expect(btn).toHaveClass('text-rar-legendary');
     });
 
     it('rare item markup uses blue color', () => {
@@ -109,7 +109,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[item:Ring of Power:rare]] glowed.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-blue-400');
+      expect(btn).toHaveClass('text-rar-rare');
     });
 
     it('common item markup uses gray color', () => {
@@ -117,7 +117,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[item:Rock:common]] fell.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-gray-300');
+      expect(btn).toHaveClass('text-rar-common');
     });
 
     it('special item with default rarity uses common fallback', () => {
@@ -125,7 +125,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[special:Shadow Cloak]] whispered.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-gray-300'); // common fallback
+      expect(btn).toHaveClass('text-rar-common'); // common fallback
     });
 
     it('calls onEntityClick when entity button is clicked', () => {

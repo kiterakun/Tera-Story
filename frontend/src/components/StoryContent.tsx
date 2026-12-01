@@ -17,7 +17,7 @@ interface StoryContentProps {
 }
 
 // Character buttons always use the accent color (they're not rarity-graded).
-const CHAR_STYLE = { text: 'text-accent-400', bg: 'bg-accent-500/10', glow: '' };
+const CHAR_STYLE = { text: 'text-accent', bg: 'bg-accent/10', glow: '' };
 
 // Parses [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]]
 const ENTITY_REGEX = /\[\[(char|item|special):([^\]]+?)\]\]/g;
