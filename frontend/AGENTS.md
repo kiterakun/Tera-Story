@@ -38,9 +38,26 @@ frontend/src/
 - **Styling**: TailwindCSS v4 utility classes; avoid custom CSS files
 - **Icons**: Lucide React exclusively; no custom icon SVGs
 - **Forms**: Controlled components with local state; no form library
-- **i18n**: Each language has its own JSON file; use keys, not inline strings
+- **i18n**: Each language has its own directory (`i18n/en/`, `i18n/vi/`) with TypeScript modules per namespace; use keys, not inline strings
 - **Social sharing**: `ShareMenu` generates `/share/:id` links to match the existing `SharePage` route; do not emit typed `/share/story|card|chronicle/:id` frontend links unless matching routes/pages are added
 - **TypeScript**: Strict mode; `@/` alias for `src/`; no `as any`
+
+## APPROVED FRONTEND ADDITIONS (UI rebuild 2026)
+
+The rule "DO NOT add new dependencies without discussion" still applies by default. The following additions were explicitly reviewed and approved (2026-12-01, by the project owner) for the UI/UX rebuild, because the old rule blocked building the new soft-material design system:
+
+| Package | Lý do được duyệt |
+|---|---|
+| `@fontsource/fraunces` | Display/heading face (token `--font-display`), self-hosted, subset latin + vietnamese |
+| `@fontsource/newsreader` | Reading prose face (token `--font-read`), self-hosted |
+| `@fontsource/dm-sans` | UI face (token `--font-ui`), self-hosted |
+| `@fontsource/*` (other faces) | Chỉ khi DESIGN.md đổi token typography; phải pin version |
+
+Rules for these additions:
+
+- Import at most one style entry per face in `src/index.css` (`@fontsource/fraunces/400.css` etc.) — do not import every weight, that bloats the bundle.
+- Keep `font-display: swap` (already in the package CSS); do not re-enable Google Fonts `@import`.
+- Any OTHER new dependency (Radix/shadcn primitives, `framer-motion`/`motion`, form library, state library, CSS framework) requires orchestrator approval before install. Record the approval in `Plan/progress.json` `notes`.
 
 ## ANTI-PATTERNS
 - **DO NOT** use inline styles — Tailwind classes only

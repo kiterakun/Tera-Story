@@ -225,6 +225,22 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 - **Soft delete**: Pre-query hooks auto-filter `deletedAt: null` and `archivedAt: null`
 - **SSE events**: Real-time updates via Server-Sent Events for entity changes
 
+## APPROVED FRONTEND ADDITIONS (UI rebuild 2026)
+
+The default rule "DO NOT add new dependencies without discussion" stays in force. The project owner approved (2026-12-01) these exceptions for the UI/UX rebuild, because the new soft-material design language needs self-hosted typography and the old rule blocked it:
+
+| Package | Lý do được duyệt |
+|---|---|
+| `@fontsource/fraunces` | Display/heading face (token `--font-display`), self-hosted, subset latin + vietnamese |
+| `@fontsource/newsreader` | Reading prose face (token `--font-read`), self-hosted |
+| `@fontsource/dm-sans` | UI face (token `--font-ui`), self-hosted |
+
+Rules:
+
+- Install exact versions; import only the weights actually used in `frontend/src/index.css`.
+- Any other new dependency (Radix/shadcn primitives, `framer-motion`/`motion`, form/state library, CSS framework, backend deps) needs orchestrator approval first; the approval must be recorded in `Plan/progress.json` `notes` for the step that installs it.
+- The old 5 theme enum in backend stays frozen. New UI theme IDs (`mist`, `dusk`, `library`, `moon`) map to it via `frontend/src/utils/themeBridge.ts`.
+
 ## ANTI-PATTERNS (THIS PROJECT)
 - **DO NOT** use `new: true` in Mongoose — use `returnDocument: 'after'`
 - **DO NOT** suppress types with `as any`, `@ts-ignore`, or `@ts-expect-error`
