@@ -40,11 +40,15 @@ vi.mock('../../stores/storyStore', () => {
   return { useStoryStore: vi.fn((selector: (s: typeof state) => unknown) => selector(state)) };
 });
 
+const draftMocks = vi.hoisted(() => ({
+  setCharacter: vi.fn(),
+}));
+
 vi.mock('../../stores/draftStore', () => ({
   useDraftStore: vi.fn((selector: (s: unknown) => unknown) =>
     selector({
       character: null,
-      setCharacter: vi.fn(),
+      setCharacter: draftMocks.setCharacter,
       clearCharacter: vi.fn(),
     }),
   ),
@@ -96,6 +100,9 @@ vi.mock('../../i18n', () => ({
       aiGenerateCharacter: 'Forge with AI',
       aiGenerating: 'Generating...',
       cancel: 'Cancel',
+      saveDraft: 'Save draft',
+      draftSaved: 'Draft saved',
+      draftSaveFailed: 'Failed to save draft',
       forgeCharacter: 'Forge Character',
       forging: 'Forging...',
       failedToCreate: 'Failed to create character',
@@ -267,6 +274,22 @@ describe('CharacterCreatePage (W3-S05)', () => {
     const preview = screen.getByRole('complementary', { name: 'Preview' });
     expect(within(preview).getByText('Starting stats')).toBeInTheDocument();
     expect(within(preview).getByText('No templates yet.')).toBeInTheDocument();
+  });
+
+  it('saves the draft with the playthrough it belongs to', () => {
+    renderPage();
+    fireEvent.change(nameField(), { target: { value: 'Lan' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    // The saved payload carries the URL playthrough id so /drafts can
+    // route restore straight back to this reader.
+    expect(draftMocks.setCharacter).toHaveBeenCalledTimes(1);
+    expect(draftMocks.setCharacter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Lan',
+        playthroughId: 'playthrough-1',
+        worldId: 'world-1',
+      }),
+    );
   });
 
   it('has no axe violations in the default state', async () => {

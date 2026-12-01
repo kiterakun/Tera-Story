@@ -19,6 +19,17 @@ export const INITIAL_CHARACTER_DRAFT: CharacterDraftState = {
   appearance: '',
 };
 
+/**
+ * The playthrough + world the form belongs to. Kept out of the draft
+ * *state* because it is context, not user input — it is merged into the
+ * payload on save so `/drafts` can route restore back to the right
+ * reader without guessing.
+ */
+export interface CharacterDraftContext {
+  playthroughId?: string;
+  worldId?: string;
+}
+
 function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['character']): CharacterDraftState | null {
   if (!entry) return null;
   const d = entry.data as Partial<CharacterDraftState>;
@@ -51,10 +62,31 @@ export function useCharacterDraft() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const saveDraft = useCallback(() => {
-    setCharacterDraft({ ...state } as CharacterDraft);
+  /**
+ * Saved draft = the page's live fields plus the context to return to.
+ *
+ * The field values are passed in explicitly rather than read from the
+ * hook's own `state`, which only reflects a resumed draft: syncing the
+ * page's keystrokes back into that state re-rendered the page on every
+ * character (the hook returns a fresh object each render) and hung the
+ * app. Passing the snapshot at save time keeps one direction of data.
+ */
+const saveDraft = useCallback(
+  (fields: Partial<CharacterDraftState>, context?: CharacterDraftContext) => {
+    setCharacterDraft({
+      name: fields.name ?? '',
+      description: fields.description ?? '',
+      archetype: fields.archetype ?? '',
+      background: fields.background ?? '',
+      personality: fields.personality ?? '',
+      appearance: fields.appearance ?? '',
+      ...(context?.playthroughId ? { playthroughId: context.playthroughId } : {}),
+      ...(context?.worldId ? { worldId: context.worldId } : {}),
+    } as CharacterDraft);
     return true;
-  }, [state, setCharacterDraft]);
+  },
+  [setCharacterDraft],
+);
 
   const resumeDraft = useCallback(() => {
     const restored = draftEntryToState(draftEntry);

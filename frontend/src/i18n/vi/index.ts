@@ -13,6 +13,7 @@ import map from './map';
 import daily from './daily';
 import landing from './landing';
 import eventLog from './eventLog';
+import drafts from './drafts';
 
 const vi: Translations = {
   ...ui,
@@ -29,6 +30,7 @@ const vi: Translations = {
   ...daily,
   ...landing,
   ...eventLog,
+  ...drafts,
 };
 
 export default vi;

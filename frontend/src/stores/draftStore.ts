@@ -35,6 +35,13 @@ export interface CharacterDraft {
   personality: string;
   appearance: string;
   step: number;
+  /**
+   * The playthrough + world this form was opened in. Optional so older
+   * persisted drafts (pre-W3-S06) still restore — restore then says the
+   * draft lost its context instead of guessing a route.
+   */
+  playthroughId?: string;
+  worldId?: string;
 }
 
 export interface ChoiceDraft {

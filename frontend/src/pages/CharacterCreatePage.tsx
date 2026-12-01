@@ -96,6 +96,17 @@ export default function CharacterCreatePage() {
     characterDraft.discardDraft();
   };
 
+  // Saves the current form together with the playthrough it belongs to,
+  // so `/drafts` can route restore back to this reader.
+  const handleSaveDraft = () => {
+    const saved = characterDraft.saveDraft(
+      { name, description, archetype: role, background, personality, appearance },
+      { playthroughId, worldId: realWorldId },
+    );
+    if (saved) showSuccess(t.characterCreate.draftSaved);
+    else showError(t.characterCreate.draftSaveFailed);
+  };
+
   useEffect(() => {
     if (playthroughId && (!playthrough || playthrough._id !== playthroughId)) {
       fetchPlaythrough(playthroughId).catch(console.error);
@@ -508,6 +519,15 @@ export default function CharacterCreatePage() {
                 onClick={() => navigate(`/worlds/${realWorldId}/playthroughs/${playthroughId}`)}
               >
                 {t.characterCreate.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="flex-1"
+                onClick={handleSaveDraft}
+              >
+                {t.characterCreate.saveDraft}
               </Button>
               <Button
                 type="submit"

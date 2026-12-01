@@ -12,6 +12,7 @@ import map from './map';
 import daily from './daily';
 import landing from './landing';
 import eventLog from './eventLog';
+import drafts from './drafts';
 
 const en = {
   ...ui,
@@ -28,6 +29,7 @@ const en = {
   ...daily,
   ...landing,
   ...eventLog,
+  ...drafts,
 };
 
 export type Translations = typeof en;
