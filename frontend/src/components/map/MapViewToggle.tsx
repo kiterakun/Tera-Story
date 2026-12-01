@@ -5,40 +5,45 @@ interface MapViewToggleProps {
   onChange: (mode: 'standard' | '3level') => void;
 }
 
+/**
+ * MapViewToggle — standard (region list) vs 3-level hierarchical view.
+ *
+ * Only used by the **playthrough** map; the world map has a single
+ * representation (regions per continent).
+ *
+ * W4-S01: restyled onto soft-material tokens (`bg-surface`, `border-line`,
+ * `text-accent`). Tabs keep `role="tab"` + `aria-selected` so keyboard and
+ * screen-reader users can switch views without a mouse.
+ */
 export function MapViewToggle({ viewMode, onChange }: MapViewToggleProps) {
   const t = useTranslation();
+  const modes: Array<{ mode: 'standard' | '3level'; label: string }> = [
+    { mode: 'standard', label: t.map.standardView },
+    { mode: '3level', label: t.map.threeLevelMap },
+  ];
+
   return (
     <div
-      className="flex items-center bg-ink-800/40 border border-ink-700/50 p-1 rounded-xl backdrop-blur-sm shrink-0 w-full md:w-auto"
+      className="flex items-center bg-surface-2 border border-line p-1 rounded-xl shrink-0 w-full md:w-auto"
       role="tablist"
-      aria-label={t.layout?.mapViewMode ?? 'Map view mode'}
+      aria-label={t.layout.mapViewMode}
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === 'standard'}
-        onClick={() => onChange('standard')}
-        className={`flex-1 md:flex-initial flex items-center justify-center gap-2 py-2 px-4 text-xs font-semibold rounded-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
-          viewMode === 'standard'
-            ? 'bg-accent-600 text-white shadow-md shadow-accent-600/20'
-            : 'text-ink-300 hover:text-ink-100 hover:bg-ink-800/30'
-        }`}
-      >
-        {t.map.standardView}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === '3level'}
-        onClick={() => onChange('3level')}
-        className={`flex-1 md:flex-initial flex items-center justify-center gap-2 py-2 px-4 text-xs font-semibold rounded-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
-          viewMode === '3level'
-            ? 'bg-accent-600 text-white shadow-md shadow-accent-600/20'
-            : 'text-ink-300 hover:text-ink-100 hover:bg-ink-800/30'
-        }`}
-      >
-        {t.map.threeLevelMap}
-      </button>
+      {modes.map(({ mode, label }) => (
+        <button
+          key={mode}
+          type="button"
+          role="tab"
+          aria-selected={viewMode === mode}
+          onClick={() => onChange(mode)}
+          className={`flex-1 md:flex-initial flex items-center justify-center gap-2 py-2 px-4 text-xs font-semibold rounded-lg transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            viewMode === mode
+              ? 'bg-accent text-accent-ink'
+              : 'text-ink-2 hover:text-ink hover:bg-surface'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

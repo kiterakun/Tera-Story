@@ -1,7 +1,8 @@
 import { useTranslation } from '../../i18n';
-import { useNavigate } from 'react-router-dom';
-import { Compass, ChevronLeft, Navigation, MapPin } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Compass, Navigation, MapPin, RefreshCw } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
+import { Button } from '../../design-system';
 import { useMapViewState } from '../../hooks/useMapViewState';
 import { useStoryStore } from '../../stores/storyStore';
 import { LocationCard } from './LocationCard';
@@ -14,10 +15,19 @@ interface PlaythroughMapViewProps {
   playthroughId: string;
 }
 
+/**
+ * PlaythroughMapView — **Bản đồ lượt chơi** (`/playthroughs/:playthroughId/map`).
+ *
+ * Playthrough-scoped: the locations this run has discovered, the player's
+ * current position and the destinations reachable from it. Travel
+ * destinations are the pool the writer agent's `generateChoices` tool draws
+ * `travelTo` location ids from (backend/src/tools/generateChoices.ts), so
+ * listing them here tells the reader where the next chapter can take them.
+ */
 export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
   const t = useTranslation();
-  const navigate = useNavigate();
   const world = useStoryStore((state) => state.world);
+  const { worldId: routeWorldId } = useParams<{ worldId?: string }>();
   const {
     currentContext,
     playthroughLocations,
@@ -30,12 +40,15 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
     setViewMode,
     expandedId,
     setExpandedId,
+    travelDestinations,
+    isLoadingTravel,
+    travelError,
   } = useMapViewState({ playthroughId });
 
   if (isLoading && !currentContext && playthroughLocations.length === 0) {
     return (
       <div className="flex h-[calc(100vh-4rem)] items-center justify-center" role="status" aria-live="polite">
-        <div className="flex flex-col items-center gap-3 text-ink-400">
+        <div className="flex flex-col items-center gap-3 text-ink-2">
           <Spinner size="lg" className="w-10 h-10" />
           <p className="text-sm">{t.map.loading}</p>
         </div>
@@ -45,65 +58,63 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
 
   if (error && !currentContext && playthroughLocations.length === 0) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 text-ink-300">
-        <MapPin size={48} className="text-red-400" aria-hidden="true" />
-        <p className="text-sm text-red-400">{error}</p>
-        <button
-          type="button"
-          onClick={handleRetryPlaythrough}
-          className="rounded-lg bg-accent-600 px-4 py-2 text-sm text-white hover:bg-accent-500 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
-        >
+      <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 text-ink-2">
+        <MapPin size={48} className="text-danger" aria-hidden="true" />
+        <p className="text-sm text-danger">{error}</p>
+        <Button variant="secondary" onClick={handleRetryPlaythrough} leftIcon={<RefreshCw size={16} />}>
           {t.map.retry}
-        </button>
+        </Button>
       </div>
     );
   }
 
   if (!currentContext && playthroughLocations.length === 0) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 text-ink-400">
-        <Compass size={48} className="text-ink-500" aria-hidden="true" />
+      <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 text-ink-2 px-4">
+        <Compass size={48} className="text-ink-2" aria-hidden="true" />
         <div className="text-center">
-          <h2 className="font-display text-ink-300 text-lg mb-2">{t.map.emptyTitle}</h2>
-          <p className="text-sm text-ink-500 max-w-md">{t.map.emptySubtitle}</p>
+          <h2 className="font-display text-ink text-lg mb-2">{t.map.emptyTitle}</h2>
+          <p className="text-sm text-ink-2 max-w-md">{t.map.emptySubtitle}</p>
         </div>
+        {/* Route back to the reader using the real URL id. */}
+        <Button variant="secondary" href={`/play/${playthroughId}`}>
+          {t.map.backToPlayScreen}
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-      <div className="mb-6">
-        <button
-          type="button"
-          onClick={() => navigate(`/play/${playthroughId}`)}
-          className="inline-flex items-center gap-1.5 text-ink-200/50 hover:text-accent-400 transition-colors text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md px-1 py-0.5"
+    <div className="max-w-4xl mx-auto px-page-x lg:px-page-x-lg py-8 sm:py-12">
+      <nav aria-label={t.context.breadcrumb} className="mb-6">
+        <Link
+          to={routeWorldId ? `/worlds/${routeWorldId}` : `/play/${playthroughId}`}
+          className="inline-flex items-center gap-1.5 text-ink-2 hover:text-accent transition-colors duration-fast text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-1 py-0.5"
         >
-          <ChevronLeft size={16} aria-hidden="true" />
-          {t.map.backToPlayScreen}
-        </button>
-      </div>
+          {routeWorldId ? t.map.backToWorldDetail : t.map.backToPlayScreen}
+        </Link>
+      </nav>
 
-      <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <header className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div>
+          <p className="text-xs uppercase tracking-wider text-ink-2 mb-1">{t.map.playthroughMapEyebrow}</p>
           <div className="flex items-center gap-3">
-            <Compass size={28} className="text-accent-400" aria-hidden="true" />
-            <h1 className="text-2xl sm:text-3xl font-display text-ink-100 font-bold">{t.map.title}</h1>
+            <Compass size={28} className="text-accent shrink-0" aria-hidden="true" />
+            <h1 className="text-2xl sm:text-3xl font-display text-ink font-bold">{t.map.playthroughMapLabel}</h1>
           </div>
-          <p className="text-ink-200/60 mt-2 text-sm">{t.map.subtitle}</p>
+          <p className="text-ink-2 mt-2 text-sm">{t.map.subtitle}</p>
         </div>
         <MapViewToggle viewMode={viewMode} onChange={setViewMode} />
-      </div>
-      <div className="mb-8 h-px bg-gradient-to-r from-accent-400/60 via-accent-600/30 to-transparent" />
+      </header>
 
       {viewMode === '3level' ? (
         <HierarchicalMap data={hierarchicalData} currentLocationId={currentContext?.location?._id} />
       ) : (
         <>
           {currentContext?.location && (
-            <div className="mb-8">
-              <h2 className="font-display text-ink-200 text-sm mb-3 flex items-center gap-2">
-                <Navigation size={14} className="text-accent-400" aria-hidden="true" />
+            <section className="mb-8" aria-labelledby="current-location-heading">
+              <h2 id="current-location-heading" className="font-display text-ink text-sm mb-3 flex items-center gap-2">
+                <Navigation size={14} className="text-accent shrink-0" aria-hidden="true" />
                 {t.map.currentLocation}
               </h2>
               <LocationCard
@@ -113,41 +124,49 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
                 templates={world?.locationResourceTemplates}
               />
 
-              {currentContext.connectedLocations.length > 0 && (
+              {travelDestinations.length > 0 && (
                 <div className="mt-4">
-                  <h3 className="font-display text-ink-300 text-xs mb-2 flex items-center gap-2">
-                    <Compass size={12} className="text-ink-400" aria-hidden="true" />
-                    {t.map.connectedDestinations}
+                  <h3 className="font-display text-ink-2 text-xs mb-2 flex items-center gap-2">
+                    <MapPin size={12} className="text-ink-2 shrink-0" aria-hidden="true" />
+                    {t.map.travelDestinations}
                   </h3>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {currentContext.connectedLocations.map((loc) => (
-                      <LocationCard
-                        key={loc._id}
-                        location={loc}
-                        isExpanded={expandedId === loc._id}
-                        onToggle={() => setExpandedId(expandedId === loc._id ? null : loc._id)}
-                        templates={world?.locationResourceTemplates}
-                      />
+                  {/* Destinations are candidates for the next chapter's travel
+                      choice — shown read-only: the writer agent decides. */}
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {travelDestinations.map((dest) => (
+                      <li
+                        key={dest._id}
+                        className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink"
+                      >
+                        {dest.name}
+                        <span className="ml-2 text-[10px] text-ink-2 capitalize">
+                          {t.map.types[dest.type as keyof typeof t.map.types] || dest.type}
+                        </span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               )}
-            </div>
+              {!isLoadingTravel && travelDestinations.length === 0 && !travelError && (
+                <p className="mt-3 text-xs text-ink-2 italic">{t.map.noTravelDestinations}</p>
+              )}
+            </section>
           )}
 
           {locationsByRegion.length > 0 && (
-            <div>
-              <h2 className="font-display text-ink-200 text-sm mb-4 flex items-center gap-2">
-                <MapPin size={14} className="text-ink-400" aria-hidden="true" />
+            <section aria-labelledby="discovered-locations-heading">
+              <h2 id="discovered-locations-heading" className="font-display text-ink text-sm mb-4 flex items-center gap-2 flex-wrap">
+                <MapPin size={14} className="text-ink-2 shrink-0" aria-hidden="true" />
                 {t.map.discoveredLocations}
-                <span className="text-xs text-ink-500 ml-1">({playthroughLocations.length})</span>
+                <span className="text-xs text-ink-2">({playthroughLocations.length})</span>
               </h2>
               <div className="space-y-6">
-                {locationsByRegion.map(([regionId, { regionName, continentName, locations }]) => (
+                {locationsByRegion.map(([regionId, { regionName, continentName, dangerLevel, locations }]) => (
                   <RegionGroup
                     key={regionId}
                     regionName={regionName}
                     continentName={continentName}
+                    dangerLevel={dangerLevel}
                     locations={locations}
                     currentLocationId={currentContext?.location?._id}
                     expandedId={expandedId}
@@ -156,12 +175,12 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
                   />
                 ))}
               </div>
-            </div>
+            </section>
           )}
         </>
       )}
 
-      <aside className="mt-8" aria-label="Map legend">
+      <aside className="mt-8" aria-label={t.map.legendLabel}>
         <MapLegend />
       </aside>
     </div>
