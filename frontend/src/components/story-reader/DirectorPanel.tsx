@@ -138,14 +138,21 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
   }
 
   return (
-    <Card variant="panel" className="border-gold-400/20 bg-ink-900/60">
+    <Card variant="panel" className="border-accent/20 bg-surface-2">
       <CardBody>
         <header className="mb-4">
-          <h3 className="font-display text-lg text-ink-100">
+          <h3 className="font-display text-lg text-ink">
             {t.directorTitle ?? 'Director mode'}
           </h3>
-          <p className="text-xs text-ink-200/60 mt-1">
+          <p className="text-xs text-ink-2 mt-1">
             {t.directorSubtitle ?? 'Tune the narrative style of the AI writer for this playthrough.'}
+          </p>
+          {/* BE: the writer agent reads these settings when it prepares the
+              next chapter, so changes only land from the chapter after the
+              current one. Say so — otherwise users think the change is
+              broken when the running chapter does not move. */}
+          <p className="text-xs text-accent mt-1">
+            {t.directorEffectiveNextChapter ?? 'Applies from the next chapter onward.'}
           </p>
         </header>
 

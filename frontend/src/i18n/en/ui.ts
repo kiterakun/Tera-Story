@@ -62,6 +62,7 @@ export default {
     directorTab: 'Director',
     directorTitle: 'Director mode',
     directorSubtitle: 'Tune the narrative style of the AI writer for this playthrough.',
+    directorEffectiveNextChapter: 'Applies from the next chapter onward.',
     directorTone: 'Tone preset',
     directorToneSerious: 'Serious',
     directorToneBalanced: 'Balanced',

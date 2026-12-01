@@ -62,6 +62,7 @@ export default {
     directorTab: 'Đạo diễn',
     directorTitle: 'Chế độ đạo diễn',
     directorSubtitle: 'Tinh chỉnh phong cách kể chuyện của AI cho lượt chơi này.',
+    directorEffectiveNextChapter: 'Có hiệu lực từ chương kế tiếp.',
     directorTone: 'Preset tông giọng',
     directorToneSerious: 'Nghiêm túc',
     directorToneBalanced: 'Cân bằng',

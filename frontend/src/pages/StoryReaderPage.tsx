@@ -377,6 +377,39 @@ export default function StoryReaderPage() {
       );
       await Promise.all([invalidateCharacters(), invalidateItems(), invalidateSpecialItems()]);
     },
+    // Both handlers were declared by useSSE but never passed by the
+    // reader (W2-S05). The LevelUpModal already exists — it just never
+    // opened, because the only trigger was a poll that ran once on mount.
+    onAchievementUnlock: async (payload) => {
+      const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+      const name =
+        typeof record.achievementName === 'string'
+          ? record.achievementName
+          : typeof record.title === 'string'
+            ? record.title
+            : null;
+      showSuccess(
+        t.storyReader.toast.achievementUnlocked,
+        t.storyReader.toast.achievementUnlockedDesc.replace('{name}', name ?? '—'),
+      );
+      await refetchProgress();
+    },
+    onLevelUp: async (payload) => {
+      const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+      const level = typeof record.newLevel === 'number' ? record.newLevel : null;
+      const title = typeof record.levelTitle === 'string' ? record.levelTitle : undefined;
+      const xpToNext = typeof record.xpToNextLevel === 'number' ? record.xpToNextLevel : 0;
+      showSuccess(
+        t.storyReader.toast.levelUp,
+        t.storyReader.toast.levelUpDesc.replace('{level}', String(level ?? '?')),
+      );
+      if (level !== null) {
+        // Open the modal immediately instead of waiting for the progress
+        // poll; the effect below keeps it in sync for the non-SSE path.
+        setLevelUpModal({ show: true, newLevel: level, levelTitle: title, xpToNext });
+      }
+      await refetchProgress();
+    },
   });
 
   const handleChoiceSelect = async (choiceText: string) => {
