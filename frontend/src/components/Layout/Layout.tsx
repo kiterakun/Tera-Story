@@ -41,6 +41,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const showPlaythroughBar = Boolean(resolvedPlaythroughId);
   const showMobileContext = showPlaythroughBar;
 
+  if (location.pathname === '/share' || location.pathname.startsWith('/share/')) return <>{children}</>;
+
   return (
     <div className="min-h-screen bg-bg text-ink">
       <a

@@ -16,6 +16,15 @@ export const THEME_IDS = ['mist', 'dusk', 'library', 'moon'] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
+/** Cycle order for the theme toggle (same ids, explicit public alias). */
+export const THEME_ORDER = THEME_IDS;
+
+/** Next theme in the fixed cycle order (wraps). */
+export function nextTheme(current: ThemeId): ThemeId {
+  const index = THEME_IDS.indexOf(current);
+  return THEME_IDS[(index + 1) % THEME_IDS.length] ?? DEFAULT_THEME;
+}
+
 /** Surface + semantic color tokens every theme must define. */
 export interface ThemeTokens {
   bg: string;

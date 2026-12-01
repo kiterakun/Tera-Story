@@ -4,12 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import GalleryPage from '../../pages/GalleryPage';
 import { useGallery } from '../../hooks/useGallery';
-import * as galleryApi from '../../services/galleryApi';
+import { createShareToken } from '../../services/shareApi';
 
 vi.mock('../../hooks/useGallery');
-vi.mock('../../services/galleryApi', () => ({
-  shareCard: vi.fn(),
-}));
+vi.mock('../../services/shareApi', () => ({ createShareToken: vi.fn() }));
 vi.mock('../../lib/toast', () => ({
   showSuccess: vi.fn(),
   showError: vi.fn(),
@@ -145,11 +143,11 @@ describe('GalleryPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('copies a /share/:token link for the card and never a /share/card link', async () => {
+  it('mints a playthrough v1 token and copies /share/:token, never a legacy card UUID', async () => {
     vi.mocked(useGallery).mockReturnValue({ ...mockUseGalleryReturn, cards: [storyCard], total: 1 });
-    vi.mocked(galleryApi.shareCard).mockResolvedValue({
-      status: 'success',
-      data: { publicShareUrl: 'tok-123', shareCount: 1 },
+    vi.mocked(createShareToken).mockResolvedValue({
+      token: 'abcdefghijklmnopqrstuvwxyz012345',
+      expiresAt: '2099-01-01',
     });
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -160,7 +158,8 @@ describe('GalleryPage', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     const url = writeText.mock.calls[0]![0] as string;
-    expect(url).toBe(`${window.location.origin}/share/tok-123`);
+    expect(url).toBe(`${window.location.origin}/share/abcdefghijklmnopqrstuvwxyz012345`);
+    expect(createShareToken).toHaveBeenCalledWith(storyCard.playthroughId);
     expect(url).not.toContain('/share/card/');
     // The pattern the brief forbids must not exist anywhere in the DOM.
     expect(document.body.innerHTML).not.toContain('/share/card/');

@@ -117,7 +117,7 @@ function App() {
         </Suspense>
         <Toaster
           position="bottom-right"
-          theme="dark"
+          theme={theme === 'mist' || theme === 'library' ? 'light' : 'dark'}
           richColors
           toastOptions={{
             className: 'font-sans',

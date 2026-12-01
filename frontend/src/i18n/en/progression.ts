@@ -131,7 +131,7 @@ export default {
     arcComplete: 'complete',
     keyScene: 'Key scene',
     shareSectionTitle: 'Share the chronicle',
-    shareExpiry: 'The public link expires after 30 days. You can revoke it at any time.',
+    shareExpiry: 'The public link expires after 30 days. Story visibility only hides your name and avatar; anyone with the link can read the story.',
   },
   fateThreads: {
     title: 'Fate Map',

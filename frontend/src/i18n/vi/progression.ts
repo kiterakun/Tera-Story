@@ -131,7 +131,7 @@ export default {
     arcComplete: 'hoàn tất',
     keyScene: 'Cảnh then chốt',
     shareSectionTitle: 'Chia sẻ biên niên sử',
-    shareExpiry: 'Liên kết công khai hết hạn sau 30 ngày. Bạn có thể thu hồi bất kỳ lúc nào.',
+    shareExpiry: 'Liên kết công khai hết hạn sau 30 ngày. Quyền riêng tư của truyện chỉ ẩn tên và avatar; ai có liên kết đều có thể đọc truyện.',
   },
   fateThreads: {
     title: 'Bản Đồ Định Mệnh',

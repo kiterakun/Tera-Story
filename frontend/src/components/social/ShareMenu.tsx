@@ -1,39 +1,51 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { FC } from 'react';
 import { Share2, Copy, Download, Facebook, Twitter, X } from 'lucide-react';
+import { Button, Modal, ModalBody, ModalFooter } from '../../design-system';
 import { showSuccess, showError } from '../../lib/toast';
 import { useTranslation } from '../../i18n';
+import { isShareToken, shareUrlFor } from '../share/share.contract';
 
 interface ShareMenuProps {
-  shareType: 'story' | 'card' | 'chronicle';
-  shareId: string;
+  /** A v1 share token, not a legacy shareId. */
+  token: string;
+  title?: string;
   imageUrl?: string;
 }
 
-export const ShareMenu: FC<ShareMenuProps> = ({ shareType, shareId, imageUrl }) => {
+/** Public-link actions. This component receives a token; it never mints one. */
+export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
   const t = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const shareUrl = isShareToken(token) ? shareUrlFor(token, window.location.origin) : '';
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
+    if (!isOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!triggerRef.current?.parentElement?.contains(event.target as Node)) setIsOpen(false);
     };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [isOpen]);
 
-  const shareUrl = `${window.location.origin}/share/${shareId}`;
+  const closeAndFocus = () => {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeAndFocus();
+    }
+  };
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       showSuccess(t.share.copied);
-      setIsOpen(false);
+      closeAndFocus();
     } catch {
       showError(t.share.copyFailed);
     }
@@ -46,105 +58,81 @@ export const ShareMenu: FC<ShareMenuProps> = ({ shareType, shareId, imageUrl }) 
     }
     try {
       const res = await fetch(imageUrl);
+      if (!res.ok) throw new Error('Image request failed');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tera-story-${shareType}-${shareId}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `tera-story-${blob.type.includes('png') ? 'png' : 'jpg'}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
       URL.revokeObjectURL(url);
       showSuccess(t.share.downloaded);
-      setIsOpen(false);
+      closeAndFocus();
     } catch {
       showError(t.share.downloadFailed);
     }
   };
 
-  const handleFacebookShare = () => {
-    const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
-    window.open(fbUrl, '_blank', 'width=600,height=400');
-    setIsOpen(false);
-  };
-
-  const handleTwitterShare = () => {
-    const twitterUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(t.share.twitterText)}`;
-    window.open(twitterUrl, '_blank', 'width=600,height=400');
-    setIsOpen(false);
+  const openSocial = (url: string) => {
+    window.open(url, '_blank', 'width=600,height=400,noopener,noreferrer');
+    closeAndFocus();
   };
 
   return (
-    <div className="relative" ref={menuRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
+    <div className="relative" onKeyDown={handleKeyDown}>
+      <Button
+        ref={triggerRef}
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => setIsOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className="flex items-center gap-2 rounded-lg bg-ink-800 border border-ink-700 px-4 py-2 text-sm font-medium text-ink-200 hover:bg-ink-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+        leftIcon={<Share2 className="h-4 w-4" aria-hidden="true" />}
       >
-        <Share2 size={16} aria-hidden="true" />
         {t.share.title}
-      </button>
+      </Button>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label={t.share.title}
-          className="absolute right-0 top-full mt-2 w-72 rounded-xl border border-ink-700 bg-ink-900 shadow-2xl z-50 overflow-hidden"
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-ink-700">
-            <span className="text-sm font-semibold text-ink-200">{t.share.title}</span>
-            <button
-              onClick={() => setIsOpen(false)}
-              aria-label={t.layout?.closeShareMenu ?? 'Close share menu'}
-              className="text-ink-500 hover:text-ink-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md p-0.5"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
+      <Modal open={isOpen} onClose={closeAndFocus} title={t.share.title} description={t.share.privacyNote} size="sm">
+        <ModalBody className="space-y-4">
+          {title && <p className="font-read text-lg text-ink">{title}</p>}
+          <div>
+            <p className="mb-1 text-xs font-medium text-ink-2">{t.share.previewLabel}</p>
+            {shareUrl ? (
+              <input
+                type="text"
+                readOnly
+                value={shareUrl}
+                aria-label={t.share.urlPreview}
+                onFocus={(event) => event.target.select()}
+                className="min-h-[44px] w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink"
+              />
+            ) : (
+              <p role="alert" className="text-sm text-danger">{t.share.invalidToken}</p>
+            )}
           </div>
-          <div className="px-4 py-2 border-b border-ink-700/60">
-            <p className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">Live preview</p>
-            <input
-              type="text"
-              readOnly
-              value={shareUrl}
-              aria-label={t.share.urlPreview ?? 'Share URL preview'}
-              onFocus={(e) => e.target.select()}
-              className="w-full min-h-[32px] bg-ink-950 border border-ink-700 rounded-md px-2 py-1 text-[11px] font-mono text-ink-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
-            />
-          </div>
-          <div className="p-1">
-            <button
-              onClick={handleCopyLink}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-200 hover:bg-ink-800 transition-colors"
-            >
-              <Copy size={16} className="text-ink-400" />
-              {t.share.copyLink}
-            </button>
-            <button
-              onClick={handleDownload}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-200 hover:bg-ink-800 transition-colors"
-            >
-              <Download size={16} className="text-ink-400" />
-              {t.share.downloadPNG}
-            </button>
-            <button
-              onClick={handleFacebookShare}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-200 hover:bg-ink-800 transition-colors"
-            >
-              <Facebook size={16} className="text-blue-400" />
-              Facebook
-            </button>
-            <button
-              onClick={handleTwitterShare}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink-200 hover:bg-ink-800 transition-colors"
-            >
-              <Twitter size={16} className="text-sky-400" />
-              Twitter
-            </button>
-          </div>
-        </div>
-      )}
+          <p className="text-xs text-ink-2">{t.share.privacyNote}</p>
+        </ModalBody>
+        <ModalFooter className="flex-wrap">
+          <Button variant="secondary" size="sm" onClick={handleCopyLink} disabled={!shareUrl} leftIcon={<Copy className="h-4 w-4" aria-hidden="true" />}>
+            {t.share.copyLink}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleDownload} disabled={!imageUrl} leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}>
+            {t.share.downloadPNG}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => openSocial(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)} disabled={!shareUrl} leftIcon={<Facebook className="h-4 w-4" aria-hidden="true" />}>
+            Facebook
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => openSocial(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(t.share.twitterText)}`)} disabled={!shareUrl} leftIcon={<Twitter className="h-4 w-4" aria-hidden="true" />}>
+            Twitter
+          </Button>
+          <Button variant="ghost" size="sm" onClick={closeAndFocus} aria-label={t.share.closeMenu} leftIcon={<X className="h-4 w-4" aria-hidden="true" />}>
+            {t.share.close}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 };

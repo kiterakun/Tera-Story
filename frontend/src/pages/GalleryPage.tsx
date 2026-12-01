@@ -13,7 +13,8 @@
  *
  * Share is minted per-playthrough through the v1 share token endpoint
  * and produces a `/share/:token` link — the only public route that
- * exists (never `/share/card/:id`, FE-04).
+ * exists. The legacy gallery endpoint returns a card UUID, not a v1 token,
+ * so it must never be used for the public share route (FE-04).
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -22,7 +23,7 @@ import { Image as ImageIcon, Share2, Download, X, Search } from 'lucide-react';
 import { useGallery } from '../hooks/useGallery';
 import { resolveGalleryPhase, hasActiveFilter, filterByKeyword } from '../components/gallery/gallery.contract';
 import { Spinner, Card, Badge, Button, Modal, ModalBody, ModalFooter } from '../design-system';
-import { shareCard } from '../services/galleryApi';
+import { createShareToken } from '../services/shareApi';
 import type { StoryCard } from '../services/galleryApi';
 import { rarityBorderBg, rarityText } from '../design-system/colors';
 import { useTranslation, useLanguage } from '../i18n';
@@ -94,11 +95,12 @@ function CardDetailModal({ card, onClose }: { card: StoryCard | null; onClose: (
     if (!card) return;
     setSharing(true);
     try {
-      // Card shares mint a token for the playthrough the card belongs to —
-      // the only public surface the backend exposes for a story card.
-      const res = await shareCard(card._id);
+      // The public snapshot opens the card's playthrough. The legacy
+      // /gallery/:cardId/share endpoint returns a card UUID, which the v1
+      // /share/:token route cannot resolve, so mint a real playthrough token.
+      const share = await createShareToken(card.playthroughId);
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const url = `${origin}/share/${res.data.publicShareUrl}`;
+      const url = `${origin}/share/${encodeURIComponent(share.token)}`;
       setLink(url);
       await navigator.clipboard.writeText(url);
       showSuccess(t.gallery.shareCopied, t.gallery.shareHint);
