@@ -15,6 +15,18 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Layers, Map, GitBranch, ScrollText, Activity } from 'lucide-react';
 import { useTranslation } from '../../i18n';
+import { Badge } from '../../design-system';
+import { useStoryStore } from '../../stores/storyStore';
+
+/** Extracts an id from a value that may be an id or a populated object. */
+function toId(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object' && '_id' in value) {
+    const id = (value as { _id?: unknown })._id;
+    if (typeof id === 'string') return id;
+  }
+  return null;
+}
 
 export interface PlaythroughContextBarProps {
   /** Resolved by the page (name + owning world) so the shell stays dumb. */
@@ -32,6 +44,15 @@ export function PlaythroughContextBar({
   const t = useTranslation();
   const location = useLocation();
 
+  // The playthroughId ALWAYS comes from the URL. The store is used only
+  // for display strings (name) and for the owning-world link, because a
+  // `/play/:id` URL carries no world segment (RISK_REGISTER §A).
+  const storePlaythrough = useStoryStore((s) => s.currentPlaythrough);
+  const storeName = typeof storePlaythrough?.name === 'string' ? storePlaythrough.name : null;
+  const storeWorldId = toId(storePlaythrough?.worldId);
+  const resolvedWorldId =
+    worldId ?? (typeof storeWorldId === 'string' ? storeWorldId : null);
+
   const playthroughId = params.playthroughId;
   if (!playthroughId) return null;
 
@@ -44,8 +65,8 @@ export function PlaythroughContextBar({
     { to: `/play/${playthroughId}`, labelKey: 'eventLog', icon: <Activity className="w-4 h-4" aria-hidden="true" /> },
   ];
 
-  const backTarget = worldId ? `/worlds/${worldId}` : '/worlds';
-  const backLabel = worldName ?? t.context?.backToWorld ?? 'World';
+  const backTarget = resolvedWorldId ? `/worlds/${resolvedWorldId}` : '/worlds';
+  const backLabel = playthroughName ?? storeName ?? t.context?.playthroughFallback ?? 'Playthrough';
 
   return (
     <div
@@ -56,9 +77,9 @@ export function PlaythroughContextBar({
     >
       <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="badge badge--accent shrink-0">
+          <Badge variant="status" status="active" size="sm" className="shrink-0">
             {t.context?.inPlaythrough ?? 'In playthrough'}
-          </span>
+          </Badge>
           <Link
             to={backTarget}
             aria-label={`${t.context?.backToWorld ?? 'Back to world'}${worldName ? `: ${worldName}` : ''}`}

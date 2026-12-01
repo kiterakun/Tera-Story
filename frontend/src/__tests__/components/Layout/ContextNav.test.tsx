@@ -22,7 +22,14 @@ vi.mock('../../../stores/authStore', () => ({
   useAuthStore: () => ({ user: { username: 'alice' }, logout: vi.fn() }),
 }));
 vi.mock('../../../stores/storyStore', () => ({
-  useStoryStore: () => ({ currentPlaythrough: null }),
+  useStoryStore: vi.fn(
+    (selector?: (s: { currentPlaythrough: { _id: string; worldId: string; name: string } | null }) => unknown) => {
+      const state = {
+        currentPlaythrough: { _id: 'pt-store', worldId: 'world-store', name: 'Lượt từ store' },
+      };
+      return typeof selector === 'function' ? selector(state) : state;
+    },
+  ),
 }));
 vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) =>
@@ -97,7 +104,10 @@ describe('PlaythroughContextBar', () => {
       <PlaythroughContextBar playthroughName="Lượt của Lan" worldId="world-1" />
     ));
     expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
-    expect(screen.getByText('Lượt của Lan')).toBeInTheDocument();
+    // The name appears twice: the "back to world" link label and the
+    // breadcrumb — both must use the real prop.
+    const names = screen.getAllByText('Lượt của Lan');
+    expect(names.length).toBeGreaterThanOrEqual(2);
   });
 
   it('does NOT render without a playthroughId', () => {
@@ -124,6 +134,27 @@ describe('PlaythroughContextBar', () => {
     expect(hrefs).toContain('/playthroughs/pt-1/map');
     // Back to world uses the real param, not history.
     expect(hrefs).toContain('/worlds/world-1');
+  });
+
+  it('falls back to the store worldId so "back to world" never dead-ends', () => {
+    // No worldId prop — the bar must resolve it from the fetched playthrough.
+    renderAt('/play/pt-1', '/play/:playthroughId', <PlaythroughContextBar />);
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs).toContain('/worlds/world-store');
+  });
+
+  it('prefers the prop worldId over the store value', () => {
+    renderAt('/play/pt-1', '/play/:playthroughId', (
+      <PlaythroughContextBar worldId="world-1" />
+    ));
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs).toContain('/worlds/world-1');
+    expect(hrefs).not.toContain('/worlds/world-store');
+  });
+
+  it('reads the playthrough name from the store when the prop is absent', () => {
+    renderAt('/play/pt-1', '/play/:playthroughId', <PlaythroughContextBar />);
+    expect(screen.getAllByText('Lượt từ store').length).toBeGreaterThanOrEqual(1);
   });
 
   it('has a labeled region landmark', () => {

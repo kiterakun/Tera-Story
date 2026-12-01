@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronLeft, Scissors, Zap, Check, Sparkles } from 'luci
 import { Spinner, cn } from '../design-system';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../i18n';
+import { formatMetric } from '../utils/format';
 
 interface Chapter {
   _id: string;
@@ -18,6 +19,14 @@ interface Chapter {
   };
 }
 
+/**
+ * Formats a token count with an always-comma thousands separator.
+ *
+ * The old implementation used `Number.prototype.toLocaleString()`, which
+ * depends on the process default locale (`,` in en-US, `.` in vi-VN).
+ * The reader shows a machine-facing metric, so the separator must not
+ * change with the UI language — see `utils/format.ts`.
+ */
 interface Choice {
   text: string;
   type: 'continue' | 'new_arc' | 'custom';
@@ -171,7 +180,9 @@ export default function ChapterNav({
               {t.storyReader.contextTokens}
             </span>
           </div>
-          <p className="text-sm font-mono text-ink-100 mb-1">{contextTokens.toLocaleString()}</p>
+          <p className="text-sm font-mono text-ink-100 mb-1">
+            {formatMetric(contextTokens)}
+          </p>
           <p className="text-[10px] text-ink-200/40 mb-2.5">{t.storyReader.contextTokensHint}</p>
           <button
             type="button"

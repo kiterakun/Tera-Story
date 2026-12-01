@@ -11,7 +11,7 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Globe, Users, Landmark, Map, BookOpen } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import { cn } from '../../design-system';
+import { Badge, cn } from '../../design-system';
 
 interface ContextTab {
   to: string;
@@ -73,7 +73,9 @@ export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
     >
       <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="badge badge--accent shrink-0">{t.context?.inWorld ?? 'World'}</span>
+          <Badge variant="status" status="active" size="sm" className="shrink-0">
+            {t.context?.inWorld ?? 'World'}
+          </Badge>
           <Link
             to="/worlds"
             aria-label={`${worldsLabel} (${t.context?.backToWorld ?? 'back'})`}

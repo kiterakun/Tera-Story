@@ -46,6 +46,8 @@ export interface Playthrough {
   status: 'active' | 'paused' | 'completed';
   premise?: string;
   currentArcIndex: number;
+  /** Updated on every chapter generation; gates the whispers modal. */
+  lastActiveAt?: string;
   createdAt: string;
 }
 

@@ -53,6 +53,8 @@ export default {
     game: 'Game',
     tools: 'Tools',
     eventLog: 'Event log',
+    fateThreads: 'Fate Threads',
+    chronicle: 'Chronicle',
     exit: 'Exit',
     exitToWorld: 'Exit to world',
   },

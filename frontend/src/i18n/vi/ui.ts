@@ -53,6 +53,8 @@ export default {
     game: 'Game',
     tools: 'Công cụ',
     eventLog: 'Nhật ký',
+    fateThreads: 'Sợi định mệnh',
+    chronicle: 'Biên niện sử',
     exit: 'Thoát',
     exitToWorld: 'Thoát về thế giới',
   },

@@ -146,8 +146,8 @@ describe('ChapterNav', () => {
   describe('Context tokens', () => {
     it('renders token count when contextTokens is not null', () => {
       renderWithRouter(<ChapterNav {...baseProps} contextTokens={2500} />);
-      // Vietnamese locale uses dot as thousands separator (2.500)
-      expect(screen.getByText('2.500')).toBeInTheDocument();
+      // Machine-facing metric: separator is always a comma, never locale-dependent.
+      expect(screen.getByText('2,500')).toBeInTheDocument();
     });
 
     it('hides tokens section when contextTokens is null', () => {

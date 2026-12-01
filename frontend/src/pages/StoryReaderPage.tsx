@@ -8,16 +8,17 @@ import * as playthroughApi from '../services/playthroughApi';
 import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
-import { Swords, Gamepad2, Compass, ScrollText } from 'lucide-react';
+import { Swords, Compass, Wrench } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
 import { ConsequenceFlashback } from '../components/ConsequenceFlashback';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { LevelUpModal } from '../components/progression/LevelUpModal';
-import RPGPanel from '../components/RPGPanel';
 import { EventLogPanel } from '../components/EventLogPanel';
 import { useProgression } from '../hooks/useProgression';
+import { useEchoes } from '../hooks/useEchoes';
+import { useWhispers } from '../hooks/useWhispers';
 import type { Chapter, Choice } from '../types';
 import type { EventLogEntry } from '../services/storyApi';
 
@@ -25,8 +26,10 @@ import type { EventLogEntry } from '../services/storyApi';
 const EntityDetailModal = lazy(() =>
   import('../components/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
 );
-type EntityData = (typeof import('../components/EntityDetailModal'))['EntityData'];
+type EntityData = import('../components/EntityDetailModal').EntityData;
 const GamePanel = lazy(() => import('../components/game/GamePanel'));
+const EchoList = lazy(() => import('../components/echoes/EchoList').then((m) => ({ default: m.EchoList })));
+const WhispersModal = lazy(() => import('../components/whispers/WhispersModal').then((m) => ({ default: m.WhispersModal })));
 const RelationshipWebModal = lazy(() =>
   import('../components/RelationshipWebModal').then((m) => ({ default: m.RelationshipWebModal })),
 );
@@ -37,6 +40,7 @@ import {
   ReaderContent, 
   ReaderMobileNav 
 } from '../components/story-reader';
+import { ReaderContextDock } from '../components/story-reader/ReaderContextDock';
 
 interface ImageCompletedEvent {
   entityType?: string;
@@ -116,6 +120,9 @@ export default function StoryReaderPage() {
   const [flashbackQueue, setFlashbackQueue] = useState<ConsequenceSeed[]>([]);
   const [isRelationshipModalOpen, setIsRelationshipModalOpen] = useState(false);
   const [gamePanelOpen, setGamePanelOpen] = useState(false);
+  const [echoesOpen, setEchoesOpen] = useState(false);
+  const [whispersOpen, setWhispersOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [eventLogOpen, setEventLogOpen] = useState(false);
   const [recentEvents, setRecentEvents] = useState<EventLogEntry[]>([]);
   const [prevLevel, setPrevLevel] = useState<number | null>(null);
@@ -140,6 +147,11 @@ export default function StoryReaderPage() {
   const invalidateSpecialItems = useStoryStore(s => s.invalidateSpecialItems);
   const token = useAuthStore(s => s.token ?? undefined);
   const { progress, refetch: refetchProgress } = useProgression();
+
+  // Playthrough-scoped feeds. `useEchoes` is only read by the dock chip,
+  // so it lives in the page (single fetch) instead of inside the dock.
+  useEchoes(playthroughId);
+  const { data: whispersData, isLoading: whispersLoading, markViewed: markWhispersViewed } = useWhispers(playthroughId);
   
   const protagonist = characters.find(c => c.role === 'protagonist') || null;
   const npcs = characters.filter(c => c.role === 'npc');
@@ -153,6 +165,17 @@ export default function StoryReaderPage() {
     abilities: t.storyReader.abilitiesTab,
     relations: t.storyReader.relationshipsTab,
   };
+
+  // The owning world id for links. `useParams` only carries a
+  // `playthroughId` on `/play/:id`, so the world segment is resolved
+  // from the fetched playthrough (display + exit target only — the
+  // context bars themselves decide visibility from the URL).
+  const resolvedWorldId =
+    worldId ||
+    (playthrough?.worldId && typeof playthrough.worldId === 'object'
+      ? (playthrough.worldId as { _id: string })._id
+      : playthrough?.worldId) ||
+    '';
   
   const bottomRef = useRef<HTMLDivElement>(null);
   const isGeneratingRef = useRef(false);
@@ -479,7 +502,6 @@ export default function StoryReaderPage() {
   }
 
   if (!isLoadingState && !protagonist) {
-    const resolvedWorldId = worldId || (playthrough?.worldId && (typeof playthrough.worldId === 'object' ? (playthrough.worldId as { _id: string })._id : playthrough.worldId)) || '';
     return (
       <ProtagonistGuard 
         worldId={resolvedWorldId} 
@@ -490,17 +512,16 @@ export default function StoryReaderPage() {
   }
 
   return (
-    <div className="flex bg-ink-950 min-h-[calc(100vh-4rem)] relative">
-      {/* Desktop Left sidebar — Chapter Navigation */}
-      <div className="hidden lg:flex flex-col w-64 border-r border-ink-700 bg-ink-900/50 p-5 shrink-0">
-        <h3 className="font-display text-sm text-ink-100 mb-4 border-b border-ink-700 pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
+    <div className="flex bg-bg min-h-[calc(100vh-4rem)] relative">
+      {/* Desktop Left rail — Chapter Navigation (200px at 1440, DESIGN.md §3.1) */}
+      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0">
+        <h3 className="font-display text-sm text-ink mb-4 border-b border-line pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
         
-        {/* Detailed World Map Button */}
         <button
           onClick={() => navigate(`/playthroughs/${playthroughId}/map`)}
-          className="mb-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent-600/10 hover:bg-accent-600/20 border border-accent-600/30 text-accent-400 hover:text-accent-300 font-semibold text-sm transition-all duration-200 shadow-md shadow-accent-600/5 cursor-pointer shrink-0"
+          className="mb-4 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent hover:text-accent font-semibold text-sm transition-colors duration-fast ease-standard min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Compass size={16} />
+          <Compass size={16} aria-hidden="true" />
           {t.map?.title || 'Xem Bản Đồ'}
         </button>
 
@@ -533,9 +554,15 @@ export default function StoryReaderPage() {
               isOnLatest={isOnLatest}
               onGoToChapter={goToChapter}
               onGoToLatest={goToLatest}
+              chapterTitle={activeChapter ? t.storyNav.chapter + ' ' + (activeChapter.chapterIndex + 1) : undefined}
             />
           </div>
         )}
+        
+        {/* Anchor for the ContextBar's in-page "Game" tab (scroll target,
+            not a route — the game panel is a reader drawer on mobile and a
+            dock entry on desktop). */}
+        <div id="section-game" className="scroll-mt-24" aria-hidden="true" />
         
         <ReaderContent
           isNewGame={isNewGame}
@@ -573,33 +600,45 @@ export default function StoryReaderPage() {
         />
       </div>
 
-      {/* Desktop Right sidebar — RPG Panel */}
-      <div className="hidden xl:flex flex-col w-72 border-l border-ink-700 bg-ink-900/40 p-5 shrink-0 max-h-[calc(100vh-4rem)]">
-        <h3 className="font-display text-sm text-ink-100 mb-4 border-b border-ink-700 pb-3 uppercase tracking-wider shrink-0">{t.storyReader.rpgPanel}</h3>
-        <RPGPanel
-          rpgTab={rpgTab}
-          setRpgTab={setRpgTab}
-          tabLabels={tabLabels}
-          protagonist={protagonist}
-          sortedNpcs={sortedNpcs}
-          sortedItems={sortedItems}
-          sortedSpecialItems={sortedSpecialItems}
-          characters={characters}
-          relationships={relationships}
-          setDetailEntity={setDetailEntity}
-          setIsRelationshipModalOpen={setIsRelationshipModalOpen}
-          isRelationshipModalOpen={isRelationshipModalOpen}
-          t={t}
-        />
-      </div>
+      {/* Desktop Right rail — ContextDock (DESIGN.md §3.1, 300px at 1440).
+          The RPG panel (stats/inventory/abilities/relations) stays
+          available as a tablet drawer + the Game panel modal; the dock
+          carries the always-relevant playthrough state. */}
+      <ReaderContextDock
+        protagonist={protagonist}
+        npcs={sortedNpcs}
+        items={sortedItems}
+        specialItems={sortedSpecialItems}
+        hasLastActiveAt={Boolean(playthrough?.lastActiveAt)}
+        onOpenEchoes={() => setEchoesOpen(true)}
+        onOpenWhispers={() => setWhispersOpen(true)}
+        collapsed={focusMode}
+        worldId={resolvedWorldId}
+        currentChapterIndex={playthrough?.currentArcIndex ?? 0}
+      />
 
       {/* Floating RPG toggle — Tablet view */}
+      {/* Tablet: open the RPG state drawer (desktop uses the dock rail). */}
       <button
         onClick={() => { setRpgOpen(v => !v); setNavOpen(false); }}
-        className="hidden lg:block xl:hidden fixed right-4 top-1/2 -translate-y-1/2 z-30 bg-ink-800 border border-ink-700 rounded-l-xl p-3 hover:border-accent-400/50 transition-all duration-200 shadow-lg"
+        className="hidden lg:block xl:hidden fixed right-4 top-1/2 -translate-y-1/2 z-30 bg-surface border border-line rounded-l-xl p-3 hover:border-accent/50 transition-colors duration-fast ease-standard shadow-lg min-h-[44px]"
         title={t.storyReader.rpgPanel}
+        aria-expanded={rpgOpen}
       >
-        <Swords size={18} className="text-ink-100" />
+        <Swords size={18} className="text-ink-2" aria-hidden="true" />
+        <span className="sr-only">{t.storyReader.rpgPanel}</span>
+      </button>
+
+      {/* Focus mode — collapses the desktop dock only. The ContextBar
+          stays visible so the user can always leave the playthrough. */}
+      <button
+        type="button"
+        onClick={() => setFocusMode((v) => !v)}
+        aria-pressed={focusMode}
+        className="hidden xl:inline-flex fixed right-4 bottom-4 z-30 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <Wrench size={16} aria-hidden="true" />
+        {focusMode ? t.context?.tools ?? 'Tools' : t.context?.tools ?? 'Tools'}
       </button>
 
       {/* Mobile navigation and drawers */}
@@ -637,34 +676,11 @@ export default function StoryReaderPage() {
         isRelationshipModalOpen={isRelationshipModalOpen}
       />
 
-      {/* Global Modals and Buttons */}
-      {/* Floating Map Button */}
-      <button
-        onClick={() => navigate(`/playthroughs/${playthroughId}/map`)}
-        className="fixed bottom-36 lg:bottom-22 right-4 z-30 bg-ink-800 border border-ink-700 hover:border-accent-400/50 text-accent-400 hover:text-accent-300 rounded-full p-3.5 shadow-lg hover:shadow-accent-600/10 transition-all duration-200 flex items-center justify-center cursor-pointer"
-        title={t.map?.title || 'Xem Bản Đồ'}
-      >
-        <Compass size={22} />
-      </button>
-
-      {/* Floating Event Log Button */}
-      <button
-        onClick={() => setEventLogOpen(true)}
-        className="fixed bottom-52 lg:bottom-38 right-4 z-30 bg-ink-800 border border-ink-700 hover:border-accent-400/50 text-ink-200/70 hover:text-accent-300 rounded-full p-3.5 shadow-lg transition-all duration-200 flex items-center justify-center cursor-pointer"
-        title={t.eventLog?.title || 'Event Log'}
-      >
-        <ScrollText size={20} />
-      </button>
-
-      <button
-        onClick={() => setGamePanelOpen(true)}
-        className="fixed bottom-20 lg:bottom-6 right-4 z-30 bg-accent-600 hover:bg-accent-500 text-white rounded-full p-3.5 shadow-lg hover:shadow-accent-600/30 transition-all duration-200"
-        title={t.playthrough.gameMenu}
-      >
-        <Gamepad2 size={22} />
-      </button>
-
-      <Suspense fallback={<div className="fixed inset-0 z-40 flex items-center justify-center bg-ink-950/60"><Spinner size="lg" /></div>}>
+      {/* Panels + modals. The playthrough map / event log / game panel are
+          opened from the PlaythroughContextBar (W1-S03) and the mobile
+          context action bar — the three old floating buttons duplicated
+          those entries and stacked on top of each other at ≤390px. */}
+      <Suspense fallback={<div className="fixed inset-0 z-40 flex items-center justify-center bg-bg/60"><Spinner size="lg" /></div>}>
         <GamePanel
           isOpen={gamePanelOpen}
           onClose={() => setGamePanelOpen(false)}
@@ -691,6 +707,28 @@ export default function StoryReaderPage() {
       </Suspense>
 
       <ConsequenceFlashback consequences={flashbackQueue} />
+
+      {/* Echo detail — opened from the ContextDock chip (W2-S06 mounts the
+          full list here; the chip entry is already wired in W2-S01). */}
+      <Suspense fallback={<Spinner size="md" />}>
+        <EchoList
+          isOpen={echoesOpen}
+          onClose={() => setEchoesOpen(false)}
+          playthroughId={playthroughId!}
+          currentChapterIndex={totalChapters}
+        />
+        <WhispersModal
+          isOpen={whispersOpen}
+          whispers={whispersData?.whispers ?? []}
+          daysAway={whispersData?.daysAway ?? 0}
+          isLoading={whispersLoading}
+          onClose={() => setWhispersOpen(false)}
+          onContinue={() => {
+            setWhispersOpen(false);
+            markWhispersViewed();
+          }}
+        />
+      </Suspense>
 
       <EventLogPanel
         playthroughId={playthroughId!}
