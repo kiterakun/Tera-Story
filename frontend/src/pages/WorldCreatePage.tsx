@@ -86,9 +86,9 @@ export default function WorldCreatePage() {
         onCancel={() => navigate('/worlds')}
         onSaveDraft={() => {
           if (draft.saveDraftToLocal()) {
-            showSuccess(t.toast.draftSaved ?? 'Đã lưu nháp');
+            showSuccess(t.worldCreate.draftSaved);
           } else {
-            showError(t.toast.draftSaveFailed ?? 'Không thể lưu nháp');
+            showError(t.worldCreate.draftSaveFailed);
           }
         }}
       />

@@ -1,5 +1,5 @@
-import React from 'react';
 import { useTranslation } from '../../i18n';
+import { Input, Textarea } from '../../design-system';
 import type { World } from '../../services/worldApi';
 
 interface WorldBasicInfoFormProps {
@@ -11,68 +11,64 @@ interface WorldBasicInfoFormProps {
   onDescriptionChange: (value: string) => void;
 }
 
+const GENRES: ReadonlyArray<{ value: World['genre']; labelKey: 'genreFantasy' | 'genreSciFi' | 'genreWuxia' | 'genreModern' | 'genreCustom' }> = [
+  { value: 'fantasy', labelKey: 'genreFantasy' },
+  { value: 'sci-fi', labelKey: 'genreSciFi' },
+  { value: 'wuxia', labelKey: 'genreWuxia' },
+  { value: 'modern', labelKey: 'genreModern' },
+  { value: 'custom', labelKey: 'genreCustom' },
+];
+
 export function WorldBasicInfoForm({
   name,
   onNameChange,
   genre,
   onGenreChange,
   description,
-  onDescriptionChange
+  onDescriptionChange,
 }: WorldBasicInfoFormProps) {
   const t = useTranslation();
 
   return (
-    <div className="bg-ink-800 border border-ink-700 rounded-2xl p-6">
-      <h2 className="text-lg font-display text-ink-100 mb-5 flex items-center gap-2">
-        <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
+    <div className="bg-surface border border-line rounded-2xl p-6 space-y-5">
+      <h2 className="text-lg font-display text-ink flex items-center gap-2">
+        <span className="w-1.5 h-5 bg-accent rounded-full" aria-hidden="true" />
         {t.worldCreate.generalInfo}
       </h2>
 
-      <div className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5">
-            {t.worldCreate.worldName}{" "}
-            <span className="text-red-400">*</span>
-          </label>
-          <input
-            required
-            className="w-full bg-ink-950 border border-ink-700 rounded-xl px-4 py-3 text-ink-100 placeholder:text-ink-500 focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all text-sm"
-            placeholder={t.worldCreate.worldNamePlaceholder}
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-          />
-        </div>
+      <Input
+        label={t.worldCreate.worldName}
+        placeholder={t.worldCreate.worldNamePlaceholder}
+        required
+        value={name}
+        onChange={(e) => onNameChange(e.target.value)}
+      />
 
-        <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5">
-            {t.worldCreate.genre}
-          </label>
-          <select
-            className="w-full bg-ink-950 border border-ink-700 rounded-xl px-4 py-3 text-ink-100 focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all text-sm"
-            value={genre}
-            onChange={(e) => onGenreChange(e.target.value as World["genre"])}
-          >
-            <option value="fantasy">{t.worldCreate.genreFantasy}</option>
-            <option value="sci-fi">{t.worldCreate.genreSciFi}</option>
-            <option value="wuxia">{t.worldCreate.genreWuxia}</option>
-            <option value="modern">{t.worldCreate.genreModern}</option>
-            <option value="custom">{t.worldCreate.genreCustom}</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5">
-            {t.worldCreate.description}
-          </label>
-          <textarea
-            rows={4}
-            className="w-full bg-ink-950 border border-ink-700 rounded-xl px-4 py-3 text-ink-100 placeholder:text-ink-500 focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all resize-none text-sm"
-            placeholder={t.worldCreate.descriptionPlaceholder}
-            value={description}
-            onChange={(e) => onDescriptionChange(e.target.value)}
-          />
-        </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="world-genre" className="text-sm font-medium text-ink">
+          {t.worldCreate.genre}
+        </label>
+        <select
+          id="world-genre"
+          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          value={genre}
+          onChange={(e) => onGenreChange(e.target.value as World['genre'])}
+        >
+          {GENRES.map((g) => (
+            <option key={g.value} value={g.value}>
+              {t.worldCreate[g.labelKey]}
+            </option>
+          ))}
+        </select>
       </div>
+
+      <Textarea
+        label={t.worldCreate.description}
+        placeholder={t.worldCreate.descriptionPlaceholder}
+        rows={4}
+        value={description}
+        onChange={(e) => onDescriptionChange(e.target.value)}
+      />
     </div>
   );
 }

@@ -1,4 +1,3 @@
-import React from 'react';
 import { MapPin, Check } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
 import { useTranslation } from '../../i18n';

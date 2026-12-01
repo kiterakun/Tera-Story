@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from '../../i18n';
@@ -6,19 +5,15 @@ import { BasicInfoStep } from './BasicInfoStep';
 import { ResourceTemplatesStep } from './ResourceTemplatesStep';
 import { SpecialItemTemplatesStep } from './SpecialItemTemplatesStep';
 import { OrganizationTemplatesStep } from './OrganizationTemplatesStep';
-import { WizardProgress, type WizardStepId } from './WizardProgress';
+import { WizardProgress } from './WizardProgress';
 import { WizardNav } from './WizardNav';
 import { WizardSummary } from './WizardSummary';
+import { Badge, Card, CardBody } from '../../design-system';
 import type { ResourceTemplate, World } from '../../services/worldApi';
 import type { OrganizationTemplate, SpecialItemTemplate } from '../../types/entities';
+import { sectionId, WORLD_CREATE_STEPS, type WorldCreateStepId } from './worldCreate.contract';
 
-export const STEPS: { id: WizardStepId; labelKey: string }[] = [
-  { id: 'basic', labelKey: 'basicInfoStep' },
-  { id: 'map', labelKey: 'mapStep' },
-  { id: 'resources', labelKey: 'resourceTemplatesStep' },
-  { id: 'special-items', labelKey: 'specialItemsStep' },
-  { id: 'organizations', labelKey: 'organizationsStep' },
-];
+export const STEPS = WORLD_CREATE_STEPS;
 
 export interface WizardFormState {
   name: string;
@@ -42,6 +37,16 @@ interface WorldCreateWizardProps {
   onSaveDraft: () => void;
 }
 
+/**
+ * Why the "map" step is last and informational.
+ *
+ * `worldApi.createWorld` returns the generated `mapData` together with the
+ * new world, so the map does not exist until submit. The old wizard listed
+ * "map" as step 2 with an empty italic panel — a dead step the user had to
+ * click through. It now sits last and explains what happens next, so the
+ * flow is basic → resources → special items → organizations → map → submit,
+ * and submitting is what actually produces the map.
+ */
 export function WorldCreateWizard({
   state,
   setState,
@@ -53,15 +58,15 @@ export function WorldCreateWizard({
   onSaveDraft,
 }: WorldCreateWizardProps) {
   const t = useTranslation();
-  const [activeStep, setActiveStep] = useState<WizardStepId>('basic');
-  const [completed, setCompleted] = useState<Set<WizardStepId>>(new Set());
+  const [activeStep, setActiveStep] = useState<WorldCreateStepId>('basic');
+  const [completed, setCompleted] = useState<Set<WorldCreateStepId>>(new Set());
 
-  const stepLabels: Record<WizardStepId, string> = {
-    basic: t.worldCreate.basicInfoStep ?? 'Cơ bản',
-    map: t.worldCreate.mapStep ?? 'Bản đồ',
-    resources: t.worldCreate.resourceTemplatesStep ?? 'Chỉ số',
-    'special-items': t.worldCreate.specialItemsStep ?? 'Vật phẩm đặc biệt',
-    organizations: t.worldCreate.organizationsStep ?? 'Tổ chức',
+  const stepLabels: Record<WorldCreateStepId, string> = {
+    basic: t.worldCreate.basicInfoStep,
+    map: t.worldCreate.mapStep,
+    resources: t.worldCreate.resourceTemplatesStep,
+    'special-items': t.worldCreate.specialItemsStep,
+    organizations: t.worldCreate.organizationsStep,
   };
 
   const steps = STEPS.map((s) => ({ id: s.id, label: stepLabels[s.id] }));
@@ -70,11 +75,9 @@ export function WorldCreateWizard({
   const isFinalStep = currentIdx === STEPS.length - 1;
   const isFirstStep = currentIdx === 0;
 
-  const goToStep = (step: WizardStepId) => {
+  const goToStep = (step: WorldCreateStepId) => {
     if (step === activeStep) return;
-    if (completed.has(step) || step === activeStep) {
-      setActiveStep(step);
-    }
+    if (completed.has(step)) setActiveStep(step);
   };
 
   const handleNext = () => {
@@ -93,80 +96,122 @@ export function WorldCreateWizard({
     if (prev) setActiveStep(prev.id);
   };
 
+  // Validation is per-step so the user learns *what* is missing on the step
+  // they are on, instead of a silently disabled "Next".
   const basicValid = state.name.trim().length > 0;
   const resourcesValid = state.resources.length > 0;
+  const stepError: Partial<Record<WorldCreateStepId, string>> = {
+    basic: basicValid ? undefined : t.worldCreate.nameRequired,
+    resources: resourcesValid ? undefined : t.worldCreate.noResources,
+  };
+  const blockedStep = activeStep === 'basic' && !basicValid;
   const canSubmit = basicValid && resourcesValid;
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
       <div className="flex-1 min-w-0 space-y-6">
-        <WizardProgress steps={steps} currentStep={activeStep} completed={completed} onStepClick={goToStep} />
+        <WizardProgress
+          steps={steps}
+          currentStep={activeStep}
+          completed={completed}
+          onStepClick={goToStep}
+        />
 
         {activeStep === 'basic' && (
-          <BasicInfoStep
-            name={state.name}
-            setName={(v) => setState((s) => ({ ...s, name: typeof v === 'function' ? v(s.name) : v }))}
-            description={state.description}
-            setDescription={(v) =>
-              setState((s) => ({ ...s, description: typeof v === 'function' ? v(s.description) : v }))
-            }
-            genre={state.genre}
-            setGenre={(v) => setState((s) => ({ ...s, genre: typeof v === 'function' ? v(s.genre) : v }))}
-            aiPrompt={state.aiPrompt}
-            setAiPrompt={(v) => setState((s) => ({ ...s, aiPrompt: typeof v === 'function' ? v(s.aiPrompt) : v }))}
-            onAiGenerate={aiGenerate}
-            isGenerating={isGenerating}
-          />
+          <div id={sectionId('basic')}>
+            <BasicInfoStep
+              name={state.name}
+              setName={(v) => setState((s) => ({ ...s, name: typeof v === 'function' ? v(s.name) : v }))}
+              description={state.description}
+              setDescription={(v) =>
+                setState((s) => ({ ...s, description: typeof v === 'function' ? v(s.description) : v }))
+              }
+              genre={state.genre}
+              setGenre={(v) => setState((s) => ({ ...s, genre: typeof v === 'function' ? v(s.genre) : v }))}
+              aiPrompt={state.aiPrompt}
+              setAiPrompt={(v) => setState((s) => ({ ...s, aiPrompt: typeof v === 'function' ? v(s.aiPrompt) : v }))}
+              onAiGenerate={aiGenerate}
+              isGenerating={isGenerating}
+            />
+          </div>
         )}
 
         {activeStep === 'resources' && (
-          <ResourceTemplatesStep
-            resources={state.resources}
-            setResources={(v) =>
-              setState((s) => ({ ...s, resources: typeof v === 'function' ? v(s.resources) : v }))
-            }
-            locationResources={state.locationResources}
-            setLocationResources={(v) =>
-              setState((s) => ({ ...s, locationResources: typeof v === 'function' ? v(s.locationResources) : v }))
-            }
-          />
+          <div id={sectionId('resources')}>
+            <ResourceTemplatesStep
+              resources={state.resources}
+              setResources={(v) =>
+                setState((s) => ({ ...s, resources: typeof v === 'function' ? v(s.resources) : v }))
+              }
+              locationResources={state.locationResources}
+              setLocationResources={(v) =>
+                setState((s) => ({ ...s, locationResources: typeof v === 'function' ? v(s.locationResources) : v }))
+              }
+            />
+          </div>
         )}
 
         {activeStep === 'special-items' && (
-          <SpecialItemTemplatesStep
-            templates={state.specialItemTemplates}
-            setTemplates={(v) =>
-              setState((s) => ({
-                ...s,
-                specialItemTemplates: typeof v === 'function' ? v(s.specialItemTemplates) : v,
-              }))
-            }
-          />
+          <div id={sectionId('special-items')}>
+            <SpecialItemTemplatesStep
+              templates={state.specialItemTemplates}
+              setTemplates={(v) =>
+                setState((s) => ({
+                  ...s,
+                  specialItemTemplates: typeof v === 'function' ? v(s.specialItemTemplates) : v,
+                }))
+              }
+            />
+          </div>
         )}
 
         {activeStep === 'organizations' && (
-          <OrganizationTemplatesStep
-            templates={state.organizationTemplates}
-            setTemplates={(v) =>
-              setState((s) => ({
-                ...s,
-                organizationTemplates: typeof v === 'function' ? v(s.organizationTemplates) : v,
-              }))
-            }
-          />
+          <div id={sectionId('organizations')}>
+            <OrganizationTemplatesStep
+              templates={state.organizationTemplates}
+              setTemplates={(v) =>
+                setState((s) => ({
+                  ...s,
+                  organizationTemplates: typeof v === 'function' ? v(s.organizationTemplates) : v,
+                }))
+              }
+            />
+          </div>
         )}
 
         {activeStep === 'map' && (
-          <div className="text-sm text-ink-200/60 italic">
-            {t.worldCreate.mapAutoHint ?? 'Bản đồ sẽ được tạo tự động sau khi tạo thế giới.'}
+          <div id={sectionId('map')}>
+            <Card variant="quiet">
+              <CardBody className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Badge size="sm" shape="square">
+                    {t.worldCreate.mapStep}
+                  </Badge>
+                  <h2 className="font-display text-lg text-ink">
+                    {t.worldCreate.mapAutoTitle ?? 'World map'}
+                  </h2>
+                </div>
+                <p className="text-sm text-ink-2 leading-relaxed">{t.worldCreate.mapAutoHint}</p>
+                <p className="text-sm text-ink-2 leading-relaxed">
+                  {t.worldCreate.mapAutoSpawnHint ?? 'After the world is created you choose the region where your story begins, then your first playthrough opens.'}
+                </p>
+              </CardBody>
+            </Card>
           </div>
+        )}
+
+        {/* Inline validation for the step the user is actually on. */}
+        {stepError[activeStep] && (
+          <p role="alert" className="text-sm text-danger">
+            {stepError[activeStep]}
+          </p>
         )}
 
         <WizardNav
           onBack={isFirstStep ? onCancel : handleBack}
           onNext={handleNext}
           onSaveDraft={onSaveDraft}
-          isNextDisabled={!canSubmit}
+          isNextDisabled={blockedStep}
           isSubmitting={isSubmitting}
           isFinalStep={isFinalStep}
           submitLabel={t.worldCreate.createWorld}
@@ -181,6 +226,11 @@ export function WorldCreateWizard({
             specialCount={state.specialItemTemplates.length}
             organizationCount={state.organizationTemplates.length}
           />
+          {!canSubmit && (
+            <p className="mt-3 text-xs text-ink-2">
+              {t.worldCreate.submitBlockedHint ?? 'A world name and at least one resource are required.'}
+            </p>
+          )}
         </div>
       </aside>
     </div>

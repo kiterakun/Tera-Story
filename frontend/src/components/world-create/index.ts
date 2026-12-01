@@ -13,4 +13,5 @@ export * from './WizardProgress';
 export * from './WizardNav';
 export * from './WizardSummary';
 export * from './WorldCreateWizard';
-export type { WizardFormState, WizardStepId } from './WorldCreateWizard';
+export * from './worldCreate.contract';
+export type { WorldCreateStepId as WizardStepId } from './worldCreate.contract';
