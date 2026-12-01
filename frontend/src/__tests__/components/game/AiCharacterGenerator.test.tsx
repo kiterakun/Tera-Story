@@ -38,7 +38,7 @@ describe('AiCharacterGenerator (W3-S05)', () => {
     render(<AiCharacterGenerator {...baseProps} prompt="x" />);
     const roleGroup = screen.getByRole('group', { name: /Vai trò/i });
     expect(roleGroup).toBeInTheDocument();
-    const chip = withinRoleGroup(roleGroup, 'protagonist');
+    const chip = buttonInGroup(roleGroup, 'protagonist');
     fireEvent.click(chip);
     expect(chip).toHaveAttribute('aria-pressed', 'true');
   });
@@ -85,8 +85,8 @@ describe('AiCharacterGenerator (W3-S05)', () => {
   });
 });
 
-/** Query helper inside a role="group" element. */
-function withinRoleGroup(group: HTMLElement, name: RegExp) {
+/** Query helper: a button inside a given role="group" element. */
+function buttonInGroup(group: HTMLElement, name: RegExp | string) {
   const found = screen.getByRole('button', { name });
   if (!group.contains(found)) {
     throw new Error(`button ${name} not found inside ${group.getAttribute('aria-label')}`);
