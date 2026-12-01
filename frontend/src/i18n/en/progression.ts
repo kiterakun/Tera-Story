@@ -88,6 +88,8 @@ export default {
     close: 'Close',
     peekTitle: 'If you had chosen differently...',
     peekLoading: 'Exploring timeline branch...',
+    peekEmpty: 'This branch holds nothing to peek at yet.',
+    backToReader: 'Back to the reader',
     peekChoicePrefix: 'Choice: {text}',
     continueReading: 'Continue reading',
   },

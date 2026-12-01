@@ -88,6 +88,8 @@ export default {
     close: 'Đóng',
     peekTitle: 'Nếu bạn chọn khác...',
     peekLoading: 'Đang khám phá nhánh thời gian...',
+    peekEmpty: 'Nhánh này chưa có gì để xem trước.',
+    backToReader: 'Về màn hình đọc',
     peekChoicePrefix: 'Lựa chọn: {text}',
     continueReading: 'Tiếp tục đọc',
   },
