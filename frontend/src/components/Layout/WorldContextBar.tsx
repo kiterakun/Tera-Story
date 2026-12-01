@@ -35,18 +35,17 @@ export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
 
   const tabs: ContextTab[] = [
     {
-      to: `/worlds/${worldId}`,
+      to: `/worlds/${worldId}#section-overview`,
       labelKey: 'overview',
       icon: <Globe className="w-4 h-4" aria-hidden="true" />,
-      end: true,
     },
     {
-      to: `/worlds/${worldId}`,
+      to: `/worlds/${worldId}#section-characters`,
       labelKey: 'characters',
       icon: <Users className="w-4 h-4" aria-hidden="true" />,
     },
     {
-      to: `/worlds/${worldId}`,
+      to: `/worlds/${worldId}#section-organizations`,
       labelKey: 'organizations',
       icon: <Landmark className="w-4 h-4" aria-hidden="true" />,
     },
@@ -56,11 +55,16 @@ export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
       icon: <Map className="w-4 h-4" aria-hidden="true" />,
     },
     {
-      to: `/worlds/${worldId}`,
+      to: `/worlds/${worldId}#section-playthroughs`,
       labelKey: 'playthroughs',
       icon: <BookOpen className="w-4 h-4" aria-hidden="true" />,
     },
   ];
+
+  // The active tab comes from the URL hash, the same source WorldDetailPage
+  // reads. Before W3-S03 the bar scrolled to a `#section-*` anchor that the
+  // page never rendered, so three of these five tabs did nothing.
+  const currentTab = tabs.find((tab) => location.hash === `#section-${tab.labelKey}`)?.labelKey ?? 'overview';
 
   const worldsLabel = t.layout?.worlds ?? 'Worlds';
 
@@ -94,22 +98,14 @@ export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
         <nav aria-label={t.context?.worldTools ?? 'World tools'} className="flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const isActive =
-              tab.to === `/worlds/${worldId}/map`
+              tab.labelKey === 'worldMap'
                 ? location.pathname === tab.to
-                : location.pathname.startsWith(`/worlds/${worldId}`) &&
-                  !location.pathname.startsWith('/worlds/create');
+                : currentTab === tab.labelKey && location.pathname !== '/worlds/create';
             return (
               <Link
                 key={tab.labelKey}
                 to={tab.to}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => {
-                  // Anchor tabs to the matching section of WorldDetail.
-                  if (tab.to === `/worlds/${worldId}`) {
-                    const section = document.getElementById(`section-${tab.labelKey}`);
-                    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                }}
                 className={cn(
                   'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg text-sm font-medium whitespace-nowrap',
                   'transition-colors duration-fast ease-standard',
