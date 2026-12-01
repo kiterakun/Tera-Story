@@ -14,6 +14,9 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => mockNavigate };
 });
 
+/** The button label is i18n ("Account menu" / "Menu tài khoản"). */
+const ACCOUNT_MENU = /account menu|tài khoản/i;
+
 function renderWithRouter(ui: React.ReactNode) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
@@ -21,7 +24,7 @@ function renderWithRouter(ui: React.ReactNode) {
 describe('UserMenu', () => {
   it('renders avatar button with aria-label', () => {
     renderWithRouter(<UserMenu />);
-    const btn = screen.getByRole('button', { name: /account menu for alice/i });
+    const btn = screen.getByRole('button', { name: ACCOUNT_MENU });
     expect(btn).toBeInTheDocument();
     expect(btn).toHaveAttribute('aria-haspopup', 'menu');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
@@ -34,21 +37,21 @@ describe('UserMenu', () => {
 
   it('opens dropdown when button clicked', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
-    expect(screen.getByRole('button', { name: /account menu for alice/i })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: ACCOUNT_MENU }));
+    expect(screen.getByRole('button', { name: ACCOUNT_MENU })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
 
   it('dropdown has menu role with logout option', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: ACCOUNT_MENU }));
     // setup.ts defaults to Vietnamese ('Đăng xuất')
     expect(screen.getByRole('menuitem', { name: /đăng xuất/i })).toBeInTheDocument();
   });
 
   it('logout button calls auth logout + navigates to /login', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: ACCOUNT_MENU }));
     fireEvent.click(screen.getByRole('menuitem', { name: /đăng xuất/i }));
     expect(mockLogout).toHaveBeenCalledOnce();
     expect(mockNavigate).toHaveBeenCalledWith('/login');
@@ -56,7 +59,7 @@ describe('UserMenu', () => {
 
   it('closes on ESC key', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: ACCOUNT_MENU }));
     expect(screen.getByRole('menu')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();

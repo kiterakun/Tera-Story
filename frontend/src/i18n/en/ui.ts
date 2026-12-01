@@ -16,6 +16,8 @@ export default {
     mobileMenu: 'Mobile menu',
     mobileNavigation: 'Mobile navigation',
     primaryNavigation: 'Primary navigation',
+    userMenu: 'User menu',
+    accountMenu: 'Account menu',
     closeShareMenu: 'Close share menu',
     closeGamePanel: 'Close game panel',
     mapViewMode: 'Map view mode',

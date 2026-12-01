@@ -16,6 +16,8 @@ export default {
     mobileMenu: 'Menu di động',
     mobileNavigation: 'Điều hướng di động',
     primaryNavigation: 'Điều hướng chính',
+    userMenu: 'Menu người dùng',
+    accountMenu: 'Menu tài khoản',
     closeShareMenu: 'Đóng menu chia sẻ',
     closeGamePanel: 'Đóng bảng trò chơi',
     mapViewMode: 'Chế độ xem bản đồ',

@@ -18,6 +18,8 @@ vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) => (typeof selector === 'function' ? selector({ theme: 'dark', setTheme: vi.fn() }) : { theme: 'dark', setTheme: vi.fn() })),
 }));
 
+const USER_MENU = /user menu|người dùng/i;
+
 function renderWithRouter(ui: React.ReactNode) {
   return render(<MemoryRouter initialEntries={['/']}>{ui}</MemoryRouter>);
 }
@@ -32,10 +34,11 @@ describe('Layout landmarks (axe-core parity check)', () => {
     ).toBe(true);
   });
 
-  it('user menu landmark has aria-label="User menu"', () => {
+  it('user menu landmark has an aria-label', () => {
     renderWithRouter(<Navbar />);
-    const nav = screen.getByRole('navigation', { name: /user menu/i });
-    expect(nav).toHaveAttribute('aria-label', 'User menu');
+    // The label is i18n ("User menu" / "Menu người dùng") — assert presence.
+    const nav = screen.getByRole('navigation', { name: USER_MENU });
+    expect(nav.getAttribute('aria-label')).toBeTruthy();
   });
 
   it('mobile menu drawer landmark has aria-label', () => {

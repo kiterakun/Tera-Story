@@ -40,7 +40,7 @@ describe('Layout touch target compliance (WCAG 2.1 AA ≥44×44px)', () => {
 
   it('user menu button has min-h-[44px]', () => {
     renderWithRouter(<Navbar />);
-    const btn = screen.getByRole('button', { name: /account menu/i });
+    const btn = screen.getByRole('button', { name: /account menu|tài khoản/i });
     expect(btn.className).toMatch(/min-h-\[44px\]/);
   });
 

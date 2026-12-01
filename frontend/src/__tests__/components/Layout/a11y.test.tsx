@@ -24,6 +24,8 @@ vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) => (typeof selector === 'function' ? selector({ theme: 'dark', setTheme: vi.fn() }) : { theme: 'dark', setTheme: vi.fn() })),
 }));
 
+const USER_MENU = /user menu|người dùng/i;
+
 function renderWithRouter(ui: React.ReactNode) {
   return render(<MemoryRouter initialEntries={['/']}>{ui}</MemoryRouter>);
 }
@@ -59,7 +61,7 @@ describe('Layout a11y contract', () => {
 
   it('user menu landmark is labeled', () => {
     renderWithRouter(<Navbar />);
-    expect(screen.getByRole('navigation', { name: /user menu/i })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: USER_MENU })).toBeInTheDocument();
   });
 
   it('header landmark is present', () => {

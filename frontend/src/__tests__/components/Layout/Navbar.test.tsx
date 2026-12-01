@@ -59,7 +59,7 @@ describe('Navbar (TopNav)', () => {
 
   it('renders UserMenu with aria-label', () => {
     renderWithRouter(<Navbar />);
-    const userBtn = screen.getByRole('button', { name: /account menu/i });
+    const userBtn = screen.getByRole('button', { name: /account menu|tài khoản/i });
     expect(userBtn).toBeInTheDocument();
   });
 
