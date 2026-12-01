@@ -13,10 +13,10 @@ export interface ArcSummary {
 }
 
 export interface ChronicleStats {
-  totalScenes: number;
-  totalChoices: number;
-  totalCombats: number;
-  totalPlayTimeMinutes: number;
+  totalScenes?: number;
+  totalChoices?: number;
+  totalCombats?: number;
+  totalPlayTimeMinutes?: number;
   completionPercent?: number;
 }
 

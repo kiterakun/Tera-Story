@@ -45,6 +45,15 @@ vi.mock('../../services/api', () => ({
   getAuthToken: vi.fn(),
 }));
 
+// The catch-all API mock above returns `{ worlds: [] }` for EVERY endpoint,
+// including /user/progress. That object has no xpProgress/xpToNextLevel, so
+// the real XPBar receives undefined and used to throw during render. Pin the
+// progression hook to "no data" for this smoke test — the daily/progression
+// panels have their own suites, this file only checks page-level a11y.
+vi.mock('../../hooks/useProgression', () => ({
+  useProgression: () => ({ progress: null, isLoading: false, error: null, refetch: vi.fn() }),
+}));
+
 function renderWithRouter(ui: React.ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
