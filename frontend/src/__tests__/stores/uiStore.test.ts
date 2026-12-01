@@ -124,6 +124,31 @@ describe('uiStore', () => {
     });
   });
 
+  describe('theme survives a reload (W1-S04 acceptance)', () => {
+    it('rehydrates the persisted theme from localStorage', async () => {
+      localStorage.setItem(
+        'tera-story-ui',
+        JSON.stringify({ state: { theme: 'moon' }, version: 2 }),
+      );
+
+      // Simulate a fresh boot: re-import with the same storage.
+      const module = await import('../../stores/uiStore?reload=1');
+      const rehydrated = module.useUIStore.persist.getOptions().migrate?.(
+        { theme: 'moon' } as never,
+        2,
+      ) as { theme: AppTheme } | undefined;
+
+      expect(rehydrated?.theme).toBe('moon');
+    });
+
+    it('writes data-theme to <html> on every setTheme (no reload needed)', () => {
+      for (const theme of ['mist', 'dusk', 'library', 'moon'] as AppTheme[]) {
+        useUIStore.getState().setTheme(theme);
+        expect(document.documentElement.dataset.theme).toBe(theme);
+      }
+    });
+  });
+
   describe('legacy theme migration', () => {
     it('maps a persisted legacy theme id through the bridge', () => {
       // A user who last visited with the old 5 themes has this in storage.

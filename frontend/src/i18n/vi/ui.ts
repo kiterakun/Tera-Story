@@ -35,6 +35,7 @@ export default {
     playthroughRegion: 'Lượt chơi',
     worldTools: 'Công cụ thế giới',
     playthroughTools: 'Công cụ lượt chơi',
+    playthroughActions: 'Hành động lượt chơi',
     inWorld: 'Thế giới',
     inPlaythrough: 'Đang trong lượt chơi',
     backToWorld: 'Về thế giới',

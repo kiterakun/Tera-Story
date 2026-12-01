@@ -35,6 +35,7 @@ export default {
     playthroughRegion: 'Playthrough workspace',
     worldTools: 'World tools',
     playthroughTools: 'Playthrough tools',
+    playthroughActions: 'Playthrough actions',
     inWorld: 'World',
     inPlaythrough: 'In playthrough',
     backToWorld: 'Back to world',
