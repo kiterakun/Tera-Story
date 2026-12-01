@@ -1,16 +1,18 @@
 /**
- * MobileMenu — hamburger button (visible <768px) that opens a
- * slide-in drawer with all nav links.
+ * MobileMenu — hamburger drawer with USER-LEVEL nav only.
  *
- * Phase 2 uses an inline drawer with ESC + outside-click handling.
- * Phase 3 will migrate this to use the Modal primitive.
+ * The old version also rendered Chronicle / Fate Threads links based on
+ * `storyStore.currentPlaythrough`, which exposed context-scoped tools
+ * outside their context (RISK_REGISTER FE-05/FE-06). That is now handled
+ * by `MobileContextNav`, which reads the URL params instead.
+ *
+ * Keeps: focus trap, Escape, scroll lock, focus restore, arrow-key cycle.
  */
 
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Menu, X, LayoutGrid, Trophy, Users } from 'lucide-react';
+import { Menu, X, LayoutGrid, Trophy, Users, Globe, Settings as SettingsIcon, FileText } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
-import { useStoryStore } from '../../stores/storyStore';
 import { useTranslation } from '../../i18n';
 import { cn, createFocusTrap, type FocusTrap } from '../../design-system';
 
@@ -19,8 +21,6 @@ export function MobileMenu() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
-  const currentPlaythrough = useStoryStore((s) => s.currentPlaythrough);
-  const playthroughId = currentPlaythrough?._id;
 
   const [open, setOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -79,16 +79,28 @@ export function MobileMenu() {
     navigate('/login');
   };
 
-  const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
+  const isActive = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(path + '/');
 
-  const linkClass = (path: string) =>
+  const linkClass = (path: string, icon = false) =>
     cn(
       'flex items-center gap-2.5 min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium',
-      'transition-colors duration-base ease-standard',
+      'transition-colors duration-fast ease-standard',
       isActive(path)
-        ? 'bg-accent-600/10 text-accent-400'
-        : 'text-ink-200 hover:bg-ink-800 hover:text-ink-100',
+        ? 'bg-accent/10 text-accent'
+        : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
+      icon && 'w-full',
     );
+
+  // USER-LEVEL ONLY. Context tools live in MobileContextNav.
+  const items = [
+    { to: '/worlds', icon: Globe, label: t.layout?.worlds ?? 'Worlds' },
+    { to: '/gallery', icon: LayoutGrid, label: t.layout?.gallery ?? 'Gallery' },
+    { to: '/achievements', icon: Trophy, label: t.layout?.achievements ?? 'Achievements' },
+    { to: '/friends', icon: Users, label: t.layout?.friends ?? 'Friends' },
+    { to: '/drafts', icon: FileText, label: t.layout?.draftsTitle ?? 'Drafts' },
+    { to: '/settings', icon: SettingsIcon, label: t.layout?.settings ?? 'Settings' },
+  ];
 
   return (
     <>
@@ -100,13 +112,13 @@ export function MobileMenu() {
         aria-expanded={open}
         className={cn(
           'md:hidden min-h-[44px] min-w-[44px] rounded-lg p-2',
-          'text-ink-200 hover:text-ink-100 hover:bg-ink-800',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
-          'transition-colors duration-base ease-standard',
+          'text-ink-2 hover:text-ink hover:bg-surface-2',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          'transition-colors duration-fast ease-standard',
           'inline-flex items-center justify-center',
         )}
       >
-        <Menu className="w-5 h-5" />
+        <Menu className="w-5 h-5" aria-hidden="true" />
       </button>
 
       {open && (
@@ -123,63 +135,42 @@ export function MobileMenu() {
             aria-label={t.layout?.mobileMenu ?? 'Mobile menu'}
             className={cn(
               'fixed top-0 right-0 bottom-0 z-50 w-72 max-w-[85vw]',
-              'bg-ink-900 border-l border-ink-700 shadow-xl',
+              'bg-surface border-l border-line shadow-lg',
               'flex flex-col animate-slide-in-right',
             )}
           >
-            <div className="flex items-center justify-between px-4 h-16 border-b border-ink-700">
-              <span className="font-display text-lg text-ink-100">{t.layout?.mobileMenu ?? 'Menu'}</span>
+            <div className="flex items-center justify-between px-4 h-16 border-b border-line">
+              <span className="font-display text-lg text-ink">
+                {t.layout?.mobileMenu ?? 'Menu'}
+              </span>
               <button
                 type="button"
                 onClick={closeMenu}
                 aria-label={t.layout?.closeMenu ?? 'Close menu'}
-                className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-200 hover:text-ink-100 hover:bg-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 inline-flex items-center justify-center"
+                className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <nav aria-label={t.layout?.mobileNavigation ?? 'Mobile navigation'} className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5">
-              <Link to="/worlds" onClick={closeMenu} className={linkClass('/worlds')}>
-                {t.layout?.worlds ?? 'Worlds'}
-              </Link>
-              <Link to="/gallery" onClick={closeMenu} className={linkClass('/gallery')}>
-                <LayoutGrid className="w-4 h-4" />
-                {t.layout?.gallery ?? 'Gallery'}
-              </Link>
-              <Link to="/achievements" onClick={closeMenu} className={linkClass('/achievements')}>
-                <Trophy className="w-4 h-4" />
-                {t.layout?.achievements ?? 'Achievements'}
-              </Link>
-
-              {playthroughId && (
-                <>
-                  <div className="my-2 border-t border-ink-700" />
-                  <Link to={`/chronicle/${playthroughId}`} onClick={closeMenu} className={linkClass('/chronicle')}>
-                    {t.layout?.chronicle ?? 'Chronicle'}
-                  </Link>
-                  <Link to={`/play/${playthroughId}/threads`} onClick={closeMenu} className={linkClass('/play')}>
-                    {t.layout?.fateThreads ?? 'Fate Threads'}
-                  </Link>
-                </>
-              )}
-
-              <div className="my-2 border-t border-ink-700" />
-              <Link to="/friends" onClick={closeMenu} className={linkClass('/friends')}>
-                <Users className="w-4 h-4" />
-                {t.layout?.friends ?? 'Friends'}
-              </Link>
-              <Link to="/settings" onClick={closeMenu} className={linkClass('/settings')}>
-                {t.layout?.settings ?? 'Settings'}
-              </Link>
+            <nav
+              aria-label={t.layout?.mobileNavigation ?? 'Mobile navigation'}
+              className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5"
+            >
+              {items.map(({ to, icon: Icon, label }) => (
+                <Link key={to} to={to} onClick={closeMenu} className={linkClass(to)}>
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {label}
+                </Link>
+              ))}
             </nav>
 
             {user && (
-              <div className="border-t border-ink-700 p-2">
+              <div className="border-t border-line p-2">
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex items-center gap-2 min-h-[44px] w-full px-4 py-2 rounded-lg text-sm font-medium text-ink-200 hover:bg-ink-800 hover:text-ink-100 transition-colors duration-base"
+                  className="flex items-center gap-2 min-h-[44px] w-full px-4 py-2 rounded-lg text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors duration-fast"
                 >
                   {t.layout?.logout ?? 'Logout'} ({user.username})
                 </button>

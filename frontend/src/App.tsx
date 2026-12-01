@@ -83,13 +83,17 @@ function App() {
       <BrowserRouter>
         <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><Spinner size="lg" className="h-8 w-8 text-blue-500" /></div>}>
           <Routes>
+            {/* Public routes — no authenticated shell (FE-03) */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/share/:token" element={<SharePage />} />
+
+            {/* Authenticated shell */}
             <Route path="/*" element={
             <Layout>
               <Routes>
-                
+
                 {/* Protected Routes */}
                 <Route path="/worlds" element={<ProtectedRoute><WorldListPage /></ProtectedRoute>} />
                 <Route path="/worlds/create" element={<ProtectedRoute><WorldCreatePage /></ProtectedRoute>} />
@@ -106,7 +110,6 @@ function App() {
                 <Route path="/playthroughs/:playthroughId/map" element={<ProtectedRoute><MapPage /></ProtectedRoute>} />
                 <Route path="/worlds/:worldId/playthroughs/:playthroughId/characters/create" element={<ProtectedRoute><CharacterCreatePage /></ProtectedRoute>} />
                 <Route path="/drafts" element={<ProtectedRoute><DraftsPage /></ProtectedRoute>} />
-                <Route path="/share/:token" element={<SharePage />} />
               </Routes>
             </Layout>
           } />

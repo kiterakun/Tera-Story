@@ -50,7 +50,11 @@ describe('Layout a11y contract', () => {
 
   it('primary navigation landmark is labeled', () => {
     renderWithRouter(<Navbar />);
-    expect(screen.getByRole('navigation', { name: /primary navigation/i })).toBeInTheDocument();
+    // Label is i18n — assert role + presence, not the literal English string.
+    const nav = screen.getByRole('navigation', { name: /primary navigation|điều hướng chính/i });
+    expect(
+      nav.hasAttribute('aria-label') || nav.hasAttribute('aria-labelledby'),
+    ).toBe(true);
   });
 
   it('user menu landmark is labeled', () => {

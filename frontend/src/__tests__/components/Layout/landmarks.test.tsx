@@ -23,10 +23,13 @@ function renderWithRouter(ui: React.ReactNode) {
 }
 
 describe('Layout landmarks (axe-core parity check)', () => {
-  it('primary nav landmark has aria-label="Primary navigation"', () => {
+  it('primary nav landmark has an accessible name', () => {
     renderWithRouter(<Navbar />);
-    const nav = screen.getByRole('navigation', { name: /primary navigation/i });
-    expect(nav).toHaveAttribute('aria-label', 'Primary navigation');
+    // Label is i18n ("Primary navigation" / "Điều hướng chính") — assert the role, not the literal.
+    const nav = screen.getByRole('navigation', { name: /primary navigation|điều hướng chính/i });
+    expect(
+      nav.hasAttribute('aria-label') || nav.hasAttribute('aria-labelledby'),
+    ).toBe(true);
   });
 
   it('user menu landmark has aria-label="User menu"', () => {
@@ -50,14 +53,14 @@ describe('Layout landmarks (axe-core parity check)', () => {
     expect(nav).toHaveAttribute('aria-label', expect.stringMatching(/Điều hướng di động|Mobile navigation/));
   });
 
-  it('More dropdown menu landmark has aria-label="More navigation"', () => {
-    renderWithRouter(<Navbar />);
-    fireEvent.click(screen.getByRole('button', { name: /thêm|more/i }));
-    const menu = screen.getByRole('menu', { name: /more navigation/i });
-    expect(menu).toHaveAttribute('aria-label', 'More navigation');
-  });
+  /**
+ * The old "More" dropdown landmark is gone — the global nav no longer
+ * mixes context-scoped links (RISK_REGISTER FE-05/FE-06). Context tools
+ * get their own labeled landmarks in WorldContextBar / PlaythroughContextBar
+ * (see ContextNav.test.tsx).
+ */
 
-  it('all nav elements in Navbar have accessible names (axe parity)', () => {
+it('all nav elements in Navbar have accessible names (axe parity)', () => {
     const { container } = renderWithRouter(<Navbar />);
     const navs = container.querySelectorAll('nav');
     expect(navs.length).toBeGreaterThanOrEqual(2);

@@ -10,31 +10,45 @@ vi.mock('../../../stores/storyStore', () => ({
   useStoryStore: () => ({ currentPlaythrough: null }),
 }));
 vi.mock('../../../stores/uiStore', () => ({
-  useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) => (typeof selector === 'function' ? selector({ theme: 'dark', setTheme: vi.fn() }) : { theme: 'dark', setTheme: vi.fn() })),
+  useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) => (typeof selector === 'function' ? selector({ theme: 'mist', setTheme: vi.fn() }) : { theme: 'mist', setTheme: vi.fn() })),
 }));
 
 function renderWithRouter(ui: React.ReactNode) {
   return render(<MemoryRouter initialEntries={['/']}>{ui}</MemoryRouter>);
 }
 
-describe('Navbar', () => {
-  it('renders logo with brand text', () => {
+const PRIMARY_NAV = /primary navigation|điều hướng chính/i;
+
+describe('Navbar (TopNav)', () => {
+  it('renders the brand wordmark', () => {
     renderWithRouter(<Navbar />);
-    expect(screen.getByAltText(/tera-story/i)).toBeInTheDocument();
+    // The wordmark is text, not the old logo.png image asset.
+    expect(screen.getByText(/tera/i)).toBeInTheDocument();
   });
 
   it('renders primary navigation landmark', () => {
     renderWithRouter(<Navbar />);
-    expect(screen.getByRole('navigation', { name: /primary navigation/i })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: PRIMARY_NAV })).toBeInTheDocument();
   });
 
-  it('primary nav contains Worlds, Gallery, Achievements', () => {
+  it('primary nav contains Worlds, Gallery, Achievements, Friends, Settings — user-level only', () => {
     renderWithRouter(<Navbar />);
-    const nav = screen.getByRole('navigation', { name: /primary navigation/i });
+    const nav = screen.getByRole('navigation', { name: PRIMARY_NAV });
     // setup.ts defaults to Vietnamese
     expect(nav.textContent).toMatch(/thế giới/i);
     expect(nav.textContent).toMatch(/bộ sưu tập/i);
     expect(nav.textContent).toMatch(/thành tựu/i);
+    expect(nav.textContent).toMatch(/bạn bè/i);
+    expect(nav.textContent).toMatch(/cài đặt/i);
+  });
+
+  it('never links to playthrough-scoped routes (RISK_REGISTER §A)', () => {
+    renderWithRouter(<Navbar />);
+    const nav = screen.getByRole('navigation', { name: PRIMARY_NAV });
+    const html = nav.innerHTML;
+    for (const forbidden of ['/chronicle', '/play/', '/threads', '/playthroughs/']) {
+      expect(html).not.toContain(forbidden);
+    }
   });
 
   it('renders theme toggle button with aria-label (desktop + mobile)', () => {

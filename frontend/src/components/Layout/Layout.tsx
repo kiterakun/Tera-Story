@@ -1,24 +1,67 @@
 /**
- * Layout — thin shell that wraps every authenticated route.
+ * Layout — the authenticated app shell.
  *
- * Renders the sticky Navbar above the main content area. All
- * authentication-aware logic lives in Navbar (which reads the
- * auth store). This shell is intentionally minimal so it can be
- * tested in isolation.
+ * Composition (DESIGN.md §3):
+ *   TopNav (user-level)            → always
+ *   WorldContextBar                → only when `worldId` ∈ useParams
+ *   PlaythroughContextBar          → only when `playthroughId` ∈ useParams
+ *   MobileContextNav               → mobile + playthrough context only
+ *   <main id="main-content">       → route content (extra bottom padding
+ *                                    on mobile so the context bar never
+ *                                    covers content)
  *
- * Spec: .kite-docs/spec/layout-navigation-spec.md (section 4.1)
+ * Context comes from the URL, NEVER from a store: an unverified id must
+ * not unlock context-scoped tools (RISK_REGISTER §A, FE-05/FE-06).
  */
 
 import type { ReactNode } from 'react';
-import { Navbar } from './Navbar';
+import { useLocation } from 'react-router-dom';
+import { TopNav } from './TopNav';
+import { WorldContextBar } from './WorldContextBar';
+import { PlaythroughContextBar } from './PlaythroughContextBar';
+import { MobileContextNav } from './MobileContextNav';
 
 export function Layout({ children }: { children: ReactNode }) {
+  const location = useLocation();
+
+  // The context bars read their own params, so the shell only decides
+  // which region to render. `key` forces a remount when the context
+  // changes so stale ids can never leak between playthroughs.
+  const worldMatch = /^\/worlds\/([^/]+)/.exec(location.pathname);
+  const worldId = worldMatch?.[1] ?? null;
+  const isWorldCreate = location.pathname === '/worlds/create';
+
+  const ptMatch = /^\/(?:play|playthroughs)\/([^/]+)/.exec(location.pathname);
+  const playthroughId = ptMatch?.[1] ?? null;
+  const isChronicle = /^\/chronicle\//.test(location.pathname);
+  const chronicleMatch = isChronicle ? /^\/chronicle\/([^/]+)/.exec(location.pathname) : null;
+  const resolvedPlaythroughId = playthroughId ?? chronicleMatch?.[1] ?? null;
+
+  const showWorldBar = Boolean(worldId) && !isWorldCreate;
+  const showPlaythroughBar = Boolean(resolvedPlaythroughId);
+  const showMobileContext = showPlaythroughBar;
+
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-200">
-      <Navbar />
-      <main id="main-content" className="min-h-[calc(100vh-4rem)]">
+    <div className="min-h-screen bg-bg text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
+      >
+        Skip to content
+      </a>
+
+      <TopNav />
+
+      {showWorldBar && <WorldContextBar key={`world-${worldId}`} />}
+      {showPlaythroughBar && (
+        <PlaythroughContextBar key={`pt-${resolvedPlaythroughId}`} worldId={worldId} />
+      )}
+
+      <main id="main-content" className={showMobileContext ? 'min-h-[calc(100vh-4rem)] pb-16' : 'min-h-[calc(100vh-4rem)]'}>
         {children}
       </main>
+
+      {showMobileContext && <MobileContextNav worldId={worldId} />}
     </div>
   );
 }

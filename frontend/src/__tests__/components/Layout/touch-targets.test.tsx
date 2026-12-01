@@ -44,10 +44,11 @@ describe('Layout touch target compliance (WCAG 2.1 AA ≥44×44px)', () => {
     expect(btn.className).toMatch(/min-h-\[44px\]/);
   });
 
-  it('More dropdown trigger has min-h-[44px]', () => {
+  it('every top-nav link has min-h-[44px] (user-level only)', () => {
     renderWithRouter(<Navbar />);
-    // Open the dropdown first to find its menu items with min-h-[44px]
-    const moreBtn = screen.getByRole('button', { name: /thêm|more/i });
-    expect(moreBtn.className).toMatch(/min-h-\[44px\]/);
+    const nav = screen.getByRole('navigation', { name: /primary navigation|điều hướng chính/i });
+    nav.querySelectorAll('a').forEach((link) => {
+      expect(link.className).toMatch(/min-h-\[44px\]/);
+    });
   });
 });

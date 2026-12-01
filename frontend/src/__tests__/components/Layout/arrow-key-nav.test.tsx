@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { UserMenu } from '../../../components/Layout/UserMenu';
-import { Navbar } from '../../../components/Layout/Navbar';
 
 const mockLogout = vi.fn();
 const mockNavigate = vi.fn();
@@ -98,40 +97,9 @@ describe('UserMenu arrow-key navigation', () => {
   });
 });
 
-describe('MoreDropdown arrow-key navigation', () => {
-  it('opens dropdown and focuses first menuitem on trigger click', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    const items = screen.getAllByRole('menuitem');
-    expect(items[0]).toHaveFocus();
-  });
-
-  it('ArrowDown cycles between menuitems', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    const items = screen.getAllByRole('menuitem');
-    items[0].focus();
-    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
-    expect(items[1]).toHaveFocus();
-  });
-
-  it('Escape closes dropdown', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    expect(screen.getByRole('menu')).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-  });
-
-  it('outside-click closes dropdown', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    expect(screen.getByRole('menu')).toBeInTheDocument();
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-  });
-});
+/**
+ * The old "More" dropdown exposed context-scoped links (Chronicle, Fate
+ * Threads) from the global nav — now removed (RISK_REGISTER FE-05/FE-06).
+ * Its keyboard contract moved into UserMenu (above) and the context bars
+ * (ContextNav.test.tsx). See Plan/IMPLEMENTATION_PLAN.md W1-S03.
+ */
