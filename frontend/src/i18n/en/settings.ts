@@ -55,5 +55,6 @@ export default {
     saveChanges: 'Save Changes',
     saveSuccess: 'Changes saved',
     saveFailed: 'Failed to save settings',
+    loadFailed: 'Could not load privacy settings',
   },
 };

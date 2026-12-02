@@ -26,7 +26,8 @@ export function useLeaderboard() {
       setEntries(res.data.entries);
       setMyRank(res.data.myRank);
     } catch {
-      setError('Không thể tải bảng xếp hạng');
+      // Message is rendered by the widget, which localises it via i18n.
+      setError('leaderboard.loadFailed');
     } finally {
       setIsLoading(false);
     }

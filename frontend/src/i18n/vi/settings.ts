@@ -55,5 +55,6 @@ export default {
     saveChanges: 'Lưu thay đổi',
     saveSuccess: 'Đã lưu thay đổi',
     saveFailed: 'Không thể lưu cài đặt',
+    loadFailed: 'Không thể tải cài đặt quyền riêng tư',
   },
 };
