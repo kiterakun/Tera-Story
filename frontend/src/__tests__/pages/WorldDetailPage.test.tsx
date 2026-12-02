@@ -104,13 +104,16 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     setWorld(true);
   });
 
-  it('renders the five world tabs and defaults to overview', () => {
+  it('renders the three world tabs and defaults to overview', () => {
     renderWorldDetail();
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.length).toBe(5);
+    expect(tabs.length).toBe(3);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'World map' })).toBeInTheDocument();
+    // Characters and organizations are playthrough-scoped, not world tabs.
+    expect(screen.queryByRole('tab', { name: 'Characters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Organizations' })).not.toBeInTheDocument();
   });
 
   it('shows only world-level data on the overview panel (no playthrough tools)', () => {
@@ -135,52 +138,7 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     );
   });
 
-  it('fetches characters for the playthroughs of this world when the tab opens', async () => {
-    listPlaythroughsMock.mockResolvedValue([
-      { _id: 'pt-1', name: 'Adventure One', status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
-    ]);
-    listCharactersMock.mockResolvedValue([
-      { _id: 'ch-1', name: 'Lan', role: 'npc' },
-      { _id: 'ch-2', name: 'Keeper', role: 'protagonist' },
-    ]);
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
-
-    renderWorldDetail();
-    await user.click(screen.getByRole('tab', { name: 'Characters' }));
-
-    await waitFor(() => {
-      expect(listPlaythroughsMock).toHaveBeenCalledWith('world-1');
-    });
-    expect(listCharactersMock).toHaveBeenCalledWith('pt-1');
-    expect(screen.getByText('Lan')).toBeInTheDocument();
-    expect(screen.getByText('2 characters')).toBeInTheDocument();
-  });
-
-  it('aggregates organizations across playthroughs and tags the source', async () => {
-    listPlaythroughsMock.mockResolvedValue([
-      { _id: 'pt-1', name: 'Adventure One', status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
-    ]);
-    listOrganizationsMock.mockResolvedValue([
-      { _id: 'org-1', name: 'Nhóm giữ đèn', description: '12 thành viên', status: 'active' },
-    ]);
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
-
-    renderWorldDetail();
-    await user.click(screen.getByRole('tab', { name: 'Organizations' }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Nhóm giữ đèn')).toBeInTheDocument();
-    });
-    expect(listOrganizationsMock).toHaveBeenCalledWith('world-1', 'pt-1');
-    expect(screen.getByRole('link', { name: 'Adventure One' })).toHaveAttribute(
-      'href',
-      '/worlds/world-1/playthroughs/pt-1',
-    );
-  });
-
-  it('does not fetch playthrough-scoped entities until the tab is opened', () => {
+  it('never fetches playthrough-scoped characters or organizations on the world page', () => {
     // Clear call history accumulated by earlier tests in this file so the
     // assertion below measures this render only.
     listCharactersMock.mockClear();
@@ -188,8 +146,8 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
 
     renderWorldDetail();
 
-    // Overview alone must not trigger a character/organization sweep: the
-    // world can hold many playthroughs and the requests are not needed yet.
+    // Characters and organizations live inside a playthrough; the world page
+    // must not sweep every playthrough for them (no tabs, no requests).
     expect(listCharactersMock).not.toHaveBeenCalled();
     expect(listOrganizationsMock).not.toHaveBeenCalled();
   });

@@ -77,6 +77,17 @@ describe('DynamicStatDisplay — 6 stat types', () => {
     expect(screen.getByText('40/50')).toBeInTheDocument();
   });
 
+  it('drops a redundant {m} token instead of rendering it literally', () => {
+    render(
+      <DynamicStatDisplay
+        stat={{ k: 'Sinh Lực', v: 45, maxV: 100, t: 'pool' }}
+        template={{ key: 'Sinh Lực', type: 'pool', displayFormat: '{v}/{m} HP' }}
+      />,
+    );
+    expect(screen.getByText('45/100')).toBeInTheDocument();
+    expect(screen.queryByText(/\{m\}/)).not.toBeInTheDocument();
+  });
+
   it('renders progress as a 0-100 bar using template.max', () => {
     render(
       <DynamicStatDisplay

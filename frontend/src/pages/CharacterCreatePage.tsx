@@ -252,7 +252,7 @@ export default function CharacterCreatePage() {
                 >
                   <dt className="text-xs text-ink-2 truncate">{stat.k}</dt>
                   <dd className="text-xs font-medium text-ink">
-                    {stat.displayFormat && typeof stat.defaultValue === 'number'
+                    {stat.displayFormat && typeof stat.defaultValue === 'number' && !stat.displayFormat.includes('{m}')
                       ? stat.displayFormat.replace('{v}', String(stat.defaultValue))
                       : (stat.defaultValue ?? stat.type)}
                   </dd>

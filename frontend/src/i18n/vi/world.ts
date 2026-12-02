@@ -73,12 +73,6 @@ export default {
     openWorldMap: 'Mở bản đồ thế giới',
     openWorldMapHint: 'Bản đồ tương tác nằm ở trang riêng.',
     editNotAvailable: 'Chưa hỗ trợ sửa thông tin thế giới.',
-    noCharactersInWorld: 'Thế giới này chưa có nhân vật nào.',
-    noCharactersInWorldHint: 'Nhân vật thuộc về một lượt chơi — hãy tạo lượt chơi trước.',
-    charactersCount: '{count} nhân vật',
-    noOrganizationsInWorld: 'Thế giới này chưa có Organization nào.',
-    noOrganizationsInWorldHint: 'Organization do AI tạo ra trong quá trình chơi.',
-    organizationsCount: '{count} Organization',
   },
   worldCreate: {
     title: 'Tạo thế giới mới',

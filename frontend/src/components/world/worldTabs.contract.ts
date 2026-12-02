@@ -6,12 +6,12 @@
  * component file may only export components.
  */
 
-export type WorldTabId = 'overview' | 'characters' | 'organizations' | 'worldMap' | 'playthroughs';
+// Characters and organizations belong to a playthrough, not to the world.
+// They are shown inside the playthrough instead of as world-scoped tabs.
+export type WorldTabId = 'overview' | 'worldMap' | 'playthroughs';
 
 export const WORLD_TABS: readonly { id: WorldTabId; labelKey: string }[] = [
   { id: 'overview', labelKey: 'overview' },
-  { id: 'characters', labelKey: 'characters' },
-  { id: 'organizations', labelKey: 'organizations' },
   { id: 'worldMap', labelKey: 'worldMap' },
   { id: 'playthroughs', labelKey: 'playthroughs' },
 ];

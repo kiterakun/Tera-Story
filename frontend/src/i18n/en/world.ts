@@ -73,12 +73,6 @@ export default {
     openWorldMap: 'Open world map',
     openWorldMapHint: 'The interactive world map lives on its own page.',
     editNotAvailable: 'Editing world info is not available yet.',
-    noCharactersInWorld: 'No characters found in this world yet.',
-    noCharactersInWorldHint: 'Characters belong to a playthrough — start one to create them.',
-    charactersCount: '{count} characters',
-    noOrganizationsInWorld: 'No organizations found in this world yet.',
-    noOrganizationsInWorldHint: 'Organizations are created during play by the writer agent.',
-    organizationsCount: '{count} organizations',
   },
   worldCreate: {
     title: 'Forge New World',

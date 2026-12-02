@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  BookOpenText,
   BrainCircuit,
   ChevronRight,
   Compass,
@@ -58,7 +57,6 @@ export default function LandingPage() {
   const cinematicGallery = (cinematic.gallery || {}) as Record<string, string>;
   const mediaPanel = (l.mediaPanel || {}) as Record<string, unknown>;
   const mediaChoices = (mediaPanel.choices || []) as string[];
-  const mediaGuide = (l.mediaGuide || {}) as Record<string, unknown>;
   const faqSec = (l.faq || {}) as Record<string, unknown>;
   const faqs = (faqSec.questions || []) as Array<Record<string, string>>;
   const cta = (l.cta || {}) as Record<string, string>;
@@ -160,7 +158,6 @@ export default function LandingPage() {
           <div className="hidden items-center gap-6 text-sm text-ink-200/75 md:flex">
             <a href="#features" className="transition-colors hover:text-gold-400">{nav.features}</a>
             <a href="#showcase" className="transition-colors hover:text-gold-400">{nav.showcase}</a>
-            <a href="#media" className="transition-colors hover:text-gold-400">{nav.mediaGuide}</a>
           </div>
           <div className="flex items-center gap-3">
             {!isAuthenticated && (
@@ -346,30 +343,6 @@ export default function LandingPage() {
                 </figcaption>
               </figure>
             ))}
-          </div>
-        </section>
-
-        <section id="media" className="border-y border-ink-700/50 bg-ink-900/35 py-20 backdrop-blur">
-          <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_0.9fr] lg:px-8">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-gold-400">{mediaGuide.eyebrow as string}</p>
-              <h2 className="mt-4 font-display text-4xl text-ink-100 sm:text-5xl">{mediaGuide.title as string}</h2>
-              <p className="mt-5 text-lg leading-8 text-ink-200/70">
-                {mediaGuide.description as string} <code className="rounded bg-ink-950 px-2 py-1 text-gold-400">{mediaGuide.readmePath as string}</code>.
-              </p>
-            </div>
-            <div className="rounded-[2rem] border border-gold-400/20 bg-ink-950/70 p-6">
-              <div className="flex items-center gap-3 text-gold-400">
-                <BookOpenText className="h-6 w-6" />
-                <h3 className="font-display text-2xl">{mediaGuide.slotLabel as string}</h3>
-              </div>
-              <ul className="mt-6 space-y-4 text-sm leading-6 text-ink-200/75">
-                <li><strong className="text-ink-100">/landing/hero-cinematic.webm</strong> — {mediaGuide.webm as string}</li>
-                <li><strong className="text-ink-100">/landing/hero-cinematic.mp4</strong> — {mediaGuide.mp4 as string}</li>
-                <li><strong className="text-ink-100">/landing/hero-poster.webp</strong> — {mediaGuide.poster as string}</li>
-                <li><strong className="text-ink-100">/landing/showcase-*.webp</strong> — {mediaGuide.showcase as string}</li>
-              </ul>
-            </div>
           </div>
         </section>
 

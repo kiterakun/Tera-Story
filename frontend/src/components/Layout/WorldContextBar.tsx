@@ -5,11 +5,12 @@
  * (`useParams`). Never falls back to a store: an unverified id must not
  * unlock world tools (RISK_REGISTER FE-05/FE-06).
  *
- * Tools: Overview · Characters · Organizations · World map · Playthroughs.
+ * Tools: Overview · World map · Playthroughs. Characters and organizations
+ * are playthrough-scoped and are not exposed here.
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, Globe, Users, Landmark, Map, BookOpen } from 'lucide-react';
+import { ArrowLeft, Globe, Map, BookOpen } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { Badge, cn } from '../../design-system';
 
@@ -38,16 +39,6 @@ export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
       to: `/worlds/${worldId}#section-overview`,
       labelKey: 'overview',
       icon: <Globe className="w-4 h-4" aria-hidden="true" />,
-    },
-    {
-      to: `/worlds/${worldId}#section-characters`,
-      labelKey: 'characters',
-      icon: <Users className="w-4 h-4" aria-hidden="true" />,
-    },
-    {
-      to: `/worlds/${worldId}#section-organizations`,
-      labelKey: 'organizations',
-      icon: <Landmark className="w-4 h-4" aria-hidden="true" />,
     },
     {
       to: `/worlds/${worldId}/map`,

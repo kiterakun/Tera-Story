@@ -37,6 +37,8 @@ describe('LandingPage smoke test', () => {
     expect(screen.getAllByRole('link', { name: /Bắt đầu chuyến đi/i })[0]).toHaveAttribute('href', '/register');
     expect(screen.getAllByRole('link', { name: /Đăng nhập/i })[0]).toHaveAttribute('href', '/login');
     expect(screen.getByRole('heading', { name: /Nền tảng truyện với bộ nhớ trạng thái trò chơi/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Thả tài sản điện ảnh của riêng bạn/i })).toBeInTheDocument();
+    // The placeholder media guide was removed — no nav link or section.
+    expect(screen.queryByRole('link', { name: /Hướng dẫn Media/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Thả tài sản điện ảnh của riêng bạn/i })).not.toBeInTheDocument();
   });
 });

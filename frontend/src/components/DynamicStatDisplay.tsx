@@ -9,6 +9,18 @@ interface DynamicStatDisplayProps {
 }
 
 /**
+ * Pool values are already `current/max`. `displayFormat` only supports `{v}`;
+ * a format like `{v}/{m} HP` would render `45/100/{m} HP` (a literal, unreplaced
+ * `{m}` plus a duplicated max). In that case ignore the format and show the
+ * bare `45/100`, which is what the reader needs.
+ */
+function formatPoolValue(current: number, max: number, displayFormat?: string): string {
+  const value = `${current}/${max}`;
+  if (!displayFormat || displayFormat.includes('{m}')) return value;
+  return displayFormat.replace('{v}', value);
+}
+
+/**
  * Shared component for rendering a single dynamic stat.
  * Handles all stat types: number, text, progress, enum, pool, object.
  * Object type renders as a collapsible group with indented children.
@@ -58,9 +70,7 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
         <div className="flex items-center justify-between">
           <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
           <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>
-            {template?.displayFormat
-              ? template.displayFormat.replace('{v}', `${current}/${max}`)
-              : `${current}/${max}`}
+            {formatPoolValue(current, max, template?.displayFormat)}
           </span>
         </div>
         <div className="w-full bg-surface-2 rounded-full h-1.5">

@@ -2,7 +2,6 @@ export default {
   nav: {
     features: 'Features',
     showcase: 'Showcase',
-    mediaGuide: 'Media Guide',
     login: 'Login',
     getStarted: 'Start your saga',
     enterWorlds: 'Enter your worlds',
@@ -100,17 +99,6 @@ export default {
       description: 'Unlock pivotal scenes as rare, epic, and legendary cards to share and revisit.',
     },
   },
-  mediaGuide: {
-    eyebrow: 'Media-ready',
-    title: 'Drop in your own cinematic assets.',
-    description: 'The current page uses polished CSS/SVG-style placeholders. Replace them later with local WebM/MP4/WebP assets using the exact guide in',
-    readmePath: 'frontend/public/landing/README.md',
-    slotLabel: 'Recommended asset slots',
-    webm: '8–15s muted looping hero video.',
-    mp4: 'Safari/mobile fallback video.',
-    poster: '2560×1440 poster frame.',
-    showcase: 'cinematic feature stills and UI mockups.',
-  },
   faq: {
     eyebrow: 'Questions',
     title: 'Built for ambitious story worlds.',
@@ -118,10 +106,6 @@ export default {
       {
         question: 'Is Tera-Story a writing app or a game?',
         answer: 'Both. It reads like premium interactive fiction while preserving RPG-style entities, stats, choices, maps, and progression.',
-      },
-      {
-        question: 'Can I replace the placeholder media?',
-        answer: 'Yes. The landing page is built with local media slots and a media guide that lists exact file paths, formats, dimensions, and AI prompts.',
       },
       {
         question: 'Do I need to log in to view the landing page?',

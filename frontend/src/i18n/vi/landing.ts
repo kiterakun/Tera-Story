@@ -2,7 +2,6 @@ export default {
   nav: {
     features: 'Tính năng',
     showcase: 'Trưng bày',
-    mediaGuide: 'Hướng dẫn Media',
     login: 'Đăng nhập',
     getStarted: 'Bắt đầu chuyến đi',
     enterWorlds: 'Vào thế giới của bạn',
@@ -100,17 +99,6 @@ export default {
       description: 'Mở khóa các cảnh then chốt dưới dạng thẻ hiếm, sử thi và huyền thoại để chia sẻ và xem lại.',
     },
   },
-  mediaGuide: {
-    eyebrow: 'Sẵn sàng cho media',
-    title: 'Thả tài sản điện ảnh của riêng bạn vào.',
-    description: 'Trang hiện tại sử dụng phần giữ chỗ CSS/SVG tinh tế. Thay thế sau bằng tài sản WebM/MP4/WebP cục bộ theo hướng dẫn chính xác trong',
-    readmePath: 'frontend/public/landing/README.md',
-    slotLabel: 'Vị trí tài sản đề xuất',
-    webm: 'video trang chủ lặp muted 8–15s.',
-    mp4: 'video dự phòng Safari/di động.',
-    poster: 'khung poster 2560×1440.',
-    showcase: 'ảnh tĩnh tính năng điện ảnh và mô phỏng giao diện.',
-  },
   faq: {
     eyebrow: 'Câu hỏi thường gặp',
     title: 'Xây dựng cho những thế giới truyện đầy tham vọng.',
@@ -118,10 +106,6 @@ export default {
       {
         question: 'Tera-Story là ứng dụng viết hay trò chơi?',
         answer: 'Cả hai. Nó đọc như tiểu thuyết tương tác cao cấp trong khi bảo toàn các thực thể RPG, chỉ số, lựa chọn, bản đồ và tiến độ.',
-      },
-      {
-        question: 'Tôi có thể thay thế phần giữ chỗ media không?',
-        answer: 'Có. Trang chào được xây dựng với các vị trí media cục bộ và hướng dẫn media liệt kê đường dẫn, định dạng, kích thước và AI prompts.',
       },
       {
         question: 'Tôi có cần đăng nhập để xem trang chủ không?',

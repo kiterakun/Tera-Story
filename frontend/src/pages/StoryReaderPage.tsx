@@ -546,8 +546,10 @@ export default function StoryReaderPage() {
 
   return (
     <div className="flex bg-bg min-h-[calc(100vh-4rem)] relative">
-      {/* Desktop Left rail — Chapter Navigation (200px at 1440, DESIGN.md §3.1) */}
-      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0">
+      {/* Desktop Left rail — Chapter Navigation (200px at 1440, DESIGN.md §3.1).
+          Sticky + height-capped so long generated prose scrolls in the center
+          only and never drags the rail down with it. */}
+      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0 sticky top-16 h-[calc(100vh-4rem)] self-start overflow-y-auto">
         <h3 className="font-display text-sm text-ink mb-4 border-b border-line pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
         
         <button
@@ -648,6 +650,7 @@ export default function StoryReaderPage() {
         collapsed={focusMode}
         worldId={resolvedWorldId}
         currentChapterIndex={playthrough?.currentArcIndex ?? 0}
+        className="sticky top-16 h-[calc(100vh-4rem)] self-start overflow-y-auto"
       />
 
       {/* Floating RPG toggle — Tablet view */}
