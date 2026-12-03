@@ -75,15 +75,15 @@ describe('ChapterNav', () => {
   });
 
   describe('Chapter indicators', () => {
-    it('completed chapters show green checkmark', () => {
+    it('completed chapters show success checkmark', () => {
       const { container } = renderWithRouter(<ChapterNav {...baseProps} />);
-      const checks = container.querySelectorAll('.text-emerald-400');
+      const checks = container.querySelectorAll('.text-success');
       expect(checks.length).toBe(2); // c1 and c2
     });
 
-    it('failed chapters show red AlertTriangle', () => {
+    it('failed chapters show danger AlertTriangle', () => {
       const { container } = renderWithRouter(<ChapterNav {...baseProps} />);
-      const alerts = container.querySelectorAll('.text-red-400');
+      const alerts = container.querySelectorAll('.text-danger');
       expect(alerts.length).toBe(1); // c4
     });
 

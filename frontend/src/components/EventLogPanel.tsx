@@ -13,18 +13,18 @@ interface EventLogPanelProps {
 
 const SEVERITY_FILTERS = [
   { key: 'all', color: 'text-ink-200/60' },
-  { key: 'error', color: 'text-red-400' },
-  { key: 'warning', color: 'text-amber-400' },
-  { key: 'info', color: 'text-blue-400' },
-  { key: 'success', color: 'text-emerald-400' },
+  { key: 'error', color: 'text-danger' },
+  { key: 'warning', color: 'text-warning' },
+  { key: 'info', color: 'text-info' },
+  { key: 'success', color: 'text-success' },
 ] as const;
 
 function severityDotClass(severity: string): string {
   switch (severity) {
-    case 'error': return 'bg-red-400';
-    case 'warning': return 'bg-amber-400';
-    case 'success': return 'bg-emerald-400';
-    default: return 'bg-blue-400';
+    case 'error': return 'bg-danger-soft';
+    case 'warning': return 'bg-warning-soft';
+    case 'success': return 'bg-success-soft';
+    default: return 'bg-info-soft';
   }
 }
 
@@ -157,7 +157,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
           {events.length > 0 && (
             <button
               onClick={handleDeleteAll}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-sans text-red-300/70 hover:text-red-300 hover:bg-red-500/10 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-sans text-danger/70 hover:text-danger hover:bg-danger-soft transition-colors whitespace-nowrap"
             >
               <Trash2 size={12} />
               {t.eventLog.deleteAll}
@@ -199,7 +199,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
                   </div>
                   <button
                     onClick={() => handleDelete(ev._id)}
-                    className="opacity-0 group-hover:opacity-100 text-ink-200/30 hover:text-red-400 transition-all p-1 shrink-0"
+                    className="opacity-0 group-hover:opacity-100 text-ink-200/30 hover:text-danger transition-all p-1 shrink-0"
                     aria-label={t.eventLog.delete}
                   >
                     <Trash2 size={13} />

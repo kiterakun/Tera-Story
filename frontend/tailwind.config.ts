@@ -84,6 +84,22 @@ export default {
         info:    'var(--info)',
         warning: 'var(--warning)',
         secondary: 'var(--secondary)',
+        // Soft variants + highlight + muted + overlay (theme-aware)
+        'success-soft': 'var(--success-soft)',
+        'warning-soft': 'var(--warning-soft)',
+        'danger-soft':  'var(--danger-soft)',
+        'info-soft':    'var(--info-soft)',
+        highlight: 'var(--highlight)',
+        'highlight-soft': 'var(--highlight-soft)',
+        muted: 'var(--muted)',
+        'muted-soft': 'var(--muted-soft)',
+        overlay: 'var(--overlay)',
+        // Rarity soft fills
+        'rar-common-soft':    'var(--rar-common-soft)',
+        'rar-uncommon-soft':  'var(--rar-uncommon-soft)',
+        'rar-rare-soft':      'var(--rar-rare-soft)',
+        'rar-epic-soft':      'var(--rar-epic-soft)',
+        'rar-legendary-soft': 'var(--rar-legendary-soft)',
         // Scrim — modal/drawer overlay. Replaces bg-black/{50,60,70}.
         scrim: 'var(--scrim)',
       },

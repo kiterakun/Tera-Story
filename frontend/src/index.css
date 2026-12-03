@@ -69,9 +69,18 @@
   --accent-soft: #F4E6E0;
   --secondary: #4F6F62;
   --success: #3F7460;
+  --success-soft: #E8F0EC;
   --warning: #9A6A24;
+  --warning-soft: #F5EEDC;
   --danger: #A23E3E;
+  --danger-soft: #F5E5E5;
   --info: #4B6A7A;
+  --info-soft: #E5EDF1;
+  --highlight: #8A5B86;
+  --highlight-soft: #F0E8F0;
+  --muted: #8A8D8C;
+  --muted-soft: #F0EFEA;
+  --overlay: #23282A;
 
   /* Rarity — 5 levels, border + soft fill (no glow) */
   --rar-common: #7A8180;
@@ -79,6 +88,11 @@
   --rar-rare: #3E6D91;
   --rar-epic: #8A5B86;
   --rar-legendary: #A4772E;
+  --rar-common-soft: #ECEEED;
+  --rar-uncommon-soft: #E5EDE6;
+  --rar-rare-soft: #E3EAF0;
+  --rar-epic-soft: #F0E8F0;
+  --rar-legendary-soft: #F5EEDC;
 
   /* Scrim + shadows (soft, never heavy) */
   --scrim: rgb(35 40 42 / 0.45);
@@ -114,15 +128,29 @@
   --accent-soft: #4A352C;
   --secondary: #A9BFAE;
   --success: #9FC0A8;
+  --success-soft: #2A3A2E;
   --warning: #E0BC7E;
+  --warning-soft: #3A3020;
   --danger: #E39A8B;
+  --danger-soft: #3A2520;
   --info: #A9C1D0;
+  --info-soft: #252F36;
+  --highlight: #D3AEC7;
+  --highlight-soft: #352A35;
+  --muted: #8A7E76;
+  --muted-soft: #2E2725;
+  --overlay: #1A1514;
 
   --rar-common: #B6AC9F;
   --rar-uncommon: #9FC0A8;
   --rar-rare: #A9C1D0;
   --rar-epic: #D3AEC7;
   --rar-legendary: #E8C483;
+  --rar-common-soft: #2E2A26;
+  --rar-uncommon-soft: #1E2A22;
+  --rar-rare-soft: #1E2830;
+  --rar-epic-soft: #2E2630;
+  --rar-legendary-soft: #2E2618;
 
   --scrim: rgb(0 0 0 / 0.6);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .16);
@@ -156,15 +184,29 @@
   --accent-soft: #DCE7E7;
   --secondary: #8C5736;
   --success: #4F7259;
+  --success-soft: #E0E8E2;
   --warning: #8E6529;
+  --warning-soft: #F0E8D5;
   --danger: #9C4C42;
+  --danger-soft: #F0E2DF;
   --info: #456770;
+  --info-soft: #DCE6E9;
+  --highlight: #785C80;
+  --highlight-soft: #E8DFEA;
+  --muted: #817768;
+  --muted-soft: #E8E2D5;
+  --overlay: #3A3229;
 
   --rar-common: #817768;
   --rar-uncommon: #4F7259;
   --rar-rare: #456770;
   --rar-epic: #785C80;
   --rar-legendary: #9A752F;
+  --rar-common-soft: #E8E2D5;
+  --rar-uncommon-soft: #E0E8E2;
+  --rar-rare-soft: #DCE6E9;
+  --rar-epic-soft: #E8DFEA;
+  --rar-legendary-soft: #F0E8D5;
 
   --scrim: rgb(58 50 41 / 0.45);
   --shadow-1: 0 1px 2px rgba(58, 50, 41, .08), 0 6px 18px rgba(58, 50, 41, .06);
@@ -198,15 +240,29 @@
   --accent-soft: #2A4644;
   --secondary: #D8BE86;
   --success: #9FCBB6;
+  --success-soft: #1E3A30;
   --warning: #D8BE86;
+  --warning-soft: #2E2A1A;
   --danger: #E1A199;
+  --danger-soft: #3A2220;
   --info: #A7C5D0;
+  --info-soft: #1E2E36;
+  --highlight: #C6B4D8;
+  --highlight-soft: #2E2638;
+  --muted: #5A6E6A;
+  --muted-soft: #182528;
+  --overlay: #0A1214;
 
   --rar-common: #A7B6B3;
   --rar-uncommon: #9FCBB6;
   --rar-rare: #A7C5D0;
   --rar-epic: #C6B4D8;
   --rar-legendary: #D8BE86;
+  --rar-common-soft: #1A2224;
+  --rar-uncommon-soft: #1E3A30;
+  --rar-rare-soft: #1E2E36;
+  --rar-epic-soft: #2E2638;
+  --rar-legendary-soft: #2E2A1A;
 
   --scrim: rgb(2 6 23 / 0.6);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .22);
@@ -299,6 +355,17 @@
   --accent-500: var(--accent);
   --accent-600: var(--accent);
 
+  /* Semantic soft + highlight + muted + overlay aliases */
+  --success-soft: var(--success-soft);
+  --warning-soft: var(--warning-soft);
+  --danger-soft: var(--danger-soft);
+  --info-soft: var(--info-soft);
+  --highlight: var(--highlight);
+  --highlight-soft: var(--highlight-soft);
+  --muted: var(--muted);
+  --muted-soft: var(--muted-soft);
+  --overlay: var(--overlay);
+
   --gold-400: var(--rar-legendary);
   --gold-500: var(--rar-legendary);
   --gold-600: var(--rar-legendary);
@@ -308,6 +375,11 @@
   --rarity-rare: var(--rar-rare);
   --rarity-epic: var(--rar-epic);
   --rarity-legendary: var(--rar-legendary);
+  --rarity-common-soft: var(--rar-common-soft);
+  --rarity-uncommon-soft: var(--rar-uncommon-soft);
+  --rarity-rare-soft: var(--rar-rare-soft);
+  --rarity-epic-soft: var(--rar-epic-soft);
+  --rarity-legendary-soft: var(--rar-legendary-soft);
 
   --status-active: var(--success);
   --status-injured: var(--warning);

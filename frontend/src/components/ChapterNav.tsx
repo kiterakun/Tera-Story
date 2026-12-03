@@ -148,10 +148,10 @@ export default function ChapterNav({
             >
               <span className="flex items-center gap-2">
                 {isCompleted && (
-                  <Check size={12} className="text-emerald-400 shrink-0" aria-hidden="true" />
+                  <Check size={12} className="text-success shrink-0" aria-hidden="true" />
                 )}
                 {isFailed && (
-                  <AlertTriangle size={12} className="text-red-400 shrink-0" aria-hidden="true" />
+                  <AlertTriangle size={12} className="text-danger shrink-0" aria-hidden="true" />
                 )}
                 {ch.status === 'generating' && (
                   <Spinner size="sm" className="w-3 h-3 text-accent-400 shrink-0" />
@@ -175,7 +175,7 @@ export default function ChapterNav({
       {contextTokens !== null && chapters.length > 0 && (
         <div className="border-t border-ink-700 pt-3 mb-3 shrink-0">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <Zap size={12} className="text-amber-400" aria-hidden="true" />
+            <Zap size={12} className="text-warning" aria-hidden="true" />
             <span className="text-[10px] text-ink-200/60 uppercase tracking-wider font-medium">
               {t.storyReader.contextTokens}
             </span>
@@ -188,7 +188,7 @@ export default function ChapterNav({
             type="button"
             onClick={handleSummarizeArc}
             disabled={isSummarizingArc || isGenerating}
-            className="w-full inline-flex items-center justify-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 px-3 py-2 rounded-xl text-xs font-sans font-medium transition-colors duration-base ease-standard border border-amber-500/20 hover:border-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            className="w-full inline-flex items-center justify-center gap-1.5 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-3 py-2 rounded-xl text-xs font-sans font-medium transition-colors duration-base ease-standard border border-warning hover:border-warning disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-warning"
           >
             {isSummarizingArc ? (
               <>

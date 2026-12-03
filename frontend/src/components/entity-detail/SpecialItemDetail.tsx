@@ -18,7 +18,7 @@ export function SpecialItemDetail({ data }: { data: SpecialItem }) {
         alt={data.name}
         entityType="special-item"
         entityId={data._id}
-        fallbackIcon={<Sparkles size={36} className="text-purple-400/40" />}
+        fallbackIcon={<Sparkles size={36} className="text-highlight/40" />}
         borderClass={rc.border}
       />
       <EntityCard

@@ -73,7 +73,7 @@ export function RelationshipsTab({
                 aria-label={`Relationship strength ${rel.intensity}`}
               >
                 <div
-                  className={`h-full rounded-full ${rel.intensity > 0 ? 'bg-green-500' : 'bg-red-500'}`}
+                  className={`h-full rounded-full ${rel.intensity > 0 ? 'bg-success-soft' : 'bg-danger-soft'}`}
                   style={{ width: `${Math.abs(rel.intensity)}%` }}
                 />
               </div>

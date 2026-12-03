@@ -130,7 +130,7 @@ export function ChapterStatusOverlay({
                     <span className={
                       ev.severity === 'error' ? 'text-danger' :
                       ev.severity === 'warning' ? 'text-warning' :
-                      ev.severity === 'success' ? 'text-emerald-400' : 'text-ink-2/50'
+                      ev.severity === 'success' ? 'text-success' : 'text-ink-2/50'
                     }>●</span>
                     <span className="text-ink-2/60">{ev.title}</span>
                   </div>
@@ -142,7 +142,7 @@ export function ChapterStatusOverlay({
               {onResume && (
                 <button
                   onClick={onResume}
-                  className="inline-flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 text-danger hover:text-red-200 px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-red-500/20 hover:border-red-500/30"
+                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.generationErrorResume}
@@ -195,7 +195,7 @@ export function ChapterStatusOverlay({
               {onRetry && (
                 <button
                   onClick={onRetry}
-                  className="inline-flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 text-danger hover:text-red-200 px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-red-500/20 hover:border-red-500/30"
+                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.retryGeneration}
@@ -220,10 +220,10 @@ export function ChapterStatusOverlay({
   // Tools running
   if (status === 'tools-running') {
     return (
-      <div className="border-l-2 border-blue-400/30 pl-5 py-4 mt-4 bg-blue-400/[0.03] rounded-r-2xl ">
+      <div className="border-l-2 border-info pl-5 py-4 mt-4 bg-info-soft/[0.03] rounded-r-2xl ">
         <div className="flex items-center gap-3 text-ink-2/60">
-          <Spinner size="sm" className="w-4 h-4 text-blue-400" />
-          <p className="text-sm font-sans font-medium text-blue-300">{t.storyReader.updatingGameState}</p>
+          <Spinner size="sm" className="w-4 h-4 text-info" />
+          <p className="text-sm font-sans font-medium text-info">{t.storyReader.updatingGameState}</p>
         </div>
       </div>
     );
@@ -236,13 +236,13 @@ export function ChapterStatusOverlay({
         <div className="flex items-start gap-3">
           <AlertTriangle size={18} className="text-warning shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="text-sm font-sans font-medium text-amber-300">{t.storyReader.toolsFailedTitle}</p>
+            <p className="text-sm font-sans font-medium text-warning">{t.storyReader.toolsFailedTitle}</p>
             <p className="text-xs font-sans text-ink-2/50 mt-1">{t.storyReader.toolsFailedHint}</p>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               {onRetryTools && (
                 <button
                   onClick={onRetryTools}
-                  className="inline-flex items-center gap-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-amber-500/20 hover:border-amber-500/30"
+                  className="inline-flex items-center gap-2 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-warning hover:border-warning"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.retryTools}
@@ -267,10 +267,10 @@ export function ChapterStatusOverlay({
   // Retrying tools
   if (status === 'retrying-tools') {
     return (
-      <div className="border-l-2 border-blue-400/30 pl-5 py-4 mt-4 bg-blue-400/[0.03] rounded-r-2xl ">
+      <div className="border-l-2 border-info pl-5 py-4 mt-4 bg-info-soft/[0.03] rounded-r-2xl ">
         <div className="flex items-center gap-3">
-          <Spinner size="sm" className="w-4 h-4 text-blue-400" />
-          <p className="text-sm font-sans font-medium text-blue-300">{t.storyReader.retryingTools}</p>
+          <Spinner size="sm" className="w-4 h-4 text-info" />
+          <p className="text-sm font-sans font-medium text-info">{t.storyReader.retryingTools}</p>
         </div>
       </div>
     );
@@ -280,7 +280,7 @@ export function ChapterStatusOverlay({
   if (status === 'generic-error') {
     return (
       <div className="border-l-2 border-warning/30 pl-5 py-4 mt-4 bg-warning/[0.03] rounded-r-2xl ">
-        <div className="flex items-center gap-2 text-amber-300">
+        <div className="flex items-center gap-2 text-warning">
           <AlertTriangle size={16} />
           <p className="text-sm font-sans">{error}</p>
         </div>

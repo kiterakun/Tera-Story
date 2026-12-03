@@ -3,11 +3,11 @@
  * styles. Components import from here instead of redefining inline.
  *
  * v2 (Design/DESIGN.md §1.2): every style points at a per-theme semantic
- * token (`--rar-*`, `--success`, `--warning`, `--danger`) so all four themes
- * resolve automatically. Rarity uses **border + soft fill, no glow**. The
- * canvas-only palettes (relationship graph, fate threads, node graph) stay
- * as literal hex because canvas can't consume CSS variables — they are read
- * back through the tokens at runtime by the theme-aware consumers in W1-S02.
+ * token (`--rar-*`, `--success`, `--warning`, `--danger`, `--highlight`,
+ * `--muted`, …) so all four themes resolve automatically. Rarity uses
+ * **border + soft fill, no glow**. Canvas palettes use CSS `var()`
+ * references (modern canvas accepts them) so themes swap without a
+ * runtime lookup.
  */
 
 import type { ItemRarity, CharacterStatus } from '../services/playthroughApi';
@@ -163,26 +163,27 @@ export function getOrganizationStatusStyle(status: string | undefined | null): S
 // Relationship type colors
 //
 // Single source of truth for the colors used by the relationship
-// graph canvas and legend. Hex strings are intentional so the
-// canvas (which only accepts literal color strings) stays in sync
-// with the Tailwind legend swatches.
+// graph canvas and legend. The `color` field is a CSS var()
+// reference so all four themes resolve automatically (modern
+// canvas accepts var() strings); the `swatchClass` is the
+// Tailwind class for the HTML legend swatch.
 // ============================================================
 
 export interface RelationshipTypeColor {
-  /** Hex color (canvas + legend) */
+  /** CSS var() reference (canvas + legend) */
   color: string;
   /** Tailwind class for the legend swatch */
   swatchClass: string;
 }
 
 export const RELATIONSHIP_TYPE_COLORS = {
-  ally:     { color: '#10b981', swatchClass: 'bg-emerald-500' },
-  enemy:    { color: '#ef4444', swatchClass: 'bg-red-500' },
-  rival:    { color: '#f97316', swatchClass: 'bg-orange-500' },
-  romantic: { color: '#ec4899', swatchClass: 'bg-pink-500' },
-  mentor:   { color: '#8b5cf6', swatchClass: 'bg-violet-500' },
-  family:   { color: '#3b82f6', swatchClass: 'bg-blue-500' },
-  neutral:  { color: '#6b7280', swatchClass: 'bg-gray-500' },
+  ally:     { color: 'var(--success)', swatchClass: 'bg-success' },
+  enemy:    { color: 'var(--danger)', swatchClass: 'bg-danger' },
+  rival:    { color: 'var(--warning)', swatchClass: 'bg-warning' },
+  romantic: { color: 'var(--highlight)', swatchClass: 'bg-highlight' },
+  mentor:   { color: 'var(--highlight)', swatchClass: 'bg-highlight' },
+  family:   { color: 'var(--info)', swatchClass: 'bg-info' },
+  neutral:  { color: 'var(--muted)', swatchClass: 'bg-muted' },
 } as const;
 
 export function getRelationshipTypeColor(type: string | undefined | null): RelationshipTypeColor {
@@ -193,36 +194,34 @@ export function getRelationshipTypeColor(type: string | undefined | null): Relat
 // ============================================================
 // Fate thread palette
 //
-// Centralized hex + Tailwind class pairs used by the FateThreads
-// canvas. Same rationale as RELATIONSHIP_TYPE_COLORS: the canvas
-// only accepts literal color strings, so we keep the hex here
-// alongside the Tailwind class that the legend swatch uses.
+// CSS var() references used by the FateThreads SVG canvas.
+// SVG fill/stroke attributes accept var() strings, so all four
+// themes resolve automatically without a runtime lookup.
 // ============================================================
 
 export const FATE_THREAD_COLORS = {
-  chosen:     { color: '#D4A843', swatchClass: 'text-amber-400' },
-  inactive:   { color: '#6B7280', swatchClass: 'text-gray-500' },
-  current:    { color: '#D4A843', swatchClass: 'text-amber-400' },
-  currentSub: { color: '#C9A94E', swatchClass: 'text-amber-500' },
-  other:      { color: '#4B5563', swatchClass: 'text-gray-600' },
-  otherText:  { color: '#9CA3AF', swatchClass: 'text-gray-400' },
-  node:       { color: '#0a0a0f', swatchClass: 'bg-ink-950' },
-  textCurrent: { color: '#E8C96A', swatchClass: 'text-amber-300' },
+  chosen:     { color: 'var(--accent)', swatchClass: 'text-accent' },
+  inactive:   { color: 'var(--ink-2)', swatchClass: 'text-ink-2' },
+  current:    { color: 'var(--accent)', swatchClass: 'text-accent' },
+  currentSub: { color: 'var(--accent)', swatchClass: 'text-accent' },
+  other:      { color: 'var(--line)', swatchClass: 'text-line' },
+  otherText:  { color: 'var(--ink-2)', swatchClass: 'text-ink-2' },
+  node:       { color: 'var(--surface-2)', swatchClass: 'bg-surface-2' },
+  textCurrent: { color: 'var(--ink)', swatchClass: 'text-ink' },
 } as const;
 
 // ============================================================
 // Node graph palette
 //
-// Centralized colors used by canvas-rendered node graphs
-// (RelationshipWebModal). The canvas only accepts literal color
-// strings, so we keep the hex here alongside Tailwind class
-// aliases for the legend swatches.
+// CSS var() references used by canvas-rendered node graphs
+// (RelationshipWebModal). The canvas accepts var() strings in
+// modern browsers, so themes resolve automatically.
 // ============================================================
 
 export const NODE_GRAPH_COLORS = {
-  protagonist: '#f59e0b',
-  npc: '#3b82f6',
-  label: '#e2e8f0',
+  protagonist: 'var(--warning)',
+  npc: 'var(--info)',
+  label: 'var(--ink)',
 } as const;
 
 // ============================================================

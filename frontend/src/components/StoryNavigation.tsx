@@ -58,7 +58,7 @@ export function StoryNavigation({ arcs, chapters, currentChapterId, onChapterCli
                   onClick={() => toggleArc(arc._id)}
                   className="w-full text-left flex items-center gap-2 text-ink-100 hover:text-accent-400 transition-colors py-1.5 px-2 rounded-lg hover:bg-ink-800/50"
                 >
-                  <span className={`${arc.status === 'completed' ? 'text-green-400' : 'text-accent-400'}`}>
+                  <span className={`${arc.status === 'completed' ? 'text-success' : 'text-accent-400'}`}>
                     {arc.status === 'completed' ? <Check size={12} /> : <Play size={12} />}
                   </span>
                   <span className="font-display text-sm">{arc.title}</span>

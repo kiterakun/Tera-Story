@@ -30,9 +30,9 @@ interface RPGPanelProps {
 
 const STATUS_BADGE: Record<string, string> = {
   dead: 'bg-danger/10 text-danger',
-  injured: 'bg-amber-500/10 text-amber-400',
+  injured: 'bg-warning-soft text-warning',
   destroyed: 'bg-danger/10 text-danger',
-  consumed: 'bg-amber-500/10 text-amber-400',
+  consumed: 'bg-warning-soft text-warning',
   sealed: 'bg-danger/10 text-danger',
 };
 
@@ -229,11 +229,11 @@ export default function RPGPanel({
           </div>
           {relationships.length > 0 ? relationships.map(rel => {
             const typeColors: Record<string, string> = {
-              ally: 'text-emerald-400 bg-emerald-400/10',
+              ally: 'text-success bg-success-soft',
               enemy: 'text-danger bg-danger/10',
-              romantic: 'text-pink-400 bg-pink-400/10',
-              mentor: 'text-blue-400 bg-blue-400/10',
-              rival: 'text-amber-400 bg-amber-400/10',
+              romantic: 'text-highlight bg-highlight-soft',
+              mentor: 'text-info bg-info-soft',
+              rival: 'text-warning bg-warning-soft',
               neutral: 'text-ink-2 bg-surface-2',
               family: 'text-accent bg-accent-soft',
             };
@@ -241,7 +241,7 @@ export default function RPGPanel({
             return (
               <div key={rel._id} className="bg-surface-2 border border-line rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-1">
-                  <Heart size={12} className="text-pink-400/60" />
+                  <Heart size={12} className="text-highlight/60" />
                   <span className="text-sm text-ink font-medium">{rel.characterA.name}</span>
                   <span className="text-ink-2 text-xs">↔</span>
                   <span className="text-sm text-ink font-medium">{rel.characterB.name}</span>

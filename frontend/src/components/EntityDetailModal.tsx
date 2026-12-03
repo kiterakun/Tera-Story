@@ -32,12 +32,12 @@ export function EntityDetailModal({ entity, onClose }: EntityDetailModalProps) {
     >
       {rarity === 'legendary' && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
-          <div className="absolute inset-0 bg-gradient-to-r from-amber-500/5 via-transparent to-amber-500/5 animate-pulse" />
+          <div className="absolute inset-0 bg-gradient-to-r from-warning-soft via-transparent to-warning-soft animate-pulse" />
         </div>
       )}
       {rarity === 'epic' && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
-          <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-transparent to-purple-500/5 animate-pulse" />
+          <div className="absolute inset-0 bg-gradient-to-r from-highlight-soft via-transparent to-highlight-soft animate-pulse" />
         </div>
       )}
       <ModalBody className="relative pt-2">

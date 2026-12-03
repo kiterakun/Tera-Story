@@ -58,7 +58,7 @@ export function AiWorldGenerator({
   };
 
   return (
-    <div className="bg-gradient-to-br from-accent-600/10 to-purple-600/10 border border-accent-400/20 rounded-2xl p-6">
+    <div className="bg-gradient-to-br from-accent-600/10 to-highlight-soft border border-accent-400/20 rounded-2xl p-6">
       <h2 className="text-lg font-display text-ink-100 mb-3 flex items-center gap-2">
         <Sparkles size={18} className="text-accent-400" aria-hidden="true" />
         {t.worldCreate.aiGenerateTitle}

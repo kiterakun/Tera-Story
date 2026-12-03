@@ -36,7 +36,7 @@ export function ResourceTemplatesStep({
         addLabel={t.worldCreate.add}
         nameLabel={t.worldCreate.statKey}
         namePlaceholder={t.worldCreate.nameKeyPlaceholder}
-        accentColor="bg-emerald-400"
+        accentColor="bg-success-soft"
       />
     </section>
   );

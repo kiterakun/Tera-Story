@@ -53,7 +53,7 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
       ) : error ? (
         /* Error state */
         <div className="text-center py-4">
-          <p className="text-red-400 text-sm">{error}</p>
+          <p className="text-danger text-sm">{error}</p>
         </div>
       ) : quests.length === 0 ? (
         /* Empty state — all done */
@@ -84,8 +84,8 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
                 className="flex items-center gap-3 bg-ink-800/50 border border-ink-700/50 rounded-lg p-3"
               >
                 {/* Icon */}
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${quest.completed ? 'bg-emerald-500/20' : 'bg-ink-700'}`}>
-                  <Icon className={`w-4 h-4 ${quest.completed ? 'text-emerald-400' : 'text-ink-400'}`} />
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${quest.completed ? 'bg-success-soft' : 'bg-ink-700'}`}>
+                  <Icon className={`w-4 h-4 ${quest.completed ? 'text-success' : 'text-ink-400'}`} />
                 </div>
 
                 {/* Info + Progress */}
@@ -98,8 +98,8 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
                       <div
                         className={`h-full rounded-full transition-[width] duration-300 ease-out ${
                           quest.completed
-                            ? 'bg-emerald-500'
-                            : 'bg-gradient-to-r from-gold-500 to-amber-400'
+                            ? 'bg-success-soft'
+                            : 'bg-gradient-to-r from-gold-500 to-warning-soft'
                         }`}
                         style={{ width: `${progressPct}%` }}
                       />
@@ -115,12 +115,12 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
                   {quest.completed && !quest.claimed ? (
                     <button
                       onClick={() => onClaim(quest._id)}
-                      className="px-3 py-1.5 text-xs font-semibold bg-gold-500 text-ink-950 rounded-lg hover:bg-amber-400 transition-colors"
+                      className="px-3 py-1.5 text-xs font-semibold bg-gold-500 text-ink-950 rounded-lg hover:bg-warning-soft transition-colors"
                     >
                       +{quest.xpReward} XP
                     </button>
                   ) : quest.claimed ? (
-                    <span className="text-xs text-emerald-400 font-medium">{t.daily.claimed}</span>
+                    <span className="text-xs text-success font-medium">{t.daily.claimed}</span>
                   ) : null}
                 </div>
               </div>

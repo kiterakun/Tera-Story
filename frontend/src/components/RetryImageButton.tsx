@@ -31,7 +31,7 @@ export function RetryImageButton({ entityType, entityId, showLabel = false, clas
 
   if (status === 'queued') {
     return (
-      <span className={`inline-flex items-center gap-1 text-green-400 ${showLabel ? 'text-xs' : 'text-[10px]'} ${className}`}>
+      <span className={`inline-flex items-center gap-1 text-success ${showLabel ? 'text-xs' : 'text-[10px]'} ${className}`}>
         <Check size={showLabel ? 14 : 10} />
         {showLabel && t.common.imageQueued}
       </span>

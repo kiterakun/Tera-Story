@@ -16,7 +16,7 @@ function ErrorFallback({ onReset }: { onReset: () => void }) {
   return (
     <div className="flex items-center justify-center min-h-screen p-8 bg-ink-950 text-ink-100">
       <div className="text-center max-w-md bg-ink-900 border border-ink-700/60 p-8 rounded-2xl shadow-xl">
-        <h2 className="text-2xl font-bold font-display text-red-400 mb-4">
+        <h2 className="text-2xl font-bold font-display text-danger mb-4">
           {t.errors.somethingWentWrong}
         </h2>
         <p className="text-ink-300 mb-6 text-sm">

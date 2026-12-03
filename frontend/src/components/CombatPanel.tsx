@@ -44,26 +44,26 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
 
   const getHpColor = (current: number, max: number) => {
     const pct = (current / max) * 100;
-    if (pct > 60) return 'bg-emerald-500';
-    if (pct > 30) return 'bg-amber-500';
-    return 'bg-red-500';
+    if (pct > 60) return 'bg-success-soft';
+    if (pct > 30) return 'bg-warning-soft';
+    return 'bg-danger-soft';
   };
 
   const getStatusIcon = () => {
-    if (combat.status === 'victory') return <span className="text-emerald-400 font-bold text-lg">⚔️ {t.combat.victory}</span>;
-    if (combat.status === 'defeat') return <span className="text-red-400 font-bold text-lg">💀 {t.combat.defeat}</span>;
-    if (combat.status === 'fled') return <span className="text-amber-400 font-bold text-lg">🏃 {t.combat.fled}</span>;
+    if (combat.status === 'victory') return <span className="text-success font-bold text-lg">⚔️ {t.combat.victory}</span>;
+    if (combat.status === 'defeat') return <span className="text-danger font-bold text-lg">💀 {t.combat.defeat}</span>;
+    if (combat.status === 'fled') return <span className="text-warning font-bold text-lg">🏃 {t.combat.fled}</span>;
     return null;
   };
 
   return (
-    <div className="bg-gradient-to-b from-red-950/40 to-ink-900/90 border border-red-800/40 rounded-xl p-4 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+    <div className="bg-gradient-to-b from-danger-soft to-ink-900/90 border border-danger rounded-xl p-4 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
       {/* Header */}
-      <div className="flex items-center gap-2 text-red-300">
-        <Swords size={20} className="text-red-400" />
+      <div className="flex items-center gap-2 text-danger">
+        <Swords size={20} className="text-danger" />
         <h3 className="font-bold text-lg">{t.combat.title}</h3>
         {combat.rounds.length > 0 && (
-          <span className="text-xs text-red-400/60 ml-auto">{t.combat.round} {combat.rounds.length}</span>
+          <span className="text-xs text-danger/60 ml-auto">{t.combat.round} {combat.rounds.length}</span>
         )}
       </div>
 
@@ -74,13 +74,13 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
       <div className="grid grid-cols-2 gap-3">
         {/* Player side */}
         <div className="space-y-2">
-          <div className="text-xs font-semibold text-emerald-400 uppercase flex items-center gap-1">
+          <div className="text-xs font-semibold text-success uppercase flex items-center gap-1">
             <Shield size={12} /> {t.combat.player}
           </div>
           {playerCombatants.map((c) => (
-            <div key={c.name} className={`p-2 rounded-lg bg-emerald-950/30 border border-emerald-800/30 ${c.defeated ? 'opacity-40' : ''}`}>
+            <div key={c.name} className={`p-2 rounded-lg bg-success-soft border border-success ${c.defeated ? 'opacity-40' : ''}`}>
               <div className="flex items-center gap-1.5">
-                {c.defeated ? <Skull size={12} className="text-red-400" /> : <Heart size={12} className="text-emerald-400" />}
+                {c.defeated ? <Skull size={12} className="text-danger" /> : <Heart size={12} className="text-success" />}
                 <span className="text-sm font-medium text-ink-100">{c.name}</span>
               </div>
               <div className="mt-1 flex items-center gap-2">
@@ -98,13 +98,13 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
 
         {/* Enemy side */}
         <div className="space-y-2">
-          <div className="text-xs font-semibold text-red-400 uppercase flex items-center gap-1">
+          <div className="text-xs font-semibold text-danger uppercase flex items-center gap-1">
             <Skull size={12} /> {t.combat.enemy}
           </div>
           {enemyCombatants.map((c) => (
-            <div key={c.name} className={`p-2 rounded-lg bg-red-950/30 border border-red-800/30 ${c.defeated ? 'opacity-40' : ''}`}>
+            <div key={c.name} className={`p-2 rounded-lg bg-danger-soft border border-danger ${c.defeated ? 'opacity-40' : ''}`}>
               <div className="flex items-center gap-1.5">
-                {c.defeated ? <Skull size={12} className="text-ink-500" /> : <Swords size={12} className="text-red-400" />}
+                {c.defeated ? <Skull size={12} className="text-ink-500" /> : <Swords size={12} className="text-danger" />}
                 <span className="text-sm font-medium text-ink-100">{c.name}</span>
               </div>
               <div className="mt-1 flex items-center gap-2">
@@ -145,7 +145,7 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
                 key={action}
                 onClick={() => handleAction(action)}
                 disabled={isResolving}
-                className="px-3 py-2 bg-red-900/40 hover:bg-red-800/60 border border-red-700/40 rounded-lg text-sm text-red-100 font-medium transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.02] active:scale-[0.98]"
+                className="px-3 py-2 bg-danger-soft hover:bg-danger-soft border border-danger rounded-lg text-sm text-danger font-medium transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.02] active:scale-[0.98]"
               >
                 {isResolving ? (
                   <span className="flex items-center justify-center gap-1.5">
@@ -163,7 +163,7 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
 
       {/* Error */}
       {error && (
-        <p className="text-xs text-red-400">{error}</p>
+        <p className="text-xs text-danger">{error}</p>
       )}
     </div>
   );

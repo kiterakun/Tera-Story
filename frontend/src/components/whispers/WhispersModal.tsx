@@ -93,7 +93,7 @@ export const WhispersModal: FC<WhispersModalProps> = ({
         </button>
         <button
           onClick={onContinue}
-          className="flex-1 px-4 py-2 text-sm bg-gold-500 text-ink-950 rounded-lg font-semibold hover:bg-amber-400 transition-colors"
+          className="flex-1 px-4 py-2 text-sm bg-gold-500 text-ink-950 rounded-lg font-semibold hover:bg-warning-soft transition-colors"
         >
           {t.whispers.continue}
         </button>

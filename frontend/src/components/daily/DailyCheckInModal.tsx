@@ -67,7 +67,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
         ) : error ? (
           /* Error state */
           <div className="text-center py-6">
-            <p className="text-red-400 text-sm">{error}</p>
+            <p className="text-danger text-sm">{error}</p>
             <button
               onClick={onClose}
               className="mt-3 px-4 py-2 text-sm text-ink-400 hover:text-ink-200 border border-ink-700 rounded-lg transition-colors"
@@ -84,7 +84,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                 {t.daily.streakRecord.replace('{count}', String(status.longestStreak))}
               </span>
               {status.streakFreezesAvailable > 0 && (
-                <span className="text-xs text-blue-400">
+                <span className="text-xs text-info">
                   {t.daily.streakFreezes.replace('{count}', String(status.streakFreezesAvailable))}
                 </span>
               )}
@@ -102,7 +102,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                     <div
                       className={`aspect-square w-full rounded-xl flex items-center justify-center text-sm font-bold transition-colors ${
                         isPast
-                          ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-400'
+                          ? 'bg-success-soft border border-success text-success'
                           : isToday
                             ? 'bg-gold-500/20 border-2 border-gold-400 text-gold-400 animate-[pulse_2s_ease-in-out_infinite]'
                             : 'bg-ink-800 border border-ink-700 text-ink-600'
@@ -125,8 +125,8 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
             {claimedResult ? (
               <div className="text-center space-y-2 animate-[fadeIn_0.5s_ease-out]">
                 <div className="flex items-center justify-center gap-2">
-                  <Check className="w-6 h-6 text-emerald-400" />
-                  <span className="text-emerald-400 font-semibold">{t.daily.claimed}</span>
+                  <Check className="w-6 h-6 text-success" />
+                  <span className="text-success font-semibold">{t.daily.claimed}</span>
                 </div>
                 <p className="text-sm text-ink-300">
                   +{claimedResult.xpEarned} XP
@@ -146,7 +146,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                 <button
                   onClick={handleClaim}
                   disabled={claiming}
-                  className="w-full py-3 bg-gold-500 text-ink-950 rounded-xl font-bold text-sm hover:bg-amber-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-gold-500 text-ink-950 rounded-xl font-bold text-sm hover:bg-warning-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {claiming ? (
                     <>
