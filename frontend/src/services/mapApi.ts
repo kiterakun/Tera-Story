@@ -89,3 +89,11 @@ export async function getCurrentLocationContext(playthroughId: string): Promise<
   const res = await api.get<{ status: string; data: CurrentLocationContext }>(`/map/playthrough/${playthroughId}/current`);
   return res.data.data;
 }
+
+export async function generateWorldMap(
+  worldId: string,
+  modelProvider: 'writer' | 'context' | 'support' = 'writer',
+): Promise<MapData> {
+  const res = await api.post<{ status: string; data: MapData }>(`/map/${worldId}/generate`, { modelProvider });
+  return res.data.data;
+}

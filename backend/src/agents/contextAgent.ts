@@ -27,9 +27,15 @@ export interface ContextAgentParams {
   userId: string;
   model: LanguageModel;
   language: string;
+  /** How many recent chapters to load into context (default 5). */
+  recentChapterLimit?: number;
 }
 
 export type ContextOutput = IContextOutput;
+
+/** Default number of recent chapters from the current arc fed to the context
+ *  agent. Overridable per call for tests and for arcs that need more history. */
+export const DEFAULT_RECENT_CHAPTER_LIMIT = 5;
 
 function getSystemPrompt(language: string): string {
   return renderPrompt('context.prompt.md', { language });
@@ -39,6 +45,7 @@ export async function runContextAgent(
   params: ContextAgentParams
 ): Promise<ContextOutput & { geography?: Record<string, unknown> }> {
   const { playthroughId, currentArcId, playerChoice, model, language } = params;
+  const recentChapterLimit = params.recentChapterLimit ?? DEFAULT_RECENT_CHAPTER_LIMIT;
 
   // 1. Fetch playthrough → world
   const playthrough = await Playthrough.findById(playthroughId).lean();
@@ -130,12 +137,12 @@ export async function runContextAgent(
     }
   }
 
-  // 3. Fetch recent chapters from current arc (limit 5 most recent)
+  // 3. Fetch recent chapters from current arc
   let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
   if (currentArcId) {
     recentChapters = await Chapter.find({ arcId: currentArcId })
       .sort({ chapterIndex: -1 })
-      .limit(5)
+      .limit(recentChapterLimit)
       .select('content chapterIndex')
       .lean();
     // Reverse so they're in chronological order

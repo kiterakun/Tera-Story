@@ -71,5 +71,11 @@ export default {
     missingContextTitle: 'No map selected',
     missingContextBody: 'Open a world map from a world, or a playthrough map from a playthrough.',
     missingContextWorldsAction: 'Go to my worlds',
+    regenerate: 'Regenerate Map',
+    regenerating: 'Generating map...',
+    regenerateHint: 'Regenerating will replace the existing continents and regions. This cannot be undone.',
+    regenerateSuccess: 'World map regenerated successfully',
+    regenerateFailed: 'Failed to regenerate world map',
+    regenerateNoRegions: 'No map data yet. Generate one to get started.',
   },
 };

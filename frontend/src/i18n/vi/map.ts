@@ -71,5 +71,11 @@ export default {
     missingContextTitle: 'Chưa chọn bản đồ',
     missingContextBody: 'Mở bản đồ thế giới từ một thế giới, hoặc bản đồ lượt chơi từ một lượt chơi.',
     missingContextWorldsAction: 'Đến thế giới của tôi',
+    regenerate: 'Tạo lại bản đồ',
+    regenerating: 'Đang tạo bản đồ...',
+    regenerateHint: 'Tạo lại sẽ thay thế các lục địa và khu vực hiện có. Không thể hoàn tác.',
+    regenerateSuccess: 'Đã tạo lại bản đồ thế giới thành công',
+    regenerateFailed: 'Tạo lại bản đồ thế giới thất bại',
+    regenerateNoRegions: 'Chưa có dữ liệu bản đồ. Hãy tạo một bản đồ để bắt đầu.',
   },
 };

@@ -38,6 +38,7 @@ export default {
     gameTabs: 'Game tabs',
     archive: 'Archive',
     restore: 'Restore',
+    viewDetail: 'View detail',
     archivedEntities: 'Archived Entities',
     noArchived: 'No archived entities.',
     noOrganizations: 'No organizations discovered yet.',

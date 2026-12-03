@@ -4,6 +4,9 @@ import { Compass, MapPin, RefreshCw } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
 import { Button } from '../../design-system';
 import { useMapViewState } from '../../hooks/useMapViewState';
+import { generateWorldMap } from '../../services/mapApi';
+import { showSuccess, showError } from '../../lib/toast';
+import { useState } from 'react';
 import { ContinentList } from './ContinentList';
 
 interface WorldMapViewProps {
@@ -22,6 +25,20 @@ interface WorldMapViewProps {
 export function WorldMapView({ worldId }: WorldMapViewProps) {
   const t = useTranslation();
   const { mapData, isLoadingMap, mapError, handleRetryMap } = useMapViewState({ worldId });
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleRegenerate = async () => {
+    setIsGenerating(true);
+    try {
+      await generateWorldMap(worldId);
+      showSuccess(t.map.regenerateSuccess);
+      handleRetryMap();
+    } catch {
+      showError(t.map.regenerateFailed);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   if (isLoadingMap) {
     return (
@@ -64,6 +81,17 @@ export function WorldMapView({ worldId }: WorldMapViewProps) {
         <div className="flex items-center gap-3">
           <Compass size={28} className="text-accent shrink-0" aria-hidden="true" />
           <h1 className="text-2xl sm:text-3xl font-display text-ink font-bold">{t.map.geographicalOutline}</h1>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="ml-auto shrink-0"
+            onClick={handleRegenerate}
+            loading={isGenerating}
+            leftIcon={<RefreshCw size={14} />}
+            title={t.map.regenerateHint}
+          >
+            {isGenerating ? t.map.regenerating : t.map.regenerate}
+          </Button>
         </div>
         <p className="text-ink-2 mt-2 text-sm max-w-2xl">{t.map.geographicalOutlineDesc}</p>
         {/* Breadcrumb naming the exact surface being viewed (must-do c). */}
@@ -75,6 +103,11 @@ export function WorldMapView({ worldId }: WorldMapViewProps) {
       </header>
 
       <ContinentList mapData={mapData} />
+      {(!mapData.continents || mapData.continents.length === 0) && (
+        <p className="mt-6 text-sm text-ink-2 text-center">
+          {t.map.regenerateNoRegions}
+        </p>
+      )}
     </div>
   );
 }

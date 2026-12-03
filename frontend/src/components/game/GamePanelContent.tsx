@@ -65,7 +65,7 @@ export function GamePanelContent({
     case 'organizations':
       return <OrganizationsTab worldId={worldId} playthroughId={playthroughId} setDetailEntity={setDetailEntity} t={t} />;
     case 'archive':
-      return <ArchiveTab archived={archived} isLoading={archiveLoading} restoreEntity={restoreEntity} t={t} />;
+      return <ArchiveTab archived={archived} isLoading={archiveLoading} restoreEntity={restoreEntity} setDetailEntity={setDetailEntity} t={t} />;
     case 'director':
       return <DirectorTabContent playthroughId={playthroughId} />;
     default:

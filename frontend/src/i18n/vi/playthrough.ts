@@ -38,6 +38,7 @@ export default {
     gameTabs: 'Các tab trò chơi',
     archive: 'Lưu Trữ',
     restore: 'Khôi Phục',
+    viewDetail: 'Xem chi tiết',
     archivedEntities: 'Thực Thể Đã Lưu Trữ',
     noArchived: 'Chưa có thực thể nào được lưu trữ.',
     noOrganizations: 'Chưa phát hiện tổ chức nào.',

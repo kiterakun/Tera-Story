@@ -470,11 +470,32 @@ Do NOT output any text — ONLY call generateChoices.`.trim();
   if (!hasActiveCombat && choices.length === 0) {
     console.log(`[Writer] generateChoices still missing — writing fallback choices for chapter=${chapterId}`);
 
-    const fallbackChoices = [
-      { text: language === 'vi' ? 'Tiếp tục câu chuyện' : 'Continue the story', type: 'continue' as const },
-      { text: language === 'vi' ? 'Khám phá xung quanh' : 'Explore the surroundings', type: 'custom' as const },
-      { text: language === 'vi' ? 'Nghỉ ngơi và hồi phục' : 'Rest and recover', type: 'custom' as const },
-    ];
+    // Fallback choices are language-aware. The prompts only explicitly handle
+    // en/vi, but the language field is a free string — for any other language
+    // we embed the language code in the prompt so the LLM produces choices in
+    // that language. As a last resort (no LLM call here), we fall back to
+    // English text rather than silently mixing languages.
+    const isVi = language === 'vi';
+    const isEn = language === 'en';
+    const fallbackChoices = isVi
+      ? [
+          { text: 'Tiếp tục câu chuyện', type: 'continue' as const },
+          { text: 'Khám phá xung quanh', type: 'custom' as const },
+          { text: 'Nghỉ ngơi và hồi phục', type: 'custom' as const },
+        ]
+      : isEn
+        ? [
+            { text: 'Continue the story', type: 'continue' as const },
+            { text: 'Explore the surroundings', type: 'custom' as const },
+            { text: 'Rest and recover', type: 'custom' as const },
+          ]
+        : [
+            // Unknown language — emit a language-tagged placeholder so the
+            // caller can detect the gap and re-run generateChoices if needed.
+            { text: `[${language}] Continue the story`, type: 'continue' as const },
+            { text: `[${language}] Explore the surroundings`, type: 'custom' as const },
+            { text: `[${language}] Rest and recover`, type: 'custom' as const },
+          ];
 
     await Chapter.findByIdAndUpdate(chapterId, { choices: fallbackChoices });
     choices = fallbackChoices;
