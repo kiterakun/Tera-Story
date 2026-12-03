@@ -27,7 +27,7 @@ export function useFriends() {
       setRequests(requestsRes.data);
       setBlockedUsers(blockedRes.data.blocked);
     } catch {
-      setError('Không thể tải danh sách bạn bè');
+      setError('loadFailed');
     } finally {
       setIsLoading(false);
     }

@@ -33,5 +33,6 @@ export default {
     claimable: '{count} claimable',
     viewProgress: 'Progress',
     openDrafts: 'Open drafts',
+    loadFailed: 'Could not load daily data',
   },
 };

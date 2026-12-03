@@ -9,6 +9,7 @@ export default {
     noItems: 'No items yet.',
     specialItems: 'Special Items',
     noSpecialItems: 'No special items yet.',
+    otherCategory: 'Other',
     companions: 'Companions',
     noCompanions: 'No companions yet.',
     organizations: 'Organizations',

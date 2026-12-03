@@ -7,8 +7,8 @@
  * - dusk    → sepia
  * - library → cyberpunk
  * - moon    → abyssal
- * - any unknown/invalid server value → falls back to `moon` (the dark
- *   theme that stays readable) rather than throwing.
+ * - any unknown/invalid server value → falls back to `mist` (the default
+ *   light theme) rather than throwing.
  *
  * The payload sent to the server is ALWAYS one of the 5 legacy values.
  * The local UI never sends a new theme id to the backend.

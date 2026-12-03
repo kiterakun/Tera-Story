@@ -41,6 +41,7 @@ export default {
     unblockConfirmAction: 'Unblock',
     leaderboardTab: 'Leaderboard',
     privacyTab: 'Privacy',
+    loadFailed: 'Could not load friends',
   },
   leaderboard: {
     title: 'Leaderboard',

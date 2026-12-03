@@ -7,7 +7,7 @@
  * WorldContextBar mirrors these three tabs.
  */
 
-import type { FC } from 'react';
+import type { FC, KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
@@ -39,6 +39,22 @@ export const WorldTabs: FC<WorldTabsProps> = ({
     return t.context?.[key as keyof typeof t.context] ?? key;
   };
 
+  // Roving-tabindex tabs must be operable with the keyboard: inactive tabs sit
+  // at tabIndex=-1, so without arrow-key handling a keyboard user could never
+  // reach the other tabs. Arrow / Home / End move focus and activate.
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') nextIndex = (index + 1) % WORLD_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + WORLD_TABS.length) % WORLD_TABS.length;
+    else if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = WORLD_TABS.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = WORLD_TABS[nextIndex]!;
+    onTabChange(nextTab.id);
+    document.getElementById(`world-tab-${nextTab.id}`)?.focus();
+  };
+
   return (
     <div className={className}>
       {/* Tab list — mirrors WorldContextBar so keyboard users get the same
@@ -48,7 +64,7 @@ export const WorldTabs: FC<WorldTabsProps> = ({
         aria-label={t.context?.worldRegion ?? 'World workspace'}
         className="flex items-center gap-1 overflow-x-auto border-b border-line"
       >
-        {WORLD_TABS.map((tab) => (
+        {WORLD_TABS.map((tab, index) => (
           <button
             key={tab.id}
             type="button"
@@ -58,6 +74,7 @@ export const WorldTabs: FC<WorldTabsProps> = ({
             aria-controls={`world-panel-${tab.id}`}
             tabIndex={active === tab.id ? 0 : -1}
             onClick={() => onTabChange(tab.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
             className={cn(
               'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] -mb-px text-sm font-medium whitespace-nowrap',
               'border-b-2 transition-colors duration-fast ease-standard',

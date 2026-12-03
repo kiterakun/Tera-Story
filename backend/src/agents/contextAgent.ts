@@ -288,10 +288,15 @@ export async function runContextAgent(
   const directorInstruction = `\n=== DIRECTOR INSTRUCTIONS ===\nTone: ${director.tone === 'whimsical' ? 'Be playful, witty, and slightly absurd; favor humor and irony.' : director.tone === 'serious' ? 'Lean into gravitas, moral stakes, and consequences. Avoid irony or breaking the fourth wall.' : 'Balance gravitas with warmth and humor.'}\nDanger: ${director.danger >= 70 ? 'Escalate peril, plan real consequences for failure.' : director.danger <= 30 ? 'Keep tension low; success should feel attainable.' : 'Mix high-stakes moments with safe breathing room.'}\nRomance: ${director.romance >= 70 ? 'Weave in deepening emotional bonds and romantic subtext.' : director.romance <= 20 ? 'Avoid romantic subplot; keep interpersonal dynamics platonic or antagonistic.' : 'Allow light chemistry and emotional subtext when natural.'}\nComedy: ${director.comedy >= 70 ? 'Inject witty banter, situational irony, and lighthearted beats.' : director.comedy <= 20 ? 'Keep tone serious; avoid jokes or levity.' : 'Sprinkle in light humor when it serves the scene.'}\nPacing: ${director.pacing === 'fast' ? 'Move the plot forward each chapter with new developments.' : director.pacing === 'slow' ? 'Savor the moment; linger on atmosphere and inner thought.' : 'Balance momentum with breathing room.'}\n`;
 
   // --- Opening phase outline instructions (gradual onboarding) ---
-  // `chapterCount` is the 0-based index of the chapter being generated.
+  // `chapterCount` counts the placeholder chapter that prepareChapterGeneration
+  // already created for the chapter being generated, so the 0-based index of
+  // that chapter is `chapterCount - 1`. This MUST match writerAgent, which
+  // reads `chapter.chapterIndex` (0-based) directly — otherwise the context
+  // outline and the written prose would target different opening phases.
+  const currentChapterIndex = Math.max(0, chapterCount - 1);
   const openingContextInstruction = buildOpeningContextInstruction(
-    getOpeningPhase(chapterCount),
-    chapterCount
+    getOpeningPhase(currentChapterIndex),
+    currentChapterIndex
   );
 
   const userPrompt = `

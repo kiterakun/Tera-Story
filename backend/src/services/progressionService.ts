@@ -1,6 +1,6 @@
 import { User } from '../models/User';
 import type { IUserDocument, XpSource } from '../models/User';
-import { emitToUser } from './sseManager';
+import { emit, emitToUser } from './sseManager';
 
 // --- XP Rewards Table ---
 
@@ -99,7 +99,6 @@ export async function addXp(
   source: XpSource,
   metadata?: { playthroughId?: string; sceneId?: string; achievementKey?: string }
 ): Promise<AddXpResult> {
-  void metadata;
   if (amount <= 0) {
     throw new Error('XP amount must be positive');
   }
@@ -141,10 +140,19 @@ export async function addXp(
   if (leveledUp) {
     user.level = newLevel;
     await user.save();
-    emitToUser(userId, 'level_up', {
+    const payload = {
       level: user.level,
+      newLevel: user.level,
       xp: user.xp,
-    });
+      xpToNextLevel: xpRequiredForLevel(user.level),
+    };
+    emitToUser(userId, 'level_up', payload);
+    // The reader subscribes to the playthrough channel, not the user channel,
+    // so mirror the level-up there when a playthrough context is known —
+    // otherwise the LevelUpModal would never open in real time.
+    if (metadata?.playthroughId) {
+      emit(metadata.playthroughId, 'level_up', payload);
+    }
   }
 
   const xpToNextLevel = xpRequiredForLevel(user.level);

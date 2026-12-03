@@ -341,7 +341,7 @@ export default function FriendsPage() {
           {/* Content */}
           {error ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <p role="alert" className="text-sm text-danger mb-3">{error}</p>
+              <p role="alert" className="text-sm text-danger mb-3">{error === 'loadFailed' ? t.friends.loadFailed : error}</p>
               <Button variant="secondary" size="sm" onClick={fetchFriends}>
                 {t.gallery.retry}
               </Button>

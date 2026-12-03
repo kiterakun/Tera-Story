@@ -9,6 +9,7 @@ export default {
     noItems: 'Chưa có vật phẩm.',
     specialItems: 'Vật phẩm đặc biệt',
     noSpecialItems: 'Chưa có vật phẩm đặc biệt.',
+    otherCategory: 'Khác',
     companions: 'Đồng Đội',
     noCompanions: 'Chưa có đồng đội.',
     organizations: 'Tổ Chức',

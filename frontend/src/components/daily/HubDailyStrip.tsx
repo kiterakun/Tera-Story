@@ -56,6 +56,10 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
   } = useDaily();
   const { error: progressError } = useProgression();
 
+  // `useDaily` stores an i18n key; translate it here so the strip and its
+  // children (quests widget, check-in modal) all receive a localized string.
+  const dailyErrorMsg = dailyError === 'loadFailed' ? t.daily.loadFailed : dailyError;
+
   const [checkInOpen, setCheckInOpen] = useState(false);
 
   const handleClaim = async () => {
@@ -103,8 +107,8 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
           {dailyStatus && <StreakBadge streak={dailyStatus.currentStreak} size="md" />}
         </header>
 
-        {dailyError ? (
-          <p role="alert" className="text-sm text-danger">{dailyError}</p>
+        {dailyErrorMsg ? (
+          <p role="alert" className="text-sm text-danger">{dailyErrorMsg}</p>
         ) : (
           <p className="text-sm text-ink-2 leading-relaxed">
             {dailyStatus
@@ -173,7 +177,7 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
         <DailyQuestsWidget
           quests={quests}
           isLoading={dailyLoading}
-          error={dailyError}
+          error={dailyErrorMsg}
           onClaim={handleQuestClaim}
         />
       </article>
@@ -184,7 +188,7 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
         // prop and the modal cannot render a meaningful week without it.
         status={dailyStatus ?? EMPTY_STATUS}
         isLoading={dailyLoading}
-        error={dailyError}
+        error={dailyErrorMsg}
         onClaim={handleClaim}
         onClose={() => setCheckInOpen(false)}
       />

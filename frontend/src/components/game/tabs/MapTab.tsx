@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { getWorldMap } from '../../../services/mapApi';
 import { useStoryStore } from '../../../stores/storyStore';
 import { useMap } from '../../../hooks/useMap';
-import { LocationCard, RegionGroup } from '../../map';
+import { RegionGroup } from '../../map';
 import type { useTranslation } from '../../../i18n';
 import type { Location } from '../../../services/mapApi';
 
@@ -158,10 +158,6 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
           ))}
         </div>
       )}
-
-      {/* Hidden reference: LocationCard is exported but unused at this level;
-          keeps the export in scope for downstream consumers. */}
-      {void LocationCard}
     </div>
   );
 }

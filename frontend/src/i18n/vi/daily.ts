@@ -33,5 +33,6 @@ export default {
     claimable: '{count} nhiệm vụ chờ nhận',
     viewProgress: 'Tiến trình',
     openDrafts: 'Mở bản nháp',
+    loadFailed: 'Không thể tải dữ liệu điểm danh',
   },
 };

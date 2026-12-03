@@ -3,7 +3,7 @@ import type { IAchievementDocument } from '../models/Achievement';
 import { UserAchievement } from '../models/UserAchievement';
 import { User } from '../models/User';
 import { ACHIEVEMENT_SEEDS } from '../seed/achievements';
-import { emitToUser } from './sseManager';
+import { emit, emitToUser } from './sseManager';
 
 interface AchievementEvent {
   type: 'scene_completed' | 'choice_made' | 'combat_won' | 'card_unlocked' | 'playthrough_completed' | 'enemy_spared' | 'secret_discovered';
@@ -73,11 +73,18 @@ export async function checkAchievements(
       if (userLevel >= (criteria.threshold ?? 1)) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
         continue;
       }
     }
@@ -99,11 +106,18 @@ export async function checkAchievements(
       if (currentVal >= threshold) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
       }
       continue;
     }
@@ -124,11 +138,18 @@ export async function checkAchievements(
       if (currentVal >= threshold) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
       }
       continue;
     }
@@ -149,11 +170,18 @@ export async function checkAchievements(
       if (count >= threshold) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
       }
       continue;
     }

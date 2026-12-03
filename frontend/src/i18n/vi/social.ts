@@ -41,6 +41,7 @@ export default {
     unblockConfirmAction: 'Bỏ chặn',
     leaderboardTab: 'Bảng xếp hạng',
     privacyTab: 'Quyền riêng tư',
+    loadFailed: 'Không thể tải danh sách bạn bè',
   },
   leaderboard: {
     title: 'Bảng xếp hạng',

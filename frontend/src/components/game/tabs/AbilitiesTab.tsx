@@ -21,7 +21,7 @@ export function AbilitiesTab({ sortedSpecialItems, setDetailEntity, t }: Abiliti
 
   const grouped: Record<string, SpecialItem[]> = {};
   sortedSpecialItems.forEach((si) => {
-    const cat = si.category || 'Other';
+    const cat = si.category || '';
     if (!grouped[cat]) grouped[cat] = [];
     grouped[cat]!.push(si);
   });
@@ -30,7 +30,7 @@ export function AbilitiesTab({ sortedSpecialItems, setDetailEntity, t }: Abiliti
     <div className="space-y-4 animate-fade-in">
       {Object.entries(grouped).map(([category, items]) => (
         <div key={category}>
-          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-2">{category}</h4>
+          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-2">{category || t.characterPanel.otherCategory}</h4>
           <div className="space-y-2">
             {items.map((si) => (
               <AbilityCard

@@ -2,7 +2,6 @@
  * Share + export routes for /api/v1/*:
  *  - POST /api/v1/playthroughs/:id/share → mint a share token
  *  - GET  /api/v1/share/token/:token   → public snapshot (no auth)
- *  - GET  /api/v1/share/:token/meta      → token metadata (view count, expiry)
  *  - POST /api/v1/playthroughs/:id/export → PDF / Markdown / ePub
  *
  * The share endpoint is rate-limited 10 views/IP/hour to deter scraping.

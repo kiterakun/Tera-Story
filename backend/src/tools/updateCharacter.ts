@@ -96,7 +96,34 @@ export function makeUpdateCharacterTool(
       if (personality !== undefined) { update.personality = personality; updatedFields.push('personality'); }
       if (goals !== undefined) { update.goals = goals; updatedFields.push('goals'); }
       if (appearance !== undefined) { update.appearance = appearance; updatedFields.push('appearance'); }
-      if (role !== undefined) { update.role = role; updatedFields.push('role'); }
+      if (role !== undefined && role !== character.role) {
+        // Protect the protagonist-first invariant: the story must always have
+        // exactly one protagonist. Never demote the protagonist to an NPC
+        // (that would block all future generation), and never create a second.
+        if (character.role === 'protagonist' && role !== 'protagonist') {
+          return validateToolOutput(
+            { updated: false, error: 'The protagonist cannot be demoted to an NPC — the story requires a protagonist.' },
+            updateCharacterOutput,
+            'updateCharacter',
+          );
+        }
+        if (role === 'protagonist') {
+          const existingProtagonist = await Character.findOne({
+            playthroughId,
+            role: 'protagonist',
+            _id: { $ne: character._id },
+          }).lean();
+          if (existingProtagonist) {
+            return validateToolOutput(
+              { updated: false, error: `A protagonist named "${existingProtagonist.name}" already exists` },
+              updateCharacterOutput,
+              'updateCharacter',
+            );
+          }
+        }
+        update.role = role;
+        updatedFields.push('role');
+      }
       if (status !== undefined) { update.status = status; updatedFields.push('status'); }
 
       if (updatedFields.length === 0) {
@@ -107,10 +134,21 @@ export function makeUpdateCharacterTool(
         );
       }
 
-      await Character.findByIdAndUpdate(character._id, { $set: update }, {
+      const updatedDoc = await Character.findByIdAndUpdate(character._id, { $set: update }, {
         returnDocument: 'after',
         runValidators: true,
       });
+
+      // The pre-hook injects archivedAt:null/deletedAt:null into the filter, so
+      // a character archived/deleted between the lookup and this write matches
+      // nothing. Report that honestly instead of a false success.
+      if (!updatedDoc) {
+        return validateToolOutput(
+          { updated: false, error: `Character "${characterName}" could not be updated (it may have been archived or removed)` },
+          updateCharacterOutput,
+          'updateCharacter',
+        );
+      }
 
       // Decide whether to refresh the portrait. Appearance/description changes
       // auto-refresh unless explicitly suppressed; otherwise only on demand.

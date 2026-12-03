@@ -12,10 +12,10 @@ export interface RecentUnlock {
 
 /**
  * Recent unlocks via `GET /achievements/recent` — the polling/fallback
- * source for the user-level SSE channel (BE-02: `/api/events/user` is
- * blocked by a route collision, and a driven user channel would be new
- * API surface). We never invent a live feed; we show the last N unlocks
- * that the endpoint actually returns.
+ * source for level/achievement updates. The user-level SSE channel
+ * (`/api/events/user`) is not opened by the client, so this endpoint is
+ * the reliable way to surface the last N unlocks. We never invent a live
+ * feed; we show what the endpoint actually returns.
  */
 export function useRecentAchievements() {
   const [recent, setRecent] = useState<RecentUnlock[]>([]);

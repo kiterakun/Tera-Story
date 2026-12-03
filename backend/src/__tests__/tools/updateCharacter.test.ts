@@ -111,4 +111,49 @@ describe('updateCharacter tool', () => {
     expect(result.updated).toBe(false);
     expect(result.error).toContain('not found');
   });
+
+  it('refuses to demote the protagonist to an NPC', async () => {
+    await Character.create({
+      playthroughId, worldId, userId,
+      name: 'Hero', description: 'The chosen one', role: 'protagonist', status: 'active',
+      dynamicStats: [],
+    });
+
+    const tool = makeUpdateCharacterTool(playthroughId, worldId, userId);
+    const result = await tool.execute!({
+      characterName: 'Hero',
+      role: 'npc',
+      regenerateImage: false,
+    }, {} as never) as { updated: boolean; error?: string };
+
+    expect(result.updated).toBe(false);
+    expect(result.error).toContain('protagonist');
+    const saved = await Character.findOne({ playthroughId, name: 'Hero' }).lean();
+    expect(saved?.role).toBe('protagonist');
+  });
+
+  it('refuses to create a second protagonist', async () => {
+    await Character.create({
+      playthroughId, worldId, userId,
+      name: 'Hero', description: 'The chosen one', role: 'protagonist', status: 'active',
+      dynamicStats: [],
+    });
+    await Character.create({
+      playthroughId, worldId, userId,
+      name: 'Rival', description: 'A would-be hero', role: 'npc', status: 'active',
+      dynamicStats: [],
+    });
+
+    const tool = makeUpdateCharacterTool(playthroughId, worldId, userId);
+    const result = await tool.execute!({
+      characterName: 'Rival',
+      role: 'protagonist',
+      regenerateImage: false,
+    }, {} as never) as { updated: boolean; error?: string };
+
+    expect(result.updated).toBe(false);
+    expect(result.error).toContain('already exists');
+    const protagonists = await Character.find({ playthroughId, role: 'protagonist' }).lean();
+    expect(protagonists).toHaveLength(1);
+  });
 });
