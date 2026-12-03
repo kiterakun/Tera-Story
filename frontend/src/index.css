@@ -1,12 +1,29 @@
 /* Self-hosted web fonts (replaces the Google Fonts @import).
-   Only the weights the design system actually uses are imported. */
-@import "@fontsource/fraunces/400.css";
-@import "@fontsource/fraunces/500.css";
-@import "@fontsource/fraunces/600.css";
-@import "@fontsource/newsreader/400.css";
-@import "@fontsource/newsreader/500.css";
-@import "@fontsource/dm-sans/400.css";
-@import "@fontsource/dm-sans/500.css";
+   Weights actually used by the design system, subset to the languages
+   the app ships (latin + vietnamese) to keep the payload small.
+   dm-sans has no vietnamese subset (DM Sans lacks those glyphs). */
+@import "@fontsource/fraunces/latin-400.css";
+@import "@fontsource/fraunces/latin-500.css";
+@import "@fontsource/fraunces/latin-600.css";
+@import "@fontsource/fraunces/latin-700.css";
+@import "@fontsource/fraunces/vietnamese-400.css";
+@import "@fontsource/fraunces/vietnamese-500.css";
+@import "@fontsource/fraunces/vietnamese-600.css";
+@import "@fontsource/fraunces/vietnamese-700.css";
+@import "@fontsource/newsreader/latin-400.css";
+@import "@fontsource/newsreader/latin-500.css";
+@import "@fontsource/newsreader/latin-700.css";
+@import "@fontsource/newsreader/vietnamese-400.css";
+@import "@fontsource/newsreader/vietnamese-500.css";
+@import "@fontsource/newsreader/vietnamese-700.css";
+@import "@fontsource/dm-sans/latin-400.css";
+@import "@fontsource/dm-sans/latin-500.css";
+@import "@fontsource/dm-sans/latin-600.css";
+@import "@fontsource/dm-sans/latin-700.css";
+@import "@fontsource/dm-sans/latin-ext-400.css";
+@import "@fontsource/dm-sans/latin-ext-500.css";
+@import "@fontsource/dm-sans/latin-ext-600.css";
+@import "@fontsource/dm-sans/latin-ext-700.css";
 
 @import "tailwindcss";
 @config "../tailwind.config.ts";
