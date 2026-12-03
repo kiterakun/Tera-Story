@@ -3,7 +3,7 @@
 **Part of:** Tera-Story monorepo
 
 ## OVERVIEW
-Express + MongoDB/Mongoose + TypeScript REST API serving the Tera-Story frontend. 15 route modules, AI agent system via Vercel AI SDK, game mechanic tools, in-memory image generation queue, and interactive world map generation.
+Express + MongoDB/Mongoose + TypeScript REST API serving the Tera-Story frontend. 31 route modules, AI agent system via Vercel AI SDK, game mechanic tools, in-memory image generation queue, and interactive world map generation.
 
 ## STRUCTURE
 ```
@@ -14,9 +14,9 @@ backend/src/
 ├── middleware/       # auth, errorHandler, validate, rateLimiter
 ├── models/          # Mongoose schemas (User, World, Character, Continent, etc.)
 ├── providers/       # LLM provider configs (OpenAI, Gemini, Anthropic)
-├── routes/          # 15 route modules under /api
+├── routes/          # 31 route modules under /api
 ├── services/        # Business logic: story, combat, character, image
-├── tools/           # Game mechanic tools called by agents (12 tools)
+├── tools/           # Game mechanic tools called by agents (16 tools)
 ├── types/           # Shared TypeScript types/interfaces
 ├── utils/           # Utilities (logger, helpers)
 └── __tests__/       # Centralized test directory
