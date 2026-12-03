@@ -147,7 +147,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   const sceneXpKey = makeKey('scene_xp');
   if (!(await shouldSkip(sceneXpKey, stateId, tracker))) {
     try {
-      addXp(userId, XP_REWARDS.scene_complete!, 'scene_complete', {
+      await addXp(userId, XP_REWARDS.scene_complete!, 'scene_complete', {
         playthroughId,
         sceneId: chapterId,
       });
@@ -163,7 +163,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   const readQuestKey = makeKey('quest_read_scenes');
   if (!(await shouldSkip(readQuestKey, stateId, tracker))) {
     try {
-      updateQuestProgress(userId, 'read_scenes', 1);
+      await updateQuestProgress(userId, 'read_scenes', 1);
       await markApplied(readQuestKey, stateId, tracker);
       await log('quest_progress_updated', 'info', 'Daily quest progress updated: read_scenes', { questType: 'read_scenes' });
     } catch (err) {
@@ -177,7 +177,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     const choiceXpKey = makeKey('choice_xp');
     if (!(await shouldSkip(choiceXpKey, stateId, tracker))) {
       try {
-        addXp(userId, XP_REWARDS.choice_made!, 'choice_made', {
+        await addXp(userId, XP_REWARDS.choice_made!, 'choice_made', {
           playthroughId,
           sceneId: chapterId,
         });
@@ -193,7 +193,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     const choiceQuestKey = makeKey('quest_make_choices');
     if (!(await shouldSkip(choiceQuestKey, stateId, tracker))) {
       try {
-        updateQuestProgress(userId, 'make_choices', 1);
+        await updateQuestProgress(userId, 'make_choices', 1);
         await markApplied(choiceQuestKey, stateId, tracker);
         await log('quest_progress_updated', 'info', 'Daily quest progress updated: make_choices', { questType: 'make_choices' });
       } catch (err) {
@@ -227,12 +227,12 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   const achievementKey = makeKey('achievements');
   if (!(await shouldSkip(achievementKey, stateId, tracker))) {
     try {
-      checkAchievements(userId, {
+      await checkAchievements(userId, {
         type: 'scene_completed',
         data: { playthroughId, sceneId: chapterId, chapterIndex },
       });
       if (playerChoice && playerChoice.trim().length > 0) {
-        checkAchievements(userId, {
+        await checkAchievements(userId, {
           type: 'choice_made',
           data: { playthroughId, sceneId: chapterId, chapterIndex },
         });

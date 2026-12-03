@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { Echo } from '../models/Echo';
 import { Playthrough } from '../models/Playthrough';
+import { Chapter } from '../models/Chapter';
 import type { EchoStatus } from '../models/Echo';
 
 const router = Router({ mergeParams: true });
@@ -110,14 +111,19 @@ router.get('/upcoming', async (req: AuthRequest, res: Response): Promise<void> =
 
     if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
-    const playthrough = await Playthrough.findById(playthroughId).lean();
-    const currentChapterIndex = playthrough!.currentArcIndex;
+    // Compute the real current chapter index from the latest chapter,
+    // not from playthrough.currentArcIndex (which is an arc index and may be stale).
+    const lastChapter = await Chapter.findOne({ playthroughId })
+      .sort({ chapterIndex: -1 })
+      .select('chapterIndex')
+      .lean();
+    const currentChapterIndex = (lastChapter?.chapterIndex ?? -1) + 1;
     const targetIndex = currentChapterIndex + ahead;
 
     const echoes = await Echo.find({
       playthroughId,
       status: { $ne: 'resolved' },
-      targetChapterIndex: { $lte: targetIndex },
+      targetChapterIndex: { $lte: targetIndex, $gt: currentChapterIndex },
     })
       .select('type description triggerChapterIndex targetChapterIndex status')
       .sort({ targetChapterIndex: 1 })

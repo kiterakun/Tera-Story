@@ -43,7 +43,16 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   isLoading: false,
 
   fetchPlaythrough: async (id: string) => {
-    set({ isLoading: true });
+    // Reset per-playthrough slices to prevent cross-playthrough data leak
+    set({
+      currentPlaythrough: null,
+      characters: [],
+      items: [],
+      specialItems: [],
+      arcs: [],
+      organizations: [],
+      isLoading: true,
+    });
     try {
       const playthrough = await playthroughApi.getPlaythrough(id);
       const worldId = typeof playthrough.worldId === 'object' && playthrough.worldId ? (playthrough.worldId as { _id: string })._id : playthrough.worldId;
@@ -155,7 +164,16 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   refreshAll: async (playthroughId: string) => {
-    set({ isLoading: true });
+    // Reset per-playthrough slices to prevent cross-playthrough data leak
+    set({
+      currentPlaythrough: null,
+      characters: [],
+      items: [],
+      specialItems: [],
+      arcs: [],
+      organizations: [],
+      isLoading: true,
+    });
     try {
       const [playthrough, characters, arcs, items, specialItems] = await Promise.all([
         playthroughApi.getPlaythrough(playthroughId),

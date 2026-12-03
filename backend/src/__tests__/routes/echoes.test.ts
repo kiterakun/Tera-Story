@@ -5,6 +5,7 @@ import { app } from '../../index';
 import { registerAndGetAgent, loginAndGetAgent } from '../helpers';
 import { Echo } from '../../models/Echo';
 import { Playthrough } from '../../models/Playthrough';
+import { Chapter } from '../../models/Chapter';
 import { User } from '../../models/User';
 
 const basePath = (playthroughId: string) => `/api/playthroughs/${playthroughId}/echoes`;
@@ -59,6 +60,17 @@ describe('Echoes Routes', () => {
 
     playthroughId = String(playthrough._id);
     otherPlaythroughId = String(otherPlaythrough._id);
+
+    // Create a chapter with chapterIndex=4 so currentChapterIndex computes to 5
+    // (the new /upcoming logic derives it from the latest chapter, not currentArcIndex)
+    await Chapter.create({
+      playthroughId: playthrough._id,
+      arcId: new mongoose.Types.ObjectId(),
+      chapterIndex: 4,
+      content: 'Test chapter',
+      choices: [],
+      status: 'completed',
+    });
 
     const triggerChapterIds = [
       new mongoose.Types.ObjectId(),

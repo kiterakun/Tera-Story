@@ -64,6 +64,15 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
     }
   }, [playthroughId, t]);
 
+  // Reset loaded state when playthroughId changes — forces reload of new playthrough's events
+  useEffect(() => {
+    setLoaded(false);
+    setEvents([]);
+    setTotal(0);
+    setTotalPages(1);
+    setPage(1);
+  }, [playthroughId]);
+
   // Load on mount — the panel is conditionally rendered by the parent
   // (isOpen check), so we load once when it mounts.
   useEffect(() => {

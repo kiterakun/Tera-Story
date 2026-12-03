@@ -38,8 +38,29 @@ export function useEchoes(playthroughId: string | undefined) {
   }, [playthroughId]);
 
   useEffect(() => {
-    fetch();
-  }, [fetch]);
+    let cancelled = false;
+    const doFetch = async () => {
+      if (!playthroughId) return;
+      setIsLoading(true);
+      setError(null);
+      try {
+        const [allRes, pendingRes] = await Promise.all([
+          api.get<{ status: string; data: { echoes: EchoItem[] } }>(`/playthroughs/${playthroughId}/echoes`),
+          api.get<{ status: string; data: { echoes: EchoItem[] } }>(`/playthroughs/${playthroughId}/echoes/pending`),
+        ]);
+        if (!cancelled) {
+          setEchoes(allRes.data.data.echoes);
+          setPendingEchoes(pendingRes.data.data.echoes);
+        }
+      } catch {
+        if (!cancelled) setError('Failed to load echoes');
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    doFetch();
+    return () => { cancelled = true; };
+  }, [playthroughId]);
 
   return { echoes, pendingEchoes, isLoading, error, refetch: fetch };
 }

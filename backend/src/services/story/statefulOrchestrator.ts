@@ -6,6 +6,8 @@ import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
 import { Organization } from '../../models/Organization';
 import { Location } from '../../models/Location';
+import { ConsequenceSeed } from '../../models/ConsequenceSeed';
+import { CombatEncounter } from '../../models/CombatEncounter';
 import { UserSettings } from '../../models/UserSettings';
 import { World } from '../../models/World';
 import { addLocation } from '../../agents/mapAgent';
@@ -221,13 +223,21 @@ async function runToolsPhase(
   callbacks: GenerationCallbacks,
   playthroughWorldId: string
 ): Promise<void> {
-  // Idempotency: clean entities created in this chapter and clear old choices
+  // Idempotency: clean entities created in this chapter and clear old choices.
+  // Covers ALL tool-created entity types so retries/resumes don't accumulate duplicates.
   const chapterId = chapter._id.toString();
   await Promise.all([
     Character.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
     Item.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
     SpecialItem.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
     Organization.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
+    // Location has no createdInChapterId — the discoverLocation tool now has its own
+    // findOne idempotency check, so this is a best-effort backstop using a time window.
+    Location.deleteMany({ playthroughId: state.playthroughId, createdAt: { $gte: chapter.createdAt } }),
+    // ConsequenceSeed: delete seeds triggered by this chapter (re-created on retry)
+    ConsequenceSeed.deleteMany({ playthroughId: state.playthroughId, triggerChapterId: chapterId }),
+    // CombatEncounter: delete encounters for this chapter (re-created on retry)
+    CombatEncounter.deleteMany({ playthroughId: state.playthroughId, chapterId }),
   ]);
   await Chapter.findByIdAndUpdate(chapter._id, {
     choices: [],

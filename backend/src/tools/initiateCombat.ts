@@ -25,6 +25,17 @@ export function makeInitiateCombatTool(playthroughId: string, chapterId: string)
         .describe('Available combat actions for the player, e.g. ["Attack", "Defend", "Use special ability", "Flee"]'),
     }),
     execute: async ({ context, enemies, availableActions }) => {
+      // Idempotency: return existing active combat if one already exists for this chapter
+      const existingCombat = await CombatEncounter.findOne({ playthroughId, chapterId, status: 'active' }).lean();
+      if (existingCombat) {
+        return validateToolOutput({
+          initiated: true,
+          combatId: existingCombat._id.toString(),
+          combatants: existingCombat.combatants.map((c) => ({ name: c.name, side: c.side, hp: c.currentHp })),
+          availableActions: existingCombat.availableActions,
+        }, initiateCombatOutput, 'initiateCombat');
+      }
+
       // Resolve protagonist
       const protagonist = await Character.findOne({ playthroughId, role: 'protagonist' }).lean();
       if (!protagonist) return validateToolOutput({ initiated: false, error: 'No protagonist found' }, initiateCombatOutput, 'initiateCombat');

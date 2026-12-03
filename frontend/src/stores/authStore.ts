@@ -7,10 +7,12 @@ interface AuthState {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  hydrated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
+  setHydrated: (v: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -20,6 +22,7 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       isAuthenticated: false,
       isLoading: false,
+      hydrated: false,
       login: async (email, password) => {
         set({ isLoading: true });
         try {
@@ -54,8 +57,11 @@ export const useAuthStore = create<AuthState>()(
           set({ user, isAuthenticated: true });
         } catch {
           set({ user: null, token: null, isAuthenticated: false });
+        } finally {
+          set({ hydrated: true });
         }
       },
+      setHydrated: (v) => set({ hydrated: v }),
     }),
     {
       name: 'tera-story-auth',

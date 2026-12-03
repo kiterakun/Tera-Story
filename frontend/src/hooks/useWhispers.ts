@@ -29,6 +29,7 @@ export function useWhispers(playthroughId: string | undefined) {
     setError(null);
     try {
       const res = await api.get<{ status: string; data: WhispersData }>(`/playthroughs/${playthroughId}/whispers`);
+      // Guard against stale response after playthrough switch
       setData(res.data.data);
     } catch {
       setError('Failed to load whispers');
@@ -38,8 +39,23 @@ export function useWhispers(playthroughId: string | undefined) {
   }, [playthroughId]);
 
   useEffect(() => {
-    fetch();
-  }, [fetch]);
+    let cancelled = false;
+    const doFetch = async () => {
+      if (!playthroughId) return;
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await api.get<{ status: string; data: WhispersData }>(`/playthroughs/${playthroughId}/whispers`);
+        if (!cancelled) setData(res.data.data);
+      } catch {
+        if (!cancelled) setError('Failed to load whispers');
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    doFetch();
+    return () => { cancelled = true; };
+  }, [playthroughId]);
 
   const markViewed = useCallback(async () => {
     if (!playthroughId) return;

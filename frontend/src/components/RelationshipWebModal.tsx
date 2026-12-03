@@ -122,7 +122,20 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
     }
   };
 
-  const imagesLoaded = useRef<Set<string>>(new Set());
+  // Preload character images into a cache (avoids allocating new Image() per frame)
+  const imageCache = useRef<Map<string, HTMLImageElement>>(new Map());
+  useEffect(() => {
+    if (!isOpen) return;
+    const cache = imageCache.current;
+    nodes.forEach((node) => {
+      if (node.imageUrl && !cache.has(node.id)) {
+        const img = new Image();
+        img.onload = () => { cache.set(node.id, img); };
+        img.src = node.imageUrl;
+      }
+    });
+    return () => { cache.clear(); };
+  }, [isOpen, nodes]);
 
   return (
     <Modal
@@ -162,17 +175,14 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
               ctx.fill();
 
               // Inner circle — image or fallback
-              if (node.imageUrl && imagesLoaded.current.has(node.id)) {
-                const img = new Image();
-                img.src = node.imageUrl;
-                if (img.complete) {
-                  ctx.save();
-                  ctx.beginPath();
-                  ctx.arc(x, y, r, 0, 2 * Math.PI, false);
-                  ctx.clip();
-                  ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
-                  ctx.restore();
-                }
+              const cachedImg = imageCache.current.get(node.id);
+              if (cachedImg && cachedImg.complete) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, 2 * Math.PI, false);
+                ctx.clip();
+                ctx.drawImage(cachedImg, x - r, y - r, r * 2, r * 2);
+                ctx.restore();
               } else {
                 // Fallback: colored circle with initial
                 ctx.beginPath();

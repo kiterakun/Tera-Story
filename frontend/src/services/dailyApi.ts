@@ -50,15 +50,15 @@ export async function claimDaily() {
 
 export async function claimQuest(questId: string) {
   const res = await api.post<{ status: string; data: ClaimQuestResponse }>(
-    `/daily/quests/${questId}/claim`
+    `/daily/quest/${questId}/claim`
   );
   return res.data;
 }
 
-export async function updateQuestProgress(questType: string, increment: number) {
+export async function updateQuestProgress(userId: string, questType: string, increment: number) {
   const res = await api.post<{ status: string; data: UpdateQuestProgressResponse }>(
-    '/daily/quests/progress',
-    { questType, increment }
+    '/daily/quest/progress',
+    { userId, questType, increment }
   );
   return res.data;
 }
