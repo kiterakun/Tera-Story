@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Trash2, X, ScrollText, ChevronRight } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { listEvents, deleteEvent, deleteAllEvents, type EventLogEntry } from '../services/storyApi';
@@ -47,7 +47,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
 
-  const load = async (p: number, f: typeof filter) => {
+  const load = useCallback(async (p: number, f: typeof filter) => {
     setLoading(true);
     try {
       const res = await listEvents(playthroughId, { page: p, limit: 50, severity: f === 'all' ? undefined : f });
@@ -62,13 +62,15 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
     } finally {
       setLoading(false);
     }
-  };
+  }, [playthroughId, t]);
 
-  // Load on open — the panel is conditionally rendered by the parent
-  // (isOpen check), so we load once on mount.
-  if (isOpen && !loaded) {
-    load(1, filter);
-  }
+  // Load on mount — the panel is conditionally rendered by the parent
+  // (isOpen check), so we load once when it mounts.
+  useEffect(() => {
+    if (isOpen && !loaded) {
+      load(1, filter);
+    }
+  }, [isOpen, loaded, filter, load]);
 
   if (!isOpen) return null;
 
