@@ -264,7 +264,7 @@ export default function CharacterCreatePage() {
           )}
         </div>
 
-        {(personality.trim() || background.trim()) && (
+        {(personality.trim() || background.trim() || goals.trim() || appearance.trim()) && (
           <div className="space-y-2 border-t border-line pt-3">
             {personality.trim() && (
               <p className="text-xs text-ink-2">
@@ -276,6 +276,18 @@ export default function CharacterCreatePage() {
               <p className="text-xs text-ink-2">
                 <span className="text-ink-2/70">{t.characterCreate.background}:</span>{' '}
                 {background}
+              </p>
+            )}
+            {goals.trim() && (
+              <p className="text-xs text-ink-2">
+                <span className="text-ink-2/70">{t.characterCreate.goals}:</span>{' '}
+                {goals}
+              </p>
+            )}
+            {appearance.trim() && (
+              <p className="text-xs text-ink-2">
+                <span className="text-ink-2/70">{t.characterCreate.appearance}:</span>{' '}
+                {appearance}
               </p>
             )}
           </div>

@@ -18,7 +18,6 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { LevelUpModal } from '../components/progression/LevelUpModal';
 import { EventLogPanel } from '../components/EventLogPanel';
 import { useProgression } from '../hooks/useProgression';
-import { useEchoes } from '../hooks/useEchoes';
 import { useWhispers } from '../hooks/useWhispers';
 import type { Chapter, Choice } from '../types';
 import type { EventLogEntry } from '../services/storyApi';
@@ -152,9 +151,6 @@ export default function StoryReaderPage() {
   const token = useAuthStore(s => s.token ?? undefined);
   const { progress, refetch: refetchProgress } = useProgression();
 
-  // Playthrough-scoped feeds. `useEchoes` is only read by the dock chip,
-  // so it lives in the page (single fetch) instead of inside the dock.
-  useEchoes(playthroughId);
   const { data: whispersData, isLoading: whispersLoading, error: whispersError, markViewed: markWhispersViewed } = useWhispers(playthroughId);
   
   const protagonist = characters.find(c => c.role === 'protagonist') || null;

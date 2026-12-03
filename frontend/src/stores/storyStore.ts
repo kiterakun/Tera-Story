@@ -37,7 +37,7 @@ interface StoryState {
  * for a previous playthrough from overwriting fresher data (store desync on a
  * fast /play/:id switch).
  */
-const reqCounters = { playthrough: 0, characters: 0, items: 0, specialItems: 0, arcs: 0 };
+const reqCounters = { playthrough: 0, characters: 0, items: 0, specialItems: 0, arcs: 0, organizations: 0 };
 
 export const useStoryStore = create<StoryState>((set, get) => ({
   currentPlaythrough: null,
@@ -57,6 +57,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     reqCounters.items += 1;
     reqCounters.specialItems += 1;
     reqCounters.arcs += 1;
+    reqCounters.organizations += 1;
     const playthroughReq = (reqCounters.playthrough += 1);
     // Reset per-playthrough slices to prevent cross-playthrough data leak
     set({
@@ -148,8 +149,10 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   fetchOrganizations: async (worldId: string, playthroughId: string) => {
+    const req = (reqCounters.organizations += 1);
     try {
       const organizations = await organizationApi.listOrganizations(worldId, playthroughId);
+      if (req !== reqCounters.organizations) return;
       set({ organizations });
     } catch (error) {
       console.error('Failed to fetch organizations:', error);

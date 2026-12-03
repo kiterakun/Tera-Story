@@ -89,16 +89,24 @@ export function useMapViewState({ worldId, playthroughId }: UseMapViewStateParam
   // World detail map fetch
   useEffect(() => {
     if (worldId) {
+      // Guard against a slow response for a previous worldId overwriting the
+      // current world's map after worldId changes.
+      let cancelled = false;
       getWorldMap(worldId)
         .then((data) => {
+          if (cancelled) return;
           setMapData(data);
           setIsLoadingMap(false);
         })
         .catch((err) => {
+          if (cancelled) return;
           console.error('Failed to load world map:', err);
           setMapError(t.map.error);
           setIsLoadingMap(false);
         });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [worldId, t.map.error]);
 
