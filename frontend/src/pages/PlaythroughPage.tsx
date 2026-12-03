@@ -3,10 +3,11 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStoryStore } from '../stores/storyStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { Search, UserRound, Plus, ChevronLeft, Play, BookOpen, Trash2 } from 'lucide-react';
+import { Search, UserRound, Plus, ChevronLeft, Play, BookOpen, Trash2, ChevronRight } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Badge, Button, Card, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle } from '../design-system';
+import { getImageUrl } from '../utils/url';
 
 /**
  * /worlds/:worldId/playthroughs/:id — the "info page" shown before pressing
@@ -183,27 +184,45 @@ export default function PlaythroughPage() {
             {cast.length > 0 ? (
               <ul role="list" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {cast.map((character) => {
-                  const initials = character.name.substring(0, 2).toUpperCase();
                   const roleLabel = character.role === 'protagonist'
                     ? t.playthrough.protagonist
                     : (t.characterCard?.npc ?? 'NPC');
+                  const imageUrl = getImageUrl(character.imageUrl);
+                  const detailsHref = `/worlds/${worldId}/playthroughs/${id}/characters/create?edit=${character._id}`;
                   return (
-                    <li key={character._id} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-                      <span
-                        aria-hidden="true"
-                        className="flex items-center justify-center w-9 h-9 rounded-lg bg-accent-soft border border-accent/20 text-xs font-bold text-accent shrink-0"
-                      >
-                        {initials}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-ink truncate">{character.name}</span>
-                          <span className="text-[10px] uppercase tracking-wider text-ink-2 shrink-0">{roleLabel}</span>
-                        </span>
-                        {character.description && (
-                          <span className="block text-xs text-ink-2 line-clamp-1">{character.description}</span>
+                    <li key={character._id} className="overflow-hidden rounded-xl border border-line bg-surface">
+                      <div className="flex items-start gap-3 p-3">
+                        {imageUrl ? (
+                          <img
+                            src={imageUrl}
+                            alt={character.name}
+                            className="h-16 w-16 shrink-0 rounded-lg object-cover border border-line"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-accent-soft border border-accent/20 text-accent"
+                          >
+                            <UserRound size={24} />
+                          </span>
                         )}
-                      </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-ink truncate">{character.name}</span>
+                            <span className="text-[10px] uppercase tracking-wider text-ink-2 shrink-0">{roleLabel}</span>
+                          </div>
+                          {character.description && (
+                            <span className="mt-0.5 block text-xs text-ink-2 line-clamp-2">{character.description}</span>
+                          )}
+                        </div>
+                      </div>
+                      <Link
+                        to={detailsHref}
+                        className="flex items-center justify-end gap-1 border-t border-line px-3 py-2 text-xs font-medium text-accent hover:bg-accent/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px]"
+                      >
+                        {t.characterPanel.details}
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </Link>
                     </li>
                   );
                 })}

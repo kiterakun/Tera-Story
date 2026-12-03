@@ -131,12 +131,29 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         settings.language ?? 'en'
       );
 
+      // The LLM sometimes returns a slug (e.g. "gieng_can_dau_lang") for
+      // relatedEntityId instead of a 24-char hex ObjectId. The schema casts
+      // this field to ObjectId, so a slug throws a CastError that aborts the
+      // whole cache write. Drop the field when it is not a valid ObjectId —
+      // the whisper content is still useful without the relation.
+      const objectIdPattern = /^[a-fA-F0-9]{24}$/;
+      const sanitizedWhispers = whisperResult.whispers.map((whisper) => {
+        if (
+          whisper.relatedEntityId &&
+          !objectIdPattern.test(whisper.relatedEntityId)
+        ) {
+          const { relatedEntityId: _dropped, ...rest } = whisper;
+          return rest;
+        }
+        return whisper;
+      });
+
       // Cache result (7-day TTL)
       await WhispersCache.findOneAndUpdate(
         { playthroughId },
         {
           playthroughId,
-          whispers: whisperResult.whispers,
+          whispers: sanitizedWhispers,
           generatedAt: new Date(),
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         },
@@ -147,7 +164,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         status: 'success',
         data: {
           playthroughId,
-          whispers: whisperResult.whispers,
+          whispers: sanitizedWhispers,
           daysAway,
           generatedAt: new Date(),
           hasNew: true,

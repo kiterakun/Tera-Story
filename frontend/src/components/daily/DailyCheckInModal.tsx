@@ -1,7 +1,7 @@
 import { useState, type FC } from 'react';
-import { Check, Gift, Star, Flame } from 'lucide-react';
+import { Check, Gift, Flame } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
-import { Modal, ModalHeader, ModalBody } from '../../design-system';
+import { Modal, ModalBody } from '../../design-system';
 import type { DailyStatus, ClaimDailyResponse } from '../../services/dailyApi';
 import { useTranslation } from '../../i18n';
 import { StreakBadge } from './StreakBadge';
@@ -27,15 +27,12 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
   const t = useTranslation();
   const [claiming, setClaiming] = useState(false);
   const [claimedResult, setClaimedResult] = useState<ClaimDailyResponse | null>(null);
-  const [xpFly, setXpFly] = useState(false);
 
   const handleClaim = async () => {
     setClaiming(true);
     try {
       const result = await onClaim();
       setClaimedResult(result);
-      setXpFly(true);
-      setTimeout(() => setXpFly(false), 1500);
     } finally {
       setClaiming(false);
     }
@@ -52,14 +49,10 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
     <Modal
       open={isOpen}
       onClose={onClose}
+      title={t.daily.checkInTitle}
       size="md"
       className="max-w-md rounded-2xl animate-scale-in"
     >
-      <ModalHeader className="flex items-center gap-2">
-        <Star className="w-5 h-5 text-gold-400 shrink-0" />
-        <span className="text-lg font-semibold text-ink-100">{t.daily.checkInTitle}</span>
-      </ModalHeader>
-
       <ModalBody className="p-5">
         {/* Loading state */}
         {isLoading ? (
@@ -141,11 +134,6 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                     <span className="text-gold-400 ml-1">{t.daily.bonus.replace('{count}', String(claimedResult.bonus))}</span>
                   )}
                 </p>
-                {xpFly && (
-                  <div className="text-gold-400 text-lg font-bold animate-[flyUp_1.5s_ease-out]">
-                    +{claimedResult.xpEarned} XP
-                  </div>
-                )}
                 <button
                   onClick={onClose}
                   className="mt-3 px-6 py-2 text-sm bg-ink-800 text-ink-300 rounded-lg hover:bg-ink-700 transition-colors"
