@@ -226,6 +226,20 @@ export async function markEffectApplied(
   });
 }
 
+/**
+ * Remove an effect marker. Used by the mark-before-do pattern: an effect is
+ * marked applied *before* it runs so a crash mid-effect is not re-applied on
+ * resume; if the effect then fails, the marker is removed so a retry re-runs it.
+ */
+export async function unmarkEffectApplied(
+  stateId: string,
+  effectKey: string
+): Promise<void> {
+  await ChapterGenerationState.findByIdAndUpdate(stateId, {
+    $pull: { appliedEffects: effectKey },
+  });
+}
+
 export async function getAppliedEffects(
   stateId: string
 ): Promise<string[]> {

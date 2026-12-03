@@ -1,5 +1,6 @@
 import { streamText, stepCountIs } from 'ai';
 import type { LanguageModel } from 'ai';
+import { z } from 'zod';
 import type { ContextOutput } from './contextAgent';
 import { renderPrompt } from './prompts/renderPrompt';
 import { makeCreateCharacterTool } from '../tools/createCharacter';
@@ -19,6 +20,9 @@ import { makeCreateOrganizationTool } from '../tools/createOrganization';
 import { makeUpdateOrganizationTool } from '../tools/updateOrganization';
 import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
+import { extractJson } from '../utils/jsonExtractor';
+
+type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
 
 export interface WriterAgentParams {
   contextOutput: ContextOutput;
@@ -89,21 +93,30 @@ export async function runWriterAgent(
   // ── Shared context blocks ──
 
   const existingCharacters = contextOutput.activeCharacters;
-  const existingCharacterNames = existingCharacters.map(c => c.name);
+  // Scene-relevant characters (flagged by the context agent) first, so the
+  // writer prioritizes them while still seeing the full roster.
+  const orderedCharacters = [...existingCharacters].sort(
+    (a, b) => (b.sceneRelevant ? 1 : 0) - (a.sceneRelevant ? 1 : 0)
+  );
+  const sceneRelevantNames = existingCharacters
+    .filter((c) => c.sceneRelevant)
+    .map((c) => c.name);
+  const existingCharacterNames = orderedCharacters.map(c => c.name);
 
-  const existingCharactersBlock = existingCharacters.length > 0
-    ? existingCharacters.map(c => {
+  const existingCharactersBlock = orderedCharacters.length > 0
+    ? orderedCharacters.map(c => {
         const statsStr = Object.entries(c.dynamicStats).length > 0
           ? ` [Stats: ${Object.entries(c.dynamicStats).map(([k, v]) => `${k}=${v}`).join(', ')}]`
           : '';
         const statusTag = c.status && c.status !== 'active' ? ` [STATUS: ${c.status.toUpperCase()}]` : '';
+        const relevantTag = c.sceneRelevant ? ' [SCENE-RELEVANT]' : '';
         const extra: string[] = [];
         if ('background' in c && c.background) extra.push(`Background: ${c.background}`);
         if ('personality' in c && c.personality) extra.push(`Personality: ${c.personality}`);
         if ('goals' in c && c.goals) extra.push(`Goals: ${c.goals}`);
         if ('appearance' in c && c.appearance) extra.push(`Appearance: ${c.appearance}`);
         const extraStr = extra.length > 0 ? `\n  ${extra.join('; ')}` : '';
-        return `- ${c.name} (${c.role}${statusTag}): ${c.description}${statsStr}${extraStr}`;
+        return `- ${c.name} (${c.role}${statusTag}${relevantTag}): ${c.description}${statsStr}${extraStr}`;
       }).join('\n')
     : 'No characters yet — you may create new ones.';
 
@@ -210,7 +223,7 @@ Outline: ${contextOutput.outline}
 Scene: ${contextOutput.currentScene}
 
 Active Characters: ${existingCharacterNames.join(', ') || 'None specified'}
-
+${sceneRelevantNames.length > 0 ? `Scene-Relevant Characters (prioritize these in this chapter): ${sceneRelevantNames.join(', ')}\n` : ''}
 Relevant Plot Points:
 ${contextOutput.relevantPlotPoints.map((p) => `- ${p}`).join('\n') || '- None'}
 
@@ -468,34 +481,69 @@ Do NOT output any text — ONLY call generateChoices.`.trim();
   }
 
   if (!hasActiveCombat && choices.length === 0) {
+    // Final best-effort: for arbitrary (non en/vi) languages, ask the LLM to
+    // produce choices in the exact target language before falling back. This
+    // avoids English-with-a-language-tag placeholders for languages the static
+    // fallback does not cover.
+    let llmChoices: ChapterChoice[] = [];
+    let langChoiceUsage:
+      | { promptTokens?: number; inputTokens?: number; completionTokens?: number; outputTokens?: number }
+      | undefined;
+    if (language !== 'en' && language !== 'vi') {
+      try {
+        const langPrompt = `
+Based on the completed chapter below, produce 3-4 meaningful choices for the reader.
+Write the choices in ${language}.
+Respond ONLY with a JSON array of objects: [{"text": "string", "type": "continue" | "new_arc" | "custom"}].
+
+=== CHAPTER CONTENT ===
+${chapterContent}`.trim();
+
+        const langStream = streamText({
+          model,
+          system: getToolsSystemPrompt(language),
+          prompt: langPrompt,
+        });
+        const langRaw = extractJson(await langStream.text);
+        const parsedLang = z
+          .array(
+            z.object({
+              text: z.string(),
+              type: z.enum(['continue', 'new_arc', 'custom']).default('continue'),
+            })
+          )
+          .parse(langRaw);
+        llmChoices = parsedLang.filter((c) => c.text.trim().length > 0);
+        langChoiceUsage = (await langStream.usage) as typeof langChoiceUsage;
+      } catch (err) {
+        console.warn(`[Writer] Language-specific choice generation failed for "${language}":`, err);
+      }
+    }
+
+    if (llmChoices.length > 0) {
+      await Chapter.findByIdAndUpdate(chapterId, { choices: llmChoices });
+      choices = llmChoices;
+      retryUsage = langChoiceUsage;
+    }
+  }
+
+  if (!hasActiveCombat && choices.length === 0) {
     console.log(`[Writer] generateChoices still missing — writing fallback choices for chapter=${chapterId}`);
 
-    // Fallback choices are language-aware. The prompts only explicitly handle
-    // en/vi, but the language field is a free string — for any other language
-    // we embed the language code in the prompt so the LLM produces choices in
-    // that language. As a last resort (no LLM call here), we fall back to
-    // English text rather than silently mixing languages.
-    const isVi = language === 'vi';
-    const isEn = language === 'en';
-    const fallbackChoices = isVi
+    // Static fallback for en/vi. Unknown languages should have been handled by
+    // the LLM attempt above; if it still failed, fall back to English rather
+    // than emitting a broken placeholder.
+    const fallbackChoices = language === 'vi'
       ? [
           { text: 'Tiếp tục câu chuyện', type: 'continue' as const },
           { text: 'Khám phá xung quanh', type: 'custom' as const },
           { text: 'Nghỉ ngơi và hồi phục', type: 'custom' as const },
         ]
-      : isEn
-        ? [
-            { text: 'Continue the story', type: 'continue' as const },
-            { text: 'Explore the surroundings', type: 'custom' as const },
-            { text: 'Rest and recover', type: 'custom' as const },
-          ]
-        : [
-            // Unknown language — emit a language-tagged placeholder so the
-            // caller can detect the gap and re-run generateChoices if needed.
-            { text: `[${language}] Continue the story`, type: 'continue' as const },
-            { text: `[${language}] Explore the surroundings`, type: 'custom' as const },
-            { text: `[${language}] Rest and recover`, type: 'custom' as const },
-          ];
+      : [
+          { text: 'Continue the story', type: 'continue' as const },
+          { text: 'Explore the surroundings', type: 'custom' as const },
+          { text: 'Rest and recover', type: 'custom' as const },
+        ];
 
     await Chapter.findByIdAndUpdate(chapterId, { choices: fallbackChoices });
     choices = fallbackChoices;

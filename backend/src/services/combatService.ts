@@ -146,6 +146,15 @@ RULES:
       : 'resolved';
   }
 
+  // Award XP for combat victory — guarded by xpAwarded flag for idempotency.
+  // The flag MUST be flipped to true *before* the atomic $set below so it is
+  // persisted in the same round-trip; otherwise the DB keeps xpAwarded=false
+  // forever and the idempotency guard never engages (double XP on retry).
+  const willAwardXp = encounter.status === 'victory' && !encounter.xpAwarded;
+  if (willAwardXp) {
+    encounter.xpAwarded = true;
+  }
+
   // Atomic save with optimistic concurrency: only update if still active
   // and no other round has been added since we loaded. Prevents lost updates
   // from concurrent combat actions (double-submit / retry).
@@ -189,9 +198,9 @@ RULES:
     }
   }
 
-  // Award XP for combat victory — guarded by xpAwarded flag for idempotency
-  if (encounter.status === 'victory' && !encounter.xpAwarded) {
-    encounter.xpAwarded = true;
+  // Award XP for combat victory — the flag was already persisted as true in
+  // the atomic update above, so this only fires on the first winning round.
+  if (willAwardXp) {
     try {
       await addXp(userId, XP_REWARDS.combat_win!, 'combat_win', {
         playthroughId: encounter.playthroughId.toString(),
@@ -211,16 +220,25 @@ RULES:
     
     if (latestChapter) {
       const appendedText = `\n\n> **${playerAction}**\n\n${parsed.narrative}`;
+      // Merge the narrative append and (if combat ended) the next-chapter
+      // choices into a SINGLE atomic update. The previous code mutated a
+      // `.lean()` POJO and called `.save()` on it, which throws (lean docs
+      // have no save method) — the error was swallowed, so choices were never
+      // persisted and the reader got stuck after combat.
+      const addChoices =
+        parsed.combatEnded &&
+        parsed.choicesForNextChapter &&
+        parsed.choicesForNextChapter.length > 0;
       await Chapter.findByIdAndUpdate(latestChapter._id, [
-        { $set: { content: { $concat: ['$content', appendedText] } } },
+        {
+          $set: {
+            content: { $concat: ['$content', appendedText] },
+            ...(addChoices
+              ? { choices: parsed.choicesForNextChapter as ChapterChoice[] }
+              : {}),
+          },
+        },
       ]);
-      
-      // Add choices if combat ended
-      if (parsed.combatEnded && parsed.choicesForNextChapter && parsed.choicesForNextChapter.length > 0) {
-        latestChapter.choices = parsed.choicesForNextChapter as ChapterChoice[];
-      }
-      
-      await latestChapter.save();
     }
   } catch (err) {
     console.error('Failed to append combat narrative to chapter:', err);

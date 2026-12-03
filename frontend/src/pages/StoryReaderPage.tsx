@@ -181,6 +181,10 @@ export default function StoryReaderPage() {
   
   const bottomRef = useRef<HTMLDivElement>(null);
   const isGeneratingRef = useRef(false);
+  // Monotonic id bumped on every playthrough switch. Async loaders capture it
+  // and drop stale responses so a slow request for the previous playthrough
+  // cannot overwrite the new playthrough's state (switch race).
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     isGeneratingRef.current = isGenerating;
@@ -239,15 +243,16 @@ export default function StoryReaderPage() {
 
   useEffect(() => {
     if (playthroughId) {
-      loadStoryState();
-      refreshGenerationState();
+      const requestId = ++requestIdRef.current;
+      loadStoryState(requestId);
+      refreshGenerationState(requestId);
       fetchPlaythrough(playthroughId).catch(console.error);
       fetchCharacters(playthroughId).catch(console.error);
       fetchItems(playthroughId).catch(console.error);
       fetchSpecialItems(playthroughId).catch(console.error);
-      loadRelationships();
-      loadActiveCombat();
-      loadConsequences();
+      loadRelationships(requestId);
+      loadActiveCombat(requestId);
+      loadConsequences(false, requestId);
       // Ping whispers activity so lastActiveAt is current for "days away" calculation
       import('../services/api').then(({ api }) =>
         api.post(`/playthroughs/${playthroughId}/whispers/activity`).catch(() => {})
@@ -280,10 +285,11 @@ export default function StoryReaderPage() {
     return () => clearInterval(pollInterval);
   }, [isGenerating, playthroughId]);
 
-  const loadStoryState = async () => {
+  const loadStoryState = async (requestId?: number) => {
     try {
       setIsLoadingState(true);
       const state = await storyApi.getStoryState(playthroughId!);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       
       if (state.chapters && state.chapters.length > 0) {
         setChapters(state.chapters);
@@ -303,13 +309,16 @@ export default function StoryReaderPage() {
       setChoices(state.choices || []);
       setIsNewGame(state.isNewGame || false);
     } catch (error) {
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       console.error('Failed to load story state:', error);
       // Clear stale data to prevent cross-playthrough leak
       setChapters([]);
       setChoices([]);
       setContextTokens(null);
     } finally {
-      setIsLoadingState(false);
+      if (requestId === undefined || requestId === requestIdRef.current) {
+        setIsLoadingState(false);
+      }
     }
   };
 
@@ -343,18 +352,20 @@ export default function StoryReaderPage() {
     }
   }, [progress]);
 
-  const loadRelationships = async () => {
+  const loadRelationships = async (requestId?: number) => {
     if (!playthroughId) return;
     try {
       const rels = await playthroughApi.listRelationships(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       setRelationships(rels);
     } catch { /* non-critical */ }
   };
 
-  const loadConsequences = async (isReload = false) => {
+  const loadConsequences = async (isReload = false, requestId?: number) => {
     if (!playthroughId) return;
     try {
       const freshConsequences = await playthroughApi.listConsequences(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       
       if (isReload && consequencesRef.current.length > 0) {
         const newlyActivated = freshConsequences.filter(fresh => 
@@ -368,10 +379,11 @@ export default function StoryReaderPage() {
     } catch { /* non-critical */ }
   };
 
-  const loadActiveCombat = async () => {
+  const loadActiveCombat = async (requestId?: number) => {
     if (!playthroughId) return;
     try {
       const combat = await playthroughApi.getActiveCombat(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       setActiveCombat(combat);
     } catch { /* non-critical */ }
   };
@@ -465,12 +477,16 @@ export default function StoryReaderPage() {
       }
     }
     const result = await generateChapterStream(playthroughId, choiceText);
-    // Clear the saved choice once generation starts.
-    try {
-      const { useDraftStore } = await import('../stores/draftStore');
-      useDraftStore.getState().clearChoice(playthroughId);
-    } catch {
-      /* non-critical */
+    // Clear the saved choice only on success. A failed generation resolves
+    // `null` (it does not throw) — keep the draft so the user can retry
+    // without retyping their choice.
+    if (result !== null) {
+      try {
+        const { useDraftStore } = await import('../stores/draftStore');
+        useDraftStore.getState().clearChoice(playthroughId);
+      } catch {
+        /* non-critical */
+      }
     }
     // Optimistically apply choices from the stream completion before reloading state.
     if (result?.chapter?.choices && result.chapter.choices.length > 0) {
@@ -507,10 +523,11 @@ export default function StoryReaderPage() {
     await reloadAfterGeneration();
   };
 
-  const refreshGenerationState = async () => {
+  const refreshGenerationState = async (requestId?: number) => {
     if (!playthroughId) return;
     try {
       const res = await storyApi.getGenerationState(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       setGenerationState(res.state);
       setRecentEvents(res.recentEvents || []);
     } catch { /* non-critical */ }

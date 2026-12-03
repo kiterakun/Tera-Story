@@ -142,7 +142,9 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
           whisper.relatedEntityId &&
           !objectIdPattern.test(whisper.relatedEntityId)
         ) {
-          const { relatedEntityId: _dropped, ...rest } = whisper;
+          // Drop the invalid relation; the content is still useful without it.
+          const rest = { ...whisper };
+          delete rest.relatedEntityId;
           return rest;
         }
         return whisper;

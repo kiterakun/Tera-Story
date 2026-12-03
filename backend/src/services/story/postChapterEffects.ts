@@ -121,6 +121,17 @@ async function markApplied(
   }
 }
 
+async function unmarkApplied(
+  key: string,
+  stateId?: string,
+  tracker?: Set<string>
+): Promise<void> {
+  tracker?.delete(key);
+  if (stateId) {
+    await stateService.unmarkEffectApplied(stateId, key);
+  }
+}
+
 export async function applyPostChapterEffects(params: PostChapterEffectsParams): Promise<void> {
   const {
     userId,
@@ -154,13 +165,16 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   const sceneXpKey = makeKey('scene_xp');
   if (!(await shouldSkip(sceneXpKey, stateId, tracker))) {
     try {
+      // Mark-before-do: persist the marker first so a crash mid-effect is not
+      // re-applied on resume. On failure the marker is removed so a retry runs.
+      await markApplied(sceneXpKey, stateId, tracker);
       await addXp(userId, XP_REWARDS.scene_complete!, 'scene_complete', {
         playthroughId,
         sceneId: chapterId,
       });
-      await markApplied(sceneXpKey, stateId, tracker);
       await log('xp_awarded', 'success', `XP awarded for completing scene ${chapterIndex + 1}`, { type: 'scene_complete' });
     } catch (err) {
+      await unmarkApplied(sceneXpKey, stateId, tracker);
       console.error('Failed to award scene XP:', err);
       await log('error', 'warning', 'Failed to award scene XP', { reason: String(err) });
     }
@@ -170,10 +184,11 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   const readQuestKey = makeKey('quest_read_scenes');
   if (!(await shouldSkip(readQuestKey, stateId, tracker))) {
     try {
-      await updateQuestProgress(userId, 'read_scenes', 1);
       await markApplied(readQuestKey, stateId, tracker);
+      await updateQuestProgress(userId, 'read_scenes', 1);
       await log('quest_progress_updated', 'info', 'Daily quest progress updated: read_scenes', { questType: 'read_scenes' });
     } catch (err) {
+      await unmarkApplied(readQuestKey, stateId, tracker);
       console.error('Failed to update read_scenes quest progress:', err);
       await log('error', 'warning', 'Failed to update read_scenes quest progress', { reason: String(err) });
     }
@@ -184,13 +199,14 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     const choiceXpKey = makeKey('choice_xp');
     if (!(await shouldSkip(choiceXpKey, stateId, tracker))) {
       try {
+        await markApplied(choiceXpKey, stateId, tracker);
         await addXp(userId, XP_REWARDS.choice_made!, 'choice_made', {
           playthroughId,
           sceneId: chapterId,
         });
-        await markApplied(choiceXpKey, stateId, tracker);
         await log('xp_awarded', 'success', 'XP awarded for making a choice', { type: 'choice_made' });
       } catch (err) {
+        await unmarkApplied(choiceXpKey, stateId, tracker);
         console.error('Failed to award choice XP:', err);
         await log('error', 'warning', 'Failed to award choice XP', { reason: String(err) });
       }
@@ -200,10 +216,11 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     const choiceQuestKey = makeKey('quest_make_choices');
     if (!(await shouldSkip(choiceQuestKey, stateId, tracker))) {
       try {
-        await updateQuestProgress(userId, 'make_choices', 1);
         await markApplied(choiceQuestKey, stateId, tracker);
+        await updateQuestProgress(userId, 'make_choices', 1);
         await log('quest_progress_updated', 'info', 'Daily quest progress updated: make_choices', { questType: 'make_choices' });
       } catch (err) {
+        await unmarkApplied(choiceQuestKey, stateId, tracker);
         console.error('Failed to update make_choices quest progress:', err);
         await log('error', 'warning', 'Failed to update make_choices quest progress', { reason: String(err) });
       }
@@ -215,8 +232,8 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     const echoKey = makeKey('echo');
     if (!(await shouldSkip(echoKey, stateId, tracker))) {
       try {
-        await plantEcho(playthroughId, chapterId, chapterIndex, playerChoice);
         await markApplied(echoKey, stateId, tracker);
+        await plantEcho(playthroughId, chapterId, chapterIndex, playerChoice);
         emitToUser(userId, 'echo_planted', {
           playthroughId,
           chapterId,
@@ -224,6 +241,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
         });
         await log('echo_planted', 'success', 'Echo planted for major choice', { chapterIndex });
       } catch (err) {
+        await unmarkApplied(echoKey, stateId, tracker);
         console.error('Failed to plant echo:', err);
         await log('error', 'warning', 'Failed to plant echo', { reason: String(err) });
       }
@@ -234,6 +252,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   const achievementKey = makeKey('achievements');
   if (!(await shouldSkip(achievementKey, stateId, tracker))) {
     try {
+      await markApplied(achievementKey, stateId, tracker);
       await checkAchievements(userId, {
         type: 'scene_completed',
         data: { playthroughId, sceneId: chapterId, chapterIndex },
@@ -244,9 +263,9 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
           data: { playthroughId, sceneId: chapterId, chapterIndex },
         });
       }
-      await markApplied(achievementKey, stateId, tracker);
       await log('achievement_checked', 'info', 'Achievements checked for scene completion', { chapterIndex });
     } catch (err) {
+      await unmarkApplied(achievementKey, stateId, tracker);
       console.error('Failed to check achievements:', err);
       await log('error', 'warning', 'Failed to check achievements', { reason: String(err) });
     }
@@ -257,6 +276,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     const storyCardKey = makeKey('story_card');
     if (!(await shouldSkip(storyCardKey, stateId, tracker))) {
       try {
+        await markApplied(storyCardKey, stateId, tracker);
         await createStoryCard({
           userId,
           playthroughId,
@@ -265,9 +285,9 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
           chapterIndex,
           content,
         });
-        await markApplied(storyCardKey, stateId, tracker);
         await log('story_card_created', 'success', `Story card created for scene ${chapterIndex + 1}`, { chapterIndex });
       } catch (err) {
+        await unmarkApplied(storyCardKey, stateId, tracker);
         console.error('Failed to create story card:', err);
         await log('error', 'warning', 'Failed to create story card', { reason: String(err) });
       }

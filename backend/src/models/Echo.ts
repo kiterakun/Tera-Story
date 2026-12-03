@@ -88,9 +88,13 @@ EchoSchema.index({ playthroughId: 1, status: 1 });
 EchoSchema.index({ playthroughId: 1, targetChapterIndex: 1 });
 EchoSchema.index({ playthroughId: 1, triggerChapterIndex: 1 });
 
-// Compound unique index: one echo per trigger chapter per type per playthrough
+// Compound unique index: at most one echo per trigger chapter per playthrough.
+// The `type` is intentionally NOT part of the key: plantEcho picks a random
+// type, so two concurrent requests could otherwise each pick a different type
+// and both insert (TOCTOU), double-counting echoesCount. Enforcing uniqueness
+// on {playthroughId, triggerChapterId} makes the second insert fail atomically.
 EchoSchema.index(
-  { playthroughId: 1, triggerChapterId: 1, type: 1 },
+  { playthroughId: 1, triggerChapterId: 1 },
   { unique: true }
 );
 

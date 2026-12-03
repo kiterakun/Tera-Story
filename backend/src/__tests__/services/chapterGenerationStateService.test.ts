@@ -10,6 +10,9 @@ import {
   getNextPhase,
   isPhaseCompleted,
   getPhaseAttempts,
+  markEffectApplied,
+  unmarkEffectApplied,
+  getAppliedEffects,
 } from '../../services/chapterGenerationStateService';
 import { ChapterGenerationState } from '../../models/ChapterGenerationState';
 
@@ -102,6 +105,28 @@ describe('chapterGenerationStateService', () => {
     expect(updated?.error?.message).toBe('Model timeout');
     expect(updated?.error?.failedPhase).toBe('writing');
     expect(updated?.phases.find((p) => p.phase === 'writing')?.status).toBe('failed');
+  });
+
+  it('marks and unmarks applied effects (mark-before-do rollback)', async () => {
+    const state = await createGenerationState({
+      playthroughId: new mongoose.Types.ObjectId().toString(),
+      chapterId: new mongoose.Types.ObjectId().toString(),
+      arcId: new mongoose.Types.ObjectId().toString(),
+      userId: new mongoose.Types.ObjectId().toString(),
+      playerChoice: 'Continue',
+      modelSnapshot,
+    });
+    const stateId = state._id.toString();
+
+    await markEffectApplied(stateId, 'scene_xp');
+    expect(await getAppliedEffects(stateId)).toContain('scene_xp');
+
+    // Idempotent: marking twice does not duplicate.
+    await markEffectApplied(stateId, 'scene_xp');
+    expect((await getAppliedEffects(stateId)).filter((k) => k === 'scene_xp')).toHaveLength(1);
+
+    await unmarkEffectApplied(stateId, 'scene_xp');
+    expect(await getAppliedEffects(stateId)).not.toContain('scene_xp');
   });
 
   it('completes the whole generation state', async () => {

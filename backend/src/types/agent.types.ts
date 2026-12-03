@@ -12,6 +12,9 @@ export interface ICharacterRef {
   name: string;
   role: 'protagonist' | 'npc';
   status: string;
+  /** True when the context agent flagged this character as relevant to the
+   *  current scene. The writer prioritizes these when weaving characters in. */
+  sceneRelevant?: boolean;
   description: string;
   dynamicStats: Record<string, string | number | boolean>;
   background?: string;
