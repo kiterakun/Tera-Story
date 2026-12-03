@@ -22,9 +22,17 @@ export interface WorldDraft {
   name: string;
   description: string;
   genre: string;
-  resourceTemplates: unknown[];
+  /** @deprecated legacy alias kept for older persisted drafts */
+  resourceTemplates?: unknown[];
   organizationTemplates: unknown[];
-  step: number;
+  /** @deprecated optional so older drafts without a step still restore */
+  step?: number;
+  // Full world-form state persisted by useWorldDraft (round-tripped by
+  // draftEntryToState). Optional so older drafts keep restoring.
+  resources?: unknown[];
+  locationResources?: unknown[];
+  specialItemTemplates?: unknown[];
+  aiPrompt?: string;
 }
 
 export interface CharacterDraft {

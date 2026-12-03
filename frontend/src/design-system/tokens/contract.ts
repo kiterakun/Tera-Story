@@ -62,14 +62,14 @@ export function parseHex(hex: string): [number, number, number] | null {
   const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
   if (short) {
     return [
-      parseInt(short[1] + short[1], 16),
-      parseInt(short[2] + short[2], 16),
-      parseInt(short[3] + short[3], 16),
+      parseInt(short[1]! + short[1]!, 16),
+      parseInt(short[2]! + short[2]!, 16),
+      parseInt(short[3]! + short[3]!, 16),
     ];
   }
   const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
   if (long) {
-    return [parseInt(long[1], 16), parseInt(long[2], 16), parseInt(long[3], 16)];
+    return [parseInt(long[1]!, 16), parseInt(long[2]!, 16), parseInt(long[3]!, 16)];
   }
   return null;
 }
@@ -131,5 +131,5 @@ export const THEME_ORDER: readonly ThemeId[] = THEME_IDS;
 export function nextTheme(current: ThemeId): ThemeId {
   const index = THEME_ORDER.indexOf(current);
   const next = THEME_ORDER[(index + 1) % THEME_ORDER.length];
-  return next ?? THEME_ORDER[0];
+  return next ?? THEME_ORDER[0]!;
 }
