@@ -22,6 +22,7 @@ export default {
     map: 'Bản Đồ',
     archive: 'Lưu Trữ',
     viewRelationshipWeb: 'Xem mạng lưới quan hệ',
+    viewDetailsHint: 'Nhấn vào thẻ để xem chi tiết đầy đủ.',
     membersCount: '{count} thành viên',
     statsCount: '{count} chỉ số',
     items: 'Vật phẩm',

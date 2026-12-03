@@ -22,6 +22,7 @@ export default {
     map: 'Map',
     archive: 'Archive',
     viewRelationshipWeb: 'View Relationship Web',
+    viewDetailsHint: 'Click the card to view full details.',
     membersCount: '{count} members',
     statsCount: '{count} stats',
     items: 'Items',

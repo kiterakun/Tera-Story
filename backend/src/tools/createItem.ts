@@ -23,6 +23,7 @@ export function makeCreateItemTool(playthroughId: string, worldId: string, userI
       const existingItem = await Item.findOne({
         playthroughId,
         name,
+        archivedAt: null,
       }).lean();
       if (existingItem) {
         return validateToolOutput({

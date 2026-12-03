@@ -343,6 +343,8 @@
   --ink-700: var(--line);
   --ink-600: var(--line);
   --ink-500: var(--ink-2);
+  --ink-400: var(--ink-2);
+  --ink-300: var(--ink-2);
   --ink-200: var(--ink);
   --ink-100: var(--ink);
 
@@ -351,9 +353,12 @@
   --parchment-200: var(--surface-2);
   --parchment-900: var(--bg);
 
+  --accent-300: var(--accent);
   --accent-400: var(--accent);
   --accent-500: var(--accent);
   --accent-600: var(--accent);
+  --accent-900: var(--accent-soft);
+  --accent-950: var(--accent-soft);
 
   /* Semantic soft + highlight + muted + overlay aliases */
   --success-soft: var(--success-soft);

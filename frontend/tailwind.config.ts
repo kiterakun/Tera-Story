@@ -29,6 +29,8 @@ export default {
           700: 'var(--ink-700)',
           600: 'var(--ink-600)',
           500: 'var(--ink-500)',
+          400: 'var(--ink-400)',
+          300: 'var(--ink-300)',
           200: 'var(--ink-200)',
           100: 'var(--ink-100)',
           // Semantic aliases from the new token set
@@ -36,6 +38,7 @@ export default {
           muted: 'var(--ink-2)',
         },
         line: 'var(--line)',
+        narration: 'var(--ink)',
         // Warm/parchment palette for story prose
         parchment: {
           50:  'var(--parchment-50)',
@@ -45,9 +48,12 @@ export default {
         },
         // Primary interactive accent
         accent: {
+          950: 'var(--accent-950)',
+          900: 'var(--accent-900)',
           400: 'var(--accent-400)',
           500: 'var(--accent-500)',
           600: 'var(--accent-600)',
+          300: 'var(--accent-300)',
           DEFAULT: 'var(--accent)',
           ink: 'var(--accent-ink)',
           soft: 'var(--accent-soft)',

@@ -33,6 +33,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       const existingItem = await SpecialItem.findOne({
         playthroughId,
         name,
+        archivedAt: null,
       }).lean();
       if (existingItem) {
         return validateToolOutput({

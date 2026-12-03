@@ -67,6 +67,7 @@ export function makeCreateCharacterTool(
         playthroughId,
         name,
         status: 'active',
+        archivedAt: null,
       }).lean();
       if (existingCharacter) {
         return validateToolOutput({

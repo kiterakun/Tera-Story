@@ -115,6 +115,14 @@ async function runContextPhase(
     return state.contextOutput;
   }
 
+  // Ensure map exists before context agent runs — the geography context
+  // depends on continents/regions being present. This covers both the
+  // streaming and non-streaming generation paths.
+  const playthrough = await Playthrough.findById(state.playthroughId);
+  if (playthrough) {
+    await ensureMapExists(playthrough, registry);
+  }
+
   const result = await withAgentRetry(
     async () => {
       const output = await runContextAgent({
@@ -303,7 +311,8 @@ async function runPostEffectsPhase(
   state: IChapterGenerationStateDocument,
   chapter: IChapterDocument,
   content: string,
-  playthroughWorldId: string
+  playthroughWorldId: string,
+  settings: { language: string }
 ): Promise<void> {
   await withAgentRetry(
     async () => {
@@ -316,7 +325,7 @@ async function runPostEffectsPhase(
         playerChoice: state.playerChoice,
         content,
         stateId: state._id.toString(),
-        language: 'en',
+        language: settings.language,
       });
     },
     {
@@ -325,21 +334,25 @@ async function runPostEffectsPhase(
       playthroughId: state.playthroughId.toString(),
       chapterId: chapter._id.toString(),
       userId: state.userId.toString(),
-      language: 'en',
+      language: settings.language,
     }
   );
 }
 
 async function runTravelPhase(
   state: IChapterGenerationStateDocument,
-  chapter: IChapterDocument
+  chapter: IChapterDocument,
+  settings: { language: string }
 ): Promise<void> {
   await withAgentRetry(
     async () => {
       const playthrough = await Playthrough.findById(state.playthroughId);
       if (!playthrough) throw new Error('Playthrough not found');
 
-      const selectedChoice = chapter.choices.find((c: { text: string; travelTo?: string }) => c.text === state.playerChoice);
+      // Re-fetch chapter to get fresh choices — the tools phase (generateChoices)
+      // writes choices to the DB after the chapter was originally loaded.
+      const freshChapter = await Chapter.findById(chapter._id).lean();
+      const selectedChoice = freshChapter?.choices?.find((c: { text: string; travelTo?: string }) => c.text === state.playerChoice);
       const travelTo = selectedChoice?.travelTo;
       if (!travelTo) return;
 
@@ -379,7 +392,7 @@ async function runTravelPhase(
       playthroughId: state.playthroughId.toString(),
       chapterId: chapter._id.toString(),
       userId: state.userId.toString(),
-      language: 'en',
+      language: settings.language,
     }
   );
 }
@@ -436,9 +449,9 @@ async function runGenerationFromState(
     } else if (phase === 'post_effects') {
       const content = writerResult?.text ?? chapter.content;
       if (!content) throw new Error('Missing chapter content before post effects');
-      await runPostEffectsPhase(state, chapter, content, playthrough.worldId.toString());
+      await runPostEffectsPhase(state, chapter, content, playthrough.worldId.toString(), { language: settings.language });
     } else if (phase === 'travel') {
-      await runTravelPhase(state, chapter);
+      await runTravelPhase(state, chapter, { language: settings.language });
     } else if (phase === 'complete') {
       break;
     }
@@ -486,7 +499,7 @@ export async function generateChapter(
   userId: string
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId);
-  await ensureMapExists(prep.playthrough, prep.registry);
+  // ensureMapExists is now called inside runContextPhase (covers both stream + non-stream)
 
   const state = await stateService.createGenerationState({
     playthroughId,

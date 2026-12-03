@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { getWorldMap } from '../../../services/mapApi';
 import { useStoryStore } from '../../../stores/storyStore';
 import { useMap } from '../../../hooks/useMap';
-import { DynamicStatList } from '../../DynamicStatDisplay';
 import { LocationCard, RegionGroup } from '../../map';
 import type { useTranslation } from '../../../i18n';
 import type { Location } from '../../../services/mapApi';
@@ -133,17 +132,8 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
               </div>
             )}
           </div>
-          <h3 className="font-display text-lg text-ink-100">{currentContext.location.name}</h3>
-          <p className="text-sm text-ink-2 mt-1">{currentContext.location.description}</p>
-          {currentContext.location.dynamicStats && currentContext.location.dynamicStats.length > 0 && (
-            <div className="grid grid-cols-2 gap-1.5 mt-3">
-              {currentContext.location.dynamicStats.map((stat, idx) => (
-                <div key={idx} className="bg-surface-2 rounded px-2 py-1">
-                  <DynamicStatList stats={[stat]} templates={world?.locationResourceTemplates} compact />
-                </div>
-              ))}
-            </div>
-          )}
+          <h3 className="font-display text-lg text-ink">{currentContext.location.name}</h3>
+          <p className="text-sm text-ink-2 mt-1 line-clamp-2">{currentContext.location.description}</p>
         </div>
       ) : (
         <p className="text-sm text-ink-2 text-center py-4">{t.map.noLocation}</p>
