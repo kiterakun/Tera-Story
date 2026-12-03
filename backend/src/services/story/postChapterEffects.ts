@@ -2,6 +2,7 @@ import { Playthrough } from '../../models/Playthrough';
 import { Echo } from '../../models/Echo';
 import { StoryCard } from '../../models/StoryCard';
 import type { StoryCardRarity } from '../../models/StoryCard';
+import { User } from '../../models/User';
 import { emit, emitToUser } from '../sseManager';
 import { addXp, XP_REWARDS } from '../progressionService';
 import { checkAchievements } from '../achievementService';
@@ -86,6 +87,13 @@ export async function createStoryCard(params: {
     category,
     unlockedAt: new Date(),
   });
+
+  // Advance the lifetime story-card counter (drives collection achievements).
+  try {
+    await User.findByIdAndUpdate(userId, { $inc: { totalStoryCards: 1 } });
+  } catch (err) {
+    console.error('Failed to increment totalStoryCards:', err);
+  }
 }
 
 export interface PostChapterEffectsParams {

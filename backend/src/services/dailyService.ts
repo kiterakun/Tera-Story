@@ -1,4 +1,5 @@
 import { DailyLogin } from '../models/DailyLogin';
+import { User } from '../models/User';
 import { DailyQuest } from '../models/DailyQuest';
 import type { IDailyQuestDocument, QuestType } from '../models/DailyQuest';
 import { StreakFreeze } from '../models/StreakFreeze';
@@ -329,6 +330,13 @@ export async function claimDaily(
       throw new AlreadyClaimedError();
     }
     throw err;
+  }
+
+  // Mirror the current login streak onto the user (drives streak achievements).
+  try {
+    await User.findByIdAndUpdate(userId, { $set: { loginStreak: streak } });
+  } catch (uErr) {
+    console.error('Failed to set loginStreak:', uErr);
   }
 
   // Award base XP

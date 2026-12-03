@@ -32,6 +32,15 @@ export interface IUserDocument extends Document {
   totalCombatWon: number;
   totalPlaythroughsCompleted: number;
   totalAchievementsUnlocked: number;
+  // Extended achievement counters (optional so older user docs still load).
+  totalStoryCards?: number;
+  totalShares?: number;
+  totalEnemiesSpared?: number;
+  totalSecretsFound?: number;
+  totalWhispersRead?: number;
+  totalEchoesResolved?: number;
+  totalSpecialItems?: number;
+  loginStreak?: number;
   xpHistory?: IXpHistoryEntry[];
   // Social profile (Phase 3)
   displayName?: string;
@@ -97,6 +106,15 @@ const UserSchema = new Schema<IUserDocument>(
     totalCombatWon: { type: Number, default: 0, min: 0 },
     totalPlaythroughsCompleted: { type: Number, default: 0, min: 0 },
     totalAchievementsUnlocked: { type: Number, default: 0, min: 0 },
+    // Extended achievement counters
+    totalStoryCards: { type: Number, default: 0, min: 0 },
+    totalShares: { type: Number, default: 0, min: 0 },
+    totalEnemiesSpared: { type: Number, default: 0, min: 0 },
+    totalSecretsFound: { type: Number, default: 0, min: 0 },
+    totalWhispersRead: { type: Number, default: 0, min: 0 },
+    totalEchoesResolved: { type: Number, default: 0, min: 0 },
+    totalSpecialItems: { type: Number, default: 0, min: 0 },
+    loginStreak: { type: Number, default: 0, min: 0 },
     xpHistory: [
       {
         _id: false,

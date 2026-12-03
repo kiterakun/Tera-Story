@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { Playthrough, type IPlaythroughDocument } from '../models/Playthrough';
 import { WhispersCache } from '../models/WhispersCache';
+import { User } from '../models/User';
 import { generateWhispers } from '../agents/supportAgent';
 import { createUserProviderRegistry } from '../providers/registry';
 import { UserSettings } from '../models/UserSettings';
@@ -203,6 +204,8 @@ router.post('/mark-viewed', async (req: AuthRequest, res: Response): Promise<voi
     if (!playthrough) return;
 
     // Update cache viewedAt
+    const cache = await WhispersCache.findOne({ playthroughId }).lean();
+    const firstView = Boolean(cache && !cache.viewedAt);
     await WhispersCache.findOneAndUpdate(
       { playthroughId },
       { $set: { viewedAt: new Date() } }
@@ -211,6 +214,18 @@ router.post('/mark-viewed', async (req: AuthRequest, res: Response): Promise<voi
     // Update playthrough
     playthrough.lastWhispersViewedAt = new Date();
     await playthrough.save();
+
+    // Count whispers read once per batch (drives loremaster) — only on the
+    // first view of a freshly generated cache, so re-marking does not double-count.
+    if (firstView && cache) {
+      try {
+        await User.findByIdAndUpdate(userId, {
+          $inc: { totalWhispersRead: cache.whispers.length },
+        });
+      } catch (uErr) {
+        console.error('Failed to increment totalWhispersRead:', uErr);
+      }
+    }
 
     res.json({
       status: 'success',

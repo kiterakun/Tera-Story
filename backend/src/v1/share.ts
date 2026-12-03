@@ -120,6 +120,12 @@ router.post(
         expiresAt: new Date(Date.now() + SHARE_TTL_MS),
         viewCount: 0,
       });
+      // Advance the lifetime share counter (drives sharing achievements).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalShares: 1 } });
+      } catch (shareErr) {
+        logger.error({ err: shareErr }, 'Failed to increment totalShares');
+      }
       res.json({ token, expiresAt: doc.expiresAt.toISOString() });
     } catch (err) {
       logger.error({ err }, 'Mint share token error');

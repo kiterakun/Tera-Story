@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { Achievement } from '../models/Achievement';
 import { UserAchievement } from '../models/UserAchievement';
+import { User } from '../models/User';
 import { checkAchievements, getAchievements, getRecentAchievements } from '../services/achievementService';
 
 const router = Router();
@@ -100,6 +101,18 @@ router.post(
     try {
       const userId = req.user!.id;
       const { event } = req.body;
+
+      // Advance lifetime counters for the event types that have no other
+      // server-side hook (enemy spared / secret discovered), then re-check.
+      try {
+        if (event.type === 'enemy_spared') {
+          await User.findByIdAndUpdate(userId, { $inc: { totalEnemiesSpared: 1 } });
+        } else if (event.type === 'secret_discovered') {
+          await User.findByIdAndUpdate(userId, { $inc: { totalSecretsFound: 1 } });
+        }
+      } catch (uErr) {
+        console.error('Failed to advance achievement counter:', uErr);
+      }
 
       const result = await checkAchievements(userId, event);
 

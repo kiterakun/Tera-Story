@@ -5,6 +5,7 @@ import { validate } from '../middleware/validate';
 import { Echo } from '../models/Echo';
 import { Playthrough } from '../models/Playthrough';
 import { Chapter } from '../models/Chapter';
+import { User } from '../models/User';
 import type { EchoStatus } from '../models/Echo';
 
 const router = Router({ mergeParams: true });
@@ -199,6 +200,12 @@ router.post(
       await Playthrough.findByIdAndUpdate(playthroughId, {
         $inc: { echoesResolvedCount: 1 },
       });
+      // Advance the lifetime echo counter (drives echo_master).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalEchoesResolved: 1 } });
+      } catch (uErr) {
+        console.error('Failed to increment totalEchoesResolved:', uErr);
+      }
 
       res.json({
         status: 'success',
@@ -250,6 +257,12 @@ router.patch(
       await Playthrough.findByIdAndUpdate(playthroughId, {
         $inc: { echoesResolvedCount: 1 },
       });
+      // Advance the lifetime echo counter (drives echo_master).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalEchoesResolved: 1 } });
+      } catch (uErr) {
+        console.error('Failed to increment totalEchoesResolved:', uErr);
+      }
 
       res.json({
         status: 'success',
