@@ -27,6 +27,7 @@ export const DIRECTOR_API = '/api/v1/playthroughs';
 
 export async function fetchDirector(playthroughId: string): Promise<DirectorSettings> {
   const res = await fetch(`${DIRECTOR_API}/${playthroughId}/director`, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Failed to load director settings (${res.status})`);
   const body = await res.json();
   if (body?.status === 'success' && body.data?.director) return body.data.director;
   return DEFAULT_DIRECTOR;

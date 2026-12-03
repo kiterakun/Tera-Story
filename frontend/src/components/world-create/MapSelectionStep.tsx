@@ -1,5 +1,7 @@
 import { MapPin, Check } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
+import { Textarea } from '../../design-system/Input';
+import { terrainColorClass } from '../../design-system/terrain';
 import { useTranslation } from '../../i18n';
 import type { MapData, World } from '../../services/worldApi';
 
@@ -13,7 +15,6 @@ interface MapSelectionStepProps {
   onSkip: () => void;
   isCreating: boolean;
   createdWorld: World | null;
-  terrainColors: Record<string, string>;
 }
 
 export function MapSelectionStep({
@@ -26,7 +27,6 @@ export function MapSelectionStep({
   onSkip,
   isCreating,
   createdWorld,
-  terrainColors
 }: MapSelectionStepProps) {
   const t = useTranslation();
 
@@ -73,8 +73,7 @@ export function MapSelectionStep({
                       )}
                     </div>
                     <span
-                      className="px-2 py-1 rounded-md text-xs text-white shrink-0"
-                      style={{ backgroundColor: terrainColors[region.terrainType] || terrainColors.default }}
+                      className={`px-2 py-1 rounded-md text-xs text-ink shrink-0 ${terrainColorClass(region.terrainType)}`}
                     >
                       {region.terrainType}
                     </span>
@@ -118,8 +117,7 @@ export function MapSelectionStep({
               
               <div className="flex items-center gap-2 text-xs">
                 <span
-                  className="px-2 py-1 rounded-md text-white"
-                  style={{ backgroundColor: terrainColors[selectedRegion.terrainType] || terrainColors.default }}
+                  className={`px-2 py-1 rounded-md text-ink ${terrainColorClass(selectedRegion.terrainType)}`}
                 >
                   {selectedRegion.terrainType}
                 </span>
@@ -136,13 +134,10 @@ export function MapSelectionStep({
 
           {/* Premise */}
           <div>
-            <label className="block text-sm font-medium text-ink-200/80 mb-2">
-              {t.worldCreate.premiseLabel ?? 'Story Premise (optional)'}
-            </label>
-            <textarea
-              className="w-full bg-ink-800 border border-ink-700 rounded-xl px-4 py-3 text-base text-ink-100 placeholder:text-ink-500 focus:border-accent-400 outline-none transition-all resize-none"
+            <Textarea
+              label={t.worldCreate.premiseLabel}
               rows={3}
-              placeholder={t.worldCreate.premisePlaceholder ?? 'Describe your character\'s journey or the story you want to experience...'}
+              placeholder={t.worldCreate.premisePlaceholder}
               value={premise}
               onChange={(e) => onPremiseChange(e.target.value)}
             />
@@ -154,7 +149,7 @@ export function MapSelectionStep({
               type="button"
               onClick={onConfirm}
               disabled={!selectedRegionId || isCreating}
-              className="w-full px-6 py-3 bg-accent-600 hover:bg-accent-500 text-white rounded-xl transition-all duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-sm hover:shadow-lg hover:shadow-accent-600/20 flex items-center justify-center gap-2"
+              className="w-full px-6 py-3 bg-accent hover:bg-accent/90 text-accent-ink rounded-xl transition-all duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-sm hover:shadow-glow flex items-center justify-center gap-2"
             >
               {isCreating ? (
                 <>

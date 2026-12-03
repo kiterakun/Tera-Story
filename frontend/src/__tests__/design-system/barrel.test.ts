@@ -90,10 +90,10 @@ describe('design-system barrel export', () => {
     expect(motionClass('fade-in')).toBe('animate-fade-in');
   });
 
-  it('exports terrain colors', () => {
+  it('exports theme-aware terrain colors', () => {
     expect(TERRAIN_COLORS).toBeDefined();
-    expect(TERRAIN_COLORS.forest).toBe('#22c55e');
-    expect(getTerrainColor('forest')).toBe('#22c55e');
+    expect(TERRAIN_COLORS.forest).toBe('var(--rar-uncommon)');
+    expect(getTerrainColor('forest')).toBe('var(--rar-uncommon)');
     expect(getTerrainColor(null)).toBe(TERRAIN_COLORS.default);
     expect(getTerrainColor('not-a-terrain')).toBe(TERRAIN_COLORS.default);
   });

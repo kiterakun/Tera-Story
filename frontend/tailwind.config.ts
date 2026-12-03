@@ -35,6 +35,7 @@ export default {
           100: 'var(--ink-100)',
           // Semantic aliases from the new token set
           DEFAULT: 'var(--ink)',
+          2: 'var(--ink-2)',
           muted: 'var(--ink-2)',
         },
         line: 'var(--line)',
@@ -63,6 +64,35 @@ export default {
           400: 'var(--gold-400)',
           500: 'var(--gold-500)',
           600: 'var(--gold-600)',
+        },
+        // Static preview swatches for the settings theme picker — they show
+        // all four themes at once, so they cannot depend on the active theme.
+        swatch: {
+          'mist-bg': 'var(--swatch-mist-bg)',
+          'mist-ink': 'var(--swatch-mist-ink)',
+          'mist-secondary': 'var(--swatch-mist-secondary)',
+          'dusk-bg': 'var(--swatch-dusk-bg)',
+          'dusk-ink': 'var(--swatch-dusk-ink)',
+          'dusk-secondary': 'var(--swatch-dusk-secondary)',
+          'library-bg': 'var(--swatch-library-bg)',
+          'library-ink': 'var(--swatch-library-ink)',
+          'library-secondary': 'var(--swatch-library-secondary)',
+          'moon-bg': 'var(--swatch-moon-bg)',
+          'moon-ink': 'var(--swatch-moon-ink)',
+          'moon-secondary': 'var(--swatch-moon-secondary)',
+        },
+        // Theme-aware terrain chips (see design-system/terrain.ts)
+        terrain: {
+          forest:   'var(--rar-uncommon)',
+          mountain: 'var(--rar-common)',
+          desert:   'var(--warning)',
+          ocean:    'var(--info)',
+          plains:   'var(--success)',
+          swamp:    'var(--success)',
+          tundra:   'var(--muted)',
+          volcanic: 'var(--danger)',
+          urban:    'var(--rar-common)',
+          default:  'var(--muted)',
         },
         // Semantic rarity — per-theme, border + soft fill (no glow)
         rarity: {

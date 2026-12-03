@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import type { WhisperItem } from '../../hooks/useWhispers';
 import { Users, Mail, BookOpen, Newspaper } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import { Modal, ModalHeader, ModalBody, ModalFooter } from '../../design-system';
+import { Modal, ModalBody, ModalFooter } from '../../design-system';
 
 interface WhispersModalProps {
   isOpen: boolean;
@@ -11,6 +11,7 @@ interface WhispersModalProps {
   onClose: () => void;
   onContinue: () => void;
   isLoading?: boolean;
+  error?: string | null;
 }
 
 const whisperIcons: Record<string, typeof Users> = {
@@ -27,6 +28,7 @@ export const WhispersModal: FC<WhispersModalProps> = ({
   onClose,
   onContinue,
   isLoading = false,
+  error = null,
 }) => {
   const t = useTranslation();
 
@@ -35,48 +37,45 @@ export const WhispersModal: FC<WhispersModalProps> = ({
       open={isOpen}
       onClose={onClose}
       size="md"
+      title={t.whispers.title}
       className="rounded-2xl max-h-[80vh]"
     >
-      <ModalHeader className="sticky top-0 bg-ink-900 border-b border-ink-800 p-4">
-        <div>
-          <h2 className="text-lg font-semibold text-ink-100">{t.whispers.title}</h2>
-          <p className="text-sm text-ink-400">
-            {(daysAway === 1
-              ? t.whispers.daysPassed
-              : (t.whispers.daysPassed_plural || t.whispers.daysPassed)
-            ).replace('{count}', String(daysAway))}
-          </p>
-        </div>
-      </ModalHeader>
-
       <ModalBody className="p-4 space-y-3">
+        <p className="text-sm text-ink-2">
+          {(daysAway === 1
+            ? t.whispers.daysPassed
+            : (t.whispers.daysPassed_plural || t.whispers.daysPassed)
+          ).replace('{count}', String(daysAway))}
+        </p>
         {isLoading ? (
           [...Array(3)].map((_, i) => (
-            <div key={i} className="animate-pulse bg-ink-800 rounded-lg p-4">
-              <div className="h-3 bg-ink-700 rounded w-1/4 mb-2" />
-              <div className="h-4 bg-ink-700 rounded w-full" />
+            <div key={i} className="animate-pulse bg-surface-2 rounded-lg p-4">
+              <div className="h-3 bg-surface rounded w-1/4 mb-2" />
+              <div className="h-4 bg-surface rounded w-full" />
             </div>
           ))
+        ) : error ? (
+          <p className="text-center text-danger py-8">{error}</p>
         ) : whispers.length === 0 ? (
-          <p className="text-center text-ink-500 py-8">{t.whispers.empty}</p>
+          <p className="text-center text-ink-2 py-8">{t.whispers.empty}</p>
         ) : (
           whispers.map((w, i) => {
             const Icon = whisperIcons[w.type] ?? BookOpen;
             return (
               <div
                 key={i}
-                className="bg-ink-800/50 border border-ink-700/50 rounded-lg p-4 animate-[fadeIn_0.5s_ease-out]"
+                className="bg-surface-2 border border-line rounded-lg p-4 animate-[fadeIn_0.5s_ease-out]"
                 style={{ animationDelay: `${i * 150}ms`, animationFillMode: 'backwards' }}
               >
                 <div className="flex items-center gap-2 mb-2">
-                  <Icon className="w-4 h-4 text-gold-400 shrink-0" />
-                  <span className="text-xs font-medium text-gold-400 uppercase tracking-wide">
+                  <Icon className="w-4 h-4 text-rar-legendary shrink-0" />
+                  <span className="text-xs font-medium text-rar-legendary uppercase tracking-wide">
                     {t.whispers.types[w.type as keyof typeof t.whispers.types]}
                   </span>
                 </div>
-                <p className="text-sm text-ink-200 leading-relaxed">{w.content}</p>
+                <p className="text-sm text-ink leading-relaxed">{w.content}</p>
                 {w.attribution && (
-                  <p className="text-xs text-ink-500 mt-1">— {w.attribution}</p>
+                  <p className="text-xs text-ink-2 mt-1">— {w.attribution}</p>
                 )}
               </div>
             );

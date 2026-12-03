@@ -31,11 +31,11 @@ export const LevelUpModal: FC<LevelUpModalProps> = ({
       open={isOpen}
       onClose={onClose}
       size="sm"
+      title={t.progression.levelUp}
       className="max-w-sm"
     >
       <ModalBody className="p-8 text-center animate-scale-in">
         <Sparkles className="mx-auto mb-3 h-10 w-10 text-accent" aria-hidden="true" />
-        <p className="mb-2 text-sm font-medium uppercase tracking-wider text-accent">{t.progression.levelUp}</p>
         <div className="mb-3 flex justify-center">
           <LevelBadge level={newLevel} size="lg" />
         </div>

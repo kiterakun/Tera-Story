@@ -10,7 +10,7 @@
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { BookOpen, Layers, Wrench, Map, LogOut } from 'lucide-react';
+import { BookOpen, Layers, Map, LogOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
@@ -27,7 +27,8 @@ export interface MobileContextNavProps {
 }
 
 export function MobileContextNav({ worldId = null }: MobileContextNavProps) {
-  const { playthroughId } = useParams<{ playthroughId: string }>();
+  const { playthroughId: ptParam, id } = useParams<{ playthroughId?: string; id?: string }>();
+  const playthroughId = ptParam ?? id;
   const t = useTranslation();
   const location = useLocation();
 
@@ -37,8 +38,7 @@ export function MobileContextNav({ worldId = null }: MobileContextNavProps) {
 
   const actions: Action[] = [
     { to: `/play/${playthroughId}`, labelKey: 'reader', icon: BookOpen },
-    { to: `/play/${playthroughId}`, labelKey: 'game', icon: Layers },
-    { to: `/play/${playthroughId}`, labelKey: 'tools', icon: Wrench },
+    { to: `/play/${playthroughId}#section-game`, labelKey: 'game', icon: Layers },
     { to: `/playthroughs/${playthroughId}/map`, labelKey: 'playthroughMap', icon: Map },
     { to: exitTarget, labelKey: 'exit', icon: LogOut },
   ];
@@ -51,19 +51,12 @@ export function MobileContextNav({ worldId = null }: MobileContextNavProps) {
     >
       <ul className="flex items-stretch">
         {actions.map(({ to, labelKey, icon: Icon }) => {
-          const isActive = location.pathname === to || location.pathname.startsWith(`${to}/`);
+          const isActive = location.pathname === to.split('#')[0] || location.pathname.startsWith(`${to.split('#')[0]}/`);
           return (
             <li key={labelKey} className="flex-1">
               <Link
                 to={to}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => {
-                  if (to === `/play/${playthroughId}` && labelKey !== 'reader') {
-                    document
-                      .getElementById(`section-${labelKey}`)
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                }}
                 className={cn(
                   'flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 py-1.5',
                   'text-[11px] font-medium transition-colors duration-fast ease-standard',

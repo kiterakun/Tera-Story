@@ -13,7 +13,7 @@
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Layers, Map, GitBranch, ScrollText, Activity } from 'lucide-react';
+import { ArrowLeft, BookOpen, Layers, Map, GitBranch, ScrollText } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { Badge } from '../../design-system';
 import { useStoryStore } from '../../stores/storyStore';
@@ -40,7 +40,7 @@ export function PlaythroughContextBar({
   worldId = null,
   worldName = null,
 }: PlaythroughContextBarProps) {
-  const params = useParams<{ playthroughId: string }>();
+  const params = useParams<{ playthroughId?: string; id?: string }>();
   const t = useTranslation();
   const location = useLocation();
 
@@ -53,17 +53,26 @@ export function PlaythroughContextBar({
   const resolvedWorldId =
     worldId ?? (typeof storeWorldId === 'string' ? storeWorldId : null);
 
-  const playthroughId = params.playthroughId;
+  // `/play/:playthroughId`, `/playthroughs/:playthroughId/...` use
+  // `playthroughId`; `/worlds/:worldId/playthroughs/:id` names it `id`.
+  const playthroughId = params.playthroughId ?? params.id;
   if (!playthroughId) return null;
 
   const tabs = [
     { to: `/play/${playthroughId}`, labelKey: 'reader', icon: <BookOpen className="w-4 h-4" aria-hidden="true" /> },
-    { to: `/play/${playthroughId}`, labelKey: 'game', icon: <Layers className="w-4 h-4" aria-hidden="true" /> },
+    { to: `/play/${playthroughId}#section-game`, labelKey: 'game', icon: <Layers className="w-4 h-4" aria-hidden="true" /> },
     { to: `/playthroughs/${playthroughId}/map`, labelKey: 'playthroughMap', icon: <Map className="w-4 h-4" aria-hidden="true" /> },
     { to: `/play/${playthroughId}/threads`, labelKey: 'fateThreads', icon: <GitBranch className="w-4 h-4" aria-hidden="true" /> },
     { to: `/chronicle/${playthroughId}`, labelKey: 'chronicle', icon: <ScrollText className="w-4 h-4" aria-hidden="true" /> },
-    { to: `/play/${playthroughId}`, labelKey: 'eventLog', icon: <Activity className="w-4 h-4" aria-hidden="true" /> },
   ];
+
+  const isTabActive = (to: string) => {
+    const [path, hash] = to.split('#');
+    if (hash) return location.pathname === path && location.hash === `#${hash}`;
+    if (location.pathname !== path) return false;
+    // Reader is the default when no in-page tool hash is present.
+    return !location.hash || location.hash !== '#section-game';
+  };
 
   const backTarget = resolvedWorldId ? `/worlds/${resolvedWorldId}` : '/worlds';
   const backLabel = playthroughName ?? storeName ?? t.context?.playthroughFallback ?? 'Playthrough';
@@ -97,19 +106,12 @@ export function PlaythroughContextBar({
 
         <nav aria-label={t.context?.playthroughTools ?? 'Playthrough tools'} className="flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
-            const isActive = location.pathname === tab.to || location.pathname.startsWith(`${tab.to}/`);
+            const isActive = isTabActive(tab.to);
             return (
               <Link
                 key={tab.labelKey}
                 to={tab.to}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => {
-                  // Anchor the in-page tools (game panel / event log) to their panel.
-                  if (tab.to === `/play/${playthroughId}`) {
-                    const section = document.getElementById(`section-${tab.labelKey}`);
-                    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                }}
                 className={
                   'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg text-sm font-medium whitespace-nowrap ' +
                   'transition-colors duration-fast ease-standard ' +

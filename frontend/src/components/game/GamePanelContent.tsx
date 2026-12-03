@@ -26,6 +26,8 @@ interface GamePanelContentProps {
   relationships: Relationship[];
   archived: ArchivedEntities | null;
   archiveLoading: boolean;
+  archiveError: string | null;
+  fetchArchived: () => Promise<void>;
   restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => void;
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   setIsRelationshipModalOpen: Dispatch<SetStateAction<boolean>>;
@@ -44,6 +46,8 @@ export function GamePanelContent({
   relationships,
   archived,
   archiveLoading,
+  archiveError,
+  fetchArchived,
   restoreEntity,
   setDetailEntity,
   setIsRelationshipModalOpen,
@@ -65,7 +69,7 @@ export function GamePanelContent({
     case 'organizations':
       return <OrganizationsTab worldId={worldId} playthroughId={playthroughId} setDetailEntity={setDetailEntity} t={t} />;
     case 'archive':
-      return <ArchiveTab archived={archived} isLoading={archiveLoading} restoreEntity={restoreEntity} setDetailEntity={setDetailEntity} t={t} />;
+      return <ArchiveTab archived={archived} isLoading={archiveLoading} archiveError={archiveError} onRetry={fetchArchived} restoreEntity={restoreEntity} setDetailEntity={setDetailEntity} t={t} />;
     case 'director':
       return <DirectorTabContent playthroughId={playthroughId} />;
     default:

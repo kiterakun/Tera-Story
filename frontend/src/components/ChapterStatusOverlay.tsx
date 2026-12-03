@@ -21,7 +21,9 @@ interface ChapterStatusOverlayProps {
   onEntityClick?: (ref: EntityRef) => void;
 }
 
-function phaseLabelKey(phase?: string): string {
+type StoryReaderKey = keyof ReturnType<typeof useTranslation>['storyReader'];
+
+function phaseLabelKey(phase?: string): StoryReaderKey {
   switch (phase) {
     case 'context': return 'phaseContext';
     case 'writing': return 'phaseWriting';
@@ -53,10 +55,9 @@ export function ChapterStatusOverlay({
 
   // Generating states (first chapter or next chapter)
   if (status === 'generating-first' || status === 'generating-next') {
-    const phaseKey = phaseLabelKey(streamPhase);
     // Screen-reader users get the phase change announced (W2-S05):
     // the spinner alone is invisible to them.
-    const liveLabel = (t.storyReader as Record<string, string>)[phaseKey] ?? t.storyReader.generatingChapter;
+    const liveLabel = t.storyReader[phaseLabelKey(streamPhase)];
     return (
       <div
         role="status"
@@ -115,7 +116,7 @@ export function ChapterStatusOverlay({
                 {t.storyReader.attemptNofM
                   .replace('{attempt}', String(attemptCount))
                   .replace('{max}', String(maxAttempts))}
-                {failedPhase && ` · ${(t.storyReader as Record<string, string>)[phaseLabelKey(failedPhase)] ?? failedPhase}`}
+                {failedPhase && ` · ${t.storyReader[phaseLabelKey(failedPhase)] ?? failedPhase}`}
               </p>
             )}
 

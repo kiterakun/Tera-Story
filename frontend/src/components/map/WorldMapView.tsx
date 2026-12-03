@@ -102,12 +102,9 @@ export function WorldMapView({ worldId }: WorldMapViewProps) {
         </p>
       </header>
 
+      {/* ContinentList owns the empty state (t.map.noContinentData); do not
+          render a second "no regions" message here. */}
       <ContinentList mapData={mapData} />
-      {(!mapData.continents || mapData.continents.length === 0) && (
-        <p className="mt-6 text-sm text-ink-2 text-center">
-          {t.map.regenerateNoRegions}
-        </p>
-      )}
     </div>
   );
 }

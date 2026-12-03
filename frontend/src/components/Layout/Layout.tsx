@@ -16,6 +16,7 @@
 
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useTranslation } from '../../i18n';
 import { TopNav } from './TopNav';
 import { WorldContextBar } from './WorldContextBar';
 import { PlaythroughContextBar } from './PlaythroughContextBar';
@@ -23,6 +24,7 @@ import { MobileContextNav } from './MobileContextNav';
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const t = useTranslation();
 
   // The context bars read their own params, so the shell only decides
   // which region to render. `key` forces a remount when the context
@@ -32,7 +34,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const isWorldCreate = location.pathname === '/worlds/create';
 
   const ptMatch = /^\/(?:play|playthroughs)\/([^/]+)/.exec(location.pathname);
-  const playthroughId = ptMatch?.[1] ?? null;
+  // `/worlds/:worldId/playthroughs/:id` nests a playthrough under a world —
+  // the trailing segment is the playthrough id even though the param is `id`.
+  const nestedPtMatch = /^\/worlds\/[^/]+\/playthroughs\/([^/]+)/.exec(location.pathname);
+  const playthroughId = ptMatch?.[1] ?? nestedPtMatch?.[1] ?? null;
   const isChronicle = /^\/chronicle\//.test(location.pathname);
   const chronicleMatch = isChronicle ? /^\/chronicle\/([^/]+)/.exec(location.pathname) : null;
   const resolvedPlaythroughId = playthroughId ?? chronicleMatch?.[1] ?? null;
@@ -49,12 +54,12 @@ export function Layout({ children }: { children: ReactNode }) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
       >
-        Skip to content
+        {t.layout?.skipToContent ?? 'Skip to content'}
       </a>
 
       <TopNav />
 
-      {showWorldBar && <WorldContextBar key={`world-${worldId}`} />}
+      {showWorldBar && !showPlaythroughBar && <WorldContextBar key={`world-${worldId}`} />}
       {showPlaythroughBar && (
         <PlaythroughContextBar key={`pt-${resolvedPlaythroughId}`} worldId={worldId} />
       )}

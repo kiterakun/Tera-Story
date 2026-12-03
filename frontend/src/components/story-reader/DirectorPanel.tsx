@@ -80,18 +80,23 @@ export interface DirectorPanelProps {
 }
 
 export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
-  const t = useTranslation() as Record<string, string | undefined>;
+  const t = useTranslation();
 
   const [state, setState] = useState<DirectorSettings>(DEFAULT_DIRECTOR);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setError(null);
     fetchDirector(playthroughId)
       .then((d) => {
         if (!cancelled) setState(d);
+      })
+      .catch(() => {
+        if (!cancelled) setError(t.director.loadFailed);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -99,7 +104,7 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [playthroughId]);
+  }, [playthroughId, t.director.loadFailed]);
 
   const set = <K extends keyof DirectorSettings>(key: K, value: DirectorSettings[K]) => {
     setState((s) => ({ ...s, [key]: value }));
@@ -113,9 +118,9 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
       const updated = await putDirector(playthroughId, state);
       if (updated) {
         setState(updated);
-        showSuccess(t.director.saved ?? 'Director settings saved');
+        showSuccess(t.director.saved);
       } else {
-        showError(t.director.saveFailed ?? 'Failed to save director settings');
+        showError(t.director.saveFailed);
       }
     } finally {
       setSaving(false);
@@ -123,18 +128,22 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
   };
 
   const toneLabels: Record<Tone, string> = {
-    serious: t.director.toneSerious ?? 'Serious',
-    balanced: t.director.toneBalanced ?? 'Balanced',
-    whimsical: t.director.toneWhimsical ?? 'Whimsical',
+    serious: t.director.toneSerious,
+    balanced: t.director.toneBalanced,
+    whimsical: t.director.toneWhimsical,
   };
   const pacingLabels: Record<Pacing, string> = {
-    slow: t.director.pacingSlow ?? 'Slow',
-    normal: t.director.pacingNormal ?? 'Normal',
-    fast: t.director.pacingFast ?? 'Fast',
+    slow: t.director.pacingSlow,
+    normal: t.director.pacingNormal,
+    fast: t.director.pacingFast,
   };
 
   if (loading) {
-    return <p className="text-sm text-ink-200/60">Loading…</p>;
+    return <p className="text-sm text-ink-2">{t.director.loading}</p>;
+  }
+
+  if (error) {
+    return <p className="text-sm text-danger">{error}</p>;
   }
 
   return (
@@ -142,45 +151,45 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
       <CardBody>
         <header className="mb-4">
           <h3 className="font-display text-lg text-ink">
-            {t.director.title ?? 'Director mode'}
+            {t.director.title}
           </h3>
           <p className="text-xs text-ink-2 mt-1">
-            {t.director.subtitle ?? 'Tune the narrative style of the AI writer for this playthrough.'}
+            {t.director.subtitle}
           </p>
           {/* BE: the writer agent reads these settings when it prepares the
               next chapter, so changes only land from the chapter after the
               current one. Say so — otherwise users think the change is
               broken when the running chapter does not move. */}
           <p className="text-xs text-accent mt-1">
-            {t.director.effectiveNextChapter ?? 'Applies from the next chapter onward.'}
+            {t.director.effectiveNextChapter}
           </p>
         </header>
 
         <div className="space-y-5">
           <Segmented
-            label={t.director.tone ?? 'Tone preset'}
+            label={t.director.tone}
             value={state.tone}
             options={['serious', 'balanced', 'whimsical'] as const}
             onChange={(v) => set('tone', v)}
             labels={toneLabels}
           />
           <Slider
-            label={t.director.danger ?? 'Danger'}
+            label={t.director.danger}
             value={state.danger}
             onChange={(v) => set('danger', v)}
           />
           <Slider
-            label={t.director.romance ?? 'Romance'}
+            label={t.director.romance}
             value={state.romance}
             onChange={(v) => set('romance', v)}
           />
           <Slider
-            label={t.director.comedy ?? 'Comedy'}
+            label={t.director.comedy}
             value={state.comedy}
             onChange={(v) => set('comedy', v)}
           />
           <Segmented
-            label={t.director.pacing ?? 'Pacing'}
+            label={t.director.pacing}
             value={state.pacing}
             options={['slow', 'normal', 'fast'] as const}
             onChange={(v) => set('pacing', v)}
@@ -190,10 +199,10 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
 
         <div className="mt-6 flex gap-2">
           <Button variant="ghost" size="sm" onClick={onReset} disabled={saving}>
-            {t.director.reset ?? 'Reset to defaults'}
+            {t.director.reset}
           </Button>
           <Button variant="gold" size="sm" onClick={onSave} disabled={saving}>
-            {saving ? '…' : (t.director.saved ?? 'Save')}
+            {saving ? t.director.saving : t.director.save}
           </Button>
         </div>
       </CardBody>

@@ -116,10 +116,10 @@ export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
           <p className="text-xs text-ink-2">{t.share.privacyNote}</p>
         </ModalBody>
         <ModalFooter className="flex-wrap">
-          <Button variant="secondary" size="sm" onClick={handleCopyLink} disabled={!shareUrl} leftIcon={<Copy className="h-4 w-4" aria-hidden="true" />}>
+          <Button variant="secondary" size="sm" onClick={handleCopyLink} disabled={!shareUrl} title={!shareUrl ? t.share.invalidToken : undefined} leftIcon={<Copy className="h-4 w-4" aria-hidden="true" />}>
             {t.share.copyLink}
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleDownload} disabled={!imageUrl} leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}>
+          <Button variant="ghost" size="sm" onClick={handleDownload} disabled={!imageUrl} title={!imageUrl ? t.share.imageUnavailable : undefined} leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}>
             {t.share.downloadPNG}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => openSocial(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)} disabled={!shareUrl} leftIcon={<Facebook className="h-4 w-4" aria-hidden="true" />}>

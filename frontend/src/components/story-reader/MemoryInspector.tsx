@@ -47,6 +47,7 @@ const API = '/api/v1/playthroughs';
 
 async function fetchMemory(playthroughId: string): Promise<MemorySnapshot | null> {
   const res = await fetch(`${API}/${playthroughId}/memory`, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Failed to load memory (${res.status})`);
   const body = await res.json();
   if (body?.status === 'success' && body.data) return body.data as MemorySnapshot;
   return null;
@@ -86,12 +87,12 @@ export interface MemoryInspectorProps {
 }
 
 export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
-  // Memory-related strings are spread from ui.ts at the top level, so we
-  // widen the translation type to allow string|undefined.
-  const t = useTranslation() as Record<string, string | undefined>;
+  // Director/memory strings now live under the typed `director` namespace.
+  const t = useTranslation();
 
   const [data, setData] = useState<MemorySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,11 +101,15 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
       .then(() => {
         if (cancelled) return;
         setLoading(true);
+        setError(false);
         return fetchMemory(playthroughId);
       })
       .then((d) => {
         if (cancelled || !d) return;
         setData(d);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -115,31 +120,34 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
   }, [playthroughId]);
 
   if (loading) {
-    return <p className="text-sm text-ink-200/60">Loading…</p>;
+    return <p className="text-sm text-ink-2">{t.director.memoryLoading}</p>;
+  }
+  if (error) {
+    return <p className="text-sm text-danger">{t.director.memoryLoadFailed}</p>;
   }
   if (!data) {
     return (
-      <p className="text-sm text-ink-200/60">
-        {t.director.memoryEmpty ?? 'No entities recorded yet.'}
+      <p className="text-sm text-ink-2">
+        {t.director.memoryEmpty}
       </p>
     );
   }
 
-  const empty = t.director.memoryEmpty ?? 'No entities recorded yet.';
+  const empty = t.director.memoryEmpty;
   return (
     <Card variant="panel" className="border-gold-400/20 bg-ink-900/60">
       <CardBody>
         <header className="mb-4">
           <h3 className="font-display text-lg text-ink-100">
-            {t.director.memoryTitle ?? 'Memory inspector'}
+            {t.director.memoryTitle}
           </h3>
           <p className="text-xs text-ink-200/60 mt-1">
-            {t.director.memorySubtitle ?? 'What the AI currently knows about this story.'}
+            {t.director.memorySubtitle}
           </p>
         </header>
 
         <div className="space-y-2">
-          <Group title="Characters" icon={Users} count={data.characters.length} defaultOpen>
+          <Group title={t.characterPanel.characters} icon={Users} count={data.characters.length} defaultOpen>
             {data.characters.length === 0 ? (
               <p className="text-xs text-ink-200/50">{empty}</p>
             ) : (
@@ -154,7 +162,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
             )}
           </Group>
 
-          <Group title="Items" icon={Package} count={data.items.length}>
+          <Group title={t.characterPanel.items} icon={Package} count={data.items.length}>
             {data.items.length === 0 ? (
               <p className="text-xs text-ink-200/50">{empty}</p>
             ) : (
@@ -169,7 +177,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
             )}
           </Group>
 
-          <Group title="Special items" icon={Sparkles} count={data.specialItems.length}>
+          <Group title={t.characterPanel.specialItems} icon={Sparkles} count={data.specialItems.length}>
             {data.specialItems.length === 0 ? (
               <p className="text-xs text-ink-200/50">{empty}</p>
             ) : (
@@ -184,7 +192,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
             )}
           </Group>
 
-          <Group title="Organizations" icon={Building2} count={data.organizations.length}>
+          <Group title={t.characterPanel.organizations} icon={Building2} count={data.organizations.length}>
             {data.organizations.length === 0 ? (
               <p className="text-xs text-ink-200/50">{empty}</p>
             ) : (
@@ -199,7 +207,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
             )}
           </Group>
 
-          <Group title="Current location" icon={MapPin} count={data.currentLocation ? 1 : 0}>
+          <Group title={t.map.currentLocation} icon={MapPin} count={data.currentLocation ? 1 : 0}>
             {data.currentLocation ? (
               <div className="text-xs">
                 <p className="text-ink-100">{data.currentLocation.name}</p>

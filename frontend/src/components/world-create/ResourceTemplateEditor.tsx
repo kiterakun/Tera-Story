@@ -167,7 +167,7 @@ export function ResourceTemplateEditor({
                       onChange={(e) => handleChange(index, 'defaultValue', e.target.value)}
                       className="bg-surface-2"
                     />
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input
                         type="number"
                         label={t.worldCreate.min}
@@ -328,17 +328,18 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
                   onChange={(e) => handleChange(childIdx, 'key', e.target.value)}
                 />
                 <select
+                  aria-label={t.worldCreate.type ?? 'Type'}
                   className="w-full min-h-[44px] bg-surface-2 border border-line rounded-md px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-colors"
                   value={child.type}
                   onChange={(e) => handleChange(childIdx, 'type', e.target.value)}
                   disabled={depth >= maxDepth && child.type !== 'object'}
                 >
-                  <option value="number">number</option>
-                  <option value="progress">progress</option>
-                  <option value="text">text</option>
-                  <option value="enum">enum</option>
-                  <option value="pool">pool</option>
-                  {depth < maxDepth && <option value="object">object</option>}
+                  <option value="number">{t.worldCreate.typeNumber}</option>
+                  <option value="progress">{t.worldCreate.typeProgress}</option>
+                  <option value="text">{t.worldCreate.typeText}</option>
+                  <option value="enum">{t.worldCreate.typeEnum}</option>
+                  <option value="pool">{t.worldCreate.typePool}</option>
+                  {depth < maxDepth && <option value="object">{t.worldCreate.typeObject}</option>}
                 </select>
                 {child.type === 'object' && depth < maxDepth && (
                   <ObjectChildrenEditor

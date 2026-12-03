@@ -48,6 +48,26 @@
    utils/themeBridge.ts maps the frozen server enum to these ids.
    ============================================================ */
 
+/* Preview swatches for the settings theme picker. They must show all four
+   themes simultaneously, so they cannot use the active theme's variables.
+   These are static preview tokens consumed via `bg-swatch-*` utilities;
+   no hex literals live in TSX. Values mirror THEME_TOKENS in
+   design-system/tokens/themes.ts (bg / ink / secondary per theme). */
+:root {
+  --swatch-mist-bg: #F6F4EF;
+  --swatch-mist-ink: #23282A;
+  --swatch-mist-secondary: #4F6F62;
+  --swatch-dusk-bg: #2B2422;
+  --swatch-dusk-ink: #F5EEE6;
+  --swatch-dusk-secondary: #A9BFAE;
+  --swatch-library-bg: #EFE6D6;
+  --swatch-library-ink: #3A3229;
+  --swatch-library-secondary: #8C5736;
+  --swatch-moon-bg: #121D20;
+  --swatch-moon-ink: #E7F0EB;
+  --swatch-moon-secondary: #D8BE86;
+}
+
 /* ----- mist (default, light) ----- */
 :root,
 [data-theme="mist"] {
@@ -360,16 +380,11 @@
   --accent-900: var(--accent-soft);
   --accent-950: var(--accent-soft);
 
-  /* Semantic soft + highlight + muted + overlay aliases */
-  --success-soft: var(--success-soft);
-  --warning-soft: var(--warning-soft);
-  --danger-soft: var(--danger-soft);
-  --info-soft: var(--info-soft);
-  --highlight: var(--highlight);
-  --highlight-soft: var(--highlight-soft);
-  --muted: var(--muted);
-  --muted-soft: var(--muted-soft);
-  --overlay: var(--overlay);
+  /* Semantic soft + highlight + muted + overlay are defined per theme in
+     the [data-theme="..."] blocks above. Declaring them here as
+     `--x: var(--x)` created a self-referencing custom property cycle,
+     which made the value invalid at computed-value time (soft surfaces
+     silently fell back to transparent). Do not re-add aliases here. */
 
   --gold-400: var(--rar-legendary);
   --gold-500: var(--rar-legendary);

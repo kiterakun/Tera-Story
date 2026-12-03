@@ -65,17 +65,17 @@ export async function getWorldMap(worldId: string): Promise<MapData> {
   return res.data.data;
 }
 
-export async function getContinent(worldId: string, continentId: string): Promise<{ continent: Continent; regions: Region[] }> {
+export async function getContinent(_worldId: string, continentId: string): Promise<{ continent: Continent; regions: Region[] }> {
   const res = await api.get<{ status: string; data: { continent: Continent; regions: Region[] } }>(`/map/continent/${continentId}`);
   return res.data.data;
 }
 
-export async function getRegion(worldId: string, regionId: string, playthroughId: string): Promise<{ region: Region; locations: Location[] }> {
+export async function getRegion(_worldId: string, regionId: string, playthroughId: string): Promise<{ region: Region; locations: Location[] }> {
   const res = await api.get<{ status: string; data: { region: Region; locations: Location[] } }>(`/map/region/${regionId}`, { params: { playthroughId } });
   return res.data.data;
 }
 
-export async function getTravelOptions(worldId: string, locationId: string, playthroughId: string): Promise<{ currentLocation: Location; destinations: Location[] }> {
+export async function getTravelOptions(_worldId: string, locationId: string, playthroughId: string): Promise<{ currentLocation: Location; destinations: Location[] }> {
   const res = await api.get<{ status: string; data: { currentLocation: Location; destinations: Location[] } }>(`/map/travel-options/${locationId}`, { params: { playthroughId } });
   return res.data.data;
 }

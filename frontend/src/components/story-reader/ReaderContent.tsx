@@ -93,7 +93,7 @@ export function ReaderContent({
             <p className="text-ink-200/60 text-base mb-8 max-w-md mx-auto">{t.storyReader.beginAdventureDesc}</p>
             <button
               onClick={onBeginStory}
-              className="inline-flex items-center gap-2 bg-accent-600 hover:bg-accent-500 text-white px-8 py-3.5 rounded-2xl font-display text-base transition-all duration-200 shadow-lg hover:shadow-accent-600/30"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent/90 text-accent-ink px-8 py-3.5 rounded-2xl font-display text-base transition-all duration-200 shadow-glow"
             >
               {t.storyReader.beginStory}
             </button>

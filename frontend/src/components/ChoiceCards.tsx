@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Star, ArrowRight, Sparkles, AlertTriangle, X, MapPin, Loader2 } from 'lucide-react';
 import { Spinner } from '../design-system/Spinner';
-import { cn } from '../design-system';
+import { cn, Input } from '../design-system';
 import { useTranslation } from '../i18n';
 import { showError } from '../lib/toast';
 import * as supportApi from '../services/supportApi';
@@ -223,14 +223,15 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
       {/* Custom choice input */}
       <div className="space-y-3">
         <div className="flex gap-2">
-          <input
+          <Input
+            label={t.choiceCards.customPlaceholder}
             type="text"
             value={customChoice}
             onChange={e => { setCustomChoice(e.target.value); setEnrichResult(null); }}
             onKeyDown={e => e.key === 'Enter' && handleSubmitChoice()}
             placeholder={t.choiceCards.customPlaceholder}
             disabled={isGenerating || isEnriching}
-            className="flex-1 bg-bg border border-line text-ink p-3 rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/30 outline-none placeholder:text-ink-2 disabled:opacity-50 text-sm transition-colors duration-fast ease-standard"
+            className="flex-1"
           />
           {/* AI Enrich button */}
           <button

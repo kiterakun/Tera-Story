@@ -140,12 +140,12 @@ export function AiCharacterGenerator({
           >
             {isGenerating ? (
               <>
-                <Spinner size="sm" className="text-white/80" />
+                <Spinner size="sm" className="text-accent-ink/80" />
                 <span>{t.characterCreate.aiGenerating}</span>
               </>
             ) : (
               <>
-                <Wand2 size={16} className="text-white/90 group-hover:rotate-12 transition-transform duration-300" aria-hidden="true" />
+                <Wand2 size={16} className="text-accent-ink/90 group-hover:rotate-12 transition-transform duration-300" aria-hidden="true" />
                 <span>{t.characterCreate.aiGenerateCharacter}</span>
               </>
             )}

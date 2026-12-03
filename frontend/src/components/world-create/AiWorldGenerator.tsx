@@ -89,10 +89,10 @@ export function AiWorldGenerator({
                 onClick={() => onToneToggle(tone)}
                 className={cn(
                   'px-3 py-1 rounded-full text-xs font-medium border transition-colors',
-                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                   active
-                    ? 'bg-accent-500/20 text-accent-200 border-accent-500/40'
-                    : 'bg-ink-950/50 text-ink-200/60 border-ink-700 hover:border-ink-600',
+                    ? 'bg-accent-soft text-accent border-accent/40'
+                    : 'bg-surface-2 text-ink-2 border-line hover:border-accent/60',
                 )}
                 aria-pressed={active}
               >
@@ -108,7 +108,7 @@ export function AiWorldGenerator({
           type="button"
           onClick={onGenerate}
           disabled={isGenerating || !prompt.trim()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-600 hover:bg-accent-500 text-white rounded-xl transition-all duration-200 font-medium text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent/90 text-accent-ink rounded-xl transition-all duration-200 font-medium text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {isGenerating ? (
             <>

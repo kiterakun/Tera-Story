@@ -69,6 +69,13 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
   const modalRef = useRef<HTMLDivElement | null>(null);
   const trapRef = useRef<FocusTrap | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // Call sites pass inline arrow functions. Keeping onClose in a ref prevents
+  // the focus-trap effect from tearing down and re-activating on every parent
+  // re-render, which otherwise steals focus from inputs while typing.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Focus trap + body scroll lock + ESC handler
   useEffect(() => {
@@ -90,7 +97,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
     const handleKey = (e: KeyboardEvent) => {
       if (closeOnEsc && e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     if (closeOnEsc) {
@@ -105,7 +112,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
         document.removeEventListener('keydown', handleKey);
       }
     };
-  }, [open, closeOnEsc, onClose]);
+  }, [open, closeOnEsc]);
 
   if (!open) return null;
 

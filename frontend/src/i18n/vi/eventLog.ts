@@ -6,6 +6,7 @@ export default {
     filterErrors: 'Lỗi',
     filterWarnings: 'Cảnh báo',
     filterInfo: 'Thông tin',
+    filterSuccess: 'Thành công',
     delete: 'Xoá',
     deleteAll: 'Xoá tất cả',
     confirmDelete: 'Xoá sự kiện này?',

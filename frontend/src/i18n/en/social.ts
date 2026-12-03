@@ -86,6 +86,7 @@ export default {
     visibilityNote: 'Your display name and avatar are hidden unless story visibility is public. The story itself remains readable with this link.',
     openNew: 'Open in a new tab',
     invalidToken: 'This share token is invalid. Open the share dialog again to create a valid link.',
+    imageUnavailable: 'No story image is available to download.',
     privacyNote: 'This link is public for 30 days. Story visibility only hides your name and avatar; anyone with the link can read the story.',
     loadFailed: 'Could not load the shared story',
   },

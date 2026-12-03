@@ -117,7 +117,7 @@ export {
 // ============================================================
 // Terrain colors (used by world map)
 // ============================================================
-export { TERRAIN_COLORS, getTerrainColor, type TerrainType } from './terrain';
+export { TERRAIN_COLORS, TERRAIN_COLOR_CLASSES, terrainColorClass, getTerrainColor, type TerrainType } from './terrain';
 
 // ============================================================
 // UI primitives

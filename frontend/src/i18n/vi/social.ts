@@ -86,6 +86,7 @@ export default {
     visibilityNote: 'Tên hiển thị và avatar của bạn được ẩn trừ khi quyền riêng tư của truyện là công khai. Bản thân truyện vẫn đọc được bằng liên kết này.',
     openNew: 'Mở trong tab mới',
     invalidToken: 'Token chia sẻ không hợp lệ. Hãy mở lại hộp thoại chia sẻ để tạo liên kết đúng.',
+    imageUnavailable: 'Không có ảnh truyện để tải xuống.',
     privacyNote: 'Liên kết này công khai trong 30 ngày. Quyền riêng tư của truyện chỉ ẩn tên và avatar; ai có liên kết đều có thể đọc truyện.',
     loadFailed: 'Không thể tải truyện được chia sẻ',
   },

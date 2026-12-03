@@ -148,8 +148,8 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
         {/* Filters */}
         <div className="flex items-center gap-1 px-5 py-3 border-b border-ink-200/10 overflow-x-auto">
           {SEVERITY_FILTERS.map((f) => {
-            const labelKey = f.key === 'all' ? 'filterAll' : f.key === 'error' ? 'filterErrors' : f.key === 'warning' ? 'filterWarnings' : 'filterInfo';
-            const label = (t.eventLog as Record<string, string>)[labelKey] ?? f.key;
+            const labelKey = f.key === 'all' ? 'filterAll' : f.key === 'error' ? 'filterErrors' : f.key === 'warning' ? 'filterWarnings' : f.key === 'success' ? 'filterSuccess' : 'filterInfo';
+            const label = t.eventLog[labelKey] ?? f.key;
             const active = filter === f.key;
             return (
               <button

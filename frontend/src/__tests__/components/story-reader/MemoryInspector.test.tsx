@@ -32,20 +32,20 @@ describe('MemoryInspector', () => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
     });
     // Items/SpecialItems/Organizations groups are collapsed by default.
-    // Open them to verify the second entity.
-    const itemsBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Items'));
+    // Open them to verify the second entity. (setup.ts defaults to VI.)
+    const itemsBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Vật phẩm'));
     fireEvent.click(itemsBtn!);
     expect(screen.getByText('Sword of Light')).toBeInTheDocument();
 
-    const siBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Special items'));
+    const siBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Vật phẩm đặc biệt'));
     fireEvent.click(siBtn!);
     expect(screen.getByText('Ember')).toBeInTheDocument();
 
-    const orgBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Organizations'));
+    const orgBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Tổ Chức'));
     fireEvent.click(orgBtn!);
     expect(screen.getByText('Archivists')).toBeInTheDocument();
 
-    const locBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Current location'));
+    const locBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Vị trí Hiện tại'));
     fireEvent.click(locBtn!);
     expect(screen.getByText('Glass Meridian')).toBeInTheDocument();
 

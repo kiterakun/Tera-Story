@@ -47,6 +47,7 @@ export default {
     inChapters: 'trong {count} chương',
     now: 'ngay bây giờ',
     empty: 'Chưa có Echo nào — những lựa chọn của bạn sẽ tạo nên gợn sóng thời gian.',
+    retry: 'Thử lại',
     resolved: 'Đã giải quyết',
     resolve: 'Giải quyết',
     resolvePlaceholder: 'Echo này giải quyết thế nào trong câu chuyện?',

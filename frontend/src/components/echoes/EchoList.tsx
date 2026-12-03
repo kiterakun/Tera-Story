@@ -2,7 +2,7 @@ import { useState, type FC } from 'react';
 import { useEchoes, type EchoItem } from '../../hooks/useEchoes';
 import { ChevronDown, ChevronUp, Check } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import { Badge, Drawer, DrawerBody, DrawerHeader, Button } from '../../design-system';
+import { Badge, Drawer, DrawerBody, DrawerHeader, Button, Textarea } from '../../design-system';
 
 interface EchoListProps {
   /** Modal visibility — the dock chip controls it. */
@@ -14,7 +14,7 @@ interface EchoListProps {
 
 
 export const EchoList: FC<EchoListProps> = ({ isOpen = true, onClose, playthroughId }) => {
-  const { echoes, pendingEchoes, isLoading, resolveEcho } = useEchoes(playthroughId);
+  const { echoes, pendingEchoes, isLoading, error, refetch, resolveEcho } = useEchoes(playthroughId);
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -35,6 +35,11 @@ export const EchoList: FC<EchoListProps> = ({ isOpen = true, onClose, playthroug
       {[...Array(2)].map((_, i) => (
         <div key={i} className="h-10 bg-surface-2 rounded" />
       ))}
+    </div>
+  ) : error ? (
+    <div className="text-center py-4 space-y-2">
+      <p className="text-sm text-danger">{error}</p>
+      <Button variant="secondary" size="sm" onClick={() => refetch()}>{t.echoes.retry}</Button>
     </div>
   ) : pendingEchoes.length === 0 && echoes.length === 0 ? (
     <p className="text-sm text-ink-2 text-center py-4">{t.echoes.empty}</p>
@@ -68,10 +73,11 @@ export const EchoList: FC<EchoListProps> = ({ isOpen = true, onClose, playthroug
           )}
           {resolvingId === echo._id && (
             <div className="mt-2 space-y-2">
-              <textarea
+              <Textarea
+                label={t.echoes.resolvePlaceholder}
                 value={narrative}
                 onChange={(e) => setNarrative(e.target.value)}
-                placeholder={t.echoes.resolvePlaceholder ?? 'How does this echo resolve in the story?'}
+                placeholder={t.echoes.resolvePlaceholder}
                 className="w-full text-sm bg-surface border border-line rounded-lg p-2 text-ink placeholder:text-ink-2/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[60px] resize-y"
                 rows={2}
               />

@@ -6,6 +6,7 @@ export default {
     filterErrors: 'Errors',
     filterWarnings: 'Warnings',
     filterInfo: 'Info',
+    filterSuccess: 'Success',
     delete: 'Delete',
     deleteAll: 'Delete all',
     confirmDelete: 'Delete this event?',

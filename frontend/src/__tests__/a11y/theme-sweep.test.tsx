@@ -83,7 +83,7 @@ describe('A11y — mobile context nav', () => {
       </MemoryRouter>,
     );
     const links = Array.from(container.querySelectorAll('a'));
-    expect(links.length).toBeGreaterThanOrEqual(5);
+    expect(links.length).toBeGreaterThanOrEqual(4);
     links.forEach((link) => {
       expect((link.textContent ?? '').trim().length).toBeGreaterThan(0);
     });

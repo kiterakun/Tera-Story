@@ -1,5 +1,3 @@
-import React from 'react';
-
 type SkeletonVariant = 'card-grid' | 'detail' | 'playthrough' | 'story';
 
 interface LoadingSkeletonProps {

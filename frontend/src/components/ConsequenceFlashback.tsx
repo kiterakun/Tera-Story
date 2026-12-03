@@ -55,7 +55,7 @@ export function ConsequenceFlashback({ consequences }: ConsequenceFlashbackProps
           : 'opacity-0 -translate-y-4 scale-95 pointer-events-none'
       }`}
     >
-      <div className="bg-gradient-to-r from-accent-950 via-ink-900 to-accent-900 border border-accent-500/40 p-4 rounded-2xl shadow-[0_0_40px_-10px_rgba(139,92,246,0.3)] relative overflow-hidden group">
+      <div className="bg-gradient-to-r from-accent-soft via-surface-2 to-accent-soft border border-accent p-4 rounded-2xl shadow-glow relative overflow-hidden group">
         {/* Animated background glow */}
         <div className="absolute inset-0 bg-accent-500/10 blur-2xl rounded-full opacity-50 group-hover:opacity-70 transition-opacity"></div>
         
@@ -67,7 +67,7 @@ export function ConsequenceFlashback({ consequences }: ConsequenceFlashbackProps
         </button>
 
         <div className="relative z-10 flex items-start gap-4">
-          <div className="bg-accent-500/20 p-2.5 rounded-xl text-accent-300 border border-accent-500/30 shadow-[0_0_15px_rgba(139,92,246,0.4)] animate-pulse">
+          <div className="bg-accent-soft p-2.5 rounded-xl text-accent border border-accent/30 shadow-glow animate-pulse">
             <Sparkles size={20} />
           </div>
           

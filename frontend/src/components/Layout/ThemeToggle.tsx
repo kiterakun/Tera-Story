@@ -34,16 +34,17 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
   const themeLabels = t.settings?.themeLabels as Record<string, string> | undefined;
   const currentLabel = themeLabels?.[theme] ?? THEME_FALLBACK_LABELS[theme];
   const nextLabel = themeLabels?.[next] ?? THEME_FALLBACK_LABELS[next];
+  // i18n may be mocked as a partial object in tests — fall back gracefully.
+  const switchLabel = t.layout?.switchTheme ?? 'Switch theme (current: {current}, next: {next})';
 
   return (
     <button
       type="button"
       onClick={() => setTheme(next)}
       data-theme-current={theme}
-      aria-label={
-        t.layout?.switchTheme ??
-        `Switch theme (current: ${currentLabel}, next: ${nextLabel})`
-      }
+      aria-label={switchLabel
+        .replace('{current}', currentLabel)
+        .replace('{next}', nextLabel)}
       className={
         'min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-200 ' +
         'hover:text-ink-100 hover:bg-ink-800 ' +

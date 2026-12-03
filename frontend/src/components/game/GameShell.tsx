@@ -10,8 +10,9 @@ import {
   Landmark,
   Sliders,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { useTranslation } from '../../i18n';
+import { createFocusTrap } from '../../design-system/focusTrap';
 
 export type GameTab =
   | 'character'
@@ -45,38 +46,89 @@ interface GameShellProps {
 }
 
 export function GameShell({ activeTab, onTabChange, onClose, t, children }: GameShellProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  // Keep the latest onClose without re-running the trap effect (inline arrows
+  // from the parent would otherwise steal focus on every re-render).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   const getTabLabel = (tab: (typeof TABS)[number]) => {
     if (tab.id === 'director') {
-      return t.layout?.directorTab ?? 'Director';
+      return t.layout.directorTab;
     }
     const key = tab.labelKey as keyof typeof t.characterPanel;
     return t.characterPanel[key] || tab.labelKey;
   };
 
+  // Focus trap + ESC + scroll lock — the shell declares role="dialog", so it
+  // must behave like one (WAI-ARIA dialog pattern).
+  useEffect(() => {
+    if (!panelRef.current) return;
+    const trap = createFocusTrap(panelRef.current);
+    trap.activate();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      trap.deactivate();
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={t.playthrough.gameMenu}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.playthrough.gameMenu}
+      ref={panelRef}
+    >
       <div className="absolute inset-0 bg-scrim backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div className="relative bg-ink-900 border border-line rounded-2xl shadow-2xl w-full max-w-4xl h-[90vh] md:h-auto max-h-[90vh] md:max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
+      <div className="relative bg-surface border border-line rounded-2xl shadow-2xl w-full max-w-4xl h-[90vh] md:h-auto max-h-[90vh] md:max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-line shrink-0">
           <h2 className="font-display text-base sm:text-lg text-ink">{t.playthrough.gameMenu}</h2>
-          <button onClick={onClose} className="w-11 h-11 rounded-lg text-ink-200 hover:text-ink hover:bg-ink-800 flex items-center justify-center transition-colors" aria-label={t.layout?.closeGamePanel ?? 'Close'}>
+          <button onClick={onClose} className="w-11 h-11 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-2 flex items-center justify-center transition-colors" aria-label={t.layout.closeGamePanel}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
-          <div className="w-full md:w-48 border-b md:border-b-0 md:border-r border-line bg-surface-2 p-2 shrink-0 flex md:flex-col overflow-x-auto md:overflow-y-auto gap-1.5 md:gap-0 scrollbar-none" role="tablist" aria-label={t.playthrough.gameTabs ?? 'Game tabs'}>
+          <div className="w-full md:w-48 border-b md:border-b-0 md:border-r border-line bg-surface-2 p-2 shrink-0 flex md:flex-col overflow-x-auto md:overflow-y-auto gap-1.5 md:gap-0 scrollbar-none" role="tablist" aria-label={t.playthrough.gameTabs}>
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
-                <button key={tab.id} role="tab" aria-selected={isActive} aria-controls={`panel-${tab.id}`} onClick={() => onTabChange(tab.id)} className={`flex items-center gap-2 px-3 py-2 md:py-2.5 rounded-lg text-xs md:text-sm font-medium transition-colors shrink-0 md:w-full ${isActive ? 'bg-accent/10 text-accent border border-accent/20' : 'text-ink-2 hover:text-ink hover:bg-surface-2'}`}>
+                <button
+                  key={tab.id}
+                  role="tab"
+                  id={`tab-${tab.id}`}
+                  aria-selected={isActive}
+                  onClick={() => onTabChange(tab.id)}
+                  className={`flex items-center gap-2 px-3 py-2 md:py-2.5 rounded-lg text-xs md:text-sm font-medium transition-colors shrink-0 md:w-full min-h-[44px] ${isActive ? 'bg-accent-soft text-accent border border-accent/20' : 'text-ink-2 hover:text-ink hover:bg-surface-2'}`}
+                >
                   <Icon size={16} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{getTabLabel(tab)}</span>
                 </button>
               );
             })}
           </div>
-          <div className="flex-1 overflow-y-auto p-4 md:p-6" role="tabpanel" id={`panel-${activeTab}`} aria-label={activeTab}>
+          {/* Only the active panel is rendered; the tabpanel is labelled by
+              the active tab (inactive tabs intentionally omit aria-controls
+              since their panel does not exist in the DOM). */}
+          <div
+            className="flex-1 overflow-y-auto p-4 md:p-6"
+            role="tabpanel"
+            id={`panel-${activeTab}`}
+            aria-labelledby={`tab-${activeTab}`}
+          >
             {children}
           </div>
         </div>

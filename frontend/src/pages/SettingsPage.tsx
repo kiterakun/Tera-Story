@@ -34,12 +34,14 @@ const LANGUAGE_OPTIONS = [
   { value: 'vi', label: 'Tiếng Việt' },
 ];
 
-/** Visual swatch per theme — pure token colours, no inline style. */
+/** Visual swatch per theme — static preview tokens so all four themes can
+ *  be shown at once. Values live in `index.css` (`--swatch-*`) and are
+ *  exposed as `bg-swatch-*` utilities; no hex literals in TSX. */
 const THEME_SWATCH: Record<AppTheme, { bg: string; a: string; b: string }> = {
-  mist: { bg: 'bg-[#F6F4EF]', a: 'bg-[#23282A]', b: 'bg-[#4F6F62]' },
-  dusk: { bg: 'bg-[#2B2422]', a: 'bg-[#F5EEE6]', b: 'bg-[#A9BFAE]' },
-  library: { bg: 'bg-[#EFE6D6]', a: 'bg-[#3A3229]', b: 'bg-[#8C5736]' },
-  moon: { bg: 'bg-[#121D20]', a: 'bg-[#E7F0EB]', b: 'bg-[#D8BE86]' },
+  mist: { bg: 'bg-swatch-mist-bg', a: 'bg-swatch-mist-ink', b: 'bg-swatch-mist-secondary' },
+  dusk: { bg: 'bg-swatch-dusk-bg', a: 'bg-swatch-dusk-ink', b: 'bg-swatch-dusk-secondary' },
+  library: { bg: 'bg-swatch-library-bg', a: 'bg-swatch-library-ink', b: 'bg-swatch-library-secondary' },
+  moon: { bg: 'bg-swatch-moon-bg', a: 'bg-swatch-moon-ink', b: 'bg-swatch-moon-secondary' },
 };
 
 function SectionHeading({ icon: Icon, children }: { icon: React.FC<{ size?: number; className?: string }>; children: React.ReactNode }) {

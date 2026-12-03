@@ -47,6 +47,7 @@ export default {
     inChapters: 'in {count} ch',
     now: 'now',
     empty: 'No echoes yet — your choices ripple through time.',
+    retry: 'Retry',
     resolved: 'Resolved',
     resolve: 'Resolve',
     resolvePlaceholder: 'How does this echo resolve in the story?',

@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { TERRAIN_COLORS } from '../design-system/terrain';
 import {
   CreationOverlay,
   MapSelectionStep,
@@ -39,7 +38,6 @@ export default function WorldCreatePage() {
           onSkip={() => navigate(`/worlds/${actions.createdWorld?._id}`)}
           isCreating={actions.step === 'creating'}
           createdWorld={actions.createdWorld}
-          terrainColors={TERRAIN_COLORS}
         />
       </div>
     );

@@ -153,7 +153,7 @@ export default function StoryReaderPage() {
   // Playthrough-scoped feeds. `useEchoes` is only read by the dock chip,
   // so it lives in the page (single fetch) instead of inside the dock.
   useEchoes(playthroughId);
-  const { data: whispersData, isLoading: whispersLoading, markViewed: markWhispersViewed } = useWhispers(playthroughId);
+  const { data: whispersData, isLoading: whispersLoading, error: whispersError, markViewed: markWhispersViewed } = useWhispers(playthroughId);
   
   const protagonist = characters.find(c => c.role === 'protagonist') || null;
   const npcs = characters.filter(c => c.role === 'npc');
@@ -186,17 +186,26 @@ export default function StoryReaderPage() {
     isGeneratingRef.current = isGenerating;
   }, [isGenerating]);
 
-  // The ContextBar / MobileContextNav "Game" tab links to `/play/:id`
-  // with `#section-game`. Open the full Game panel when that hash is
-  // present (and close it when the hash changes away), so the tab is a
-  // real entry point instead of a scroll to an empty anchor.
+  // Single source of truth for the game panel: the URL hash. The ContextBar
+  // "Game" tab links to `#section-game`, the floating button writes the hash,
+  // and closing clears it — so every entry point and `hashchange` agree.
+  const openGamePanel = () => {
+    if (window.location.hash !== '#section-game') {
+      window.location.hash = 'section-game';
+    } else {
+      setGamePanelOpen(true);
+    }
+  };
+  const closeGamePanel = () => {
+    setGamePanelOpen(false);
+    if (window.location.hash === '#section-game') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
   useEffect(() => {
     const syncGamePanelFromHash = () => {
-      if (window.location.hash === '#section-game') {
-        setGamePanelOpen(true);
-      } else {
-        setGamePanelOpen(false);
-      }
+      setGamePanelOpen(window.location.hash === '#section-game');
     };
     syncGamePanelFromHash();
     window.addEventListener('hashchange', syncGamePanelFromHash);
@@ -672,7 +681,7 @@ export default function StoryReaderPage() {
       >
         <button
           type="button"
-          onClick={() => setGamePanelOpen(true)}
+          onClick={openGamePanel}
           aria-haspopup="dialog"
           title={t.storyReader.rpgPanel}
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -763,7 +772,7 @@ export default function StoryReaderPage() {
       <Suspense fallback={<div className="fixed inset-0 z-40 flex items-center justify-center bg-bg/60"><Spinner size="lg" /></div>}>
         <GamePanel
           isOpen={gamePanelOpen}
-          onClose={() => setGamePanelOpen(false)}
+          onClose={closeGamePanel}
           worldId={resolvedWorldId}
           playthroughId={playthroughId!}
           protagonist={protagonist}
@@ -803,6 +812,7 @@ export default function StoryReaderPage() {
           whispers={whispersData?.whispers ?? []}
           daysAway={whispersData?.daysAway ?? 0}
           isLoading={whispersLoading}
+          error={whispersError}
           onClose={() => setWhispersOpen(false)}
           onContinue={() => {
             setWhispersOpen(false);

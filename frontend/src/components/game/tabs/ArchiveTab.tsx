@@ -5,6 +5,7 @@ import type { Organization } from '../../../types/entities';
 import { useTranslation } from '../../../i18n';
 import type { Location } from '../../../services/mapApi';
 import type { EntityData } from '../../EntityDetailModal';
+import { Button } from '../../../design-system';
 
 export interface ArchivedEntities {
   characters: Character[];
@@ -17,16 +18,27 @@ export interface ArchivedEntities {
 interface ArchiveTabProps {
   archived: ArchivedEntities | null;
   isLoading: boolean;
+  archiveError?: string | null;
+  onRetry?: () => void;
   restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => void;
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   t: ReturnType<typeof useTranslation>;
 }
 
-export function ArchiveTab({ archived, isLoading, restoreEntity, setDetailEntity, t }: ArchiveTabProps) {
+export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restoreEntity, setDetailEntity, t }: ArchiveTabProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-48 text-ink-2">
         <p className="text-sm font-sans">{t.playthrough.loading}</p>
+      </div>
+    );
+  }
+
+  if (archiveError) {
+    return (
+      <div className="flex flex-col items-center justify-center h-48 gap-3">
+        <p className="text-sm text-danger">{archiveError}</p>
+        <Button variant="secondary" size="sm" onClick={() => onRetry?.()}>{t.playthrough.retry}</Button>
       </div>
     );
   }

@@ -25,7 +25,7 @@ interface GamePanelProps {
 
 export default function GamePanel({ isOpen, onClose, worldId, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t }: GamePanelProps) {
   const [activeTab, setActiveTab] = useState<GameTab>('character');
-  const { archived, isLoading: archiveLoading, fetchArchived, restoreEntity } = useArchive(playthroughId);
+  const { archived, isLoading: archiveLoading, error: archiveError, fetchArchived, restoreEntity } = useArchive(playthroughId);
 
   // Reset to character tab when playthrough changes
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -54,6 +54,8 @@ export default function GamePanel({ isOpen, onClose, worldId, playthroughId, pro
         relationships={relationships}
         archived={archived}
         archiveLoading={archiveLoading}
+        archiveError={archiveError}
+        fetchArchived={fetchArchived}
         restoreEntity={restoreEntity}
         setDetailEntity={setDetailEntity}
         setIsRelationshipModalOpen={setIsRelationshipModalOpen}

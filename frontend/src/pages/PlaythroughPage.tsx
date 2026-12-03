@@ -3,10 +3,10 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStoryStore } from '../stores/storyStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { Search, UserRound, Plus, ChevronLeft, Play, BookOpen, Trash2, ChevronRight } from 'lucide-react';
+import { Search, UserRound, Plus, Play, BookOpen, Trash2, ChevronRight } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { Badge, Button, Card, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle } from '../design-system';
+import { Badge, Button, Card, Input, Modal, ModalBody, ModalFooter } from '../design-system';
 import { getImageUrl } from '../utils/url';
 
 /**
@@ -145,13 +145,9 @@ export default function PlaythroughPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
       <header className="mb-8">
-        <Link
-          to={`/worlds/${worldId}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-accent transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md mb-3"
-        >
-          <ChevronLeft size={16} aria-hidden="true" />
-          {t.playthrough.backToWorld}
-        </Link>
+        {/* The "back to world" link is owned by PlaythroughContextBar; a
+            second one here pointed at a different target (/worlds/:worldId
+            vs /worlds) and stacked two "back" links. */}
 
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
           <div className="min-w-0">
@@ -224,7 +220,7 @@ export default function PlaythroughPage() {
                 <p className="text-ink leading-relaxed font-read whitespace-pre-wrap">{premise}</p>
               ) : (
                 <p className="text-ink-2 italic font-read">
-                  {t.playthrough.noPremise ?? 'Chưa có tiền đề cho lượt chơi này.'}
+                  {t.playthrough.noPremise}
                 </p>
               )}
             </Card>
@@ -377,18 +373,15 @@ export default function PlaythroughPage() {
       <Modal
         open={renameOpen}
         onClose={() => setRenameOpen(false)}
-        title={t.playthrough.renamePlaythrough ?? 'Rename'}
+        title={t.playthrough.renamePlaythrough}
       >
-        <ModalHeader>
-          <ModalTitle id="playthrough-rename-title">{t.playthrough.renamePlaythrough ?? 'Rename'}</ModalTitle>
-        </ModalHeader>
         <ModalBody>
-          <input
+          <Input
+            label={t.playthrough.namePlaceholder}
             type="text"
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
-            placeholder={t.playthrough.namePlaceholder ?? 'Playthrough name'}
-            className="w-full bg-surface border border-line rounded-lg px-3 py-2 text-ink placeholder:text-ink-2/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            placeholder={t.playthrough.namePlaceholder}
             onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); }}
           />
         </ModalBody>
@@ -402,7 +395,7 @@ export default function PlaythroughPage() {
             onClick={handleRename}
             disabled={!renameValue.trim() || isUpdating}
           >
-            {t.characterCreate.forgeCharacter ?? 'Save'}
+            {t.playthrough.save}
           </Button>
         </ModalFooter>
       </Modal>
@@ -414,9 +407,6 @@ export default function PlaythroughPage() {
         title={t.playthrough.deletePlaythrough}
         description={t.playthrough.deleteConfirmMsg.replace('{name}', currentPlaythrough.name)}
       >
-        <ModalHeader>
-          <ModalTitle id="playthrough-delete-title">{t.playthrough.deletePlaythrough}</ModalTitle>
-        </ModalHeader>
         <ModalBody>
           <p className="text-sm text-ink-2">
             {t.playthrough.deleteConfirmMsg.replace('{name}', currentPlaythrough.name)}
