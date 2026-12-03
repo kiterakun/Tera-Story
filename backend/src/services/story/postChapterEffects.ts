@@ -18,6 +18,13 @@ export async function plantEcho(
   chapterIndex: number,
   playerChoice: string
 ): Promise<void> {
+  // Idempotency guard: if this chapter already planted an echo (e.g. a crash
+  // between echo.save() and markApplied caused a re-run), do not create a
+  // duplicate. The unique partial index on Echo also enforces this at the DB
+  // level, but the early check avoids a noisy duplicate-key error.
+  const existing = await Echo.exists({ playthroughId, triggerChapterId: chapterId });
+  if (existing) return;
+
   const delay = ECHO_DELAYS[Math.floor(Math.random() * ECHO_DELAYS.length)]!;
   const echoType = ECHO_TYPES[Math.floor(Math.random() * ECHO_TYPES.length)]!;
 

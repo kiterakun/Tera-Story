@@ -51,6 +51,67 @@ describe('storyStore', () => {
     });
   });
 
+  describe('per-playthrough reset', () => {
+    it('fetchPlaythrough clears stale slices before fetching (cross-playthrough leak guard)', async () => {
+      // Seed stale data from a "previous" playthrough
+      useStoryStore.setState({
+        currentPlaythrough: mockPlaythrough,
+        characters: [mockCharacter],
+        items: [mockItem],
+        specialItems: [mockSpecialItem],
+        arcs: [mockArc],
+        organizations: [{ _id: 'o1' } as never],
+        isLoading: false,
+      });
+
+      let resolveFetch: (v: typeof mockPlaythrough) => void = () => {};
+      vi.mocked(playthroughApi.getPlaythrough).mockReturnValue(
+        new Promise((res) => { resolveFetch = res; }),
+      );
+
+      const promise = useStoryStore.getState().fetchPlaythrough('p2');
+
+      // Slices are cleared synchronously before the await resolves
+      expect(useStoryStore.getState().currentPlaythrough).toBeNull();
+      expect(useStoryStore.getState().characters).toEqual([]);
+      expect(useStoryStore.getState().items).toEqual([]);
+      expect(useStoryStore.getState().specialItems).toEqual([]);
+      expect(useStoryStore.getState().arcs).toEqual([]);
+      expect(useStoryStore.getState().organizations).toEqual([]);
+
+      resolveFetch(mockPlaythrough);
+      await promise;
+    });
+
+    it('refreshAll clears stale slices before fetching', async () => {
+      useStoryStore.setState({
+        currentPlaythrough: mockPlaythrough,
+        characters: [mockCharacter],
+        items: [mockItem],
+        specialItems: [mockSpecialItem],
+        arcs: [mockArc],
+      });
+
+      let resolveAll: (v: unknown) => void = () => {};
+      vi.mocked(playthroughApi.getPlaythrough).mockReturnValue(
+        new Promise((res) => { resolveAll = res; }),
+      );
+      vi.mocked(playthroughApi.listCharacters).mockResolvedValue([]);
+      vi.mocked(playthroughApi.listArcs).mockResolvedValue([]);
+      vi.mocked(playthroughApi.listItems).mockResolvedValue([]);
+      vi.mocked(playthroughApi.listSpecialItems).mockResolvedValue([]);
+
+      const promise = useStoryStore.getState().refreshAll('p2');
+
+      expect(useStoryStore.getState().currentPlaythrough).toBeNull();
+      expect(useStoryStore.getState().characters).toEqual([]);
+      expect(useStoryStore.getState().items).toEqual([]);
+
+      resolveAll(mockPlaythrough);
+      await promise;
+    });
+  });
+
   describe('fetchPlaythrough', () => {
     it('sets isLoading true, fetches, sets currentPlaythrough', async () => {
       vi.mocked(playthroughApi.getPlaythrough).mockResolvedValue(mockPlaythrough);
