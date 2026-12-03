@@ -115,7 +115,7 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
                   {quest.completed && !quest.claimed ? (
                     <button
                       onClick={() => onClaim(quest._id)}
-                      className="px-3 py-1.5 text-xs font-semibold bg-rar-legendary text-ink-950 rounded-lg hover:bg-warning-soft transition-colors"
+                      className="px-3 py-1.5 text-xs font-semibold bg-rar-legendary text-accent-ink rounded-lg hover:bg-warning-soft transition-colors"
                     >
                       +{quest.xpReward} XP
                     </button>

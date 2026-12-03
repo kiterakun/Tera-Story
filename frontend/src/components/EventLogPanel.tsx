@@ -128,7 +128,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
       />
       <div className="relative w-full max-w-md h-full bg-surface border-l border-line shadow-2xl flex flex-col animate-fade-in">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line/10">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-line/20">
           <div className="flex items-center gap-2">
             <ScrollText size={18} className="text-accent" />
             <h2 className="text-base font-sans font-semibold text-ink">{t.eventLog.title}</h2>
@@ -146,7 +146,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-1 px-5 py-3 border-b border-line/10 overflow-x-auto">
+        <div className="flex items-center gap-1 px-5 py-3 border-b border-line/20 overflow-x-auto">
           {SEVERITY_FILTERS.map((f) => {
             const labelKey = f.key === 'all' ? 'filterAll' : f.key === 'error' ? 'filterErrors' : f.key === 'warning' ? 'filterWarnings' : f.key === 'success' ? 'filterSuccess' : 'filterInfo';
             const label = t.eventLog[labelKey] ?? f.key;
@@ -193,7 +193,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
               {events.map((ev) => (
                 <li
                   key={ev._id}
-                  className="group flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-ink-200/5 transition-colors"
+                  className="group flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-2 transition-colors"
                 >
                   <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${severityDotClass(ev.severity)}`} />
                   <div className="flex-1 min-w-0">
@@ -224,7 +224,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-line/10">
+          <div className="flex items-center justify-between px-5 py-3 border-t border-line/20">
             <button
               onClick={() => load(Math.max(1, page - 1), filter)}
               disabled={page <= 1 || loading}

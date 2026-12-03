@@ -152,7 +152,7 @@ export function ChapterStatusOverlay({
               {onChangeSettings && (
                 <button
                   onClick={onChangeSettings}
-                  className="inline-flex items-center gap-2 bg-ink-200/5 hover:bg-ink-200/10 text-ink-2/70 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/10 hover:border-line/20"
+                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
                 >
                   <Settings size={14} />
                   {t.storyReader.generationErrorChangeSettings}
@@ -161,7 +161,7 @@ export function ChapterStatusOverlay({
               {onViewLogs && (
                 <button
                   onClick={onViewLogs}
-                  className="inline-flex items-center gap-2 bg-ink-200/5 hover:bg-ink-200/10 text-ink-2/70 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/10 hover:border-line/20"
+                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
                 >
                   <ScrollText size={14} />
                   {t.storyReader.generationErrorLogs}
@@ -205,7 +205,7 @@ export function ChapterStatusOverlay({
               {onChangeSettings && (
                 <button
                   onClick={onChangeSettings}
-                  className="inline-flex items-center gap-2 bg-ink-200/5 hover:bg-ink-200/10 text-ink-2/70 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/10 hover:border-line/20"
+                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
                 >
                   <Settings size={14} />
                   {t.storyReader.generationErrorChangeSettings}
@@ -252,7 +252,7 @@ export function ChapterStatusOverlay({
               {onChangeSettings && (
                 <button
                   onClick={onChangeSettings}
-                  className="inline-flex items-center gap-2 bg-ink-200/5 hover:bg-ink-200/10 text-ink-2/70 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/10 hover:border-line/20"
+                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
                 >
                   <Settings size={14} />
                   {t.storyReader.generationErrorChangeSettings}

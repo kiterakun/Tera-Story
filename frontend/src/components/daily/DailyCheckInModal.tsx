@@ -146,7 +146,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                 <button
                   onClick={handleClaim}
                   disabled={claiming}
-                  className="w-full py-3 bg-rar-legendary text-ink-950 rounded-xl font-bold text-sm hover:bg-warning-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-rar-legendary text-accent-ink rounded-xl font-bold text-sm hover:bg-warning-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {claiming ? (
                     <>
