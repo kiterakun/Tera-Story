@@ -286,6 +286,12 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
           content,
         });
         await log('story_card_created', 'success', `Story card created for scene ${chapterIndex + 1}`, { chapterIndex });
+        // Advance the daily collect_card quest.
+        try {
+          await updateQuestProgress(userId, 'collect_card', 1);
+        } catch (qErr) {
+          console.error('Failed to update collect_card quest progress:', qErr);
+        }
       } catch (err) {
         await unmarkApplied(storyCardKey, stateId, tracker);
         console.error('Failed to create story card:', err);

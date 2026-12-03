@@ -31,6 +31,14 @@ interface StoryState {
   refreshAll: (playthroughId: string) => Promise<void>;
 }
 
+/**
+ * Per-slice request counters. A fetch captures the current value and only
+ * commits its result if it is still the latest — this prevents a slow response
+ * for a previous playthrough from overwriting fresher data (store desync on a
+ * fast /play/:id switch).
+ */
+const reqCounters = { playthrough: 0, characters: 0, items: 0, specialItems: 0, arcs: 0 };
+
 export const useStoryStore = create<StoryState>((set, get) => ({
   currentPlaythrough: null,
   world: null,
@@ -43,6 +51,13 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   isLoading: false,
 
   fetchPlaythrough: async (id: string) => {
+    // Invalidate any in-flight per-playthrough fetches for the previous id so a
+    // late response cannot repopulate slices after we reset them.
+    reqCounters.characters += 1;
+    reqCounters.items += 1;
+    reqCounters.specialItems += 1;
+    reqCounters.arcs += 1;
+    const playthroughReq = (reqCounters.playthrough += 1);
     // Reset per-playthrough slices to prevent cross-playthrough data leak
     set({
       currentPlaythrough: null,
@@ -55,40 +70,48 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     });
     try {
       const playthrough = await playthroughApi.getPlaythrough(id);
+      if (playthroughReq !== reqCounters.playthrough) return; // superseded by a newer load
       const worldId = typeof playthrough.worldId === 'object' && playthrough.worldId ? (playthrough.worldId as { _id: string })._id : playthrough.worldId;
       const { world, specialItemTemplates } = await worldApi.getWorld(worldId);
+      if (playthroughReq !== reqCounters.playthrough) return;
       set({ currentPlaythrough: playthrough, world, specialItemTemplates, isLoading: false });
     } catch (error) {
-      set({ isLoading: false });
+      if (playthroughReq === reqCounters.playthrough) set({ isLoading: false });
       throw error;
     }
   },
 
   fetchCharacters: async (playthroughId: string) => {
+    const req = (reqCounters.characters += 1);
     set({ isLoading: true });
     try {
       const characters = await playthroughApi.listCharacters(playthroughId);
+      if (req !== reqCounters.characters) return; // a newer request superseded this one
       set({ characters, isLoading: false });
     } catch (error) {
-      set({ isLoading: false });
+      if (req === reqCounters.characters) set({ isLoading: false });
       throw error;
     }
   },
 
   fetchArcs: async (playthroughId: string) => {
+    const req = (reqCounters.arcs += 1);
     set({ isLoading: true });
     try {
       const arcs = await playthroughApi.listArcs(playthroughId);
+      if (req !== reqCounters.arcs) return;
       set({ arcs, isLoading: false });
     } catch (error) {
-      set({ isLoading: false });
+      if (req === reqCounters.arcs) set({ isLoading: false });
       throw error;
     }
   },
 
   fetchItems: async (playthroughId: string) => {
+    const req = (reqCounters.items += 1);
     try {
       const items = await playthroughApi.listItems(playthroughId);
+      if (req !== reqCounters.items) return;
       set({ items });
     } catch (error) {
       console.error('Failed to fetch items:', error);
@@ -96,8 +119,10 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   fetchSpecialItems: async (playthroughId: string, category?: string) => {
+    const req = (reqCounters.specialItems += 1);
     try {
       const specialItems = await playthroughApi.listSpecialItems(playthroughId, category);
+      if (req !== reqCounters.specialItems) return;
       set({ specialItems });
     } catch (error) {
       console.error('Failed to fetch special items:', error);

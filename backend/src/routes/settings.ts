@@ -8,6 +8,12 @@ const router = Router();
 
 const AGENT_KEYS = ['contextAgent', 'writerAgent', 'supportAgent', 'imageAgent'] as const;
 
+// Mirror the UserSettings model enums so bad input is rejected with 400
+// instead of being persisted (an invalid provider later breaks the registry).
+const VALID_LANGUAGES = ['en', 'vi'];
+const VALID_THEMES = ['dark', 'light', 'cyberpunk', 'sepia', 'abyssal'];
+const VALID_PROVIDERS = ['openai', 'anthropic', 'google', 'custom'];
+
 const DEFAULT_AI_SETTINGS: IAISettings = {
   contextAgent: { provider: 'openai', model: 'gpt-4o' },
   writerAgent: { provider: 'openai', model: 'gpt-4o' },
@@ -75,6 +81,15 @@ router.put('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const userId = req.user!.id;
     const { language, theme } = req.body;
 
+    if (language !== undefined && !VALID_LANGUAGES.includes(language)) {
+      res.status(400).json({ error: 'Invalid language' });
+      return;
+    }
+    if (theme !== undefined && !VALID_THEMES.includes(theme)) {
+      res.status(400).json({ error: 'Invalid theme' });
+      return;
+    }
+
     const update: Record<string, unknown> = {};
     if (language !== undefined) update.language = language;
     if (theme !== undefined) update.theme = theme;
@@ -117,6 +132,10 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
       const existing = currentAI?.[key];
 
       if (incoming) {
+        if (incoming.provider !== undefined && !VALID_PROVIDERS.includes(incoming.provider)) {
+          res.status(400).json({ error: `Invalid provider for ${key}` });
+          return;
+        }
         const merged: IAgentConfig = {
           provider: incoming.provider ?? existing?.provider ?? 'openai',
           model: incoming.model ?? existing?.model ?? 'gpt-4o',

@@ -205,6 +205,13 @@ RULES:
       await addXp(userId, XP_REWARDS.combat_win!, 'combat_win', {
         playthroughId: encounter.playthroughId.toString(),
       });
+      // Advance the daily win_combat quest (dynamic import avoids a cycle).
+      try {
+        const { updateQuestProgress } = await import('./dailyService');
+        await updateQuestProgress(userId, 'win_combat', 1);
+      } catch (qErr) {
+        console.error('Failed to update win_combat quest progress:', qErr);
+      }
     } catch (err) {
       console.error('Failed to award combat XP:', err);
     }

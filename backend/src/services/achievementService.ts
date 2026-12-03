@@ -212,6 +212,17 @@ export async function checkAchievements(
     }
   }
 
+  // Advance the daily unlock_achievement quest by the number unlocked this run
+  // (dynamic import avoids a potential cycle with dailyService).
+  if (unlocked.length > 0) {
+    try {
+      const { updateQuestProgress } = await import('./dailyService');
+      await updateQuestProgress(userId, 'unlock_achievement', unlocked.length);
+    } catch (qErr) {
+      console.error('Failed to update unlock_achievement quest progress:', qErr);
+    }
+  }
+
   return { unlocked, progressUpdated };
 }
 
