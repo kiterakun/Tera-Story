@@ -13,6 +13,10 @@ type EntityType = "character" | "item" | "special-item" | "world" | "organizatio
 
 const MAX_RETRIES = 3;
 
+// Single in-flight drainer guard: prevents multiple concurrent processQueue
+// loops (from many queueImageGeneration calls) from piling up.
+let draining = false;
+
 /**
  * Queue an image generation job. Non-blocking — returns immediately.
  * Prompt is built internally by imageAgent from entity details + world context.
@@ -39,45 +43,51 @@ export function queueImageGeneration(
 }
 
 async function processQueue(): Promise<void> {
-  const job = await claimNextPendingJob();
-  if (!job) {
-    return;
-  }
-
+  // Only one drainer at a time; others return immediately. The loop below
+  // drains all claimable jobs iteratively (no recursion / stack growth).
+  if (draining) return;
+  draining = true;
   try {
-    const settings = await UserSettings.findOne({ userId: job.userId });
-    if (!settings) {
-      throw new Error(`No settings found for user ${String(job.userId)}`);
+    for (;;) {
+      const job = await claimNextPendingJob();
+      if (!job) break;
+
+      try {
+        const settings = await UserSettings.findOne({ userId: job.userId });
+        if (!settings) {
+          throw new Error(`No settings found for user ${String(job.userId)}`);
+        }
+
+        const registry = createUserProviderRegistry(settings.aiSettings);
+        const imageConfig = registry.getImageConfig();
+        const worldContext = await buildWorldContext(job);
+
+        await generateImage(
+          job.entityDetails,
+          job.entityType,
+          job.entityId,
+          worldContext,
+          imageConfig,
+        );
+
+        await ImageTask.findByIdAndUpdate(job._id, {
+          $set: { status: "completed" },
+          $unset: { error: "" },
+        });
+      } catch (error) {
+        await handleJobFailure(
+          job._id,
+          job.retryCount,
+          getErrorMessage(error),
+          String(job.userId),
+          job.entityType,
+          job.entityId,
+        );
+      }
     }
-
-    const registry = createUserProviderRegistry(settings.aiSettings);
-    const imageConfig = registry.getImageConfig();
-    const worldContext = await buildWorldContext(job);
-
-    await generateImage(
-      job.entityDetails,
-      job.entityType,
-      job.entityId,
-      worldContext,
-      imageConfig,
-    );
-
-    await ImageTask.findByIdAndUpdate(job._id, {
-      $set: { status: "completed" },
-      $unset: { error: "" },
-    });
-  } catch (error) {
-    await handleJobFailure(
-      job._id,
-      job.retryCount,
-      getErrorMessage(error),
-      String(job.userId),
-      job.entityType,
-      job.entityId,
-    );
+  } finally {
+    draining = false;
   }
-
-  await processQueue();
 }
 
 async function claimNextPendingJob() {

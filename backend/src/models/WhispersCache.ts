@@ -100,6 +100,19 @@ WhispersCacheSchema.pre('save', function () {
   }
 });
 
+// findOneAndUpdate (upsert) does NOT run save hooks, so compute expiresAt
+// here too — otherwise an upsert that omits expiresAt creates a doc the TTL
+// index can never expire.
+WhispersCacheSchema.pre('findOneAndUpdate', function (this: mongoose.Query<unknown, unknown>) {
+  const update = this.getUpdate() as Record<string, unknown> | null;
+  if (!update) return;
+  const set = (update.$set ?? update) as Record<string, unknown>;
+  if (set.expiresAt === undefined && set.generatedAt !== undefined) {
+    const generatedAt = set.generatedAt instanceof Date ? set.generatedAt : new Date(set.generatedAt as string);
+    set.expiresAt = new Date(generatedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }
+});
+
 export const WhispersCache = mongoose.model<IWhispersCacheDocument>(
   'WhispersCache',
   WhispersCacheSchema

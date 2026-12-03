@@ -3,6 +3,10 @@ import request from "supertest";
 import { registerAndGetAgent } from "../helpers";
 import { User } from "../../models/User";
 import { Friendship } from "../../models/Friendship";
+import { Chapter } from "../../models/Chapter";
+import { Arc } from "../../models/Arc";
+import { Playthrough } from "../../models/Playthrough";
+import { World } from "../../models/World";
 
 const leaderboardPath = "/api/leaderboard";
 
@@ -95,5 +99,25 @@ describe("Leaderboard routes", () => {
   it("rejects invalid leaderboard type", async () => {
     const res = await agent.get(`${leaderboardPath}/invalid`).expect(400);
     expect(res.body.status).toBe("error");
+  });
+
+  it("returns weekly scenes from chapters created this week (not empty)", async () => {
+    const world = await World.create({ name: "LBWorld", genre: "fantasy", userId });
+    const pt = await Playthrough.create({ name: "LBRun", worldId: world._id, userId, status: "active" });
+    const arc = await Arc.create({ title: "A", playthroughId: pt._id, arcIndex: 0 });
+    // The weekly scenes board counts Chapter docs by the owning user (via playthrough).
+    await Chapter.create([
+      { content: "c1", arcId: arc._id, playthroughId: pt._id, chapterIndex: 0, status: "completed", toolsStatus: "completed" },
+      { content: "c2", arcId: arc._id, playthroughId: pt._id, chapterIndex: 1, status: "completed", toolsStatus: "completed" },
+    ]);
+
+    const res = await agent
+      .get(`${leaderboardPath}/scenes?scope=global&period=weekly`)
+      .expect(200);
+
+    expect(res.body.status).toBe("success");
+    const mine = res.body.data.entries.find((e: { userId: string }) => e.userId === userId);
+    expect(mine).toBeDefined();
+    expect(mine.value).toBeGreaterThan(0);
   });
 });
