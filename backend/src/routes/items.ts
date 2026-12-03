@@ -101,6 +101,10 @@ router.put(
 
       res.json({ item: updated });
     } catch (err) {
+      if (err instanceof Error && (err.name === 'ValidationError' || err.name === 'CastError')) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
       console.error('Update item error:', err);
       res.status(500).json({ error: 'Internal server error' });
     }

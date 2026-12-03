@@ -138,6 +138,10 @@ router.put(
 
       res.json({ specialItem: updated });
     } catch (err) {
+      if (err instanceof Error && (err.name === 'ValidationError' || err.name === 'CastError')) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
       console.error('Update special item error:', err);
       res.status(500).json({ error: 'Internal server error' });
     }

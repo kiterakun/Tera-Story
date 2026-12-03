@@ -111,6 +111,10 @@ router.put(
 
       res.json({ relationship: updated });
     } catch (err) {
+      if (err instanceof Error && (err.name === 'ValidationError' || err.name === 'CastError')) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
       console.error('Update relationship error:', err);
       res.status(500).json({ error: 'Internal server error' });
     }

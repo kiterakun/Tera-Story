@@ -88,6 +88,18 @@ async function processQueue(): Promise<void> {
   } finally {
     draining = false;
   }
+
+  // A job may have been enqueued in the window between the final
+  // claimNextPendingJob() returning null and `draining` flipping to false —
+  // that enqueue saw draining=true and returned without starting a drainer.
+  // Re-check and drain so no job is stranded as "pending".
+  const leftover = await ImageTask.exists({
+    status: "pending",
+    $or: [{ nextRetryAt: null }, { nextRetryAt: { $lte: new Date() } }],
+  });
+  if (leftover) {
+    return processQueue();
+  }
 }
 
 async function claimNextPendingJob() {
