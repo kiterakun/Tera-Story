@@ -363,12 +363,16 @@ Based on the player's choice and the FULL story state above (including all items
   const validated = contextOutputSchema.parse(parsed);
 
 
-  // Build full character refs from DB — authoritative source of truth
-  // Include ALL DB characters (not just LLM-mentioned ones) to prevent missed entities
+  // Build full character refs from DB — authoritative source of truth.
+  // Include ALL DB characters to prevent missed entities, but mark which
+  // ones the context agent flagged as scene-relevant so the writer can
+  // prioritize them.
+  const llmActiveNames = new Set(validated.activeCharacters);
   const activeCharacterRefs = characters.map((c) => ({
     name: c.name,
     role: c.role as 'protagonist' | 'npc',
     status: (c as { status?: string }).status ?? 'active',
+    sceneRelevant: llmActiveNames.has(c.name),
     description: c.description,
     dynamicStats: Object.fromEntries(c.dynamicStats.map((s) => [s.k, s.v])),
     background: (c as { background?: string }).background || '',
@@ -456,6 +460,8 @@ Based on the player's choice and the FULL story state above (including all items
   return {
     outline: validated.outline ?? '',
     filteredContext: validated.filteredContext ?? '',
+    premise: playthrough.premise || undefined,
+    directorSettings: playthrough.directorSettings ?? undefined,
     activeCharacters: activeCharacterRefs,
     existingItems,
     existingSpecialItems,

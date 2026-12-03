@@ -57,6 +57,8 @@ export interface IOrganizationRef {
 export interface IContextOutput {
   outline: string;
   filteredContext: string;
+  premise?: string;
+  directorSettings?: { tone: string; danger: number; romance: number; comedy: number; pacing: string };
   activeCharacters: ICharacterRef[];
   existingItems: IEntityRef[];
   existingSpecialItems: IEntityRef[];

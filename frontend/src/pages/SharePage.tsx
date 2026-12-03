@@ -36,20 +36,20 @@ export default function SharePage() {
   const [error, setError] = useState<'load' | 'invalid' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     document.title = `${t.sharePage.badge} — Tera-Story`;
     if (!token) {
-      const invalidTimer = setTimeout(() => {
-        setLoading(false);
-        setError('invalid');
-      }, 0);
-      return () => clearTimeout(invalidTimer);
+      setLoading(false);
+      setError('invalid');
+      return;
     }
+    // Set loading state synchronously to avoid error flash before spinner
+    setLoading(true);
+    setError(null);
     const controller = new AbortController();
     const loadTimer = setTimeout(() => {
       if (controller.signal.aborted) return;
-      setLoading(true);
-      setError(null);
       fetchSharedSnapshot(token, controller.signal)
         .then((data) => {
           if (controller.signal.aborted) return;
@@ -67,6 +67,7 @@ export default function SharePage() {
       controller.abort();
     };
   }, [token, attempt, t.sharePage.badge]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const dateLocale = language === 'vi' ? 'vi-VN' : 'en-US';
   const formatDate = (iso: string) => {

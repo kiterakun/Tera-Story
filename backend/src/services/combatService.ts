@@ -138,14 +138,40 @@ RULES:
     stateChanges,
   });
 
-  // Check combat end
+  // Check combat end — status is set but NOT synced to characters yet
   if (parsed.combatEnded) {
     encounter.status = parsed.endReason === 'victory' ? 'victory'
       : parsed.endReason === 'defeat' ? 'defeat'
       : parsed.endReason === 'fled' ? 'fled'
       : 'resolved';
+  }
 
-    // Sync HP changes to actual character stats
+  // Atomic save with optimistic concurrency: only update if still active
+  // and no other round has been added since we loaded. Prevents lost updates
+  // from concurrent combat actions (double-submit / retry).
+  const expectedRounds = encounter.rounds.length - 1; // we just pushed one
+  const updated = await CombatEncounter.findOneAndUpdate(
+    { _id: combatId, status: 'active', 'rounds.length': expectedRounds },
+    {
+      $set: {
+        combatants: encounter.combatants,
+        availableActions: encounter.availableActions,
+        rounds: encounter.rounds,
+        status: encounter.status,
+        xpAwarded: encounter.xpAwarded,
+      },
+    },
+    { returnDocument: 'after' }
+  );
+
+  if (!updated) {
+    // Another request modified the encounter first — do not apply HP sync
+    // or XP; the caller should retry with fresh state.
+    throw new Error('Combat was modified by another action. Please try again.');
+  }
+
+  // Sync HP changes to character stats (after successful save)
+  if (parsed.combatEnded) {
     for (const combatant of encounter.combatants) {
       if (combatant.side === 'player') {
         const char = await Character.findById(combatant.characterId).lean();
@@ -162,8 +188,6 @@ RULES:
       }
     }
   }
-
-  await encounter.save();
 
   // Award XP for combat victory — guarded by xpAwarded flag for idempotency
   if (encounter.status === 'victory' && !encounter.xpAwarded) {

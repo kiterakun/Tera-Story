@@ -204,6 +204,7 @@ export async function runWriterAgent(
 Write the next chapter in ${language}.
 
 === STORY CONTEXT ===
+${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Danger: ${contextOutput.directorSettings.danger}/100, Romance: ${contextOutput.directorSettings.romance}/100, Comedy: ${contextOutput.directorSettings.comedy}/100, Pacing: ${contextOutput.directorSettings.pacing}\n` : ''}
 Outline: ${contextOutput.outline}
 
 Scene: ${contextOutput.currentScene}

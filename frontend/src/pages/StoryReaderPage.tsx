@@ -127,7 +127,7 @@ export default function StoryReaderPage() {
 
   const [eventLogOpen, setEventLogOpen] = useState(false);
   const [recentEvents, setRecentEvents] = useState<EventLogEntry[]>([]);
-  const [prevLevel, setPrevLevel] = useState<number | null>(null);
+  const prevLevelRef = useRef<number | null>(null);
   const [levelUpModal, setLevelUpModal] = useState<{ show: boolean; newLevel: number; levelTitle?: string; xpToNext: number }>({
     show: false,
     newLevel: 0,
@@ -321,7 +321,7 @@ export default function StoryReaderPage() {
   };
 
   useEffect(() => {
-    if (progress && prevLevel !== null && progress.level > prevLevel) {
+    if (progress && prevLevelRef.current !== null && progress.level > prevLevelRef.current) {
       setLevelUpModal({
         show: true,
         newLevel: progress.level,
@@ -330,9 +330,9 @@ export default function StoryReaderPage() {
       });
     }
     if (progress) {
-      setPrevLevel(progress.level);
+      prevLevelRef.current = progress.level;
     }
-  }, [progress, prevLevel]);
+  }, [progress]);
 
   const loadRelationships = async () => {
     if (!playthroughId) return;
