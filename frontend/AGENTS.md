@@ -96,5 +96,6 @@ Rules for these additions:
 - All page components rendered in `<Suspense fallback={...}>`
 - Toast notifications centralized in `lib/toast.ts` (wraps sonner)
 - Fonts: self-hosted via `@fontsource/*` (Fraunces display, Newsreader read, DM Sans UI), subset latin+vietnamese. No Google Fonts `@import`.
-- Game panel opens via: (1) `#section-game` hash listener in StoryReaderPage (ContextBar/MobileContextNav "Game" tab), (2) floating button on tablet, (3) `setGamePanelOpen(true)` programmatically.
+- Game panel opens via: (1) `#section-game` hash listener in StoryReaderPage (ContextBar/MobileContextNav "Game" tab), (2) the floating action bar (Game / Event log / Echoes / Whispers popup buttons), (3) `setGamePanelOpen(true)` programmatically. The reader uses a floating action bar, not a right-side ContextDock rail.
 - Whispers backend sanitizes non-ObjectId `relatedEntityId` values (LLM sometimes returns slugs) before caching — see `backend/src/routes/whispers.ts`.
+- Tests: 883 across 111 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.

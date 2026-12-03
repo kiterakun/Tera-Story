@@ -1,8 +1,8 @@
 # PROJECT KNOWLEDGE BASE
 
 **Generated:** 2026-05-16
-**Updated:** 2026-12-03
-**Branch:** refactor/ui-ux-overhaul
+**Updated:** 2026-12-04
+**Branch:** fix/comprehensive-audit
 
 ## OVERVIEW
 Tera-Story is an AI-powered interactive storytelling platform. Backend (Express + MongoDB/Mongoose + TypeScript) serves a REST API consumed by the React frontend (Vite + TailwindCSS + Zustand). AI agents (writer, image, context, support, map) generate narrative content via the Vercel AI SDK. The system features a 4-level geographic hierarchy (World > Continent > Region > Location), dynamic stat system with pool type (HP/MP current/max) and object type (nested properties), entity archiving, organization/faction system, and a game-like UI panel.
@@ -22,14 +22,16 @@ Tera-Story/
 │       ├── config/    # Database & app configuration
 │       ├── jobs/      # Scheduled jobs (dailyReset)
 │       ├── middleware/ # Auth, error handling, uploads
-│       ├── models/    # Mongoose schemas (15 models)
+│       ├── models/    # Mongoose schemas (30 models)
 │       ├── providers/ # LLM provider setup (OpenAI, Gemini, Anthropic)
-│       ├── routes/    # API route modules
+│       ├── routes/    # API route modules (31)
 │       ├── seed/      # World templates seeder
 │       ├── services/  # Business logic layer
 │       │   ├── story/           # Refactored story helpers (postChapterEffects, chapterPreparation)
-│       ├── tools/     # Vercel AI SDK tools (17 tools)
+│       ├── tools/     # Vercel AI SDK tools (16 tools)
 │       ├── types/     # TypeScript interfaces
+│       ├── utils/     # Shared helpers (ownership, logger, jsonExtractor, AppError)
+│       ├── v1/        # Versioned API (share tokens + response envelope)
 │       └── __tests__/ # Vitest tests
 ├── frontend/          # React SPA
 │   └── src/
@@ -109,7 +111,7 @@ Characters have: `name`, `description`, `role`, `status`, `dynamicStats`, `backg
 
 ### Two-Pass Writer Agent
 1. **Pass 1 (WRITE)**: Pure prose generation, no tools. 800-1500 words. Uses entity markup `[[char:Name]]`, `[[item:Name:rarity]]`, `[[special:Name:rarity]]`, `[[org:Name]]`.
-2. **Pass 2 (TOOLS)**: Analyzes chapter, calls all game-state tools in a single step. 17 tools available. `generateChoices` is now part of Pass 2 (not a separate pass).
+2. **Pass 2 (TOOLS)**: Analyzes chapter, calls all game-state tools in a single step. 16 tools available. `generateChoices` is part of Pass 2 (not a separate pass). If the model omits choices, a retry runs, then a best-effort LLM call in the target language, then a static en/vi fallback.
 3. **Choices**: 3-4 reader choices with optional `travelTo` for location travel, with retry + fallback if the model omits them.
 
 ### Resumable Generation State Machine
@@ -158,7 +160,8 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 | Symbol | Type | Location | Role |
 |--------|------|----------|------|
 | `app` | Express App | `backend/src/index.ts` | Main server bootstrap |
-| `storyOrchestrator` | Module | `backend/src/services/storyOrchestrator.ts` | Core storytelling loop |
+| `verifyPlaythroughOwnership` | Helper | `backend/src/utils/ownership.ts` | Shared ownership guard for playthrough-scoped routes |
+| `storyOrchestrator` | Module | `backend/src/services/storyOrchestrator.ts` | Thin re-export shim over `statefulOrchestrator` |
 | `postChapterEffects` | Helper | `backend/src/services/story/postChapterEffects.ts` | XP, quests, echoes, achievements after chapter |
 | `chapterPreparation` | Helper | `backend/src/services/story/chapterPreparation.ts` | Validation, settings, arc setup for generation |
 | `CombatService` | Class | `backend/src/services/combatService.ts` | Combat mechanics |
@@ -273,6 +276,13 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 - **SSE events**: Real-time updates via Server-Sent Events for entity changes
 - **LLM output sanitization**: When caching LLM-generated data with ObjectId fields (e.g. whispers `relatedEntityId`), sanitize non-ObjectId values (slugs) before persisting to avoid CastError.
 
+## SECURITY (enforced)
+- **Ownership checks**: every playthrough-scoped resource (items, special items, relationships, chapters, arcs, organizations, combat, whispers, echoes) verifies the caller owns the playthrough via `backend/src/utils/ownership.ts` `verifyPlaythroughOwnership()`. Standalone `/api/items/:id`, `/api/special-items/:id`, `/api/relationships/:id`, `/api/chapters/:id`, `/api/arcs/:arcId/chapters` all check ownership — never trust the id alone.
+- **Server-side progression**: XP/quest/achievement mutations derive `userId` from the JWT (`req.user.id`), never from the request body. `POST /api/user/xp` is disabled in production (dev/test only). `POST /api/achievements/check` and `POST /api/daily/quest/progress` ignore any body `userId`.
+- **SSE auth**: `GET /api/events/user` reads the `id` claim (tokens are signed with `id`, not `userId`); `GET /api/events/:playthroughId` verifies playthrough ownership before subscribing.
+- **Idempotency**: combat `xpAwarded` is persisted in the same atomic `$set` that ends the encounter; achievement unlock is a conditional `updateOne({ unlockedAt: null })` (only `modifiedCount === 1` awards XP); `postChapterEffects` uses mark-before-do with rollback.
+- **Rate limiting**: `authLimiter` (auth), `apiLimiter` (general), `storyLimiter` (generation).
+
 ## APPROVED FRONTEND ADDITIONS (UI rebuild 2026)
 
 The default rule "DO NOT add new dependencies without discussion" stays in force. The project owner approved (2026-12-01) these exceptions for the UI/UX rebuild, because the new soft-material design language needs self-hosted typography and the old rule blocked it:
@@ -323,7 +333,8 @@ npm test           # Run tests
 - No Docker setup — consider for deployment
 - Backend tests use MongoDB Memory Server
 - AI agents rely on environment variables for API keys (OpenAI, Anthropic, Google)
-- Image generation uses an in-memory queue system
+- Image generation uses an in-memory queue system (single iterative drainer, no recursion)
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- 579 backend tests across 42 test files
+- Backend: 621 tests across 50 files; Frontend: 883 tests across 111 files
+- Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService
