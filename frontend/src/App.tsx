@@ -5,7 +5,6 @@ import { useAuthStore } from './stores/authStore'
 import { initTheme, useUIStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
 import { persistLanguage } from './i18n'
-import { fromWireTheme } from './utils/themeBridge'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -38,10 +37,8 @@ function App() {
   const loadUser = useAuthStore(s => s.loadUser)
   const isAuthenticated = useAuthStore(s => s.isAuthenticated)
   const theme = useUIStore(s => s.theme)
-  const setTheme = useUIStore(s => s.setTheme)
   const fetchSettings = useSettingsStore(s => s.fetchSettings)
   const serverLanguage = useSettingsStore(s => s.settings?.language)
-  const serverTheme = useSettingsStore(s => s.settings?.theme)
 
   useEffect(() => {
     loadUser()
@@ -62,28 +59,16 @@ function App() {
     useUIStore.getState().setTheme(theme)
   }, [theme])
 
-  // Sync server settings → local stores once fetched.
-  // The server value is only a preference: the local theme stays the
-  // source of truth unless the user has no valid local choice yet
-  // (see utils/themeBridge.fromWireTheme clamping).
-  //
-  // The theme is seeded ONCE per server document (not on every local
-  // change) — otherwise clicking a theme in Settings would be reverted
-  // the moment this effect re-runs with the old server value.
-  const themeSeededRef = React.useRef(false);
+  // Sync server language → local store once fetched.
+  // The local theme is ALWAYS the source of truth — the server theme is
+  // only a fallback for fresh installs with no local theme persisted.
+  // We deliberately do NOT seed from the server on boot: the user's
+  // local theme choice must survive F5 refreshes.
   useEffect(() => {
     if (serverLanguage) {
       persistLanguage(serverLanguage)
     }
   }, [serverLanguage])
-
-  useEffect(() => {
-    if (serverTheme && !themeSeededRef.current) {
-      themeSeededRef.current = true;
-      const mapped = fromWireTheme(serverTheme)
-      setTheme(mapped)
-    }
-  }, [serverTheme, setTheme])
 
   return (
     <ErrorBoundary>
