@@ -62,5 +62,15 @@ export function useEchoes(playthroughId: string | undefined) {
     return () => { cancelled = true; };
   }, [playthroughId]);
 
-  return { echoes, pendingEchoes, isLoading, error, refetch: fetch };
+  const resolveEcho = useCallback(async (echoId: string, narrative: string) => {
+    if (!playthroughId) return;
+    try {
+      await api.post(`/playthroughs/${playthroughId}/echoes/${echoId}/resolve`, { narrative });
+      await fetch();
+    } catch {
+      setError('Failed to resolve echo');
+    }
+  }, [playthroughId, fetch]);
+
+  return { echoes, pendingEchoes, isLoading, error, refetch: fetch, resolveEcho };
 }

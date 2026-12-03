@@ -96,6 +96,7 @@ OrganizationSchema.pre('findOneAndUpdate', function () {
 // Index for fast lookups
 OrganizationSchema.index({ playthroughId: 1, archivedAt: 1 });
 OrganizationSchema.index({ worldId: 1 });
-OrganizationSchema.index({ name: 1, playthroughId: 1 });
+// Partial unique index: one active organization per name per playthrough
+OrganizationSchema.index({ name: 1, playthroughId: 1 }, { unique: true, partialFilterExpression: { archivedAt: null } });
 
 export const Organization = mongoose.model<IOrganizationDocument>('Organization', OrganizationSchema);

@@ -105,6 +105,8 @@ const CharacterSchema = new Schema<ICharacterDocument>(
 // Indexes
 CharacterSchema.index({ playthroughId: 1, role: 1 });
 CharacterSchema.index({ 'dynamicStats.k': 1, 'dynamicStats.v': 1 });
+// Partial unique index: one active character per name per playthrough
+CharacterSchema.index({ playthroughId: 1, name: 1 }, { unique: true, partialFilterExpression: { archivedAt: null, deletedAt: null } });
 
 // Soft delete: auto-filter non-deleted and non-archived documents
 CharacterSchema.pre(['find', 'findOne', 'findOneAndUpdate', 'countDocuments'], function () {

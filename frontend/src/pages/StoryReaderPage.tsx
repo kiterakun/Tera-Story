@@ -239,6 +239,10 @@ export default function StoryReaderPage() {
       loadRelationships();
       loadActiveCombat();
       loadConsequences();
+      // Ping whispers activity so lastActiveAt is current for "days away" calculation
+      import('../services/api').then(({ api }) =>
+        api.post(`/playthroughs/${playthroughId}/whispers/activity`).catch(() => {})
+      );
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playthroughId]);

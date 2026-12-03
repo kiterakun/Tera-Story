@@ -48,6 +48,10 @@ export default {
     now: 'now',
     empty: 'No echoes yet — your choices ripple through time.',
     resolved: 'Resolved',
+    resolve: 'Resolve',
+    resolvePlaceholder: 'How does this echo resolve in the story?',
+    confirmResolve: 'Confirm',
+    cancel: 'Cancel',
     showLess: 'Show less',
     showAll: 'Show all ({count})',
     types: {
