@@ -20,6 +20,9 @@ export default {
     intensityHint: 'Particles indicate relationship intensity.',
     navigationHint: 'Use arrow keys or Home/End to navigate characters.',
     noCharacters: 'No characters in the web.',
+    zoomIn: 'Zoom In',
+    zoomOut: 'Zoom Out',
+    fitToScreen: 'Fit to Screen',
   },
   consequence: {
     minor: 'Minor',

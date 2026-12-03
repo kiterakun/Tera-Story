@@ -27,12 +27,19 @@ export default function WorldListPage() {
   const navigate = useNavigate();
   const { worlds, isLoading, fetchWorlds, createFromTemplate } = useWorldStore();
   const [filter, setFilter] = useState<Filter>('all');
+  const [loadError, setLoadError] = useState(false);
   // Snapshot once per mount: a re-render must not shift which worlds count
   // as "draft" (react-hooks/purity forbids Date.now() in the render body).
   const [nowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    fetchWorlds().catch(console.error);
+    let active = true;
+    fetchWorlds().catch(() => {
+      if (active) setLoadError(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchWorlds]);
 
   const handleTemplateCreate = async (templateId: string, name: string) => {
@@ -105,6 +112,24 @@ export default function WorldListPage() {
 
       {isLoading && worlds.length === 0 ? (
         <LoadingSkeleton variant="card-grid" />
+      ) : loadError && worlds.length === 0 ? (
+        <div className="rounded-3xl border border-line bg-surface p-12 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-danger-soft flex items-center justify-center mx-auto mb-5">
+            <Globe size={28} className="text-danger" aria-hidden="true" />
+          </div>
+          <h2 className="text-2xl font-display text-ink mb-3">{t.worldList.loadFailedTitle}</h2>
+          <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">{t.worldList.loadFailedDesc}</p>
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              setLoadError(false);
+              fetchWorlds().catch(() => setLoadError(true));
+            }}
+          >
+            {t.worldList.retry}
+          </Button>
+        </div>
       ) : visibleWorlds.length === 0 ? (
         <div className="rounded-3xl border border-line bg-surface p-12 text-center">
           <div className="w-16 h-16 rounded-2xl bg-surface-2 flex items-center justify-center mx-auto mb-5">

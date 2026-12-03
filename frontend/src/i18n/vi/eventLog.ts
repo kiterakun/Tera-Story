@@ -9,6 +9,7 @@ export default {
     filterSuccess: 'Thành công',
     delete: 'Xoá',
     deleteAll: 'Xoá tất cả',
+    cancel: 'Huỷ',
     confirmDelete: 'Xoá sự kiện này?',
     confirmDeleteAll: 'Xoá tất cả sự kiện của lượt chơi này?',
     deleted: 'Đã xoá sự kiện',

@@ -104,7 +104,7 @@ export function ReaderHeader({
           aria-valuemin={0}
           aria-valuemax={totalChapters}
           aria-valuenow={currentChapterNum}
-          aria-label={`Chapter ${currentChapterNum} of ${totalChapters}`}
+          aria-label={t.storyReader.chapterOf.replace('{current}', String(currentChapterNum)).replace('{total}', String(totalChapters))}
         >
           <div
             className="h-full bg-accent transition-[width] duration-slow ease-standard"

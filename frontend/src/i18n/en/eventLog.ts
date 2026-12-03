@@ -9,6 +9,7 @@ export default {
     filterSuccess: 'Success',
     delete: 'Delete',
     deleteAll: 'Delete all',
+    cancel: 'Cancel',
     confirmDelete: 'Delete this event?',
     confirmDeleteAll: 'Delete all events for this playthrough?',
     deleted: 'Event deleted',

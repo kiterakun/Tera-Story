@@ -14,7 +14,7 @@ import { getWorldMap } from '../services/mapApi';
 import type { Region } from '../services/mapApi';
 import { Badge, Button, cn } from '../design-system';
 import { Input, Textarea } from '../design-system';
-import { Modal, ModalBody } from '../design-system';
+import { Modal, ModalBody, ModalFooter } from '../design-system';
 import { WorldTabs } from '../components/world/WorldTabs';
 import { sectionId, tabFromHash, type WorldTabId } from '../components/world/worldTabs.contract';
 
@@ -43,6 +43,10 @@ export default function WorldDetailPage() {
   const [regions, setRegions] = useState<Region[]>([]);
   const [selectedRegionId, setSelectedRegionId] = useState<string>('');
   const [premise, setPremise] = useState('');
+  // Pending destructive confirmations, shown via the shared focus-trapped Modal
+  // (replaces the native window.confirm used previously).
+  const [pendingDeletePlaythrough, setPendingDeletePlaythrough] = useState<{ id: string; name: string } | null>(null);
+  const [confirmDeleteWorld, setConfirmDeleteWorld] = useState(false);
 
   // W3-S03: the WorldContextBar tabs live in the shell, the panels live
   // here. They used to share only a `#section-*` anchor that this page never
@@ -134,8 +138,7 @@ export default function WorldDetailPage() {
     }
   };
 
-  const handleDeletePlaythrough = async (ptId: string, ptName: string) => {
-    if (!window.confirm(t.worldDetail.confirmDeletePlaythrough.replace('{name}', ptName))) return;
+  const handleDeletePlaythrough = async (ptId: string) => {
     try {
       await playthroughApi.deletePlaythrough(ptId);
       showSuccess(t.toast.playthroughDeleted);
@@ -147,10 +150,7 @@ export default function WorldDetailPage() {
   };
 
   const handleDelete = async () => {
-    if (!currentWorld || !window.confirm(t.worldDetail.confirmDelete.replace('{name}', currentWorld.name))) {
-      return;
-    }
-
+    if (!currentWorld) return;
     try {
       await deleteWorld(currentWorld._id);
       showSuccess(t.toast.worldDeleted);
@@ -242,7 +242,7 @@ export default function WorldDetailPage() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      handleDeletePlaythrough(pt._id, pt.name);
+                      setPendingDeletePlaythrough({ id: pt._id, name: pt.name });
                     }}
                     className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-ink-2 hover:text-danger hover:bg-danger/10 transition-colors"
                     title={t.worldDetail.deletePlaythroughBtn}
@@ -344,7 +344,7 @@ export default function WorldDetailPage() {
             <Button
               variant="ghost"
               className="w-full text-danger hover:text-danger"
-              onClick={handleDelete}
+              onClick={() => setConfirmDeleteWorld(true)}
             >
               {t.worldDetail.deleteWorld}
             </Button>
@@ -525,7 +525,7 @@ export default function WorldDetailPage() {
                 disabled={isCreating}
                 onClick={() => setShowCreateModal(false)}
               >
-                {t.worldDetail.cancelCreate}
+                {t.eventLog.cancelCreate}
               </Button>
               <Button
                 type="submit"
@@ -538,6 +538,62 @@ export default function WorldDetailPage() {
             </div>
           </form>
         </ModalBody>
+      </Modal>
+
+      <Modal
+        open={pendingDeletePlaythrough !== null}
+        onClose={() => setPendingDeletePlaythrough(null)}
+        title={t.worldDetail.deletePlaythroughBtn}
+      >
+        <ModalBody>
+          <p className="text-sm text-ink-2">
+            {t.worldDetail.confirmDeletePlaythrough.replace('{name}', pendingDeletePlaythrough?.name ?? '')}
+          </p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setPendingDeletePlaythrough(null)}>
+            {t.eventLog.cancel}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => {
+              if (pendingDeletePlaythrough) void handleDeletePlaythrough(pendingDeletePlaythrough.id);
+              setPendingDeletePlaythrough(null);
+            }}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            {t.worldDetail.deletePlaythroughBtn}
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={confirmDeleteWorld}
+        onClose={() => setConfirmDeleteWorld(false)}
+        title={t.worldDetail.deleteWorld}
+      >
+        <ModalBody>
+          <p className="text-sm text-ink-2">
+            {t.worldDetail.confirmDelete.replace('{name}', currentWorld?.name ?? '')}
+          </p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteWorld(false)}>
+            {t.eventLog.cancel}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => {
+              setConfirmDeleteWorld(false);
+              void handleDelete();
+            }}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            {t.worldDetail.deleteWorld}
+          </Button>
+        </ModalFooter>
       </Modal>
     </div>
   );

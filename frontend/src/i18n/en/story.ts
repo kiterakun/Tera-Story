@@ -18,6 +18,7 @@ export default {
     beginningStory: 'Beginning...',
     prevChapter: 'Previous chapter',
     nextChapter: 'Next chapter',
+    chapterOf: 'Chapter {current} of {total}',
     generatingChapter: 'Generating chapter...',
     generatingHint: 'The AI is crafting the next part of your story. This may take a moment.',
     generationFailed: 'Chapter generation failed',

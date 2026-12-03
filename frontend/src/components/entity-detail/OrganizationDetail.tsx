@@ -33,25 +33,25 @@ export function OrganizationDetail({ data }: { data: Organization }) {
 
       {data.goals && (
         <div>
-          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-1 font-medium">Goals</h4>
+          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-1 font-medium">{t.organizationDetail.goals}</h4>
           <p className="text-sm text-ink-2/80">{data.goals}</p>
         </div>
       )}
       {data.structure && (
         <div>
-          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-1 font-medium">Structure</h4>
+          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-1 font-medium">{t.organizationDetail.structure}</h4>
           <p className="text-sm text-ink-2/80">{data.structure}</p>
         </div>
       )}
       {data.dynamicStats.length > 0 && (
         <div>
-          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-2 font-medium">Stats</h4>
+          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-2 font-medium">{t.organizationDetail.stats}</h4>
           <DynamicStatList stats={data.dynamicStats} templates={world?.resourceTemplates} />
         </div>
       )}
       {Array.isArray(data.memberIds) && data.memberIds.length > 0 && (
         <div>
-          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-2 font-medium">Members</h4>
+          <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-2 font-medium">{t.organizationDetail.members}</h4>
           <div className="flex flex-wrap gap-2">
             {data.memberIds.map((member) => {
               const name = typeof member === 'string' ? member : member.name;

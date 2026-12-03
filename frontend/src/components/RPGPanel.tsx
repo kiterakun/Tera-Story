@@ -215,7 +215,7 @@ export default function RPGPanel({
       {rpgTab === 'relations' && (
         <div className="space-y-3 overflow-y-auto flex-1 custom-scrollbar">
           <div className="flex justify-between items-center px-1 mb-1">
-            <span className="text-xs text-ink-2 uppercase tracking-wider font-semibold">Connections</span>
+            <span className="text-xs text-ink-2 uppercase tracking-wider font-semibold">{t.characterPanel.connections}</span>
             {relationships.length > 0 && (
               <button
                 type="button"
@@ -223,7 +223,7 @@ export default function RPGPanel({
                 className="flex items-center gap-1.5 min-h-[32px] text-[10px] bg-accent-soft text-accent hover:bg-accent/20 px-2 py-1 rounded border border-accent/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <Network size={12} />
-                View Web
+                {t.characterPanel.viewWeb}
               </button>
             )}
           </div>

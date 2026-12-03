@@ -27,9 +27,17 @@ export default {
     statsCount: '{count} stats',
     items: 'Items',
     locations: 'Locations',
+    connections: 'Connections',
+    viewWeb: 'View Web',
   },
   characterCard: {
     protagonist: 'Protagonist',
     npc: 'NPC',
+  },
+  organizationDetail: {
+    goals: 'Goals',
+    structure: 'Structure',
+    stats: 'Stats',
+    members: 'Members',
   },
 };

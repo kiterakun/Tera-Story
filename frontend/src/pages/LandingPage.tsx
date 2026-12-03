@@ -148,7 +148,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
             <h2 id="moment-h" className="font-display text-3xl text-ink">{(moment.title as string | undefined) ?? 'Traces of choice'}</h2>
             <p className="mt-3 font-read text-xl text-ink italic">{(moment.quote as string | undefined)}</p>
-            <svg viewBox="0 0 900 120" fill="none" aria-hidden="true" className="mt-8 w-full" style={{ height: 120 }}>
+            <svg viewBox="0 0 900 120" fill="none" aria-hidden="true" className="mt-8 w-full h-[120px]">
               <path d="M20 90 C 180 90, 220 20, 380 20 S 600 90, 880 90" stroke="var(--line)" strokeWidth={2} strokeDasharray="6 8" />
               <path d="M20 90 C 180 90, 220 20, 380 20 S 520 60, 640 60" stroke="var(--accent)" strokeWidth={3} />
               <circle cx="380" cy="20" r="7" fill="var(--accent)" />

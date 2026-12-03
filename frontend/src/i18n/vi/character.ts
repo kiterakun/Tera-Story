@@ -27,9 +27,17 @@ export default {
     statsCount: '{count} chỉ số',
     items: 'Vật phẩm',
     locations: 'Địa điểm',
+    connections: 'Kết nối',
+    viewWeb: 'Xem mạng lưới',
   },
   characterCard: {
     protagonist: 'Nhân vật chính',
     npc: 'NPC',
+  },
+  organizationDetail: {
+    goals: 'Mục Tiêu',
+    structure: 'Cấu Trúc',
+    stats: 'Chỉ Số',
+    members: 'Thành Viên',
   },
 };

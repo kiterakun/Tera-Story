@@ -3,6 +3,7 @@ import { Trash2, X, ScrollText, ChevronRight } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { listEvents, deleteEvent, deleteAllEvents, type EventLogEntry } from '../services/storyApi';
 import { Spinner } from '../design-system/Spinner';
+import { Button, Modal, ModalBody, ModalFooter } from '../design-system';
 import { showError, showSuccess } from '../lib/toast';
 
 interface EventLogPanelProps {
@@ -46,6 +47,9 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  // Pending delete confirmation (single event or all), shown in a focus-trapped
+  // Modal instead of the native window.confirm.
+  const [pendingDelete, setPendingDelete] = useState<{ id: string } | 'all' | null>(null);
 
   const load = useCallback(async (p: number, f: typeof filter) => {
     setLoading(true);
@@ -89,7 +93,6 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
   };
 
   const handleDelete = async (eventId: string) => {
-    if (!confirm(t.eventLog.confirmDelete)) return;
     try {
       await deleteEvent(eventId);
       setEvents((prev) => prev.filter((e) => e._id !== eventId));
@@ -102,7 +105,6 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
   };
 
   const handleDeleteAll = async () => {
-    if (!confirm(t.eventLog.confirmDeleteAll)) return;
     try {
       const res = await deleteAllEvents(playthroughId);
       setEvents([]);
@@ -113,6 +115,15 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
       console.error('Failed to delete all events:', err);
       showError(t.eventLog.deleteFailed);
     }
+  };
+
+  const confirmPendingDelete = () => {
+    if (pendingDelete === 'all') {
+      void handleDeleteAll();
+    } else if (pendingDelete) {
+      void handleDelete(pendingDelete.id);
+    }
+    setPendingDelete(null);
   };
 
   const eventTypeLabel = (type: string): string => {
@@ -139,7 +150,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
           <button
             onClick={onClose}
             className="text-ink-2/50 hover:text-ink transition-colors p-1"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             <X size={18} />
           </button>
@@ -168,7 +179,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
           <div className="flex-1" />
           {events.length > 0 && (
             <button
-              onClick={handleDeleteAll}
+              onClick={() => setPendingDelete('all')}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-sans text-danger/70 hover:text-danger hover:bg-danger-soft transition-colors whitespace-nowrap"
             >
               <Trash2 size={12} />
@@ -210,8 +221,8 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
                     </div>
                   </div>
                   <button
-                    onClick={() => handleDelete(ev._id)}
-                    className="opacity-0 group-hover:opacity-100 text-ink-2/30 hover:text-danger transition-all p-1 shrink-0"
+                    onClick={() => setPendingDelete({ id: ev._id })}
+                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 text-ink-2/30 hover:text-danger transition-all p-1 shrink-0"
                     aria-label={t.eventLog.delete}
                   >
                     <Trash2 size={13} />
@@ -243,6 +254,27 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
           </div>
         )}
       </div>
+
+      <Modal
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        title={pendingDelete === 'all' ? t.eventLog.deleteAll : t.eventLog.delete}
+      >
+        <ModalBody>
+          <p className="text-sm text-ink-2">
+            {pendingDelete === 'all' ? t.eventLog.confirmDeleteAll : t.eventLog.confirmDelete}
+          </p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setPendingDelete(null)}>
+            {t.eventLog.cancel}
+          </Button>
+          <Button variant="danger" size="sm" onClick={confirmPendingDelete}>
+            <Trash2 size={14} aria-hidden="true" />
+            {t.eventLog.delete}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

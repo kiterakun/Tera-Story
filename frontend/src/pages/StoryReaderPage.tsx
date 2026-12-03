@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useChapterGeneration } from '../hooks/useChapterGeneration';
 import { useSSE } from '../hooks/useSSE';
 import { Spinner } from '../design-system/Spinner';
+import { Button, Modal, ModalBody, ModalFooter } from '../design-system';
 import * as storyApi from '../services/storyApi';
 import * as playthroughApi from '../services/playthroughApi';
 import { useStoryStore } from '../stores/storyStore';
@@ -126,6 +127,7 @@ export default function StoryReaderPage() {
   const [whispersOpen, setWhispersOpen] = useState(false);
 
   const [eventLogOpen, setEventLogOpen] = useState(false);
+  const [confirmSummarizeOpen, setConfirmSummarizeOpen] = useState(false);
   const [recentEvents, setRecentEvents] = useState<EventLogEntry[]>([]);
   const prevLevelRef = useRef<number | null>(null);
   const [levelUpModal, setLevelUpModal] = useState<{ show: boolean; newLevel: number; levelTitle?: string; xpToNext: number }>({
@@ -552,9 +554,13 @@ export default function StoryReaderPage() {
     navigate('/settings');
   };
 
-  const handleSummarizeArc = async () => {
+  const handleSummarizeArc = () => {
+    setConfirmSummarizeOpen(true);
+  };
+
+  const confirmSummarizeArc = async () => {
+    setConfirmSummarizeOpen(false);
     if (!playthroughId || isSummarizingArc) return;
-    if (!confirm(t.storyReader.confirmSummarize)) return;
     setIsSummarizingArc(true);
     try {
       await storyApi.summarizeArc(playthroughId);
@@ -610,7 +616,7 @@ export default function StoryReaderPage() {
           className="mb-4 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent hover:text-accent font-semibold text-sm transition-colors duration-fast ease-standard min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Compass size={16} aria-hidden="true" />
-          {t.map?.title || 'Xem Bản Đồ'}
+          {t.map.title}
         </button>
 
         <ChapterNav
@@ -851,6 +857,25 @@ export default function StoryReaderPage() {
         xpRequiredForNext={levelUpModal.xpToNext}
         onClose={() => setLevelUpModal(prev => ({ ...prev, show: false }))}
       />
+
+      <Modal
+        open={confirmSummarizeOpen}
+        onClose={() => setConfirmSummarizeOpen(false)}
+        title={t.storyReader.summarizeArc}
+        description={t.storyReader.summarizeArcDesc}
+      >
+        <ModalBody>
+          <p className="text-sm text-ink-2">{t.storyReader.confirmSummarize}</p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmSummarizeOpen(false)}>
+            {t.eventLog.cancel}
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => void confirmSummarizeArc()}>
+            {t.storyReader.summarizeArc}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

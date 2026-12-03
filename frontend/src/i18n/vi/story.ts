@@ -18,6 +18,7 @@ export default {
     beginningStory: 'Đang bắt đầu...',
     prevChapter: 'Chương trước',
     nextChapter: 'Chương tiếp',
+    chapterOf: 'Chương {current} / {total}',
     generatingChapter: 'Đang tạo chương...',
     generatingHint: 'AI đang viết phần tiếp theo của câu chuyện. Quá trình này có thể mất một lúc.',
     generationFailed: 'Tạo chương thất bại',

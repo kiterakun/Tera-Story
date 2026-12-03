@@ -28,8 +28,7 @@ export function HeroImage({
         <img
           src={getImageUrl(imageUrl)}
           alt={alt}
-          className={`${size} rounded-2xl object-cover border-2 ${borderClass}`}
-          style={{ imageRendering: 'auto' }}
+          className={`${size} rounded-2xl object-cover border-2 image-rendering-auto ${borderClass}`}
         />
       </div>
     );

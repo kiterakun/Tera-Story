@@ -15,7 +15,7 @@ import { Link } from 'react-router-dom';
 import { FileText, Trash2 } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { useDraftStore, type DraftEntry, type Draft } from '../stores/draftStore';
-import { Badge, Button, Card, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle } from '../design-system';
+import { Badge, Button, Card, Modal, ModalBody, ModalFooter } from '../design-system';
 
 /** Extract the playthrough id a draft belongs to, if it carries one. */
 function playthroughIdOf(entry: DraftEntry & { id: string }): string | null {
@@ -176,9 +176,6 @@ export default function DraftsPage() {
         title={t.drafts.deleteTitle}
         description={t.drafts.deleteConfirm.replace('{name}', pendingLabel)}
       >
-        <ModalHeader>
-          <ModalTitle id="drafts-discard-title">{t.drafts.deleteTitle}</ModalTitle>
-        </ModalHeader>
         <ModalBody>
           <p className="text-sm text-ink-2">
             {t.drafts.deleteConfirm.replace('{name}', pendingLabel)}

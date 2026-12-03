@@ -7,6 +7,10 @@ interface TagInputProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  /** Aria label for the tag input container. */
+  ariaLabel?: string;
+  /** Aria label template for removing a tag; use {tag} placeholder. */
+  removeLabel?: string;
 }
 
 export default function TagInput({
@@ -15,6 +19,8 @@ export default function TagInput({
   placeholder = 'Add tag...',
   className = '',
   disabled = false,
+  ariaLabel = 'Tag input',
+  removeLabel = 'Remove {tag}',
 }: TagInputProps) {
   const [inputValue, setInputValue] = useState('');
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -164,18 +170,20 @@ export default function TagInput({
       className={`flex flex-wrap items-center gap-1.5 min-h-[2.5rem] bg-surface border border-line rounded-lg px-3 py-2 cursor-text transition-all focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}
       onClick={handleContainerClick}
       role="listbox"
-      aria-label="Tag input"
+      aria-label={ariaLabel}
     >
       {tags.map((tag, i) => (
         <span
           key={`${tag}-${i}`}
-          className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md transition-all ${
+          role="button"
+          tabIndex={disabled ? -1 : 0}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             editingIndex === i
               ? 'bg-surface-2 border-2 border-accent ring-2 ring-accent/30 scale-105'
               : draggedIndex === i
                 ? 'opacity-50 bg-accent/20 text-accent border border-accent/30'
                 : dropTargetIndex === i
-                  ? 'bg-accent/20 text-accent border-l-2 border-l-accent-400 border-t border-t-accent-400/30 border-r border-r-accent-400/30 border-b border-b-accent-400/30'
+                  ? 'bg-accent/20 text-accent border-l-2 border-l-accent border-t border-t-accent/30 border-r border-r-accent/30 border-b border-b-accent/30'
                   : 'bg-accent/20 text-accent border border-accent/30'
           }`}
           draggable={!disabled && editingIndex === null}
@@ -185,6 +193,12 @@ export default function TagInput({
           onDrop={(e) => handleDrop(e, i)}
           onDragEnd={handleDragEnd}
           onClick={() => startEditing(i)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              startEditing(i);
+            }
+          }}
         >
           {editingIndex === i ? (
             <input
@@ -211,7 +225,7 @@ export default function TagInput({
                 removeTag(i);
               }}
               className="w-3.5 h-3.5 flex items-center justify-center rounded-sm hover:bg-accent/30 transition-colors"
-              aria-label={`Remove ${tag}`}
+              aria-label={removeLabel.replace('{tag}', tag)}
               disabled={disabled}
             >
               <X size={10} />

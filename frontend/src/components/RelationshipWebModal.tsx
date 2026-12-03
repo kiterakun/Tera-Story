@@ -226,7 +226,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             <button
               type="button"
               onClick={() => fgRef.current?.zoom((fgRef.current?.zoom() ?? 1) * 1.2, 400)}
-              aria-label="Zoom In"
+              aria-label={t.relationship.zoomIn}
               className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ZoomIn size={18} aria-hidden="true" />
@@ -234,7 +234,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             <button
               type="button"
               onClick={() => fgRef.current?.zoom((fgRef.current?.zoom() ?? 1) / 1.2, 400)}
-              aria-label="Zoom Out"
+              aria-label={t.relationship.zoomOut}
               className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ZoomOut size={18} aria-hidden="true" />
@@ -242,7 +242,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             <button
               type="button"
               onClick={() => fgRef.current?.zoomToFit(400, 60)}
-              aria-label="Fit to Screen"
+              aria-label={t.relationship.fitToScreen}
               className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Maximize size={18} aria-hidden="true" />
