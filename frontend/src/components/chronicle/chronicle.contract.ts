@@ -43,11 +43,6 @@ export function resolveSceneCountLabel(arc: ArcSummary, updatingLabel: string): 
   return isSceneCountTrustworthy(arc) ? String(arc.sceneCount) : updatingLabel;
 }
 
-/** Whether the arc has thumbnails we can honestly show. */
-export function hasKeyScenes(arc: ArcSummary): boolean {
-  return arc.keyScenes.length > 0;
-}
-
 /**
  * The "N more scenes" expander is offered whenever there are more scenes
  * than the key-scene thumbnails shown.
@@ -87,18 +82,6 @@ export function resolveCurrentArcIndex(
  */
 export function resolveReaderTarget(playthroughId: string | undefined): string {
   return playthroughId ? `/play/${playthroughId}` : '/worlds';
-}
-
-/** Per-arc status badge, mirroring Design/chronicle.html. */
-export function resolveArcStatus(
-  isCurrent: boolean,
-): 'writing' | 'complete' {
-  return isCurrent ? 'writing' : 'complete';
-}
-
-/** i18n key for an arc badge, chosen by its state. */
-export function arcStatusKey(state: 'writing' | 'complete'): string {
-  return state === 'writing' ? 'arcWriting' : 'arcComplete';
 }
 
 /** Ordered exporters — the API only accepts pdf | md | epub. */

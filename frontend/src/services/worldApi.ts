@@ -45,11 +45,6 @@ export async function createSpecialItemTemplate(worldId: string, template: Omit<
   return data.specialItemTemplate;
 }
 
-export async function batchCreateSpecialItemTemplates(worldId: string, templates: Omit<SpecialItemTemplate, '_id' | 'worldId'>[]): Promise<SpecialItemTemplate[]> {
-  const { data } = await api.post(`/worlds/${worldId}/special-item-templates/batch`, { templates });
-  return data.specialItemTemplates;
-}
-
 export async function updateSpecialItemTemplate(id: string, payload: Partial<SpecialItemTemplate>): Promise<SpecialItemTemplate> {
   const { data } = await api.put(`/special-item-templates/${id}`, payload);
   return data.specialItemTemplate;

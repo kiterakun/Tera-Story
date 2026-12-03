@@ -187,34 +187,4 @@ router.post('/:cardId/share', validate(cardIdParam, 'params'), async (req: AuthR
   }
 });
 
-// GET /api/share/card/:shareId - Public card view
-router.get('/share/card/:shareId', validate(z.object({ shareId: z.string().min(1).max(128) }), 'params'), async (req, res: Response): Promise<void> => {
-  try {
-    const { shareId } = req.params;
-
-    const card = await StoryCard.findOne({ publicShareUrl: shareId }).lean();
-    if (!card) {
-      res.status(404).json({ status: 'error', message: 'Shared card not found' });
-      return;
-    }
-
-    res.json({
-      status: 'success',
-      data: {
-        card: {
-          imageUrl: card.imageUrl,
-          title: card.title,
-          description: card.description,
-          rarity: card.rarity,
-          category: card.category,
-          shareCount: card.shareCount,
-        },
-      },
-    });
-  } catch (err) {
-    logger.error({ err }, 'Public card error:');
-    res.status(500).json({ status: 'error', message: 'Internal server error' });
-  }
-});
-
 export default router;

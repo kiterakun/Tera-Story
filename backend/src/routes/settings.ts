@@ -20,9 +20,8 @@ function maskApiKey(key: string): string {
   return `sk-****${key.slice(-4)}`;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function maskSettingsResponse(settings: any): Record<string, unknown> {
-  const result = { ...settings };
+function maskSettingsResponse(settings: object): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...(settings as Record<string, unknown>) };
   const ai = result.aiSettings as Record<string, Record<string, unknown>> | undefined;
   if (ai) {
     const maskedAI: Record<string, unknown> = {};

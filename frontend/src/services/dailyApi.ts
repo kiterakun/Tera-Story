@@ -54,11 +54,3 @@ export async function claimQuest(questId: string) {
   );
   return res.data;
 }
-
-export async function updateQuestProgress(userId: string, questType: string, increment: number) {
-  const res = await api.post<{ status: string; data: UpdateQuestProgressResponse }>(
-    '/daily/quest/progress',
-    { userId, questType, increment }
-  );
-  return res.data;
-}

@@ -3,7 +3,6 @@
  */
 
 export { Layout } from './Layout';
-export { Navbar } from './Navbar';
 export { NavLink } from './NavLink';
 export { ThemeToggle } from './ThemeToggle';
 export { UserMenu } from './UserMenu';

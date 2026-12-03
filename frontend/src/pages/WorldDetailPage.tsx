@@ -525,7 +525,7 @@ export default function WorldDetailPage() {
                 disabled={isCreating}
                 onClick={() => setShowCreateModal(false)}
               >
-                {t.eventLog.cancelCreate}
+                {t.eventLog.cancel}
               </Button>
               <Button
                 type="submit"
