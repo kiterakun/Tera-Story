@@ -1,8 +1,8 @@
 # PROJECT KNOWLEDGE BASE
 
 **Generated:** 2026-05-16
-**Updated:** 2026-05-17
-**Branch:** master
+**Updated:** 2026-12-03
+**Branch:** refactor/ui-ux-overhaul
 
 ## OVERVIEW
 Tera-Story is an AI-powered interactive storytelling platform. Backend (Express + MongoDB/Mongoose + TypeScript) serves a REST API consumed by the React frontend (Vite + TailwindCSS + Zustand). AI agents (writer, image, context, support, map) generate narrative content via the Vercel AI SDK. The system features a 4-level geographic hierarchy (World > Continent > Region > Location), dynamic stat system with pool type (HP/MP current/max) and object type (nested properties), entity archiving, organization/faction system, and a game-like UI panel.
@@ -34,25 +34,32 @@ Tera-Story/
 ├── frontend/          # React SPA
 │   └── src/
 │       ├── components/ # Reusable UI components
-│       │   ├── game/         # GamePanel + tab components (CharacterTab, CompanionsTab, ArchiveTab)
-│       │   ├── story-reader/ # Modularized reader (ReaderHeader, ReaderContent, ReaderMobileNav, ProtagonistGuard)
-│       │   ├── world-create/ # World creation components (ResourceTemplateEditor, SpecialItemTemplateEditor, AiWorldGenerator, WorldBasicInfoForm, MapSelectionStep, CreationOverlay)
-│       │   ├── echoes/       # Echo indicator + list
-│       │   ├── progression/  # Level badge, XP bar, panel, modal
-│       │   ├── daily/        # Daily check-in, quests, streak
-│       │   ├── social/       # Leaderboard, share, privacy
-│       │   ├── fate/         # Peek modal, chapter detail
-│       │   ├── whispers/     # Whispers modal
+│       │   ├── Layout/         # App shell: TopNav, WorldContextBar, PlaythroughContextBar, MobileContextNav, UserMenu, MobileMenu, ThemeToggle
+│       │   ├── game/           # GamePanel + GameShell + 9 tab components (Character/Companions/Inventory/Abilities/Relationships/Map/Organizations/Archive/Director)
+│       │   ├── story-reader/   # Modularized reader (ReaderHeader, ReaderContent, ReaderMobileNav, ReaderContextDock, ProtagonistGuard)
+│       │   ├── world-create/   # World creation components (ResourceTemplateEditor, SpecialItemTemplateEditor, AiWorldGenerator, WorldBasicInfoForm, MapSelectionStep, CreationOverlay)
+│       │   ├── echoes/         # Echo indicator + list
+│       │   ├── progression/    # Level badge, XP bar, panel, modal
+│       │   ├── daily/          # Daily check-in modal, quests widget, streak badge, hub strip
+│       │   ├── social/         # Leaderboard, share menu, privacy settings
+│       │   ├── fate/           # Peek modal, fateThreadTokens
+│       │   ├── whispers/       # Whispers modal
 │       │   ├── DynamicStatDisplay.tsx  # Shared stat renderer (supports displayFormat)
 │       │   ├── ChapterStatusOverlay.tsx # Chapter status UI states
 │       │   └── MobileDrawer.tsx        # Reusable mobile drawer
+│       ├── design-system/ # Design tokens + primitives
+│       │   ├── tokens/         # themes.ts (4 themes × 34 tokens), contract.ts (TOKEN_KEYS, contrast helpers)
+│       │   ├── colors.ts       # Rarity/status/relationship/fate/node palettes (all CSS var() or token classes)
+│       │   ├── Modal.tsx       # Accessible dialog primitive (focus trap, ESC, scrim)
+│       │   ├── Button.tsx, Card.tsx, Badge.tsx, EntityCard.tsx, Drawer.tsx, Spinner.tsx
+│       │   └── index.ts        # Barrel export
 │       ├── pages/     # Route pages (lazy-loaded)
-│       ├── stores/    # Zustand state stores
+│       ├── stores/    # Zustand state stores (auth, story, settings, ui, draft)
 │       ├── services/  # Axios-based API client functions
-│       ├── hooks/     # Custom React hooks
-│       ├── types/     # TypeScript entity interfaces
-│       ├── i18n/      # Internationalization (EN/VI)
-│       └── utils/     # Helper functions
+│       ├── hooks/     # Custom React hooks (useWhispers, useEchoes, useProgression, useChapterGeneration, etc.)
+│       ├── types/     # TypeScript entity interfaces (entities, story, combat, theme)
+│       ├── i18n/      # Internationalization (EN/VI, TypeScript modules per namespace)
+│       └── utils/     # Helper functions (themeBridge, url)
 └── .sisyphus/         # Agent workspace (do not modify manually)
 ```
 
@@ -128,6 +135,25 @@ User language is stored in `UserSettings.language` (default `'en'`). Injected in
 ### 4-Level Geography
 World > Continent > Region > Location. Top 3 levels are world-level (shared). Location is playthrough-specific. Player position tracked via `playthrough.currentLocationId`.
 
+### Theme System (v2 — 4 themes × 34 tokens)
+The frontend ships 4 themes: `mist` (default, light) | `dusk` (warm dark) | `library` (aged paper) | `moon` (cool dark). Switched via `data-theme` attribute on `<html>`. The backend `UserSettings.theme` enum is FROZEN at 5 legacy values (light/dark/cyberpunk/sepia/abyssal); `frontend/src/utils/themeBridge.ts` maps between them.
+
+Each theme defines 34 tokens (enforced by contract test in `__tests__/design-system/tokens.test.ts`):
+- **Surfaces**: `bg`, `surface`, `surface-2`
+- **Text**: `ink`, `ink-2`, `line`
+- **Accent**: `accent`, `accent-ink`, `accent-soft`
+- **Semantic**: `success`/`success-soft`, `warning`/`warning-soft`, `danger`/`danger-soft`, `info`/`info-soft`
+- **Highlight**: `highlight`/`highlight-soft` (romance/mentor/epic)
+- **Muted**: `muted`/`muted-soft` (placeholder/inactive)
+- **Overlay**: `overlay` (scrim base)
+- **Rarity**: `rar-common`/`rar-uncommon`/`rar-rare`/`rar-epic`/`rar-legendary` + soft variants
+
+**Rules:**
+- Components NEVER use hardcoded Tailwind color classes (`text-emerald-400`, `bg-red-500`, etc.). Always use semantic token classes (`text-success`, `bg-danger-soft`, etc.).
+- Canvas/SVG may use `var(--token)` strings directly (modern canvas accepts them).
+- `design-system/colors.ts` is the single source of truth for rarity/status/relationship/fate/node palettes.
+- Local theme (`uiStore`) is source of truth; server theme is seeded once on boot via `useRef` guard in `App.tsx`.
+
 ## CODE MAP
 | Symbol | Type | Location | Role |
 |--------|------|----------|------|
@@ -181,11 +207,25 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 | `ReaderContent` | Component | `frontend/src/components/story-reader/ReaderContent.tsx` | Main story text, combat, and choices |
 | `ReaderMobileNav` | Component | `frontend/src/components/story-reader/ReaderMobileNav.tsx` | Mobile drawers for navigation/RPG state |
 | `ProtagonistGuard` | Component | `frontend/src/components/story-reader/ProtagonistGuard.tsx` | Prevents play without a character |
-| `CharacterTab` | Component | `frontend/src/components/game/CharacterTab.tsx` | GamePanel character tab |
-| `CompanionsTab` | Component | `frontend/src/components/game/CompanionsTab.tsx` | GamePanel companions tab |
-| `ArchiveTab` | Component | `frontend/src/components/game/ArchiveTab.tsx` | GamePanel archive tab |
-| `GamePanel` | Component | `frontend/src/components/game/GamePanel.tsx` | 8-tab game interface |
-| `RPGPanel` | Component | `frontend/src/components/RPGPanel.tsx` | Stats/Inventory/Abilities/Relations tabs |
+| `GamePanel` | Component | `frontend/src/components/game/GamePanel.tsx` | 9-tab game interface |
+| `GameShell` | Component | `frontend/src/components/game/GameShell.tsx` | Tab navigation shell for GamePanel |
+| `GamePanelContent` | Component | `frontend/src/components/game/GamePanelContent.tsx` | Routes active tab to tab component |
+| `CharacterTab` | Component | `frontend/src/components/game/tabs/CharacterTab.tsx` | GamePanel character tab |
+| `CompanionsTab` | Component | `frontend/src/components/game/tabs/CompanionsTab.tsx` | GamePanel companions tab |
+| `InventoryTab` | Component | `frontend/src/components/game/tabs/InventoryTab.tsx` | GamePanel inventory tab |
+| `AbilitiesTab` | Component | `frontend/src/components/game/tabs/AbilitiesTab.tsx` | GamePanel abilities tab |
+| `RelationshipsTab` | Component | `frontend/src/components/game/tabs/RelationshipsTab.tsx` | GamePanel relationships tab |
+| `MapTab` | Component | `frontend/src/components/game/tabs/MapTab.tsx` | GamePanel map tab |
+| `OrganizationsTab` | Component | `frontend/src/components/game/tabs/OrganizationsTab.tsx` | GamePanel organizations tab |
+| `ArchiveTab` | Component | `frontend/src/components/game/tabs/ArchiveTab.tsx` | GamePanel archive tab |
+| `DirectorTabContent` | Component | `frontend/src/components/game/DirectorTabContent.tsx` | GamePanel director tab |
+| `ReaderContextDock` | Component | `frontend/src/components/story-reader/ReaderContextDock.tsx` | Reader right rail: protagonist pools, roster, echoes, whispers |
+| `RPGPanel` | Component | `frontend/src/components/RPGPanel.tsx` | Stats/Inventory/Abilities/Relations tabs (tablet drawer) |
+| `RPGDrawer` | Component | `frontend/src/components/RPGDrawer.tsx` | Mobile RPG drawer wrapper |
+| `PrivacySettings` | Component | `frontend/src/components/social/PrivacySettings.tsx` | Privacy toggles + visibility selects (tokenised) |
+| `DailyCheckInModal` | Component | `frontend/src/components/daily/DailyCheckInModal.tsx` | Daily check-in (uses Modal title prop) |
+| `HubDailyStrip` | Component | `frontend/src/components/daily/HubDailyStrip.tsx` | Daily/progress/quests band on /worlds |
+| `WhispersModal` | Component | `frontend/src/components/whispers/WhispersModal.tsx` | Whispers display modal |
 | `EntityDetailModal` | Component | `frontend/src/components/EntityDetailModal.tsx` | Entity detail with extended fields |
 | `CharacterCard` | Component | `frontend/src/components/CharacterCard.tsx` | Character card with pool stats |
 | `archiveApi` | API Client | `frontend/src/services/archiveApi.ts` | Archive API calls |
@@ -208,8 +248,15 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 | `Friendship` | Model | `backend/src/models/Friendship.ts` | Friend relationship, pending requests, accepted friends, blocked users |
 | `friendsApi` | API Client | `frontend/src/services/friendsApi.ts` | Friends, requests, blocked users, block/unblock API calls |
 | `leaderboardApi` | API Client | `frontend/src/services/leaderboardApi.ts` | Leaderboard API client using `/leaderboard/:type` |
-| `ShareMenu` | Component | `frontend/src/components/social/ShareMenu.tsx` | Generates `/share/:id` share links |
+| `ShareMenu` | Component | `frontend/src/components/social/ShareMenu.tsx` | Generates `/share/:token` share links (v1 tokens only) |
 | `LeaderboardWidget` | Component | `frontend/src/components/social/LeaderboardWidget.tsx` | Social leaderboard UI with friends/global and weekly/all-time toggles |
+| `Modal` | Primitive | `frontend/src/design-system/Modal.tsx` | Accessible dialog (focus trap, ESC, scrim, portal). Always pass `title` prop. |
+| `THEME_TOKENS` | Contract | `frontend/src/design-system/tokens/themes.ts` | 4 themes × 34 tokens; single source of truth for theme values |
+| `TOKEN_KEYS` | Contract | `frontend/src/design-system/tokens/contract.ts` | Enumerates all 34 token keys; used by parity test |
+| `RARITY_STYLES` | Palette | `frontend/src/design-system/colors.ts` | Rarity/status/relationship/fate/node color maps (all CSS var() or token classes) |
+| `themeBridge` | Utils | `frontend/src/utils/themeBridge.ts` | Maps 4 UI themes ↔ frozen backend enum; clamps unknown values |
+| `WhispersCache` | Model | `backend/src/models/WhispersCache.ts` | AI-generated world whispers (7-day TTL). `relatedEntityId` is ObjectId. |
+| `whispersRouter` | Router | `backend/src/routes/whispers.ts` | Whisper generation + cache. Sanitizes non-ObjectId `relatedEntityId` from LLM. |
 
 ## CONVENTIONS
 - **TypeScript strict** everywhere — `noUncheckedIndexedAccess` enabled
@@ -219,11 +266,12 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 - **Error handling**: Backend uses custom error classes (AppError, NotFoundError, etc.) via errorHandler middleware
 - **API responses**: Consistent JSON shape `{ status, data, message }`; `/api/v1` uses `responseEnvelope` for JSON and keeps file/binary `res.send()` responses passthrough
 - **State management**: Zustand with `persist` middleware for settings/auth
-- **Styling**: TailwindCSS v4 utility classes; custom theme colors (ink, accent)
+- **Styling**: TailwindCSS v4 utility classes; 4 themes × 34 tokens. NEVER hardcode colors — use semantic token classes.
 - **Git commits**: `type: description` format (feat, fix, refactor, chore)
 - **AI Tools**: Factory pattern `makeXxxTool(params)` returning Vercel AI SDK `tool()` with Zod schemas
 - **Soft delete**: Pre-query hooks auto-filter `deletedAt: null` and `archivedAt: null`
 - **SSE events**: Real-time updates via Server-Sent Events for entity changes
+- **LLM output sanitization**: When caching LLM-generated data with ObjectId fields (e.g. whispers `relatedEntityId`), sanitize non-ObjectId values (slugs) before persisting to avoid CastError.
 
 ## APPROVED FRONTEND ADDITIONS (UI rebuild 2026)
 
@@ -245,10 +293,12 @@ Rules:
 - **DO NOT** use `new: true` in Mongoose — use `returnDocument: 'after'`
 - **DO NOT** suppress types with `as any`, `@ts-ignore`, or `@ts-expect-error`
 - **DO NOT** use `flex-shrink-0` — use `shrink-0` (Tailwind v4)
+- **DO NOT** use hardcoded Tailwind color classes (`text-emerald-400`, `bg-red-500/10`, etc.) — use semantic token classes (`text-success`, `bg-danger-soft`, etc.)
 - **DO NOT** add new dependencies without discussion
 - **DO NOT** remove existing tests to make test suite pass
 - **DO NOT** create trivial/background characters in tools — only significant recurring NPCs
 - **DO NOT** create overly common special items — they must be unique and story-relevant
+- **DO NOT** use `Modal` without a `title` prop — the absolute close button overlaps content
 
 ## COMMANDS
 ```bash

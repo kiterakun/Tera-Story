@@ -9,13 +9,23 @@ React SPA built with Vite + TailwindCSS v4 + Zustand + d3 (SVG maps). Consumes b
 ```
 frontend/src/
 ├── components/      # Reusable UI (Modals, Cards, etc.)
+│   ├── Layout/       # App shell: TopNav, WorldContextBar, PlaythroughContextBar, MobileContextNav
+│   ├── game/         # GamePanel + 9 tab components (Character/Companions/Inventory/Abilities/Relationships/Map/Organizations/Archive/Director)
+│   ├── story-reader/ # Modular reader: ReaderHeader, ReaderContent, ReaderMobileNav, ReaderContextDock, ProtagonistGuard
+│   ├── social/       # PrivacySettings, LeaderboardWidget, ShareMenu
+│   ├── daily/        # DailyCheckInModal, DailyQuestsWidget, StreakBadge, HubDailyStrip
+│   ├── whispers/     # WhispersModal
+│   ├── echoes/       # EchoIndicator, EchoList
+│   ├── fate/         # PeekModal, fateThreadTokens
+│   └── world-create/ # World creation wizard steps + editors
 ├── pages/           # Route pages (lazy-loaded via React.lazy)
-├── stores/          # Zustand stores: auth, story, settings, ui, world
+├── stores/          # Zustand stores: auth, story, settings, ui, draft, world
 ├── services/        # API client functions (axios-based)
-├── hooks/           # Custom React hooks
-├── types/           # TypeScript type definitions
-├── utils/           # Utility functions
-├── i18n/            # Translation files (en.json, vi.json)
+├── hooks/           # Custom React hooks (useWhispers, useEchoes, useProgression, useChapterGeneration, etc.)
+├── types/           # TypeScript type definitions (entities, story, combat, theme)
+├── utils/           # Utility functions (themeBridge, url)
+├── i18n/            # Translation files (en/, vi/ — TypeScript modules per namespace)
+├── design-system/   # Design tokens (themes.ts, contract.ts), primitives (Modal, Button, Card, Badge, EntityCard, Drawer), colors.ts
 ├── lib/             # Toast notification utility
 └── __tests__/       # Test setup + test-utils
 ```
@@ -28,19 +38,28 @@ frontend/src/
 | Add API call | `services/` | Axios instance configured at `services/api.ts`; social clients include `friendsApi.ts` and `leaderboardApi.ts` |
 | Add interactive map | `services/mapApi.ts` | Map data types + API functions |
 | Debug auth state | `stores/authStore.ts` | JWT cookie-based auth |
-| Debug routing | `App.tsx` | Lazy-loaded route config; `/worlds/:id/map` for MapPage; public share page is `/share/:token` |
-| Social UI | `pages/FriendsPage.tsx`, `components/social/` | Friends/blocked users, leaderboards, share menu |
+| Debug routing | `App.tsx` | Lazy-loaded route config; `/worlds/:id/map` for MapPage; public share page is `/share/:token`; `/play/:id` for reader; `/drafts` for draft listing |
+| Social UI | `pages/FriendsPage.tsx`, `components/social/` | Friends/blocked users, leaderboards, share menu, privacy settings |
+| Theme tokens | `design-system/tokens/themes.ts` + `index.css` | 4 themes × 34 tokens; contract test enforces parity |
+| Theme bridge | `utils/themeBridge.ts` | Maps 4 UI themes ↔ frozen backend enum (light/dark/cyberpunk/sepia/abyssal) |
+| Hardcoded colors | `design-system/colors.ts` | Rarity/status/relationship/fate/node palettes — all use CSS `var()` or token classes |
+| Game panel tabs | `components/game/tabs/` | 9 tab components; GameShell provides tab nav |
+| Reader context dock | `components/story-reader/ReaderContextDock.tsx` | Right rail: protagonist pools, roster counts, echoes, whispers |
+| Daily check-in | `components/daily/DailyCheckInModal.tsx` | Uses `Modal` primitive with `title` prop (no overlap) |
 
 ## CONVENTIONS
 - **Code splitting**: All pages loaded via `React.lazy()` + `<Suspense>`
 - **State**: Zustand stores; persist middleware for auth and settings
 - **API calls**: Centralized axios instance (`services/api.ts`) with interceptors; leaderboard client calls `/leaderboard/:type`, friends client uses `/friends`, `/friends/blocked`, request/block/unblock endpoints
 - **Styling**: TailwindCSS v4 utility classes; avoid custom CSS files
+- **Theme-aware colors**: NEVER use hardcoded Tailwind color classes (`text-emerald-400`, `bg-red-500`, `border-blue-300`, etc.). Always use semantic token classes: `text-success`, `bg-danger-soft`, `border-warning`, `text-highlight`, `text-muted`, `bg-info-soft`, etc. Canvas/SVG may use `var(--token)` strings directly.
 - **Icons**: Lucide React exclusively; no custom icon SVGs
 - **Forms**: Controlled components with local state; no form library
-- **i18n**: Each language has its own directory (`i18n/en/`, `i18n/vi/`) with TypeScript modules per namespace; use keys, not inline strings
-- **Social sharing**: `ShareMenu` generates `/share/:id` links to match the existing `SharePage` route; do not emit typed `/share/story|card|chronicle/:id` frontend links unless matching routes/pages are added
+- **i18n**: Each language has its own directory (`i18n/en/`, `i18n/vi/`) with TypeScript modules per namespace; use keys, not inline strings. VI must match EN namespace shape (enforced by `LocaleShape`/`DeepLocale` types).
+- **Social sharing**: `ShareMenu` generates `/share/:token` links (v1 tokens only); do not emit typed `/share/story|card|chronicle/:id` frontend links
 - **TypeScript**: Strict mode; `@/` alias for `src/`; no `as any`
+- **Modal primitive**: Always pass `title` prop to `Modal` so the close button renders in the header flow (not as an absolute overlay that covers content)
+- **Theme is local-first**: `uiStore` theme is the source of truth; server theme is seeded once on boot via `useRef` guard in `App.tsx`. Never re-apply server theme on settings re-fetch (would revert user's theme click).
 
 ## APPROVED FRONTEND ADDITIONS (UI rebuild 2026)
 
@@ -61,15 +80,21 @@ Rules for these additions:
 
 ## ANTI-PATTERNS
 - **DO NOT** use inline styles — Tailwind classes only
+- **DO NOT** use hardcoded Tailwind color classes (`text-emerald-400`, `bg-red-500/10`, `border-blue-300`, `from-purple-500/5`, etc.) — use semantic token classes (`text-success`, `bg-danger-soft`, `border-info`, `from-highlight-soft`, etc.)
 - **DO NOT** import backend code or share modules across package boundaries
 - **DO NOT** use `flex-shrink-0` — use `shrink-0` (Tailwind v4)
 - **DO NOT** use `any` type — proper types exist in `types/`
 - **DO NOT** add new npm dependencies without discussion
+- **DO NOT** remove existing tests to make test suite pass
 
 ## NOTES
 - Vite proxy forwards `/api` to `http://localhost:3001` in dev
 - Environment variables prefixed with `VITE_`
-- Dark mode uses Tailwind `dark:` classes + Zustand persist
+- 4 themes: `mist` (default, light) | `dusk` (warm dark) | `library` (aged paper) | `moon` (cool dark). Switched via `data-theme` on `<html>`. Backend enum is frozen at 5 legacy values; `utils/themeBridge.ts` maps between them.
+- Each theme defines 34 tokens: surfaces (bg/surface/surface-2), text (ink/ink-2/line), accent (accent/accent-ink/accent-soft), semantic (success/warning/danger/info + soft variants), highlight (+soft), muted (+soft), overlay, rarity (5 levels + soft variants). Contract test in `__tests__/design-system/tokens.test.ts` enforces parity across all 4 themes.
 - Mobile-responsive with Tailwind responsive prefixes
 - All page components rendered in `<Suspense fallback={...}>`
 - Toast notifications centralized in `lib/toast.ts` (wraps sonner)
+- Fonts: self-hosted via `@fontsource/*` (Fraunces display, Newsreader read, DM Sans UI), subset latin+vietnamese. No Google Fonts `@import`.
+- Game panel opens via: (1) `#section-game` hash listener in StoryReaderPage (ContextBar/MobileContextNav "Game" tab), (2) floating button on tablet, (3) `setGamePanelOpen(true)` programmatically.
+- Whispers backend sanitizes non-ObjectId `relatedEntityId` values (LLM sometimes returns slugs) before caching — see `backend/src/routes/whispers.ts`.
