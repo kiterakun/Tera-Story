@@ -165,8 +165,9 @@ RULES:
 
   await encounter.save();
 
-  // Award XP for combat victory
-  if (encounter.status === 'victory') {
+  // Award XP for combat victory — guarded by xpAwarded flag for idempotency
+  if (encounter.status === 'victory' && !encounter.xpAwarded) {
+    encounter.xpAwarded = true;
     try {
       await addXp(userId, XP_REWARDS.combat_win!, 'combat_win', {
         playthroughId: encounter.playthroughId.toString(),
@@ -176,15 +177,19 @@ RULES:
     }
   }
 
-  // Append narrative to the latest chapter
+  // Append narrative to the latest chapter — atomic $concat to avoid race with generation
   try {
     const { Chapter } = await import('../models/Chapter');
     const latestChapter = await Chapter.findOne({ playthroughId: encounter.playthroughId })
-      .sort({ chapterIndex: -1 });
+      .sort({ chapterIndex: -1 })
+      .select('_id')
+      .lean();
     
     if (latestChapter) {
       const appendedText = `\n\n> **${playerAction}**\n\n${parsed.narrative}`;
-      latestChapter.content += appendedText;
+      await Chapter.findByIdAndUpdate(latestChapter._id, [
+        { $set: { content: { $concat: ['$content', appendedText] } } },
+      ]);
       
       // Add choices if combat ended
       if (parsed.combatEnded && parsed.choicesForNextChapter && parsed.choicesForNextChapter.length > 0) {

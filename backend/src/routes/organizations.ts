@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { validate } from '../middleware/validate';
 import { AuthRequest } from '../middleware/auth';
 import { Organization } from '../models/Organization';
+import { Playthrough } from '../models/Playthrough';
 
 const router = Router({ mergeParams: true });
 
@@ -26,7 +27,24 @@ const updateOrganizationSchema = z.object({
 // GET /api/worlds/:worldId/playthroughs/:playthroughId/organizations
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    const userId = req.user!.id;
     const { playthroughId } = req.params;
+
+    // Guard: playthroughId is required — the bare /api/organizations mount
+    // must not list all orgs across all users.
+    if (!playthroughId) {
+      res.status(400).json({ error: 'playthroughId is required' });
+      return;
+    }
+
+    // Ownership check: verify the playthrough belongs to the requesting user
+    const playthrough = await Playthrough.findOne({ _id: playthroughId, userId, deletedAt: null })
+      .select('_id')
+      .lean();
+    if (!playthrough) {
+      res.status(404).json({ error: 'Playthrough not found' });
+      return;
+    }
 
     const organizations = await Organization.find({
       playthroughId,

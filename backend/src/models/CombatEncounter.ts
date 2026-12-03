@@ -24,6 +24,7 @@ export interface ICombatEncounterDocument extends Document {
   status: 'active' | 'victory' | 'defeat' | 'fled' | 'resolved';
   context: string; // scene description for combat
   availableActions: string[];
+  xpAwarded: boolean; // idempotency guard: XP awarded once per encounter
   createdAt: Date;
   updatedAt: Date;
 }
@@ -92,6 +93,10 @@ const CombatEncounterSchema = new Schema<ICombatEncounterDocument>(
     availableActions: {
       type: [String],
       default: [],
+    },
+    xpAwarded: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }

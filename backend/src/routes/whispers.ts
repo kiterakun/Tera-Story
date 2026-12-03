@@ -153,6 +153,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         { playthroughId },
         {
           playthroughId,
+          userId,
           whispers: sanitizedWhispers,
           generatedAt: new Date(),
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
