@@ -8,7 +8,7 @@ import * as playthroughApi from '../services/playthroughApi';
 import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
-import { Swords, Compass, Wrench } from 'lucide-react';
+import { Swords, Compass, Wrench, ScrollText, Sparkles, Layers } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
@@ -40,7 +40,7 @@ import {
   ReaderContent, 
   ReaderMobileNav 
 } from '../components/story-reader';
-import { ReaderContextDock } from '../components/story-reader/ReaderContextDock';
+
 
 interface ImageCompletedEvent {
   entityType?: string;
@@ -650,62 +650,76 @@ export default function StoryReaderPage() {
         />
       </div>
 
-      {/* Desktop Right rail — ContextDock (DESIGN.md §3.1, 300px at 1440).
-          The RPG panel (stats/inventory/abilities/relations) stays
-          available as a tablet drawer + the Game panel modal; the dock
-          carries the always-relevant playthrough state. */}
-      <ReaderContextDock
-        protagonist={protagonist}
-        npcs={sortedNpcs}
-        items={sortedItems}
-        specialItems={sortedSpecialItems}
-        hasLastActiveAt={Boolean(playthrough?.lastActiveAt)}
-        onOpenEchoes={() => setEchoesOpen(true)}
-        onOpenWhispers={() => setWhispersOpen(true)}
-        collapsed={focusMode}
-        worldId={resolvedWorldId}
-        currentChapterIndex={playthrough?.currentArcIndex ?? 0}
-        className="sticky top-16 h-[calc(100vh-4rem)] self-start overflow-y-auto"
-      />
-
-      {/* Floating RPG toggle — Tablet view */}
-      {/* Tablet: open the RPG state drawer (desktop uses the dock rail). */}
-      <button
-        onClick={() => { setRpgOpen(v => !v); setNavOpen(false); }}
-        className="hidden lg:block xl:hidden fixed right-4 top-1/2 -translate-y-1/2 z-30 bg-surface border border-line rounded-l-xl p-3 hover:border-accent/50 transition-colors duration-fast ease-standard shadow-lg min-h-[44px]"
-        title={t.storyReader.rpgPanel}
-        aria-expanded={rpgOpen}
+      {/* Floating action bar — popup buttons for Game panel, Event log,
+          Echoes, and Whispers. Replaces the old right-side ContextDock
+          rail so the reading column gets full width on all screens. */}
+      <div
+        className="fixed right-4 bottom-4 z-30 flex flex-col gap-2"
+        role="toolbar"
+        aria-label={t.context?.playthroughTools ?? 'Playthrough tools'}
       >
-        <Swords size={18} className="text-ink-2" aria-hidden="true" />
-        <span className="sr-only">{t.storyReader.rpgPanel}</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setGamePanelOpen(true)}
+          aria-haspopup="dialog"
+          title={t.storyReader.rpgPanel}
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Swords size={16} aria-hidden="true" />
+          <span className="hidden sm:inline">{t.storyReader.rpgPanel}</span>
+          <span className="sr-only sm:hidden">{t.storyReader.rpgPanel}</span>
+        </button>
 
-      {/* Focus mode — collapses the desktop dock only. The ContextBar
-          stays visible so the user can always leave the playthrough. */}
-      <button
-        type="button"
-        onClick={() => setFocusMode((v) => !v)}
-        aria-pressed={focusMode}
-        className="hidden xl:inline-flex fixed right-4 bottom-4 z-30 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <Wrench size={16} aria-hidden="true" />
-        {focusMode ? t.context?.tools ?? 'Tools' : t.context?.tools ?? 'Tools'}
-      </button>
+        <button
+          type="button"
+          onClick={() => setEventLogOpen(true)}
+          aria-haspopup="dialog"
+          title={t.eventLog?.title ?? 'Event log'}
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ScrollText size={16} aria-hidden="true" />
+          <span className="hidden sm:inline">{t.eventLog?.title ?? 'Event log'}</span>
+          <span className="sr-only sm:hidden">{t.eventLog?.title ?? 'Event log'}</span>
+        </button>
 
-      {/* Open the full Game panel (character / companions / inventory /
-          abilities / relationships / map / organizations / archive /
-          director). Previously `gamePanelOpen` was only ever closed, never
-          opened — the ContextBar "Game" tab just scrolled to an empty
-          anchor. This button is the always-available entry point. */}
-      <button
-        type="button"
-        onClick={() => setGamePanelOpen(true)}
-        aria-haspopup="dialog"
-        className="hidden lg:inline-flex xl:hidden fixed right-4 bottom-4 z-30 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <Swords size={16} aria-hidden="true" />
-        {t.storyReader.rpgPanel}
-      </button>
+        <button
+          type="button"
+          onClick={() => setEchoesOpen(true)}
+          aria-haspopup="dialog"
+          title={t.echoes?.indicatorTitle ?? 'Echoes'}
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Layers size={16} aria-hidden="true" />
+          <span className="hidden sm:inline">{t.echoes?.indicatorTitle ?? 'Echoes'}</span>
+          <span className="sr-only sm:hidden">{t.echoes?.indicatorTitle ?? 'Echoes'}</span>
+        </button>
+
+        {Boolean(playthrough?.lastActiveAt) && (
+          <button
+            type="button"
+            onClick={() => setWhispersOpen(true)}
+            aria-haspopup="dialog"
+            title={t.whispers?.title ?? 'Whispers'}
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">{t.whispers?.title ?? 'Whispers'}</span>
+            <span className="sr-only sm:hidden">{t.whispers?.title ?? 'Whispers'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setFocusMode((v) => !v)}
+          aria-pressed={focusMode}
+          title={t.context?.tools ?? 'Tools'}
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Wrench size={16} aria-hidden="true" />
+          <span className="hidden sm:inline">{t.context?.tools ?? 'Tools'}</span>
+          <span className="sr-only sm:hidden">{t.context?.tools ?? 'Tools'}</span>
+        </button>
+      </div>
 
       {/* Mobile navigation and drawers */}
       <ReaderMobileNav

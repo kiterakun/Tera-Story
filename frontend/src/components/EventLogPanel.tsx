@@ -64,10 +64,11 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
     }
   };
 
-  // Load on open
-  const handleOpen = () => {
-    if (!loaded) load(1, filter);
-  };
+  // Load on open — the panel is conditionally rendered by the parent
+  // (isOpen check), so we load once on mount.
+  if (isOpen && !loaded) {
+    load(1, filter);
+  }
 
   if (!isOpen) return null;
 
@@ -109,12 +110,12 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end" onMouseEnter={handleOpen}>
+    <div className="fixed inset-0 z-[60] flex justify-end">
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-scrim backdrop-blur-sm animate-fade-in"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md h-full bg-ink-900/95 border-l border-ink-200/10 shadow-2xl flex flex-col animate-fade-in">
+      <div className="relative w-full max-w-md h-full bg-surface border-l border-line shadow-2xl flex flex-col animate-fade-in">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-ink-200/10">
           <div className="flex items-center gap-2">
