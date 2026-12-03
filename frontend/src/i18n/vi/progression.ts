@@ -159,6 +159,8 @@ export default {
     backToReader: 'Về màn hình đọc',
     peekChoicePrefix: 'Lựa chọn: {text}',
     continueReading: 'Tiếp tục đọc',
+    nodeLabel: '{title} — mở chi tiết chương',
+    peekEdgeLabel: 'Soi nhánh từ {from}',
   },
   whispers: {
     title: 'Trong khi bạn đi vắng...',

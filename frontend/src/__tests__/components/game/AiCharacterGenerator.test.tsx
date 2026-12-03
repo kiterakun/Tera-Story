@@ -36,7 +36,7 @@ describe('AiCharacterGenerator (W3-S05)', () => {
 
   it('shows role and tone chip groups with pressed state', () => {
     render(<AiCharacterGenerator {...baseProps} prompt="x" />);
-    const roleGroup = screen.getByRole('group', { name: /Vai trò/i });
+    const roleGroup = screen.getByRole('group', { name: /Chip vai trò/i });
     expect(roleGroup).toBeInTheDocument();
     const chip = buttonInGroup(roleGroup, 'protagonist');
     fireEvent.click(chip);

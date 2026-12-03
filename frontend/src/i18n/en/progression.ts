@@ -159,6 +159,8 @@ export default {
     backToReader: 'Back to the reader',
     peekChoicePrefix: 'Choice: {text}',
     continueReading: 'Continue reading',
+    nodeLabel: '{title} — open chapter details',
+    peekEdgeLabel: 'Peek the branch from {from}',
   },
   whispers: {
     title: 'While you were away...',

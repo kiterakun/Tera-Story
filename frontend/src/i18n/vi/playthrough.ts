@@ -60,6 +60,8 @@ export default {
     previewStats: 'Chỉ số khởi đầu',
     aiRoleChips: 'Vai trò',
     aiToneChips: 'Tông giọng',
+    aiRoleGroupLabel: 'Chip vai trò',
+    aiToneGroupLabel: 'Chip tông giọng',
     aiLivePreview: 'Xem trước trực tiếp',
     inspireMe: 'Gợi ý cho tôi',
     missingContext: 'Hãy mở một lượt chơi trước khi tạo nhân vật.',

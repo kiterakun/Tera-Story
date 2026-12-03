@@ -60,6 +60,8 @@ export default {
     previewStats: 'Starting stats',
     aiRoleChips: 'Role',
     aiToneChips: 'Tone',
+    aiRoleGroupLabel: 'Role chips',
+    aiToneGroupLabel: 'Tone chips',
     aiLivePreview: 'Live preview',
     inspireMe: 'Inspire me',
     missingContext: 'Open a playthrough before creating a character.',

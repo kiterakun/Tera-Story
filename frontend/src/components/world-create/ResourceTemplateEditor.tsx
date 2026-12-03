@@ -23,7 +23,7 @@ export function ResourceTemplateEditor({
   addLabel,
   nameLabel,
   namePlaceholder,
-  accentColor = 'bg-accent-400',
+  accentColor = 'bg-accent',
 }: ResourceTemplateEditorProps) {
   const t = useTranslation();
 
@@ -89,7 +89,7 @@ export function ResourceTemplateEditor({
         <button
           type="button"
           onClick={handleAdd}
-          className="inline-flex items-center gap-1.5 text-accent hover:text-accent/80 font-medium px-3 py-2 bg-bg border border-line rounded-xl transition-all duration-200 text-sm hover:border-accent-400/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center gap-1.5 text-accent hover:text-accent/80 font-medium px-3 py-2 bg-bg border border-line rounded-xl transition-all duration-200 text-sm hover:border-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 4v16m8-8H4" />
@@ -231,7 +231,7 @@ export function ResourceTemplateEditor({
                             const newOptions = [...(res.options ?? []), ''];
                             handleChange(index, 'options', newOptions);
                           }}
-                          className="text-sm text-accent hover:text-accent-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
+                          className="text-sm text-accent hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
                         >
                           + {t.worldCreate.addOption}
                         </button>

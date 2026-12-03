@@ -53,15 +53,15 @@ export function AiCharacterGenerator({
   };
 
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-accent-600/15 via-purple-600/5 to-transparent border border-accent-500/20 rounded-2xl p-6 sm:p-7 shadow-lg shadow-accent-600/5 group hover:border-accent-500/30 transition-all duration-300">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-accent-600/10 rounded-full blur-3xl group-hover:bg-accent-600/15 transition-all duration-500 -mr-6 -mt-6" aria-hidden="true" />
+    <div className="relative overflow-hidden bg-surface border border-line rounded-2xl p-6 sm:p-7 group hover:border-accent/30 transition-all duration-300">
+      <div className="absolute top-0 right-0 w-32 h-32 bg-accent-soft rounded-full blur-3xl group-hover:bg-accent/20 transition-all duration-500 -mr-6 -mt-6" aria-hidden="true" />
 
       <div className="relative z-10">
-        <h2 className="text-lg font-display font-semibold text-ink-100 mb-2 flex items-center gap-2.5">
-          <Sparkles size={18} className="text-accent-400 animate-pulse" aria-hidden="true" />
+        <h2 className="text-lg font-display font-semibold text-ink mb-2 flex items-center gap-2.5">
+          <Sparkles size={18} className="text-accent animate-pulse" aria-hidden="true" />
           {t.characterCreate.aiGenerateTitle}
         </h2>
-        <p className="text-xs text-ink-200/60 leading-relaxed mb-4 font-serif">
+        <p className="text-xs text-ink-2 leading-relaxed mb-4 font-read">
           {t.characterCreate.aiGenerateHint}
         </p>
 
@@ -71,7 +71,7 @@ export function AiCharacterGenerator({
         <textarea
           id="ai-character-prompt"
           rows={3}
-          className="w-full bg-ink-950/80 border border-ink-700 rounded-xl px-4 py-3 text-ink-100 placeholder:text-ink-500 focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all duration-300 resize-none font-serif text-sm mb-3.5"
+          className="w-full bg-surface border border-line rounded-xl px-4 py-3 text-ink placeholder:text-ink-2 focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-all duration-300 resize-none font-read text-sm mb-3.5"
           placeholder={t.characterCreate.aiPromptPlaceholder}
           value={prompt}
           onChange={(e) => onChange(e.target.value)}
@@ -80,8 +80,8 @@ export function AiCharacterGenerator({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <fieldset>
-            <legend className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">Role</legend>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiRoleChips}>
+            <legend className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">{t.characterCreate.aiRoleChips}</legend>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiRoleGroupLabel}>
               {ROLE_CHIPS.map((role) => {
                 const active = selectedRoles.includes(role);
                 return (
@@ -91,10 +91,10 @@ export function AiCharacterGenerator({
                     onClick={() => toggle(role, selectedRoles, setSelectedRoles)}
                     className={cn(
                       'px-2.5 py-1 rounded-full text-[10px] font-medium border transition-colors',
-                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                       active
-                        ? 'bg-accent-500/20 text-accent-200 border-accent-500/40'
-                        : 'bg-ink-950/50 text-ink-200/60 border-ink-700 hover:border-ink-600',
+                        ? 'bg-accent-soft text-accent border-accent/40'
+                        : 'bg-surface text-ink-2 border-line hover:border-accent/40',
                     )}
                     aria-pressed={active}
                   >
@@ -105,8 +105,8 @@ export function AiCharacterGenerator({
             </div>
           </fieldset>
           <fieldset>
-            <legend className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">Tone</legend>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiToneChips}>
+            <legend className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">{t.characterCreate.aiToneChips}</legend>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiToneGroupLabel}>
               {TONE_CHIPS.map((tone) => {
                 const active = selectedTones.includes(tone);
                 return (
@@ -116,10 +116,10 @@ export function AiCharacterGenerator({
                     onClick={() => toggle(tone, selectedTones, setSelectedTones)}
                     className={cn(
                       'px-2.5 py-1 rounded-full text-[10px] font-medium border transition-colors',
-                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                       active
-                        ? 'bg-purple-500/20 text-purple-200 border-purple-500/40'
-                        : 'bg-ink-950/50 text-ink-200/60 border-ink-700 hover:border-ink-600',
+                        ? 'bg-accent-soft text-accent border-accent/40'
+                        : 'bg-surface text-ink-2 border-line hover:border-accent/40',
                     )}
                     aria-pressed={active}
                   >
@@ -136,7 +136,7 @@ export function AiCharacterGenerator({
             type="button"
             onClick={onGenerate}
             disabled={isGenerating || !prompt.trim()}
-            className="inline-flex items-center gap-2 px-5 py-3 bg-accent-600 hover:bg-accent-500 disabled:bg-ink-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all duration-300 font-medium text-sm shadow-md hover:shadow-lg hover:shadow-accent-600/25 active:scale-98 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+            className="inline-flex items-center gap-2 px-5 py-3 bg-accent text-accent-ink hover:bg-accent/90 disabled:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition-all duration-300 font-medium text-sm active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             {isGenerating ? (
               <>
@@ -154,7 +154,7 @@ export function AiCharacterGenerator({
           <button
             type="button"
             onClick={() => onChange(INSPIRATION_PROMPTS[Math.floor(Math.random() * INSPIRATION_PROMPTS.length)]!)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-ink-200 hover:text-ink-100 border border-ink-700 hover:border-ink-600 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-ink-2 hover:text-ink border border-line hover:border-accent/40 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {t.characterCreate.inspireMe ?? 'Inspire me'}
           </button>
@@ -173,7 +173,7 @@ export function AiCharacterGenerator({
               <button
                 type="button"
                 onClick={onClearError}
-                className="inline-flex items-center gap-1 text-danger/80 hover:text-danger text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md px-2 py-1"
+                className="inline-flex items-center gap-1 text-danger hover:text-danger/80 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
                 aria-label={retryLabel}
                 data-testid="ai-retry-button"
               >
@@ -186,16 +186,16 @@ export function AiCharacterGenerator({
 
         {(previewName || previewDescription) && !isGenerating && (
           <div
-            className="mt-3 p-3 rounded-xl border border-accent-500/30 bg-ink-950/60"
+            className="mt-3 p-3 rounded-xl border border-accent/30 bg-surface-2"
             data-testid="ai-character-preview"
             aria-live="polite"
           >
             <p className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">
               {t.characterCreate.aiLivePreview}
             </p>
-            {previewName && <p className="text-sm font-display text-ink-100">{previewName}</p>}
-            {previewRole && <p className="text-xs text-accent-300 capitalize">{previewRole}</p>}
-            {previewDescription && <p className="text-xs text-ink-200/60 mt-1 line-clamp-3">{previewDescription}</p>}
+            {previewName && <p className="text-sm font-display text-ink">{previewName}</p>}
+            {previewRole && <p className="text-xs text-accent capitalize">{previewRole}</p>}
+            {previewDescription && <p className="text-xs text-ink-2 mt-1 line-clamp-3">{previewDescription}</p>}
           </div>
         )}
       </div>
