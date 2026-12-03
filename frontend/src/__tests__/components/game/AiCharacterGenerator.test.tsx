@@ -38,7 +38,7 @@ describe('AiCharacterGenerator (W3-S05)', () => {
     render(<AiCharacterGenerator {...baseProps} prompt="x" />);
     const roleGroup = screen.getByRole('group', { name: /Chip vai trò/i });
     expect(roleGroup).toBeInTheDocument();
-    const chip = buttonInGroup(roleGroup, 'protagonist');
+    const chip = buttonInGroup(roleGroup, /Nhân vật chính/i);
     fireEvent.click(chip);
     expect(chip).toHaveAttribute('aria-pressed', 'true');
   });

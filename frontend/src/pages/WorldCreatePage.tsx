@@ -76,9 +76,9 @@ export default function WorldCreatePage() {
         isGenerating={actions.isEnrichingWorld}
         isSubmitting={actions.isSubmitting}
         onSubmit={async () => {
-          await actions.handleSubmit();
-          if (actions.createdWorld && !actions.mapData) {
-            navigate(`/worlds/${actions.createdWorld._id}`);
+          const result = await actions.handleSubmit();
+          if (result && !result.hasMap) {
+            navigate(`/worlds/${result.world._id}`);
           }
         }}
         onCancel={() => navigate('/worlds')}

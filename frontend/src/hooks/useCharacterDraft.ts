@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useDraftStore, type CharacterDraft } from '../stores/draftStore';
 
 export interface CharacterDraftState {
@@ -7,6 +7,7 @@ export interface CharacterDraftState {
   archetype: string;
   background: string;
   personality: string;
+  goals: string;
   appearance: string;
 }
 
@@ -16,6 +17,7 @@ export const INITIAL_CHARACTER_DRAFT: CharacterDraftState = {
   archetype: '',
   background: '',
   personality: '',
+  goals: '',
   appearance: '',
 };
 
@@ -39,6 +41,7 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['cha
     archetype: d.archetype ?? '',
     background: d.background ?? '',
     personality: d.personality ?? '',
+    goals: d.goals ?? '',
     appearance: d.appearance ?? '',
   };
 }
@@ -51,16 +54,10 @@ export function useCharacterDraft() {
   const setCharacterDraft = useDraftStore((s) => s.setCharacter);
   const clearCharacterDraft = useDraftStore((s) => s.clearCharacter);
 
-  useEffect(() => {
-    if (draftEntry && !draftResumed) {
-      const restored = draftEntryToState(draftEntry);
-      if (restored) {
-        setState(restored);
-        setDraftResumed(true);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // NOTE: we deliberately do NOT auto-resume on mount. Doing so flipped
+  // `draftResumed` to true, which hid the DraftResumeBanner (its only
+  // trigger) and left the saved draft silently un-applied — the page keeps
+  // its own local form state and only fills it from `resumeDraft()`.
 
   /**
  * Saved draft = the page's live fields plus the context to return to.
@@ -79,6 +76,7 @@ const saveDraft = useCallback(
       archetype: fields.archetype ?? '',
       background: fields.background ?? '',
       personality: fields.personality ?? '',
+      goals: fields.goals ?? '',
       appearance: fields.appearance ?? '',
       ...(context?.playthroughId ? { playthroughId: context.playthroughId } : {}),
       ...(context?.worldId ? { worldId: context.worldId } : {}),
@@ -88,10 +86,14 @@ const saveDraft = useCallback(
   [setCharacterDraft],
 );
 
-  const resumeDraft = useCallback(() => {
+  // Returns the restored state so callers can apply it to their own form
+  // (the page does not read the hook's `state` directly, to avoid a
+  // render loop).
+  const resumeDraft = useCallback((): CharacterDraftState | null => {
     const restored = draftEntryToState(draftEntry);
     if (restored) setState(restored);
     setDraftResumed(true);
+    return restored;
   }, [draftEntry]);
 
   const discardDraft = useCallback(() => {

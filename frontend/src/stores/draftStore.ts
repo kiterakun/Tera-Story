@@ -41,6 +41,8 @@ export interface CharacterDraft {
   archetype: string;
   background: string;
   personality: string;
+  /** Optional so older persisted drafts (pre-goals) still restore. */
+  goals?: string;
   appearance: string;
   step: number;
   /**

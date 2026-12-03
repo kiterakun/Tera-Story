@@ -32,6 +32,7 @@ const ChroniclePage = React.lazy(() => import('./pages/ChroniclePage'))
 const FateThreadsPage = React.lazy(() => import('./pages/FateThreadsPage'))
 const FriendsPage = React.lazy(() => import('./pages/FriendsPage'))
 const MapPage = React.lazy(() => import('./pages/MapPage'))
+const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'))
 
 function App() {
   const loadUser = useAuthStore(s => s.loadUser)
@@ -102,6 +103,9 @@ function App() {
                 <Route path="/playthroughs/:playthroughId/map" element={<ProtectedRoute><MapPage /></ProtectedRoute>} />
                 <Route path="/worlds/:worldId/playthroughs/:playthroughId/characters/create" element={<ProtectedRoute><CharacterCreatePage /></ProtectedRoute>} />
                 <Route path="/drafts" element={<ProtectedRoute><DraftsPage /></ProtectedRoute>} />
+
+                {/* Catch-all: unknown paths show a recoverable 404, not a blank shell */}
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Layout>
           } />

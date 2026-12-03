@@ -58,7 +58,7 @@ describe('AiWorldGenerator', () => {
         onToneToggle={onToneToggle}
       />,
     );
-    const darkChip = screen.getByRole('button', { name: 'dark' });
+    const darkChip = screen.getByRole('button', { name: /Tối tăm/i });
     expect(darkChip).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(darkChip);
     expect(onToneToggle).toHaveBeenCalledWith('dark');

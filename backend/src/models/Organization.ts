@@ -80,17 +80,15 @@ const OrganizationSchema = new Schema<IOrganizationDocument>(
   }
 );
 
-// Pre-query hooks: exclude archived and deleted organizations
-OrganizationSchema.pre('find', function () {
-  this.where({ archivedAt: null });
-});
-
-OrganizationSchema.pre('findOne', function () {
-  this.where({ archivedAt: null });
-});
-
-OrganizationSchema.pre('findOneAndUpdate', function () {
-  this.where({ archivedAt: null });
+// Pre-query hooks: exclude archived organizations — but only when the caller
+// has not already filtered on `archivedAt`. The archive viewer and restore
+// pass `archivedAt: { $ne: null }`; `this.where({ archivedAt: null })` merges
+// with overwrite:true and would clobber that, breaking archive/restore.
+OrganizationSchema.pre(['find', 'findOne', 'findOneAndUpdate'], function () {
+  const filter = this.getFilter() as Record<string, unknown>;
+  if (!('archivedAt' in filter)) {
+    this.setQuery({ ...filter, archivedAt: null });
+  }
 });
 
 // Index for fast lookups

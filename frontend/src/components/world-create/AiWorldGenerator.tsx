@@ -5,21 +5,6 @@ import { cn } from '../../design-system/cn';
 
 const TONE_CHIPS = ['dark', 'hopeful', 'epic', 'gritty', 'mysterious'] as const;
 
-const INSPIRATION_PROMPTS = [
-  'A floating archipelago of sky-pirates where storms speak prophecy.',
-  'A necromancer academy built atop an ancient slumbering god.',
-  'Borderlands between a crystalline city and a fungal underdark.',
-  'A frozen monastery where monks bind demons into their own memories.',
-  'Coastal city ruled by three noble houses, each wielding a gemstone of power.',
-  'A desert empire where a forgotten river god resurfaces once a century.',
-  'A moonlit archipelago of ghost-light markets and shadow-coin currency.',
-  'An endless library that grows new wings each time a reader dreams.',
-  'A magic-tech metropolis where the poor barter years of life for power.',
-  'A dragon-tribal realm where succession is decided by riddles, not war.',
-  'A bio-luminescent jungle with sentient moss that records every secret.',
-  'A clockwork city winding down, its gears turning only via dying wish energy.',
-];
-
 interface AiWorldGeneratorProps {
   prompt: string;
   onChange: (value: string) => void;
@@ -53,7 +38,8 @@ export function AiWorldGenerator({
 
   
   const handleInspire = () => {
-    const pick = INSPIRATION_PROMPTS[Math.floor(Math.random() * INSPIRATION_PROMPTS.length)]!;
+    const prompts = t.worldCreate.inspirationPrompts;
+    const pick = prompts[Math.floor(Math.random() * prompts.length)]!;
     onChange(pick);
   };
 
@@ -96,7 +82,7 @@ export function AiWorldGenerator({
                 )}
                 aria-pressed={active}
               >
-                {tone}
+                {t.worldCreate.toneChipLabels[tone] ?? tone}
               </button>
             );
           })}

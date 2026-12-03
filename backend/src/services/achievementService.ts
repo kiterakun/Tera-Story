@@ -195,11 +195,18 @@ export async function checkAchievements(
         if (eventCondition === criteria.condition) {
           await unlockAchievement(userId, ach, ua);
           unlocked.push(ach as unknown as IAchievementDocument);
-          emitToUser(userId, 'achievement_unlock', {
+          const achievementPayload = {
             achievementKey: ach.key,
             achievementName: ach.name,
             xpReward: ach.xpReward,
-          });
+          };
+          emitToUser(userId, 'achievement_unlock', achievementPayload);
+          // Mirror on the playthrough channel (see other branches) so the
+          // reader's real-time unlock toast fires for specific_action unlocks.
+          const playthroughId = event.data?.playthroughId;
+          if (typeof playthroughId === 'string') {
+            emit(playthroughId, 'achievement_unlock', achievementPayload);
+          }
         }
       }
     }

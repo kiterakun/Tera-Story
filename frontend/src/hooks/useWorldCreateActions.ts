@@ -39,8 +39,8 @@ export function useWorldCreateActions(draft: WorldDraftState) {
     }
   }, [draft.aiPrompt, t.toast.aiWorldGenFailed]);
 
-  const handleSubmit = useCallback(async () => {
-    if (!draft.name.trim()) return;
+  const handleSubmit = useCallback(async (): Promise<{ world: World; hasMap: boolean } | null> => {
+    if (!draft.name.trim()) return null;
     setIsSubmitting(true);
     try {
       const { world: newWorld, mapData: returnedMapData } = await createWorld({
@@ -53,17 +53,19 @@ export function useWorldCreateActions(draft: WorldDraftState) {
         organizationTemplates: draft.organizationTemplates.filter((t) => t.type.trim()),
       });
       showSuccess(t.toast.worldCreated);
-      if (returnedMapData && returnedMapData.regions && returnedMapData.regions.length > 0) {
-        setCreatedWorld(newWorld);
-        setMapData(returnedMapData);
+      const hasMap = Boolean(returnedMapData?.regions && returnedMapData.regions.length > 0);
+      setCreatedWorld(newWorld);
+      if (hasMap) {
+        setMapData(returnedMapData ?? null);
         setStep('map');
-      } else {
-        setCreatedWorld(newWorld);
-        // Caller is responsible for navigation
       }
+      // Caller navigates when there is no map step (returned via hasMap so the
+      // decision is not made against stale captured state).
+      return { world: newWorld, hasMap };
     } catch (error) {
       console.error('Failed to create world:', error);
       showError(t.toast.worldCreateFailed);
+      return null;
     } finally {
       setIsSubmitting(false);
     }
@@ -75,7 +77,7 @@ export function useWorldCreateActions(draft: WorldDraftState) {
     setStep('creating');
     try {
       const { data } = await api.post(`/worlds/${createdWorld._id}/playthroughs`, {
-        name: `${createdWorld.name} - Journey`,
+        name: t.worldCreate.journeyName.replace('{world}', createdWorld.name),
         spawnRegionId: selectedRegionId,
         premise: premise.trim() || undefined,
       });
@@ -89,7 +91,7 @@ export function useWorldCreateActions(draft: WorldDraftState) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [createdWorld, selectedRegionId, premise, t.toast.playthroughCreated, t.toast.playthroughCreateFailed]);
+  }, [createdWorld, selectedRegionId, premise, t.toast.playthroughCreated, t.toast.playthroughCreateFailed, t.worldCreate.journeyName]);
 
   return {
     step,

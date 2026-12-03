@@ -1,4 +1,9 @@
 export default {
+  notFound: {
+    title: 'Không tìm thấy trang',
+    message: 'Trang bạn đang tìm không tồn tại hoặc đã được chuyển đi.',
+    goHome: 'Về trang chủ',
+  },
   layout: {
     worlds: 'Thế giới',
     gallery: 'Bộ sưu tập',

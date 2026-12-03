@@ -235,8 +235,21 @@ export async function updateStat(
   if (isNested) {
     const nested = resolveNestedStat(character.dynamicStats, key);
     if (nested) {
-      // Directly mutate the nested stat and save
-      nested.stat.v = value as string | number | boolean;
+      // Directly mutate the nested stat and save. Nested children have no
+      // resourceTemplate, so the only validation available is the pool clamp:
+      // if maxV is lowered below the current v, clamp v (mirrors the top-level
+      // branch) so a pool never reports v > maxV.
+      const nextValue = value as string | number | boolean;
+      if (
+        nested.stat.t === 'pool' &&
+        maxV !== undefined &&
+        typeof nextValue === 'number' &&
+        nextValue > maxV
+      ) {
+        nested.stat.v = maxV;
+      } else {
+        nested.stat.v = nextValue;
+      }
       if (maxV !== undefined && nested.stat.t === 'pool') {
         nested.stat.maxV = maxV;
       }

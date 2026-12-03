@@ -98,6 +98,14 @@ router.get('/:playthroughId', (req: Request, res: Response): void => {
     req.on('close', () => {
       removeClient(playthroughId, res);
     });
+  }).catch((err: unknown) => {
+    // A non-ObjectId playthroughId makes Playthrough.findById throw a
+    // CastError. Without this catch the rejection is unhandled and (Node ≥15)
+    // terminates the process — a remote DoS. Respond 400 and move on.
+    if (!res.headersSent) {
+      const isCast = err instanceof Error && err.name === 'CastError';
+      res.status(isCast ? 400 : 500).json({ error: isCast ? 'Invalid playthrough id' : 'Failed to authorize event stream' });
+    }
   });
 });
 

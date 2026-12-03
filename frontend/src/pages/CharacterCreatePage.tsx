@@ -83,12 +83,14 @@ export default function CharacterCreatePage() {
   const characterDraft = useCharacterDraft();
 
   const handleResume = () => {
-    const restored = characterDraft.state;
+    const restored = characterDraft.resumeDraft();
+    if (!restored) return;
     setName(restored.name);
     setDescription(restored.description);
     setRole((restored.archetype === 'npc' ? 'npc' : 'protagonist'));
     setBackground(restored.background);
     setPersonality(restored.personality);
+    setGoals(restored.goals);
     setAppearance(restored.appearance);
   };
 
@@ -100,7 +102,7 @@ export default function CharacterCreatePage() {
   // so `/drafts` can route restore back to this reader.
   const handleSaveDraft = () => {
     const saved = characterDraft.saveDraft(
-      { name, description, archetype: role, background, personality, appearance },
+      { name, description, archetype: role, background, personality, goals, appearance },
       { playthroughId, worldId: realWorldId },
     );
     if (saved) showSuccess(t.characterCreate.draftSaved);

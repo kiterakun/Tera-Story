@@ -7,19 +7,6 @@ import { cn } from '../../design-system/cn';
 const ROLE_CHIPS = ['protagonist', 'mentor', 'trickster', 'rival', 'guardian'] as const;
 const TONE_CHIPS = ['stoic', 'cheerful', 'brooding', 'curious', 'flippant'] as const;
 
-const INSPIRATION_PROMPTS = [
-  'A reclusive cartographer who has mapped every road but never left home.',
-  'A retired general trying to redeem one last lost soul.',
-  'A guild orphan with a sharper wit than any blade.',
-  'A child prophet whose visions terrify the elders.',
-  'A disgraced scholar chasing a heresy they secretly believe.',
-  'A traveling musician who carries an impossible song.',
-  'A bounty hunter who only accepts contracts the law forgot.',
-  'A healer who treats souls, not bodies.',
-  'A disgraced noble plotting quietly from exile.',
-  'A lighthouse keeper who sees the future in fog.',
-];
-
 interface AiCharacterGeneratorProps {
   prompt: string;
   onChange: (value: string) => void;
@@ -98,7 +85,7 @@ export function AiCharacterGenerator({
                     )}
                     aria-pressed={active}
                   >
-                    {role}
+                    {t.characterCreate.roleChipLabels[role] ?? role}
                   </button>
                 );
               })}
@@ -123,7 +110,7 @@ export function AiCharacterGenerator({
                     )}
                     aria-pressed={active}
                   >
-                    {tone}
+                    {t.characterCreate.toneChipLabels[tone] ?? tone}
                   </button>
                 );
               })}
@@ -153,7 +140,7 @@ export function AiCharacterGenerator({
 
           <button
             type="button"
-            onClick={() => onChange(INSPIRATION_PROMPTS[Math.floor(Math.random() * INSPIRATION_PROMPTS.length)]!)}
+            onClick={() => onChange(t.characterCreate.inspirationPrompts[Math.floor(Math.random() * t.characterCreate.inspirationPrompts.length)]!)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-ink-2 hover:text-ink border border-line hover:border-accent/40 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {t.characterCreate.inspireMe ?? 'Inspire me'}

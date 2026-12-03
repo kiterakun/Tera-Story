@@ -1,4 +1,9 @@
 export default {
+  notFound: {
+    title: 'Page not found',
+    message: 'The page you are looking for does not exist or has moved.',
+    goHome: 'Go to home',
+  },
   layout: {
     worlds: 'Worlds',
     gallery: 'Gallery',
