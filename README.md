@@ -152,7 +152,7 @@ Tera-Story/
 
 - **Node.js 22.x** (matches CI)
 - **MongoDB** (local or Atlas)
-- API keys for at least one AI provider
+- An API key for at least one AI provider (entered per-user in **Settings** after registration)
 - (Production) a **Cloudinary** account for image storage
 
 ### 1. Backend
@@ -195,11 +195,6 @@ JWT_SECRET=change-me-to-a-random-string-of-at-least-32-characters
 JWT_EXPIRES_IN=15m
 ENCRYPTION_KEY=change-me-to-a-random-string-of-at-least-32-characters
 
-# AI provider keys (server-side only)
-OPENAI_API_KEY=
-ANTHROPIC_API_KEY=
-GOOGLE_API_KEY=
-
 # Image persistence (required in production)
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
@@ -221,13 +216,14 @@ VITE_SENTRY_DSN=
 
 ## 🤖 AI Providers
 
-Configure one or more providers in `backend/.env`. Per-user model selection lives in `UserSettings.aiSettings` (context / writer / support / image agents) and is editable in the app's **Settings** page.
+AI provider keys are **per-user**, not server environment variables. Each user configures their provider, model, base URL, and API key in the app's **Settings** page; keys are encrypted with `ENCRYPTION_KEY` and stored in `UserSettings.aiSettings` (context / writer / support / image agents). The backend resolves the right model per request via `providers/registry.ts`.
 
-| Provider | Env key | Notes |
-|----------|---------|-------|
-| OpenAI | `OPENAI_API_KEY` | Default; broad model support |
-| Anthropic | `ANTHROPIC_API_KEY` | Claude models |
-| Google | `GOOGLE_API_KEY` | Gemini models |
+| Provider | Notes |
+|----------|-------|
+| OpenAI | Default; broad model support |
+| Anthropic | Claude models |
+| Google | Gemini models |
+| Custom | Any OpenAI-compatible endpoint (requires a base URL) |
 
 ---
 

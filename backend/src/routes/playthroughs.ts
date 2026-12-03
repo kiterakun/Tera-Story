@@ -27,6 +27,7 @@ const createPlaythroughSchema = z.object({
 const updatePlaythroughSchema = z.object({
   name: z.string().min(1).trim().optional(),
   status: z.enum(['active', 'paused', 'completed']).optional(),
+  premise: z.string().optional(),
 });
 
 // --- Nested Routes (under /api/worlds/:worldId/playthroughs) ---

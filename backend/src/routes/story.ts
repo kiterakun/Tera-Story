@@ -364,12 +364,12 @@ router.get(
       }
 
       const state = await getLatestGenerationState(playthroughId);
+      const recentEvents = await listEvents(playthroughId, { limit: 20 });
+
       if (!state) {
-        res.json({ state: null });
+        res.json({ state: null, recentEvents: recentEvents.events });
         return;
       }
-
-      const recentEvents = await listEvents(playthroughId, { limit: 20 });
 
       res.json({
         state,

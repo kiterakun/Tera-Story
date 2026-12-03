@@ -124,7 +124,7 @@ export async function withAgentRetry<T>(
         language,
       });
 
-      if (isLastAttempt || !isRetryableError(lastError)) {
+      if (isLastAttempt || !isRetryableError(err)) {
         await stateService.failPhase(options.stateId, options.phase, {
           message: lastError.message,
           code: lastError.code,

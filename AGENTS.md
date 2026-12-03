@@ -332,7 +332,7 @@ npm test           # Run tests
 - No CI/CD pipeline configured — GitHub Actions recommended
 - No Docker setup — consider for deployment
 - Backend tests use MongoDB Memory Server
-- AI agents rely on environment variables for API keys (OpenAI, Anthropic, Google)
+- AI agents resolve per-user provider keys from `UserSettings.aiSettings` (encrypted with `ENCRYPTION_KEY`), not server env vars — see `providers/registry.ts`
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion)
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering

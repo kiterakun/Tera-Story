@@ -173,7 +173,7 @@ router.post(
       if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
       const echo = await Echo.findOneAndUpdate(
-        { _id: echoId, playthroughId },
+        { _id: echoId, playthroughId, status: { $ne: 'resolved' as EchoStatus } },
         {
           $set: {
             status: 'resolved' as EchoStatus,
@@ -185,6 +185,13 @@ router.post(
       );
 
       if (!echo) {
+        // Not found, or already resolved (idempotent re-resolve) — return the
+        // existing echo WITHOUT bumping the counter again.
+        const existing = await Echo.findOne({ _id: echoId, playthroughId }).lean();
+        if (existing) {
+          res.json({ status: 'success', data: { echo: existing } });
+          return;
+        }
         res.status(404).json({ status: 'error', message: 'Echo not found' });
         return;
       }
@@ -216,7 +223,7 @@ router.patch(
       if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
       const echo = await Echo.findOneAndUpdate(
-        { _id: echoId, playthroughId },
+        { _id: echoId, playthroughId, status: { $ne: 'resolved' as EchoStatus } },
         {
           $set: {
             status: 'resolved' as EchoStatus,
@@ -228,6 +235,13 @@ router.patch(
       );
 
       if (!echo) {
+        // Not found, or already resolved (idempotent re-resolve) — return the
+        // existing echo WITHOUT bumping the counter again.
+        const existing = await Echo.findOne({ _id: echoId, playthroughId }).lean();
+        if (existing) {
+          res.json({ status: 'success', data: { echo: existing } });
+          return;
+        }
         res.status(404).json({ status: 'error', message: 'Echo not found' });
         return;
       }

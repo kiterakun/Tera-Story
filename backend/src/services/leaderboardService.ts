@@ -215,11 +215,11 @@ export async function getLeaderboard(
   const usersById = new Map(users.map((user) => [user._id.toString(), user]));
   const entries: LeaderboardEntry[] = [];
 
-  ranked.forEach((entry, index) => {
+  ranked.forEach((entry) => {
     const user = usersById.get(entry.userId);
     if (!user) return;
     entries.push({
-      rank: index + 1,
+      rank: entries.length + 1,
       userId: entry.userId,
       username: user.username,
       displayName: user.displayName,
