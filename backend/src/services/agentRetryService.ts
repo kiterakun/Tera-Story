@@ -16,9 +16,22 @@ export interface RetryOptions {
   model?: string;
 }
 
-function isRetryableError(): boolean {
-  // Retry all AI/provider errors by default; caller can still surface permanent errors after exhaustion.
-  // In the future we can classify auth/bad-request as non-retryable, but the requirement says retry 3 times.
+function isRetryableError(err?: unknown): boolean {
+  // Retry transient errors (5xx, network, rate-limit); don't retry permanent 4xx.
+  if (!err) return true;
+  const status = (err as { status?: number; statusCode?: number; response?: { status?: number } });
+  const code = status.status ?? status.statusCode ?? status.response?.status;
+  if (typeof code === 'number') {
+    // 408 (timeout) and 429 (rate-limit) are retryable; other 4xx are not.
+    if (code >= 400 && code < 500) return code === 408 || code === 429;
+    return true;
+  }
+  // Error codes like 'ECONNREFUSED', 'ETIMEDOUT' are retryable
+  const errCode = (err as { code?: string }).code;
+  if (typeof errCode === 'string') {
+    const permanent = ['ERR_INVALID_API_KEY', 'ERR_BAD_REQUEST', 'ERR_AUTH'];
+    return !permanent.includes(errCode);
+  }
   return true;
 }
 
@@ -111,7 +124,7 @@ export async function withAgentRetry<T>(
         language,
       });
 
-      if (isLastAttempt || !isRetryableError()) {
+      if (isLastAttempt || !isRetryableError(lastError)) {
         await stateService.failPhase(options.stateId, options.phase, {
           message: lastError.message,
           code: lastError.code,

@@ -117,6 +117,8 @@ export default function StoryReaderPage() {
   const [activeCombat, setActiveCombat] = useState<CombatEncounter | null>(null);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [consequences, setConsequences] = useState<ConsequenceSeed[]>([]);
+  const consequencesRef = useRef<ConsequenceSeed[]>([]);
+  useEffect(() => { consequencesRef.current = consequences; }, [consequences]);
   const [flashbackQueue, setFlashbackQueue] = useState<ConsequenceSeed[]>([]);
   const [isRelationshipModalOpen, setIsRelationshipModalOpen] = useState(false);
   const [gamePanelOpen, setGamePanelOpen] = useState(false);
@@ -192,6 +194,8 @@ export default function StoryReaderPage() {
     const syncGamePanelFromHash = () => {
       if (window.location.hash === '#section-game') {
         setGamePanelOpen(true);
+      } else {
+        setGamePanelOpen(false);
       }
     };
     syncGamePanelFromHash();
@@ -287,6 +291,10 @@ export default function StoryReaderPage() {
       setIsNewGame(state.isNewGame || false);
     } catch (error) {
       console.error('Failed to load story state:', error);
+      // Clear stale data to prevent cross-playthrough leak
+      setChapters([]);
+      setChoices([]);
+      setContextTokens(null);
     } finally {
       setIsLoadingState(false);
     }
@@ -335,9 +343,9 @@ export default function StoryReaderPage() {
     try {
       const freshConsequences = await playthroughApi.listConsequences(playthroughId);
       
-      if (isReload && consequences.length > 0) {
+      if (isReload && consequencesRef.current.length > 0) {
         const newlyActivated = freshConsequences.filter(fresh => 
-          fresh.activated && !consequences.find(old => old._id === fresh._id && old.activated)
+          fresh.activated && !consequencesRef.current.find(old => old._id === fresh._id && old.activated)
         );
         if (newlyActivated.length > 0) {
           setFlashbackQueue(newlyActivated);

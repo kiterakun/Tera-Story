@@ -14,17 +14,17 @@ interface ErrorBoundaryState {
 function ErrorFallback({ onReset }: { onReset: () => void }) {
   const t = useTranslation();
   return (
-    <div className="flex items-center justify-center min-h-screen p-8 bg-ink-950 text-ink-100">
-      <div className="text-center max-w-md bg-ink-900 border border-ink-700/60 p-8 rounded-2xl shadow-xl">
+    <div className="flex items-center justify-center min-h-screen p-8 bg-bg text-ink">
+      <div className="text-center max-w-md bg-surface border border-line p-8 rounded-2xl shadow-xl">
         <h2 className="text-2xl font-bold font-display text-danger mb-4">
           {t.errors.somethingWentWrong}
         </h2>
-        <p className="text-ink-300 mb-6 text-sm">
+        <p className="text-ink-2 mb-6 text-sm">
           {t.errors.unexpectedError}
         </p>
         <button
           onClick={onReset}
-          className="px-5 py-2.5 bg-accent-600 text-white font-semibold rounded-xl hover:bg-accent-500 transition-colors shadow-lg shadow-accent-600/20"
+          className="px-5 py-2.5 bg-accent text-accent-ink font-semibold rounded-xl hover:bg-accent/90 transition-colors shadow-lg"
         >
           {t.errors.reloadPage}
         </button>
@@ -52,7 +52,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       return (
         <ErrorFallback
           onReset={() => {
-            this.setState({ hasError: false, error: null });
             window.location.reload();
           }}
         />

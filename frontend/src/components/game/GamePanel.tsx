@@ -27,9 +27,16 @@ export default function GamePanel({ isOpen, onClose, worldId, playthroughId, pro
   const [activeTab, setActiveTab] = useState<GameTab>('character');
   const { archived, isLoading: archiveLoading, fetchArchived, restoreEntity } = useArchive(playthroughId);
 
+  // Reset to character tab when playthrough changes
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setActiveTab('character');
+  }, [playthroughId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   useEffect(() => {
     if (isOpen && activeTab === 'archive') fetchArchived();
-  }, [isOpen, activeTab, fetchArchived]);
+  }, [isOpen, activeTab, fetchArchived, playthroughId]);
 
   if (!isOpen) return null;
 

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import * as archiveApi from '../services/archiveApi';
 import type { ArchivedEntities } from '../services/archiveApi';
 
@@ -6,6 +6,12 @@ export function useArchive(playthroughId: string) {
   const [archived, setArchived] = useState<ArchivedEntities | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Reset archived data when playthroughId changes — prevents stale cross-playthrough data
+  useEffect(() => {
+    setArchived(null);
+    setError(null);
+  }, [playthroughId]);
 
   const fetchArchived = useCallback(async () => {
     if (!playthroughId) return;
