@@ -99,6 +99,14 @@ export function useSSE(
         } catch { /* ignore */ }
       });
 
+      es.addEventListener('character:updated', (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          console.log('[SSE] Character updated:', data);
+          optionsRef.current.onEntityUpdated?.(data);
+        } catch { /* ignore */ }
+      });
+
       es.addEventListener('item:created', (e) => {
         try {
           const data = JSON.parse(e.data);

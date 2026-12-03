@@ -19,6 +19,7 @@ import type { IContextOutput } from '../types/agent.types';
 import { Continent } from '../models/Continent';
 import { Region } from '../models/Region';
 import { Location } from '../models/Location';
+import { getOpeningPhase, buildOpeningContextInstruction } from '../services/story/openingPhase';
 
 export interface ContextAgentParams {
   playthroughId: string;
@@ -286,17 +287,12 @@ export async function runContextAgent(
   const directorInfo = `\n=== DIRECTOR MODE ===\nTone: ${director.tone}\nDanger intensity: ${director.danger}/100\nRomance intensity: ${director.romance}/100\nComedy intensity: ${director.comedy}/100\nPacing: ${director.pacing}\nLean into these axes when crafting the outline and scene.`;
   const directorInstruction = `\n=== DIRECTOR INSTRUCTIONS ===\nTone: ${director.tone === 'whimsical' ? 'Be playful, witty, and slightly absurd; favor humor and irony.' : director.tone === 'serious' ? 'Lean into gravitas, moral stakes, and consequences. Avoid irony or breaking the fourth wall.' : 'Balance gravitas with warmth and humor.'}\nDanger: ${director.danger >= 70 ? 'Escalate peril, plan real consequences for failure.' : director.danger <= 30 ? 'Keep tension low; success should feel attainable.' : 'Mix high-stakes moments with safe breathing room.'}\nRomance: ${director.romance >= 70 ? 'Weave in deepening emotional bonds and romantic subtext.' : director.romance <= 20 ? 'Avoid romantic subplot; keep interpersonal dynamics platonic or antagonistic.' : 'Allow light chemistry and emotional subtext when natural.'}\nComedy: ${director.comedy >= 70 ? 'Inject witty banter, situational irony, and lighthearted beats.' : director.comedy <= 20 ? 'Keep tone serious; avoid jokes or levity.' : 'Sprinkle in light humor when it serves the scene.'}\nPacing: ${director.pacing === 'fast' ? 'Move the plot forward each chapter with new developments.' : director.pacing === 'slow' ? 'Savor the moment; linger on atmosphere and inner thought.' : 'Balance momentum with breathing room.'}\n`;
 
-  // --- First Chapter Outline Instructions ---
-  let firstChapterContextInstruction = '';
-  if (isColdStart) {
-    firstChapterContextInstruction = `
-=== SPECIAL: OUTLINE INSTRUCTIONS FOR THE STARTING CHAPTER (CHAPTER 1) ===
-- This is the very first chapter of the story. You must plan the outline ("outline") and design the scene ("currentScene", "filteredContext") with a primary focus on INTRODUCTION and organic world-building.
-- The outline ("outline") must plan for a slow, immersive start: focus on character personality, daily routine/starting status, personal motivations, and introducing the fantastic lore or world setting organically. Avoid high-action encounters, heavy combat, or fast-paced travel immediately.
-- Plan to weave in initial descriptions of the world's geography, special factions, or the protagonist's starting skills naturally within a normal activity or a minor compelling incident (inciting incident).
-- Design a sensory-rich, atmospheric "currentScene" that draws the reader in through vivid imagery and clear emotional registers right away.
-`;
-  }
+  // --- Opening phase outline instructions (gradual onboarding) ---
+  // `chapterCount` is the 0-based index of the chapter being generated.
+  const openingContextInstruction = buildOpeningContextInstruction(
+    getOpeningPhase(chapterCount),
+    chapterCount
+  );
 
   const userPrompt = `
 Language: ${language}
@@ -329,7 +325,7 @@ ${arcSummaries}
 === RECENT CHAPTERS ===
 ${isColdStart ? 'This is the very beginning of the story. No chapters have been written yet.' : chapterTexts}
 
-${firstChapterContextInstruction}
+${openingContextInstruction}
 
 Based on the player's choice and the FULL story state above (including all items, special items, character stats, relationships, organizations, consequences, and world templates), produce the JSON context for the next chapter writer.
 `.trim();

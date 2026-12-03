@@ -53,6 +53,18 @@ export const updateStatsOutput = z.discriminatedUnion('updated', [
   z.object({ updated: z.literal(false), error: z.string() }),
 ]);
 
+// ── Character (full profile update) ──
+
+export const updateCharacterOutput = z.discriminatedUnion('updated', [
+  z.object({
+    updated: z.literal(true),
+    characterName: z.string(),
+    updatedFields: z.array(z.string()),
+    imageRegenerating: z.boolean(),
+  }),
+  z.object({ updated: z.literal(false), error: z.string() }),
+]);
+
 // ── Combat ──
 
 export const initiateCombatOutput = z.discriminatedUnion('initiated', [
