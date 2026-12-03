@@ -288,17 +288,55 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
     // Cascade delete related models. Models are imported directly so a real
     // DB error propagates to the error handler instead of being swallowed —
     // silent catches previously left orphaned chapters/characters behind.
-    const [{ Arc }, { Chapter }, { Character }, { Location }] = await Promise.all([
+    const [
+      { Arc },
+      { Chapter },
+      { Character },
+      { Location },
+      { Item },
+      { SpecialItem },
+      { Relationship },
+      { Organization },
+      { CombatEncounter },
+      { WhispersCache },
+      { Echo },
+      { ConsequenceSeed },
+      { EventLog },
+      { ChapterGenerationState },
+      { StoryCard },
+    ] = await Promise.all([
       import('../models/Arc'),
       import('../models/Chapter'),
       import('../models/Character'),
       import('../models/Location'),
+      import('../models/Item'),
+      import('../models/SpecialItem'),
+      import('../models/Relationship'),
+      import('../models/Organization'),
+      import('../models/CombatEncounter'),
+      import('../models/WhispersCache'),
+      import('../models/Echo'),
+      import('../models/ConsequenceSeed'),
+      import('../models/EventLog'),
+      import('../models/ChapterGenerationState'),
+      import('../models/StoryCard'),
     ]);
     await Promise.all([
       Arc.deleteMany({ playthroughId: id }),
       Chapter.deleteMany({ playthroughId: id }),
       Character.deleteMany({ playthroughId: id }),
       Location.deleteMany({ playthroughId: id }),
+      Item.deleteMany({ playthroughId: id }),
+      SpecialItem.deleteMany({ playthroughId: id }),
+      Relationship.deleteMany({ playthroughId: id }),
+      Organization.deleteMany({ playthroughId: id }),
+      CombatEncounter.deleteMany({ playthroughId: id }),
+      WhispersCache.deleteMany({ playthroughId: id }),
+      Echo.deleteMany({ playthroughId: id }),
+      ConsequenceSeed.deleteMany({ playthroughId: id }),
+      EventLog.deleteMany({ playthroughId: id }),
+      ChapterGenerationState.deleteMany({ playthroughId: id }),
+      StoryCard.deleteMany({ playthroughId: id }),
     ]);
 
     await Playthrough.findByIdAndDelete(id);

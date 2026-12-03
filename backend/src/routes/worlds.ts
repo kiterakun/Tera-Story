@@ -324,8 +324,71 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       return;
     }
 
-    // Cascade delete playthroughs and special item templates belonging to this world
+    // Cascade delete everything belonging to this world: the playthroughs and
+    // all their playthrough-scoped children, plus the world-level geography and
+    // special item templates. Without this, deleting a world orphaned chapters,
+    // characters, items, etc. (Playthrough.deleteMany does not cascade).
+    const playthroughs = await Playthrough.find({ worldId: id }).select('_id').lean();
+    const playthroughIds = playthroughs.map((p) => p._id);
+    const [
+      { Arc },
+      { Chapter },
+      { Character },
+      { Location },
+      { Item },
+      { SpecialItem },
+      { Relationship },
+      { Organization },
+      { CombatEncounter },
+      { WhispersCache },
+      { Echo },
+      { ConsequenceSeed },
+      { EventLog },
+      { ChapterGenerationState },
+      { StoryCard },
+      { Continent },
+      { Region },
+    ] = await Promise.all([
+      import('../models/Arc'),
+      import('../models/Chapter'),
+      import('../models/Character'),
+      import('../models/Location'),
+      import('../models/Item'),
+      import('../models/SpecialItem'),
+      import('../models/Relationship'),
+      import('../models/Organization'),
+      import('../models/CombatEncounter'),
+      import('../models/WhispersCache'),
+      import('../models/Echo'),
+      import('../models/ConsequenceSeed'),
+      import('../models/EventLog'),
+      import('../models/ChapterGenerationState'),
+      import('../models/StoryCard'),
+      import('../models/Continent'),
+      import('../models/Region'),
+    ]);
     await Promise.all([
+      ...(playthroughIds.length > 0
+        ? [
+            Arc.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Chapter.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Character.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Location.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Item.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            SpecialItem.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Relationship.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Organization.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            CombatEncounter.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            WhispersCache.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Echo.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            ConsequenceSeed.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            EventLog.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            ChapterGenerationState.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            StoryCard.deleteMany({ playthroughId: { $in: playthroughIds } }),
+          ]
+        : []),
+      Continent.deleteMany({ worldId: id }),
+      Region.deleteMany({ worldId: id }),
       Playthrough.deleteMany({ worldId: id }),
       SpecialItemTemplate.deleteMany({ worldId: id }),
     ]);
