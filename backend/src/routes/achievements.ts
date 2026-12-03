@@ -11,7 +11,6 @@ const router = Router();
 // --- Validation Schemas ---
 
 const checkSchema = z.object({
-  userId: z.string(),
   event: z.object({
     type: z.enum([
       'scene_completed',
@@ -91,13 +90,16 @@ router.get('/:key', async (req: AuthRequest, res: Response): Promise<void> => {
   }
 });
 
-// POST /api/achievements/check - Check and unlock achievements (internal)
+// POST /api/achievements/check - Check and unlock achievements for the
+// authenticated user. The user is derived from the JWT, never the body, so a
+// caller cannot trigger unlocks (and their XP) for arbitrary accounts.
 router.post(
   '/check',
   validate(checkSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { userId, event } = req.body;
+      const userId = req.user!.id;
+      const { event } = req.body;
 
       const result = await checkAchievements(userId, event);
 

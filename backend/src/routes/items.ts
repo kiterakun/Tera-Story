@@ -1,17 +1,9 @@
 import { Router, Response } from 'express';
-import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { Item } from '../models/Item';
+import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
-
-// Safe model access for Playthrough
-function getPlaythroughModel() {
-  return (
-    mongoose.models['Playthrough'] ||
-    mongoose.model('Playthrough', new mongoose.Schema({}, { strict: false }))
-  );
-}
 
 // GET /api/playthroughs/:playthroughId/items — list items in playthrough
 router.get(
@@ -21,16 +13,9 @@ router.get(
       const userId = req.user!.id;
       const { playthroughId } = req.params;
 
-      const Playthrough = getPlaythroughModel();
-      const playthrough = await Playthrough.findById(playthroughId).lean();
-
-      if (!playthrough) {
-        res.status(404).json({ error: 'Playthrough not found' });
-        return;
-      }
-
-      if ((playthrough as Record<string, unknown>).userId?.toString() !== userId) {
-        res.status(403).json({ error: 'Forbidden' });
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -57,11 +42,18 @@ router.get(
   '/items/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
       const item = await Item.findById(id).lean();
 
       if (!item) {
         res.status(404).json({ error: 'Item not found' });
+        return;
+      }
+
+      const ownership = await verifyPlaythroughOwnership(item.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -78,6 +70,7 @@ router.put(
   '/items/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
       const { name, description, imageUrl, rarity } = req.body;
 
@@ -88,7 +81,12 @@ router.put(
         return;
       }
 
-      // Item model has no userId field — ownership validated via playthrough access in list endpoints
+      const ownership = await verifyPlaythroughOwnership(item.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
       const update: Record<string, unknown> = {};
       if (name !== undefined) update.name = name;
       if (description !== undefined) update.description = description;
@@ -114,6 +112,7 @@ router.delete(
   '/items/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
 
       const item = await Item.findById(id).lean();
@@ -123,7 +122,12 @@ router.delete(
         return;
       }
 
-      // Item model has no userId field — ownership validated via playthrough access in list endpoints
+      const ownership = await verifyPlaythroughOwnership(item.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
       await Item.findByIdAndUpdate(id, { deletedAt: new Date() });
 
       res.json({ message: 'Item deleted' });

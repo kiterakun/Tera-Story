@@ -92,6 +92,25 @@ router.post('/', validate(createOrganizationSchema), async (req: AuthRequest, re
     const userId = req.user!.id;
     const { worldId, playthroughId } = req.params;
 
+    // Ownership check: the playthrough must belong to the requesting user.
+    // Without this any authenticated user could inject organizations into
+    // another user's playthrough/world by guessing ids.
+    if (!playthroughId || !worldId) {
+      res.status(400).json({ error: 'playthroughId and worldId are required' });
+      return;
+    }
+    const playthrough = await Playthrough.findOne({ _id: playthroughId, userId, deletedAt: null })
+      .select('_id worldId')
+      .lean();
+    if (!playthrough) {
+      res.status(404).json({ error: 'Playthrough not found' });
+      return;
+    }
+    if (playthrough.worldId?.toString() !== worldId) {
+      res.status(400).json({ error: 'worldId does not match playthrough' });
+      return;
+    }
+
     const organization = await Organization.create({
       ...req.body,
       worldId,

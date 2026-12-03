@@ -325,21 +325,22 @@ describe('Achievements routes', () => {
     it('returns 400 for invalid event type', async () => {
       const res = await agent
         .post(`${achievementsPath}/check`)
-        .send({ userId, event: { type: 'invalid_event' } });
+        .send({ event: { type: 'invalid_event' } });
 
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('Validation failed');
       expect(res.body.details).toBeDefined();
     });
 
-    it('returns 400 for missing userId', async () => {
+    it('ignores any client-supplied userId and uses the authenticated user', async () => {
+      // userId in the body must NOT be trusted: the route derives the target
+      // from the JWT. A body userId is simply ignored (no validation error).
       const res = await agent
         .post(`${achievementsPath}/check`)
-        .send({ event: { type: 'scene_completed' } });
+        .send({ userId: 'someone-else', event: { type: 'scene_completed' } });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('Validation failed');
-      expect(res.body.details).toBeDefined();
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('success');
     });
   });
 });
