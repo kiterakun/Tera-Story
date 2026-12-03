@@ -104,13 +104,19 @@ async function processQueue(): Promise<void> {
 
 async function claimNextPendingJob() {
   const now = new Date();
+  // Reclaim jobs stuck in "processing" (e.g. the process crashed mid-job) so
+  // they are not stranded forever. 10 minutes is well beyond a normal image
+  // generation, so a live worker will not have its job stolen.
+  const staleBefore = new Date(now.getTime() - 10 * 60 * 1000);
 
   return ImageTask.findOneAndUpdate(
     {
-      status: "pending",
-      $or: [{ nextRetryAt: null }, { nextRetryAt: { $lte: now } }],
+      $or: [
+        { status: "pending", $or: [{ nextRetryAt: null }, { nextRetryAt: { $lte: now } }] },
+        { status: "processing", updatedAt: { $lt: staleBefore } },
+      ],
     },
-    { $set: { status: "processing" } },
+    { $set: { status: "processing", updatedAt: now } },
     { sort: { createdAt: 1 }, returnDocument: "after" },
   );
 }

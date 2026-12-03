@@ -32,11 +32,11 @@ export const ProgressPanel: FC = () => {
   }
 
   const stats = [
-    { icon: BookOpen, label: t.progression?.scenesCompleted ?? 'Scenes', value: progress.totalScenesCompleted },
-    { icon: MousePointerClick, label: t.progression?.choicesMade ?? 'Choices', value: progress.totalChoicesMade },
-    { icon: Swords, label: t.progression?.combatWon ?? 'Combat Wins', value: progress.totalCombatWon },
-    { icon: Trophy, label: t.progression?.achievements ?? 'Achievements', value: progress.totalAchievementsUnlocked },
-    { icon: Flag, label: t.progression?.playthroughs ?? 'Playthroughs', value: progress.totalPlaythroughsCompleted },
+    { icon: BookOpen, label: t.progression.scenesCompleted, value: progress.totalScenesCompleted },
+    { icon: MousePointerClick, label: t.progression.choicesMade, value: progress.totalChoicesMade },
+    { icon: Swords, label: t.progression.combatWon, value: progress.totalCombatWon },
+    { icon: Trophy, label: t.progression.achievements, value: progress.totalAchievementsUnlocked },
+    { icon: Flag, label: t.progression.playthroughs, value: progress.totalPlaythroughsCompleted },
   ];
 
   return (
@@ -69,7 +69,7 @@ export const ProgressPanel: FC = () => {
       {(progress.recentXpHistory?.length ?? 0) > 0 && (
         <div>
           <p className="text-xs font-medium text-ink-2 mb-2 uppercase tracking-wide">
-            {t.progression?.recentActivity ?? 'Recent Activity'}
+            {t.progression.recentActivity}
           </p>
           <div className="space-y-1">
             {progress.recentXpHistory.map((entry, i) => (

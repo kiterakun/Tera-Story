@@ -145,7 +145,7 @@ export default function DraftsPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setPendingDiscard(entry)}
-                    aria-label={`${t.layout?.autosaveDiscard ?? 'Discard'} — ${label}`}
+                    aria-label={`${t.layout.autosaveDiscard} — ${label}`}
                     className="text-ink-2 hover:text-danger"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />

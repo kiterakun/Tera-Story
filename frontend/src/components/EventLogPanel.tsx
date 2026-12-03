@@ -62,7 +62,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
       setLoaded(true);
     } catch (err) {
       console.error('Failed to load events:', err);
-      showError(t.eventLog?.loadFailed ?? 'Failed to load events');
+      showError(t.eventLog.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -241,7 +241,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
               disabled={page <= 1 || loading}
               className="text-xs font-sans text-ink-2/50 hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              ← {t.eventLog.prev ?? 'Prev'}
+              ← {t.eventLog.prev}
             </button>
             <span className="text-xs font-sans text-ink-2/40">{page} / {totalPages}</span>
             <button

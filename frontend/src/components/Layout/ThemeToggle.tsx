@@ -35,7 +35,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
   const currentLabel = themeLabels?.[theme] ?? THEME_FALLBACK_LABELS[theme];
   const nextLabel = themeLabels?.[next] ?? THEME_FALLBACK_LABELS[next];
   // i18n may be mocked as a partial object in tests — fall back gracefully.
-  const switchLabel = t.layout?.switchTheme ?? 'Switch theme (current: {current}, next: {next})';
+  const switchLabel = t.layout.switchTheme;
 
   return (
     <button

@@ -141,7 +141,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
     <Modal
       open={isOpen}
       onClose={onClose}
-      title={`${t.storyReader.rpgPanel} — ${t.relationship?.webTitle ?? 'Relationship Web'}`}
+      title={`${t.storyReader.rpgPanel} — ${t.relationship.webTitle}`}
       size="xl"
       className="max-w-5xl h-[85vh] overflow-hidden rounded-2xl"
     >
@@ -253,18 +253,18 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
         {/* Character navigation list */}
         <div className="md:w-56 border-t md:border-t-0 md:border-l border-line p-3 bg-surface flex flex-col gap-2">
           <h4 className="text-xs font-semibold text-ink-2 uppercase tracking-wider">
-            {t.characterPanel?.characters ?? 'Characters'}
+            {t.characterPanel.characters}
           </h4>
           <div
             role="listbox"
-            aria-label={t.characterPanel?.characters ?? 'Character navigation'}
+            aria-label={t.characterPanel.characters}
             aria-orientation="vertical"
             onKeyDown={handleListKeyDown}
             className="flex flex-col gap-1 max-h-60 md:max-h-full overflow-y-auto"
           >
             {nodes.length === 0 && (
               <p className="text-xs text-ink-2/60 italic">
-                {t.relationship?.noCharacters ?? 'No characters in the web.'}
+                {t.relationship.noCharacters}
               </p>
             )}
             {nodes.map((node, idx) => (
@@ -302,14 +302,14 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             ))}
           </div>
           <div className="mt-2 text-[10px] text-ink-2/60">
-            {t.relationship?.navigationHint ?? 'Use arrow keys or Home/End to navigate characters.'}
+            {t.relationship.navigationHint}
           </div>
         </div>
 
         {/* Legend */}
         <div className="absolute top-4 left-4 bg-surface/80 backdrop-blur-md border border-line p-3 rounded-xl shadow-lg">
           <h4 className="text-xs font-semibold text-ink-2 mb-2 uppercase tracking-wider">
-            {t.relationship?.legend ?? 'Legend'}
+            {t.relationship.legend}
           </h4>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             {(Object.keys(RELATIONSHIP_TYPE_COLORS) as Array<keyof typeof RELATIONSHIP_TYPE_COLORS>).map((key) => (
@@ -320,7 +320,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             ))}
           </div>
           <div className="mt-3 text-[9px] text-ink-2/60 italic">
-            {t.relationship?.intensityHint ?? 'Particles indicate relationship intensity.'}
+            {t.relationship.intensityHint}
           </div>
         </div>
       </ModalBody>

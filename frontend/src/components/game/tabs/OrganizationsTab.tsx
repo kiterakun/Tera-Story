@@ -60,7 +60,7 @@ export function OrganizationsTab({
     return (
       <div className="flex items-center justify-center h-48">
         <p className="text-sm text-ink-2">
-          {t.playthrough.noOrganizations ?? 'No organizations discovered yet.'}
+          {t.playthrough.noOrganizations}
         </p>
       </div>
     );

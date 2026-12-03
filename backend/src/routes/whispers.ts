@@ -203,24 +203,26 @@ router.post('/mark-viewed', async (req: AuthRequest, res: Response): Promise<voi
     const playthrough = await verifyOwnership(playthroughId as string, userId, res);
     if (!playthrough) return;
 
-    // Update cache viewedAt
-    const cache = await WhispersCache.findOne({ playthroughId }).lean();
-    const firstView = Boolean(cache && !cache.viewedAt);
-    await WhispersCache.findOneAndUpdate(
-      { playthroughId },
-      { $set: { viewedAt: new Date() } }
+    // Atomically transition the cache from unviewed → viewed. Only the caller
+    // whose conditional update matches (viewedAt was null/absent) actually
+    // flips it, so concurrent mark-viewed calls cannot double-count. The
+    // returned doc carries the whisper count to add.
+    const newlyViewed = await WhispersCache.findOneAndUpdate(
+      { playthroughId, viewedAt: null },
+      { $set: { viewedAt: new Date() } },
+      { returnDocument: 'after' }
     );
 
     // Update playthrough
     playthrough.lastWhispersViewedAt = new Date();
     await playthrough.save();
 
-    // Count whispers read once per batch (drives loremaster) — only on the
-    // first view of a freshly generated cache, so re-marking does not double-count.
-    if (firstView && cache) {
+    // Count whispers read once per batch (drives loremaster) — only the winner
+    // of the atomic transition above increments.
+    if (newlyViewed) {
       try {
         await User.findByIdAndUpdate(userId, {
-          $inc: { totalWhispersRead: cache.whispers.length },
+          $inc: { totalWhispersRead: newlyViewed.whispers.length },
         });
       } catch (uErr) {
         console.error('Failed to increment totalWhispersRead:', uErr);

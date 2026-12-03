@@ -111,6 +111,7 @@ vi.mock('../../i18n', () => ({
       failedToCreate: 'Failed to create character',
       aiEnrichFailed: 'AI enrichment failed.',
     },
+    common: { retry: 'Retry' },
     toast: {
       characterCreated: 'Character created successfully',
       characterEnriched: 'Character details generated successfully',

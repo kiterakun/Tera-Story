@@ -696,7 +696,7 @@ export default function StoryReaderPage() {
       <div
         className="fixed right-4 bottom-4 z-30 flex flex-col gap-2"
         role="toolbar"
-        aria-label={t.context?.playthroughTools ?? 'Playthrough tools'}
+        aria-label={t.context.playthroughTools}
       >
         <button
           type="button"
@@ -714,24 +714,24 @@ export default function StoryReaderPage() {
           type="button"
           onClick={() => setEventLogOpen(true)}
           aria-haspopup="dialog"
-          title={t.eventLog?.title ?? 'Event log'}
+          title={t.eventLog.title}
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ScrollText size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{t.eventLog?.title ?? 'Event log'}</span>
-          <span className="sr-only sm:hidden">{t.eventLog?.title ?? 'Event log'}</span>
+          <span className="hidden sm:inline">{t.eventLog.title}</span>
+          <span className="sr-only sm:hidden">{t.eventLog.title}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setEchoesOpen(true)}
           aria-haspopup="dialog"
-          title={t.echoes?.indicatorTitle ?? 'Echoes'}
+          title={t.echoes.indicatorTitle}
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Layers size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{t.echoes?.indicatorTitle ?? 'Echoes'}</span>
-          <span className="sr-only sm:hidden">{t.echoes?.indicatorTitle ?? 'Echoes'}</span>
+          <span className="hidden sm:inline">{t.echoes.indicatorTitle}</span>
+          <span className="sr-only sm:hidden">{t.echoes.indicatorTitle}</span>
         </button>
 
         {Boolean(playthrough?.lastActiveAt) && (
@@ -739,12 +739,12 @@ export default function StoryReaderPage() {
             type="button"
             onClick={() => setWhispersOpen(true)}
             aria-haspopup="dialog"
-            title={t.whispers?.title ?? 'Whispers'}
+            title={t.whispers.title}
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <Sparkles size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">{t.whispers?.title ?? 'Whispers'}</span>
-            <span className="sr-only sm:hidden">{t.whispers?.title ?? 'Whispers'}</span>
+            <span className="hidden sm:inline">{t.whispers.title}</span>
+            <span className="sr-only sm:hidden">{t.whispers.title}</span>
           </button>
         )}
 

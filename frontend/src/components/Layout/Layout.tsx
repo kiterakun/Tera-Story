@@ -54,7 +54,7 @@ export function Layout({ children }: { children: ReactNode }) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
       >
-        {t.layout?.skipToContent ?? 'Skip to content'}
+        {t.layout.skipToContent}
       </a>
 
       <TopNav />

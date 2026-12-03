@@ -102,7 +102,7 @@ export function ResourceTemplateEditor({
         {resources.map((res, index) => {
           const Icon = typeIcons[res.type];
           const labelColor = typeLabelColors[res.type];
-          const keyError = !validateKey(res.key) ? t.worldCreate.keyRequired ?? 'Key is required' : undefined;
+          const keyError = !validateKey(res.key) ? t.worldCreate.keyRequired : undefined;
 
           return (
             <div key={index} className="bg-bg border border-line rounded-xl p-4 space-y-3">
@@ -116,7 +116,7 @@ export function ResourceTemplateEditor({
                 <button
                   type="button"
                   onClick={() => handleRemove(index)}
-                  aria-label={`${t.worldCreate.remove ?? 'Remove'} ${res.key || index + 1}`}
+                  aria-label={`${t.worldCreate.remove} ${res.key || index + 1}`}
                   className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -141,7 +141,7 @@ export function ResourceTemplateEditor({
                     htmlFor={`res-type-${index}`}
                     className="block text-xs font-medium text-ink mb-1.5"
                   >
-                    {t.worldCreate.type ?? 'Type'}
+                    {t.worldCreate.type}
                   </label>
                   <select
                     id={`res-type-${index}`}
@@ -154,7 +154,7 @@ export function ResourceTemplateEditor({
                     <option value="text">{t.worldCreate.typeText}</option>
                     <option value="enum">{t.worldCreate.typeEnum}</option>
                     <option value="pool">{t.worldCreate.typePool}</option>
-                    <option value="object">{t.worldCreate.typeObject ?? 'Object (nested)'}</option>
+                    <option value="object">{t.worldCreate.typeObject}</option>
                   </select>
                 </div>
 
@@ -216,7 +216,7 @@ export function ResourceTemplateEditor({
                                 const newOptions = (res.options ?? []).filter((_, i) => i !== optIdx);
                                 handleChange(index, 'options', newOptions);
                               }}
-                              aria-label={`${t.worldCreate.remove ?? 'Remove'} option ${optIdx + 1}`}
+                              aria-label={`${t.worldCreate.remove} option ${optIdx + 1}`}
                               className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                             >
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -314,7 +314,7 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
   return (
     <div>
       <label className="block text-xs font-medium text-ink mb-1.5">
-        {t.worldCreate.subProperties ?? 'Sub-Properties'}
+        {t.worldCreate.subProperties}
       </label>
       <div className={`space-y-2 ${depth > 0 ? 'ml-2' : 'ml-3'} border-l-2 border-line pl-3`}>
         {children.map((child, childIdx) => (
@@ -322,13 +322,13 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
             <div className="flex gap-2">
               <div className="flex-1 space-y-2">
                 <Input
-                  label={`${t.worldCreate.statKey ?? 'Key'} ${childIdx + 1}`}
-                  placeholder={t.worldCreate.statKey ?? 'Key'}
+                  label={`${t.worldCreate.statKey} ${childIdx + 1}`}
+                  placeholder={t.worldCreate.statKey}
                   value={child.key}
                   onChange={(e) => handleChange(childIdx, 'key', e.target.value)}
                 />
                 <select
-                  aria-label={t.worldCreate.type ?? 'Type'}
+                  aria-label={t.worldCreate.type}
                   className="w-full min-h-[44px] bg-surface-2 border border-line rounded-md px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-colors"
                   value={child.type}
                   onChange={(e) => handleChange(childIdx, 'type', e.target.value)}
@@ -352,7 +352,7 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
               <button
                 type="button"
                 onClick={() => handleRemove(childIdx)}
-                aria-label={`${t.worldCreate.remove ?? 'Remove'} ${child.key || childIdx + 1}`}
+                aria-label={`${t.worldCreate.remove} ${child.key || childIdx + 1}`}
                 className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 self-start focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -367,7 +367,7 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
           onClick={handleAdd}
           className="text-sm text-accent hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
         >
-          + {t.worldCreate.addSubProperty ?? 'Add sub-property'}
+          + {t.worldCreate.addSubProperty}
         </button>
       </div>
     </div>

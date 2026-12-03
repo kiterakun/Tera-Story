@@ -55,7 +55,7 @@ export function ProtagonistGuard({ worldId, playthroughId, onNavigate }: Protago
             </p>
             <Link to="/worlds">
               <Button variant="secondary" size="lg">
-                {t.context?.backToWorld ?? 'Back to world'}
+                {t.context.backToWorld}
               </Button>
             </Link>
           </div>

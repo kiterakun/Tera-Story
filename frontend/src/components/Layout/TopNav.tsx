@@ -38,21 +38,21 @@ export function TopNav() {
         </Link>
 
         {/* Desktop nav — user-level only */}
-        <nav aria-label={t.layout?.primaryNavigation ?? 'Primary navigation'} className="hidden md:flex items-center gap-1">
+        <nav aria-label={t.layout.primaryNavigation} className="hidden md:flex items-center gap-1">
           <NavLink to="/worlds" icon={<Globe className="w-4 h-4" aria-hidden="true" />}>
-            {t.layout?.worlds ?? 'Worlds'}
+            {t.layout.worlds}
           </NavLink>
           <NavLink to="/gallery" icon={<LayoutGrid className="w-4 h-4" aria-hidden="true" />}>
-            {t.layout?.gallery ?? 'Gallery'}
+            {t.layout.gallery}
           </NavLink>
           <NavLink to="/achievements" icon={<Trophy className="w-4 h-4" aria-hidden="true" />}>
-            {t.layout?.achievements ?? 'Achievements'}
+            {t.layout.achievements}
           </NavLink>
           <NavLink to="/friends" icon={<Users className="w-4 h-4" aria-hidden="true" />}>
-            {t.layout?.friends ?? 'Friends'}
+            {t.layout.friends}
           </NavLink>
           <NavLink to="/settings" icon={<SettingsIcon className="w-4 h-4" aria-hidden="true" />}>
-            {t.layout?.settings ?? 'Settings'}
+            {t.layout.settings}
           </NavLink>
 
           <div className="w-px h-6 bg-line mx-2" aria-hidden="true" />

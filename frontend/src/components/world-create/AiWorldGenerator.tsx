@@ -114,7 +114,7 @@ export function AiWorldGenerator({
           onClick={handleInspire}
           className="inline-flex items-center gap-2 px-4 py-2.5 text-ink-2 hover:text-ink border border-line hover:border-line rounded-xl text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          {t.worldCreate.inspireMe ?? 'Inspire me'}
+          {t.worldCreate.inspireMe}
         </button>
       </div>
 
@@ -130,11 +130,11 @@ export function AiWorldGenerator({
               type="button"
               onClick={onClearError}
               className="inline-flex items-center gap-1 text-danger/80 hover:text-danger text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
-              aria-label={t.common.retry ?? 'Retry'}
+              aria-label={t.common.retry}
               data-testid="ai-retry-button"
             >
               <RefreshCw size={12} aria-hidden="true" />
-              {t.common.retry ?? 'Retry'}
+              {t.common.retry}
             </button>
           )}
         </div>
@@ -147,7 +147,7 @@ export function AiWorldGenerator({
           aria-live="polite"
         >
           <p className="text-[10px] uppercase tracking-wider text-ink-2/40 mb-1">
-            {t.worldCreate.aiPreview ?? 'Live preview'}
+            {t.worldCreate.aiPreview}
           </p>
           {previewName && (
             <p className="text-sm font-display text-ink">{previewName}</p>

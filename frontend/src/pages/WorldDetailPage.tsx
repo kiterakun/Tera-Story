@@ -442,7 +442,7 @@ export default function WorldDetailPage() {
 
       <header className="mb-6">
         <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
-          {t.context?.inWorld ?? 'World'}
+          {t.context.inWorld}
         </p>
         <h1 className="text-3xl sm:text-4xl font-display text-ink mt-1">{currentWorld.name}</h1>
         <p className="text-ink-2 text-sm mt-1 max-w-2xl leading-relaxed">

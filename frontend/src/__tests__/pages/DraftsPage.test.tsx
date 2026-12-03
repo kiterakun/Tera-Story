@@ -39,6 +39,12 @@ vi.mock('../../i18n', () => ({
     worldList: { eyebrow: 'Library', title: 'My Worlds' },
     worldCreate: { title: 'Forge New World' },
     characterCreate: { title: 'Forge Character' },
+    layout: {
+      autosaveTitle: 'Autosaved draft',
+      autosaveBody: 'We saved your progress.',
+      autosaveDiscard: 'Discard',
+      autosaveResume: 'Resume draft',
+    },
     drafts: {
       title: 'Drafts',
       subtitle: 'Restoring returns you to where the draft was started.',

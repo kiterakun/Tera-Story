@@ -61,7 +61,7 @@ export const WorldTabs: FC<WorldTabsProps> = ({
           model here (role=tablist) instead of unrelated anchor links. */}
       <div
         role="tablist"
-        aria-label={t.context?.worldRegion ?? 'World workspace'}
+        aria-label={t.context.worldRegion}
         className="flex items-center gap-1 overflow-x-auto border-b border-line"
       >
         {WORLD_TABS.map((tab, index) => (

@@ -328,8 +328,15 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
     // all their playthrough-scoped children, plus the world-level geography and
     // special item templates. Without this, deleting a world orphaned chapters,
     // characters, items, etc. (Playthrough.deleteMany does not cascade).
-    const playthroughs = await Playthrough.find({ worldId: id }).select('_id').lean();
-    const playthroughIds = playthroughs.map((p) => p._id);
+    // Include soft-deleted playthroughs too. The `deletedAt: null` pre-hook
+    // would otherwise hide them from both the find and the deleteMany, leaving
+    // their children orphaned. Adding `deletedAt` to each filter bypasses the
+    // hook injection (it only injects when `deletedAt` is absent).
+    const [activePts, deletedPts] = await Promise.all([
+      Playthrough.find({ worldId: id, deletedAt: null }).select('_id').lean(),
+      Playthrough.find({ worldId: id, deletedAt: { $ne: null } }).select('_id').lean(),
+    ]);
+    const playthroughIds = [...activePts, ...deletedPts].map((p) => p._id);
     const [
       { Arc },
       { Chapter },
@@ -389,7 +396,10 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
         : []),
       Continent.deleteMany({ worldId: id }),
       Region.deleteMany({ worldId: id }),
-      Playthrough.deleteMany({ worldId: id }),
+      // Delete both active and soft-deleted playthroughs (deletedAt in filter
+      // bypasses the soft-delete pre-hook so the rows are actually removed).
+      Playthrough.deleteMany({ worldId: id, deletedAt: null }),
+      Playthrough.deleteMany({ worldId: id, deletedAt: { $ne: null } }),
       SpecialItemTemplate.deleteMany({ worldId: id }),
     ]);
 

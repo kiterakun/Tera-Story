@@ -91,7 +91,7 @@ export function ReaderContextDock({
 
   if (!playthroughId) return null;
 
-  const dockLabel = t.context?.playthroughTools ?? 'Playthrough tools';
+  const dockLabel = t.context.playthroughTools;
   const pools = protagonist ? poolStats(protagonist) : [];
 
   return (
@@ -143,7 +143,7 @@ export function ReaderContextDock({
             >
               <span className="inline-flex items-center gap-1.5">
                 <Landmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {t.context.backToWorld ?? 'Back to world'}
+                {t.context.backToWorld}
               </span>
             </Link>
           </li>

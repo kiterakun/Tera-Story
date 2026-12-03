@@ -80,11 +80,11 @@ export default function PlaythroughPage() {
     try {
       await playthroughApi.updatePlaythrough(id, { name: renameValue.trim() });
       await fetchPlaythrough(id);
-      showSuccess(t.toast.playthroughUpdated ?? 'Playthrough updated');
+      showSuccess(t.toast.playthroughUpdated);
       setRenameOpen(false);
     } catch (err) {
       console.error('Failed to rename playthrough:', err);
-      showError(t.toast.playthroughUpdateFailed ?? 'Failed to update playthrough');
+      showError(t.toast.playthroughUpdateFailed);
     } finally {
       setIsUpdating(false);
     }
@@ -96,10 +96,10 @@ export default function PlaythroughPage() {
     try {
       await playthroughApi.updatePlaythrough(id, { status });
       await fetchPlaythrough(id);
-      showSuccess(t.toast.playthroughUpdated ?? 'Playthrough updated');
+      showSuccess(t.toast.playthroughUpdated);
     } catch (err) {
       console.error('Failed to update playthrough status:', err);
-      showError(t.toast.playthroughUpdateFailed ?? 'Failed to update playthrough');
+      showError(t.toast.playthroughUpdateFailed);
     } finally {
       setIsUpdating(false);
     }
@@ -137,10 +137,10 @@ export default function PlaythroughPage() {
   const statusBadge = STATUS_BADGE[currentPlaythrough.status] ?? STATUS_BADGE.paused!;
   const statusLabel = (t.worldDetail as Record<string, string>)[statusBadge.labelKey] ?? currentPlaythrough.status;
 
-  const premiseLabel = t.playthrough.premise ?? t.worldCreate?.premiseLabel ?? 'Story Premise';
-  const castLabel = t.playthrough.currentCharacters ?? t.playthrough.keyNPCs ?? 'Characters';
-  const factsLabel = t.playthrough.quickFacts ?? 'At a glance';
-  const chaptersLabel = t.playthrough.chapters ?? t.playthrough.storyArcs ?? 'Chapters';
+  const premiseLabel = t.playthrough.premise ?? t.worldCreate.premiseLabel;
+  const castLabel = t.playthrough.currentCharacters ?? t.playthrough.keyNPCs;
+  const factsLabel = t.playthrough.quickFacts;
+  const chaptersLabel = t.playthrough.chapters ?? t.playthrough.storyArcs;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
@@ -174,8 +174,8 @@ export default function PlaythroughPage() {
                 disabled={isUpdating}
               >
                 {currentPlaythrough.status === 'paused'
-                  ? (t.playthrough.resumePlaythrough ?? 'Resume')
-                  : (t.playthrough.pausePlaythrough ?? 'Pause')}
+                  ? (t.playthrough.resumePlaythrough)
+                  : (t.playthrough.pausePlaythrough)}
               </Button>
             )}
             {currentPlaythrough.status !== 'completed' && (
@@ -184,7 +184,7 @@ export default function PlaythroughPage() {
                 onClick={() => handleStatusChange('completed')}
                 disabled={isUpdating}
               >
-                {t.playthrough.completePlaythrough ?? 'Complete'}
+                {t.playthrough.completePlaythrough}
               </Button>
             )}
             <Button
@@ -192,7 +192,7 @@ export default function PlaythroughPage() {
               onClick={() => { setRenameValue(currentPlaythrough.name); setRenameOpen(true); }}
               disabled={isUpdating}
             >
-              {t.playthrough.renamePlaythrough ?? 'Rename'}
+              {t.playthrough.renamePlaythrough}
             </Button>
             <Button
               variant="ghost"
@@ -243,7 +243,7 @@ export default function PlaythroughPage() {
                 {cast.map((character) => {
                   const roleLabel = character.role === 'protagonist'
                     ? t.playthrough.protagonist
-                    : (t.characterCard?.npc ?? 'NPC');
+                    : (t.characterCard.npc);
                   const imageUrl = getImageUrl(character.imageUrl);
                   const detailsHref = `/worlds/${worldId}/playthroughs/${id}/characters/create?edit=${character._id}`;
                   return (

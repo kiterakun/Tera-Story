@@ -94,12 +94,12 @@ export function MobileMenu() {
 
   // USER-LEVEL ONLY. Context tools live in MobileContextNav.
   const items = [
-    { to: '/worlds', icon: Globe, label: t.layout?.worlds ?? 'Worlds' },
-    { to: '/gallery', icon: LayoutGrid, label: t.layout?.gallery ?? 'Gallery' },
-    { to: '/achievements', icon: Trophy, label: t.layout?.achievements ?? 'Achievements' },
-    { to: '/friends', icon: Users, label: t.layout?.friends ?? 'Friends' },
-    { to: '/drafts', icon: FileText, label: t.layout?.draftsTitle ?? 'Drafts' },
-    { to: '/settings', icon: SettingsIcon, label: t.layout?.settings ?? 'Settings' },
+    { to: '/worlds', icon: Globe, label: t.layout.worlds },
+    { to: '/gallery', icon: LayoutGrid, label: t.layout.gallery },
+    { to: '/achievements', icon: Trophy, label: t.layout.achievements },
+    { to: '/friends', icon: Users, label: t.layout.friends },
+    { to: '/drafts', icon: FileText, label: t.layout.draftsTitle },
+    { to: '/settings', icon: SettingsIcon, label: t.layout.settings },
   ];
 
   return (
@@ -108,7 +108,7 @@ export function MobileMenu() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={t.layout?.openMenu ?? 'Open menu'}
+        aria-label={t.layout.openMenu}
         aria-expanded={open}
         className={cn(
           'md:hidden min-h-[44px] min-w-[44px] rounded-lg p-2',
@@ -132,7 +132,7 @@ export function MobileMenu() {
             ref={drawerRef}
             role="dialog"
             aria-modal="true"
-            aria-label={t.layout?.mobileMenu ?? 'Mobile menu'}
+            aria-label={t.layout.mobileMenu}
             className={cn(
               'fixed top-0 right-0 bottom-0 z-50 w-72 max-w-[85vw]',
               'bg-surface border-l border-line shadow-lg',
@@ -141,12 +141,12 @@ export function MobileMenu() {
           >
             <div className="flex items-center justify-between px-4 h-16 border-b border-line">
               <span className="font-display text-lg text-ink">
-                {t.layout?.mobileMenu ?? 'Menu'}
+                {t.layout.mobileMenu}
               </span>
               <button
                 type="button"
                 onClick={closeMenu}
-                aria-label={t.layout?.closeMenu ?? 'Close menu'}
+                aria-label={t.layout.closeMenu}
                 className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -154,7 +154,7 @@ export function MobileMenu() {
             </div>
 
             <nav
-              aria-label={t.layout?.mobileNavigation ?? 'Mobile navigation'}
+              aria-label={t.layout.mobileNavigation}
               className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5"
             >
               {items.map(({ to, icon: Icon, label }) => (
@@ -172,7 +172,7 @@ export function MobileMenu() {
                   onClick={handleLogout}
                   className="flex items-center gap-2 min-h-[44px] w-full px-4 py-2 rounded-lg text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors duration-fast"
                 >
-                  {t.layout?.logout ?? 'Logout'} ({user.username})
+                  {t.layout.logout} ({user.username})
                 </button>
               </div>
             )}

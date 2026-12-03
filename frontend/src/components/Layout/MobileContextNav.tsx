@@ -45,7 +45,7 @@ export function MobileContextNav({ worldId = null }: MobileContextNavProps) {
 
   return (
     <nav
-      aria-label={t.context?.playthroughActions ?? 'Playthrough actions'}
+      aria-label={t.context.playthroughActions}
       data-testid="mobile-context-nav"
       className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-line bg-surface/95 backdrop-blur-sm safe-area-bottom"
     >

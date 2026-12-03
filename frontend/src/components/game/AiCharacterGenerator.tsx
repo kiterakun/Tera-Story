@@ -31,7 +31,7 @@ export function AiCharacterGenerator({
   previewDescription,
 }: AiCharacterGeneratorProps) {
   const t = useTranslation();
-  const retryLabel = t.common?.retry ?? 'Retry';
+  const retryLabel = t.common.retry;
   const [selectedRoles, setSelectedRoles] = useState<Array<(typeof ROLE_CHIPS)[number]>>([]);
   const [selectedTones, setSelectedTones] = useState<Array<(typeof TONE_CHIPS)[number]>>([]);
 
@@ -143,7 +143,7 @@ export function AiCharacterGenerator({
             onClick={() => onChange(t.characterCreate.inspirationPrompts[Math.floor(Math.random() * t.characterCreate.inspirationPrompts.length)]!)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-ink-2 hover:text-ink border border-line hover:border-accent/40 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {t.characterCreate.inspireMe ?? 'Inspire me'}
+            {t.characterCreate.inspireMe}
           </button>
         </div>
 

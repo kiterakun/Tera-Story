@@ -194,12 +194,12 @@ export function WorldCreateWizard({
                     {t.worldCreate.mapStep}
                   </Badge>
                   <h2 className="font-display text-lg text-ink">
-                    {t.worldCreate.mapAutoTitle ?? 'World map'}
+                    {t.worldCreate.mapAutoTitle}
                   </h2>
                 </div>
                 <p className="text-sm text-ink-2 leading-relaxed">{t.worldCreate.mapAutoHint}</p>
                 <p className="text-sm text-ink-2 leading-relaxed">
-                  {t.worldCreate.mapAutoSpawnHint ?? 'After the world is created you choose the region where your story begins, then your first playthrough opens.'}
+                  {t.worldCreate.mapAutoSpawnHint}
                 </p>
               </CardBody>
             </Card>
@@ -234,7 +234,7 @@ export function WorldCreateWizard({
           />
           {!canSubmit && (
             <p className="mt-3 text-xs text-ink-2">
-              {t.worldCreate.submitBlockedHint ?? 'A world name and at least one resource are required.'}
+              {t.worldCreate.submitBlockedHint}
             </p>
           )}
         </div>

@@ -27,10 +27,10 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
     >
       <div>
         <p className="font-display text-base text-ink">
-          {t.layout?.autosaveTitle ?? 'Autosaved draft'}
+          {t.layout.autosaveTitle}
         </p>
         <p className="text-sm text-ink-2/75">
-          {t.layout?.autosaveBody ?? 'We saved your progress. Would you like to resume where you left off?'}
+          {t.layout.autosaveBody}
         </p>
       </div>
       <div className="flex gap-2">
@@ -40,10 +40,10 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
           onClick={onDiscard}
           className="text-ink-2 hover:text-ink"
         >
-          {t.layout?.autosaveDiscard ?? 'Discard'}
+          {t.layout.autosaveDiscard}
         </Button>
         <Button variant="gold" size="sm" onClick={onResume}>
-          {t.layout?.autosaveResume ?? 'Resume draft'}
+          {t.layout.autosaveResume}
         </Button>
       </div>
     </div>

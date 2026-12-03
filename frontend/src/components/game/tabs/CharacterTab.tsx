@@ -36,7 +36,7 @@ export function CharacterTab({ protagonist, setDetailEntity, t }: CharacterTabPr
         onClick={() => setDetailEntity({ type: 'character', data: protagonist })}
       />
       <p className="text-xs text-ink-2/50 text-center">
-        {t.characterPanel?.viewDetailsHint ?? 'Click the card above to view full character details.'}
+        {t.characterPanel.viewDetailsHint}
       </p>
     </div>
   );

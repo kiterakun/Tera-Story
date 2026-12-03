@@ -57,36 +57,36 @@ export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
   // page never rendered, so three of these five tabs did nothing.
   const currentTab = tabs.find((tab) => location.hash === `#section-${tab.labelKey}`)?.labelKey ?? 'overview';
 
-  const worldsLabel = t.layout?.worlds ?? 'Worlds';
+  const worldsLabel = t.layout.worlds;
 
   return (
     <div
       role="region"
-      aria-label={t.context?.worldRegion ?? 'World workspace'}
+      aria-label={t.context.worldRegion}
       className="border-b border-line bg-surface-2/60"
       data-testid="world-context-bar"
     >
       <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
           <Badge variant="status" status="active" size="sm" className="shrink-0">
-            {t.context?.inWorld ?? 'World'}
+            {t.context.inWorld}
           </Badge>
           <Link
             to="/worlds"
-            aria-label={`${worldsLabel} (${t.context?.backToWorld ?? 'back'})`}
+            aria-label={`${worldsLabel} (${t.context.backToWorld})`}
             className="min-h-[44px] inline-flex items-center gap-1 rounded-lg px-2 text-sm text-ink-2 hover:text-ink hover:bg-surface transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">{worldsLabel}</span>
           </Link>
-          <nav aria-label={t.context?.breadcrumb ?? 'Breadcrumb'} className="min-w-0">
+          <nav aria-label={t.context.breadcrumb} className="min-w-0">
             <span className="text-sm text-ink-2 truncate" aria-current="page">
-              {worldName ?? t.context?.worldFallback ?? 'World'}
+              {worldName ?? t.context.worldFallback}
             </span>
           </nav>
         </div>
 
-        <nav aria-label={t.context?.worldTools ?? 'World tools'} className="flex items-center gap-1 overflow-x-auto">
+        <nav aria-label={t.context.worldTools} className="flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const isActive =
               tab.labelKey === 'worldMap'

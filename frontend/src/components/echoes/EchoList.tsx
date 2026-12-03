@@ -68,7 +68,7 @@ export const EchoList: FC<EchoListProps> = ({ isOpen = true, onClose, playthroug
               onClick={() => { setResolvingId(echo._id); setNarrative(''); }}
             >
               <Check className="w-3 h-3" aria-hidden="true" />
-              {t.echoes.resolve ?? 'Resolve'}
+              {t.echoes.resolve}
             </Button>
           )}
           {resolvingId === echo._id && (
@@ -88,14 +88,14 @@ export const EchoList: FC<EchoListProps> = ({ isOpen = true, onClose, playthroug
                   disabled={!narrative.trim()}
                   onClick={() => handleResolve(echo._id)}
                 >
-                  {t.echoes.confirmResolve ?? 'Confirm'}
+                  {t.echoes.confirmResolve}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => { setResolvingId(null); setNarrative(''); }}
                 >
-                  {t.echoes.cancel ?? 'Cancel'}
+                  {t.echoes.cancel}
                 </Button>
               </div>
             </div>

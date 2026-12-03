@@ -87,14 +87,14 @@ export function UserMenu() {
   };
 
   return (
-    <nav aria-label={t.layout?.userMenu ?? 'User menu'} className="relative hidden md:block">
+    <nav aria-label={t.layout.userMenu} className="relative hidden md:block">
       <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${t.layout?.accountMenu ?? 'Account menu'} (${user.username})`}
+        aria-label={`${t.layout.accountMenu} (${user.username})`}
         className={cn(
           'min-h-[44px] inline-flex items-center gap-2 rounded-lg px-2',
           'text-ink-2 hover:text-ink hover:bg-surface-2',
@@ -112,7 +112,7 @@ export function UserMenu() {
         <div
           ref={menuRef}
           role="menu"
-          aria-label={t.layout?.accountMenu ?? 'Account menu'}
+          aria-label={t.layout.accountMenu}
           className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-surface border border-line shadow-lg py-2 animate-scale-in z-50"
         >
           <div className="px-4 py-2 border-b border-line">
@@ -125,7 +125,7 @@ export function UserMenu() {
             onClick={() => setOpen(false)}
             className="block px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
           >
-            {t.layout?.settings ?? 'Settings'}
+            {t.layout.settings}
           </Link>
           <Link
             to="/drafts"
@@ -134,7 +134,7 @@ export function UserMenu() {
             onClick={() => setOpen(false)}
             className="block px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
           >
-            {t.layout?.draftsTitle ?? 'Drafts'}
+            {t.layout.draftsTitle}
           </Link>
           <button
             type="button"
@@ -143,7 +143,7 @@ export function UserMenu() {
             onClick={handleLogout}
             className="block w-full text-left px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
           >
-            {t.layout?.logout ?? 'Logout'}
+            {t.layout.logout}
           </button>
         </div>
       )}

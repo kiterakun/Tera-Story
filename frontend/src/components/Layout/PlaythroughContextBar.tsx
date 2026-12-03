@@ -75,36 +75,36 @@ export function PlaythroughContextBar({
   };
 
   const backTarget = resolvedWorldId ? `/worlds/${resolvedWorldId}` : '/worlds';
-  const backLabel = playthroughName ?? storeName ?? t.context?.playthroughFallback ?? 'Playthrough';
+  const backLabel = playthroughName ?? storeName ?? t.context.playthroughFallback;
 
   return (
     <div
       role="region"
-      aria-label={t.context?.playthroughRegion ?? 'Playthrough workspace'}
+      aria-label={t.context.playthroughRegion}
       className="border-b border-line bg-surface-2/60"
       data-testid="playthrough-context-bar"
     >
       <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
           <Badge variant="status" status="active" size="sm" className="shrink-0">
-            {t.context?.inPlaythrough ?? 'In playthrough'}
+            {t.context.inPlaythrough}
           </Badge>
           <Link
             to={backTarget}
-            aria-label={`${t.context?.backToWorld ?? 'Back to world'}${worldName ? `: ${worldName}` : ''}`}
+            aria-label={`${t.context.backToWorld}${worldName ? `: ${worldName}` : ''}`}
             className="min-h-[44px] inline-flex items-center gap-1 rounded-lg px-2 text-sm text-ink-2 hover:text-ink hover:bg-surface transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">{backLabel}</span>
           </Link>
-          <nav aria-label={t.context?.breadcrumb ?? 'Breadcrumb'} className="min-w-0">
+          <nav aria-label={t.context.breadcrumb} className="min-w-0">
             <span className="text-sm text-ink-2 truncate" aria-current="page">
-              {playthroughName ?? t.context?.playthroughFallback ?? 'Playthrough'}
+              {playthroughName ?? t.context.playthroughFallback}
             </span>
           </nav>
         </div>
 
-        <nav aria-label={t.context?.playthroughTools ?? 'Playthrough tools'} className="flex items-center gap-1 overflow-x-auto">
+        <nav aria-label={t.context.playthroughTools} className="flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const isActive = isTabActive(tab.to);
             return (
