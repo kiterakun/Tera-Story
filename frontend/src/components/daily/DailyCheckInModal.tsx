@@ -57,10 +57,10 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
         {/* Loading state */}
         {isLoading ? (
           <div className="space-y-4 animate-pulse">
-            <div className="h-8 bg-ink-800 rounded-lg w-1/3 mx-auto" />
+            <div className="h-8 bg-surface rounded-lg w-1/3 mx-auto" />
             <div className="grid grid-cols-7 gap-2">
               {[...Array(7)].map((_, i) => (
-                <div key={i} className="aspect-square bg-ink-800 rounded-xl" />
+                <div key={i} className="aspect-square bg-surface rounded-xl" />
               ))}
             </div>
           </div>
@@ -70,7 +70,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
             <p className="text-danger text-sm">{error}</p>
             <button
               onClick={onClose}
-              className="mt-3 px-4 py-2 text-sm text-ink-400 hover:text-ink-200 border border-ink-700 rounded-lg transition-colors"
+              className="mt-3 px-4 py-2 text-sm text-ink-2 hover:text-ink-2 border border-line rounded-lg transition-colors"
             >
               {t.common.close}
             </button>
@@ -80,7 +80,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
             {/* Streak display */}
             <div className="flex items-center justify-center gap-3 mb-4">
               <StreakBadge streak={status.currentStreak} size="md" />
-              <span className="text-xs text-ink-400">
+              <span className="text-xs text-ink-2">
                 {t.daily.streakRecord.replace('{count}', String(status.longestStreak))}
               </span>
               {status.streakFreezesAvailable > 0 && (
@@ -98,14 +98,14 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
 
                 return (
                   <div key={i} className="flex flex-col items-center gap-1">
-                    <span className="text-[10px] text-ink-500 font-medium">{label}</span>
+                    <span className="text-[10px] text-muted font-medium">{label}</span>
                     <div
                       className={`aspect-square w-full rounded-xl flex items-center justify-center text-sm font-bold transition-colors ${
                         isPast
                           ? 'bg-success-soft border border-success text-success'
                           : isToday
-                            ? 'bg-gold-500/20 border-2 border-gold-400 text-gold-400 animate-[pulse_2s_ease-in-out_infinite]'
-                            : 'bg-ink-800 border border-ink-700 text-ink-600'
+                            ? 'bg-rar-legendary/20 border-2 border-rar-legendary text-rar-legendary animate-[pulse_2s_ease-in-out_infinite]'
+                            : 'bg-surface border border-line text-muted'
                       }`}
                     >
                       {isPast ? (
@@ -128,15 +128,15 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                   <Check className="w-6 h-6 text-success" />
                   <span className="text-success font-semibold">{t.daily.claimed}</span>
                 </div>
-                <p className="text-sm text-ink-300">
+                <p className="text-sm text-ink-2">
                   +{claimedResult.xpEarned} XP
                   {claimedResult.bonus > 0 && (
-                    <span className="text-gold-400 ml-1">{t.daily.bonus.replace('{count}', String(claimedResult.bonus))}</span>
+                    <span className="text-rar-legendary ml-1">{t.daily.bonus.replace('{count}', String(claimedResult.bonus))}</span>
                   )}
                 </p>
                 <button
                   onClick={onClose}
-                  className="mt-3 px-6 py-2 text-sm bg-ink-800 text-ink-300 rounded-lg hover:bg-ink-700 transition-colors"
+                  className="mt-3 px-6 py-2 text-sm bg-surface text-ink-2 rounded-lg hover:bg-surface-2 transition-colors"
                 >
                   {t.common.close}
                 </button>
@@ -146,11 +146,11 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                 <button
                   onClick={handleClaim}
                   disabled={claiming}
-                  className="w-full py-3 bg-gold-500 text-ink-950 rounded-xl font-bold text-sm hover:bg-warning-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-rar-legendary text-ink-950 rounded-xl font-bold text-sm hover:bg-warning-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {claiming ? (
                     <>
-                      <Spinner size="sm" className="border-2 border-ink-950 border-t-transparent rounded-full" />
+                      <Spinner size="sm" className="border-2 border-bg border-t-transparent rounded-full" />
                       {t.daily.claiming}
                     </>
                   ) : (
@@ -163,7 +163,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
               </div>
             ) : (
               <div className="text-center py-3">
-                <p className="text-sm text-ink-400">
+                <p className="text-sm text-ink-2">
                   {t.daily.allClaimed}
                 </p>
               </div>

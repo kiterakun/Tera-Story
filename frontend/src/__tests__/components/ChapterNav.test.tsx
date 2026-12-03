@@ -89,7 +89,7 @@ describe('ChapterNav', () => {
 
     it('active chapter shows accent background', () => {
       const { container } = renderWithRouter(<ChapterNav {...baseProps} />);
-      const active = container.querySelector('.bg-accent-600\\/20');
+      const active = container.querySelector('.bg-accent\\/20');
       expect(active).toBeInTheDocument();
     });
 

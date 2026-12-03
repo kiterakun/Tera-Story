@@ -112,7 +112,7 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
 
       {/* Current Location */}
       {currentContext?.location ? (
-        <div className="bg-accent-900/20 border border-accent-500/40 rounded-xl p-4">
+        <div className="bg-accent-soft/20 border border-accent/40 rounded-xl p-4">
           <div className="flex justify-between items-start gap-2 mb-2">
             <div className="flex items-center gap-2">
               <MapPin size={16} className="text-accent" aria-hidden="true" />
@@ -124,7 +124,7 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
                   <Mountain size={10} className="text-accent" aria-hidden="true" />
                   {currentContext.region.name}
                 </span>
-                <span className="text-accent-500/30" aria-hidden="true">|</span>
+                <span className="text-accent/30" aria-hidden="true">|</span>
                 <span className="flex items-center gap-1">
                   <Globe size={10} className="text-accent" aria-hidden="true" />
                   {currentContext.continent?.name || t.map.continent}

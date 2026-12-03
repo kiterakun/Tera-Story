@@ -139,11 +139,11 @@ export default function ChapterNav({
               className={cn(
                 'w-full text-left px-3 py-2 rounded-xl text-sm',
                 'transition-all duration-base ease-standard',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+                'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 'disabled:opacity-40 disabled:cursor-not-allowed',
                 isActive
-                  ? 'bg-accent-600/20 text-accent-400 border border-accent-400/30 font-medium'
-                  : 'text-ink-200/70 hover:bg-ink-800/50 hover:text-ink-100 border border-transparent',
+                  ? 'bg-accent/20 text-accent border border-accent/30 font-medium'
+                  : 'text-ink-2/70 hover:bg-surface/50 hover:text-ink border border-transparent',
               )}
             >
               <span className="flex items-center gap-2">
@@ -154,10 +154,10 @@ export default function ChapterNav({
                   <AlertTriangle size={12} className="text-danger shrink-0" aria-hidden="true" />
                 )}
                 {ch.status === 'generating' && (
-                  <Spinner size="sm" className="w-3 h-3 text-accent-400 shrink-0" />
+                  <Spinner size="sm" className="w-3 h-3 text-accent shrink-0" />
                 )}
                 {!isCompleted && !isFailed && ch.status !== 'generating' && (
-                  <Sparkles size={12} className="text-ink-500/60 shrink-0" aria-hidden="true" />
+                  <Sparkles size={12} className="text-muted/60 shrink-0" aria-hidden="true" />
                 )}
                 <span className="flex-1">
                   {t.storyNav.chapter} {idx + 1}
@@ -167,23 +167,23 @@ export default function ChapterNav({
           );
         })}
         {chapters.length === 0 && (
-          <p className="text-sm text-ink-200/40 italic">{t.storyReader.navigationPanel}</p>
+          <p className="text-sm text-ink-2/40 italic">{t.storyReader.navigationPanel}</p>
         )}
       </div>
 
       {/* Context tokens + Summarize Arc */}
       {contextTokens !== null && chapters.length > 0 && (
-        <div className="border-t border-ink-700 pt-3 mb-3 shrink-0">
+        <div className="border-t border-line pt-3 mb-3 shrink-0">
           <div className="flex items-center gap-1.5 mb-1.5">
             <Zap size={12} className="text-warning" aria-hidden="true" />
-            <span className="text-[10px] text-ink-200/60 uppercase tracking-wider font-medium">
+            <span className="text-[10px] text-ink-2/60 uppercase tracking-wider font-medium">
               {t.storyReader.contextTokens}
             </span>
           </div>
-          <p className="text-sm font-mono text-ink-100 mb-1">
+          <p className="text-sm font-mono text-ink mb-1">
             {formatMetric(contextTokens)}
           </p>
-          <p className="text-[10px] text-ink-200/40 mb-2.5">{t.storyReader.contextTokensHint}</p>
+          <p className="text-[10px] text-ink-2/40 mb-2.5">{t.storyReader.contextTokensHint}</p>
           <button
             type="button"
             onClick={handleSummarizeArc}
@@ -209,7 +209,7 @@ export default function ChapterNav({
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 text-accent-400 hover:text-accent-500 text-sm transition-colors duration-base ease-standard min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-lg px-2"
+          className="inline-flex items-center gap-1.5 text-accent hover:text-accent text-sm transition-colors duration-base ease-standard min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg px-2"
         >
           <ChevronLeft size={16} aria-hidden="true" />
           {t.storyReader.backToPlaythrough}

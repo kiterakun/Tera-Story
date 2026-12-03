@@ -12,11 +12,11 @@ export const ProgressPanel: FC = () => {
   if (isLoading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-12 bg-ink-800 rounded-lg" />
-        <div className="h-4 bg-ink-800 rounded w-3/4" />
+        <div className="h-12 bg-surface rounded-lg" />
+        <div className="h-4 bg-surface rounded w-3/4" />
         <div className="grid grid-cols-2 gap-3">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-16 bg-ink-800 rounded-lg" />
+            <div key={i} className="h-16 bg-surface rounded-lg" />
           ))}
         </div>
       </div>
@@ -25,7 +25,7 @@ export const ProgressPanel: FC = () => {
 
   if (error || !progress) {
     return (
-      <div className="text-center py-8 text-ink-400">
+      <div className="text-center py-8 text-ink-2">
         <p>{error ?? t.progression.noProgressionData}</p>
       </div>
     );
@@ -44,7 +44,7 @@ export const ProgressPanel: FC = () => {
       <div className="flex items-center gap-3">
         <LevelBadge level={progress.level} size="lg" />
         <div>
-          <p className="text-lg font-semibold text-ink-100">{progress.levelTitle}</p>
+          <p className="text-lg font-semibold text-ink">{progress.levelTitle}</p>
           <p className="text-sm text-ink-2">{t.common.level.replace('{count}', String(progress.level))}</p>
         </div>
       </div>

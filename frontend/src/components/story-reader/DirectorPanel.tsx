@@ -22,10 +22,10 @@ function Slider({ label, value, onChange, min = 0, max = 100 }: SliderProps) {
   return (
     <label className="block">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-200/70">
+        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2/70">
           {label}
         </span>
-        <span className="text-xs font-mono text-gold-400">{value}</span>
+        <span className="text-xs font-mono text-rar-legendary">{value}</span>
       </div>
       <input
         type="range"
@@ -33,7 +33,7 @@ function Slider({ label, value, onChange, min = 0, max = 100 }: SliderProps) {
         max={max}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-gold-500"
+        className="w-full accent-rar-legendary"
         aria-label={label}
       />
     </label>
@@ -50,8 +50,8 @@ interface SegmentedProps<T extends string> {
 function Segmented<T extends string>({ label, value, options, onChange, labels }: SegmentedProps<T>) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-200/70 mb-2">{label}</p>
-      <div className="inline-flex rounded-xl border border-ink-700/70 bg-ink-900/40 p-1">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2/70 mb-2">{label}</p>
+      <div className="inline-flex rounded-xl border border-line/70 bg-surface-2/40 p-1">
         {options.map((opt) => {
           const active = opt === value;
           return (
@@ -61,8 +61,8 @@ function Segmented<T extends string>({ label, value, options, onChange, labels }
               onClick={() => onChange(opt)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
                 active
-                  ? 'bg-gold-500/20 text-gold-400 shadow-gold'
-                  : 'text-ink-200/70 hover:text-ink-100'
+                  ? 'bg-rar-legendary/20 text-rar-legendary shadow-gold'
+                  : 'text-ink-2/70 hover:text-ink'
               }`}
               aria-pressed={active}
             >

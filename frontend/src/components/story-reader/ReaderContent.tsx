@@ -87,10 +87,10 @@ export function ReaderContent({
         {isNewGame && chapters.length === 0 && !isGenerating && (
           <div className="text-center py-16 animate-fade-in">
             <div className="mb-6">
-              <BookOpen size={48} className="mx-auto text-accent-400/60" />
+              <BookOpen size={48} className="mx-auto text-accent/60" />
             </div>
-            <h2 className="font-display text-2xl text-ink-100 mb-3">{t.storyReader.beginAdventure}</h2>
-            <p className="text-ink-200/60 text-base mb-8 max-w-md mx-auto">{t.storyReader.beginAdventureDesc}</p>
+            <h2 className="font-display text-2xl text-ink mb-3">{t.storyReader.beginAdventure}</h2>
+            <p className="text-ink-2/60 text-base mb-8 max-w-md mx-auto">{t.storyReader.beginAdventureDesc}</p>
             <button
               onClick={onBeginStory}
               className="inline-flex items-center gap-2 bg-accent hover:bg-accent/90 text-accent-ink px-8 py-3.5 rounded-2xl font-display text-base transition-all duration-200 shadow-glow"
@@ -102,7 +102,7 @@ export function ReaderContent({
 
         {/* Current chapter content (with entity highlighting) */}
         {activeChapter && activeChapter.content && activeChapter.status !== 'failed' && (
-          <div className="text-ink-200/90 animate-fade-in">
+          <div className="text-ink-2/90 animate-fade-in">
             <StoryContent
               text={activeChapter.content}
               onEntityClick={onEntityClick}

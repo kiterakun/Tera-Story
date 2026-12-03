@@ -57,7 +57,7 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
   };
 
   return (
-    <div className="bg-gradient-to-b from-danger-soft to-ink-900/90 border border-danger rounded-xl p-4 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+    <div className="bg-gradient-to-b from-danger-soft to-surface-2/90 border border-danger rounded-xl p-4 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
       {/* Header */}
       <div className="flex items-center gap-2 text-danger">
         <Swords size={20} className="text-danger" />
@@ -68,7 +68,7 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
       </div>
 
       {/* Scene context */}
-      <p className="text-sm text-ink-300 italic">{combat.context}</p>
+      <p className="text-sm text-ink-2 italic">{combat.context}</p>
 
       {/* Combatant display */}
       <div className="grid grid-cols-2 gap-3">
@@ -81,16 +81,16 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
             <div key={c.name} className={`p-2 rounded-lg bg-success-soft border border-success ${c.defeated ? 'opacity-40' : ''}`}>
               <div className="flex items-center gap-1.5">
                 {c.defeated ? <Skull size={12} className="text-danger" /> : <Heart size={12} className="text-success" />}
-                <span className="text-sm font-medium text-ink-100">{c.name}</span>
+                <span className="text-sm font-medium text-ink">{c.name}</span>
               </div>
               <div className="mt-1 flex items-center gap-2">
-                <div className="flex-1 h-1.5 bg-ink-800 rounded-full overflow-hidden">
+                <div className="flex-1 h-1.5 bg-surface rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${getHpColor(c.currentHp, c.maxHp)}`}
                     style={{ width: `${Math.max(0, (c.currentHp / c.maxHp) * 100)}%` }}
                   />
                 </div>
-                <span className="text-[10px] text-ink-400 tabular-nums">{c.currentHp}/{c.maxHp}</span>
+                <span className="text-[10px] text-ink-2 tabular-nums">{c.currentHp}/{c.maxHp}</span>
               </div>
             </div>
           ))}
@@ -104,17 +104,17 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
           {enemyCombatants.map((c) => (
             <div key={c.name} className={`p-2 rounded-lg bg-danger-soft border border-danger ${c.defeated ? 'opacity-40' : ''}`}>
               <div className="flex items-center gap-1.5">
-                {c.defeated ? <Skull size={12} className="text-ink-500" /> : <Swords size={12} className="text-danger" />}
-                <span className="text-sm font-medium text-ink-100">{c.name}</span>
+                {c.defeated ? <Skull size={12} className="text-muted" /> : <Swords size={12} className="text-danger" />}
+                <span className="text-sm font-medium text-ink">{c.name}</span>
               </div>
               <div className="mt-1 flex items-center gap-2">
-                <div className="flex-1 h-1.5 bg-ink-800 rounded-full overflow-hidden">
+                <div className="flex-1 h-1.5 bg-surface rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${getHpColor(c.currentHp, c.maxHp)}`}
                     style={{ width: `${Math.max(0, (c.currentHp / c.maxHp) * 100)}%` }}
                   />
                 </div>
-                <span className="text-[10px] text-ink-400 tabular-nums">{c.currentHp}/{c.maxHp}</span>
+                <span className="text-[10px] text-ink-2 tabular-nums">{c.currentHp}/{c.maxHp}</span>
               </div>
             </div>
           ))}
@@ -123,8 +123,8 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
 
       {/* Round narrative */}
       {roundNarrative && (
-        <div className="p-3 bg-ink-800/50 rounded-lg border border-ink-700/50">
-          <p className="text-sm text-ink-200 leading-relaxed whitespace-pre-wrap">{roundNarrative}</p>
+        <div className="p-3 bg-surface/50 rounded-lg border border-line/50">
+          <p className="text-sm text-ink-2 leading-relaxed whitespace-pre-wrap">{roundNarrative}</p>
         </div>
       )}
 
@@ -138,7 +138,7 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
       {/* Action buttons */}
       {combat.status === 'active' && (
         <div className="space-y-2">
-          <p className="text-xs text-ink-400 font-medium">{t.combat.chooseAction}</p>
+          <p className="text-xs text-ink-2 font-medium">{t.combat.chooseAction}</p>
           <div className="grid grid-cols-2 gap-2">
             {combat.availableActions.map((action) => (
               <button

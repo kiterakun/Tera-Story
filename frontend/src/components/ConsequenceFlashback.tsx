@@ -57,11 +57,11 @@ export function ConsequenceFlashback({ consequences }: ConsequenceFlashbackProps
     >
       <div className="bg-gradient-to-r from-accent-soft via-surface-2 to-accent-soft border border-accent p-4 rounded-2xl shadow-glow relative overflow-hidden group">
         {/* Animated background glow */}
-        <div className="absolute inset-0 bg-accent-500/10 blur-2xl rounded-full opacity-50 group-hover:opacity-70 transition-opacity"></div>
+        <div className="absolute inset-0 bg-accent/10 blur-2xl rounded-full opacity-50 group-hover:opacity-70 transition-opacity"></div>
         
         <button 
           onClick={handleDismiss}
-          className="absolute top-3 right-3 text-ink-400 hover:text-ink-200 bg-ink-950/50 rounded-full p-1 transition-colors z-10"
+          className="absolute top-3 right-3 text-ink-2 hover:text-ink-2 bg-bg/50 rounded-full p-1 transition-colors z-10"
         >
           <X size={14} />
         </button>
@@ -72,14 +72,14 @@ export function ConsequenceFlashback({ consequences }: ConsequenceFlashbackProps
           </div>
           
           <div className="flex-1 pr-6">
-            <h4 className="text-xs font-display font-semibold text-accent-300 uppercase tracking-widest mb-1">
+            <h4 className="text-xs font-display font-semibold text-accent uppercase tracking-widest mb-1">
               {t.consequence.butterflyEffect}
             </h4>
-            <p className="text-sm text-ink-100 leading-relaxed font-serif">
+            <p className="text-sm text-ink leading-relaxed font-serif">
               {activeNotification.description}
             </p>
-            <div className="mt-2 text-[10px] text-ink-400">
-              <span className="inline-block px-1.5 py-0.5 rounded bg-ink-950/50 border border-ink-800">
+            <div className="mt-2 text-[10px] text-ink-2">
+              <span className="inline-block px-1.5 py-0.5 rounded bg-bg/50 border border-line">
                 {t.consequence.impact.replace('{type}', t.consequence[activeNotification.impact as keyof typeof t.consequence] || activeNotification.impact)}
               </span>
             </div>

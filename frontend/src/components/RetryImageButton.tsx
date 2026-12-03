@@ -42,7 +42,7 @@ export function RetryImageButton({ entityType, entityId, showLabel = false, clas
     <button
       onClick={handleRetry}
       disabled={status === 'loading'}
-      className={`inline-flex items-center gap-1 text-accent-400/70 hover:text-accent-400 transition-colors disabled:opacity-50 ${className}`}
+      className={`inline-flex items-center gap-1 text-accent/70 hover:text-accent transition-colors disabled:opacity-50 ${className}`}
       title={t.common.regenerateImage}
     >
       {status === 'loading' ? <Spinner size="sm" /> : <RefreshCw size={showLabel ? 14 : 10} />}

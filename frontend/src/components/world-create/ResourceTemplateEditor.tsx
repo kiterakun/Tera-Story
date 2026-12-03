@@ -365,7 +365,7 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
         <button
           type="button"
           onClick={handleAdd}
-          className="text-sm text-accent hover:text-accent-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
+          className="text-sm text-accent hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
         >
           + {t.worldCreate.addSubProperty ?? 'Add sub-property'}
         </button>

@@ -16,7 +16,7 @@ export function ItemDetail({ data }: { data: Item }) {
         alt={data.name}
         entityType="item"
         entityId={data._id}
-        fallbackIcon={<Package size={36} className="text-ink-200/40" />}
+        fallbackIcon={<Package size={36} className="text-ink-2/40" />}
         borderClass={rc.border}
       />
       <EntityCard
@@ -30,12 +30,12 @@ export function ItemDetail({ data }: { data: Item }) {
       />
       {Object.keys(data.properties || {}).length > 0 && (
         <div>
-          <h4 className="text-xs text-ink-200/50 uppercase tracking-wider mb-3 font-medium">{t.itemDetail.properties}</h4>
+          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-3 font-medium">{t.itemDetail.properties}</h4>
           <div className="space-y-1.5">
             {Object.entries(data.properties).map(([key, val]) => (
               <div key={key} className="flex justify-between text-sm">
-                <span className="text-ink-200/70">{key}</span>
-                <span className="text-ink-100 font-mono">{String(val)}</span>
+                <span className="text-ink-2/70">{key}</span>
+                <span className="text-ink font-mono">{String(val)}</span>
               </div>
             ))}
           </div>

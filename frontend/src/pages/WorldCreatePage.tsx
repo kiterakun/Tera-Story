@@ -20,8 +20,8 @@ export default function WorldCreatePage() {
     return (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
         <header className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-display text-ink-100">{t.worldCreate.selectSpawn}</h1>
-          <p className="text-ink-200/60 mt-2 text-sm">{t.worldCreate.spawnHint}</p>
+          <h1 className="text-3xl sm:text-4xl font-display text-ink">{t.worldCreate.selectSpawn}</h1>
+          <p className="text-ink-2/60 mt-2 text-sm">{t.worldCreate.spawnHint}</p>
         </header>
         <MapSelectionStep
           mapData={actions.mapData}
@@ -47,8 +47,8 @@ export default function WorldCreatePage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
       {actions.isSubmitting && <CreationOverlay label={t.worldCreate.forging} />}
       <header className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-display text-ink-100">{t.worldCreate.title}</h1>
-        <p className="text-ink-200/60 mt-2 text-sm">{t.worldCreate.subtitle}</p>
+        <h1 className="text-3xl sm:text-4xl font-display text-ink">{t.worldCreate.title}</h1>
+        <p className="text-ink-2/60 mt-2 text-sm">{t.worldCreate.subtitle}</p>
       </header>
       <DraftResumeBanner
         hasPersistedDraft={draft.hasPersistedDraft}

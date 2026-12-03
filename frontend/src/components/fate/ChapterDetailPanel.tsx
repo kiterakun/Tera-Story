@@ -17,7 +17,7 @@ interface ChapterDetailPanelProps {
  *
  * W4-S02: focus trap / ESC / focus restore come from the shared `Drawer`
  * primitive. Chips and prose move onto the soft-material tokens; the old
- * `text-gold-400` / `bg-ink-800` pair rendered identically in all four
+ * `text-rar-legendary` / `bg-surface` pair rendered identically in all four
  * themes.
  */
 export function ChapterDetailPanel({

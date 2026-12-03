@@ -19,7 +19,7 @@ interface PeekModalProps {
  *
  * W4-S02: focus trap / ESC / scrim / focus restore come from the shared
  * `Modal` primitive rather than a bespoke dialog. Buttons use the `Button`
- * primitive so the theme tokens apply (the old hand-rolled `bg-gold-500`
+ * primitive so the theme tokens apply (the old hand-rolled `bg-rar-legendary`
  * pair ignored the four themes).
  */
 export function PeekModal({

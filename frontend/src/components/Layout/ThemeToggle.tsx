@@ -46,8 +46,8 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
         .replace('{current}', currentLabel)
         .replace('{next}', nextLabel)}
       className={
-        'min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-200 ' +
-        'hover:text-ink-100 hover:bg-ink-800 ' +
+        'min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 ' +
+        'hover:text-ink hover:bg-surface ' +
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ' +
         'transition-colors duration-fast ease-standard ' +
         'inline-flex items-center justify-center ' +

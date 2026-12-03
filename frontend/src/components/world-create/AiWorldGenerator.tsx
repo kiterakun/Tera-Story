@@ -58,12 +58,12 @@ export function AiWorldGenerator({
   };
 
   return (
-    <div className="bg-gradient-to-br from-accent-600/10 to-highlight-soft border border-accent-400/20 rounded-2xl p-6">
-      <h2 className="text-lg font-display text-ink-100 mb-3 flex items-center gap-2">
-        <Sparkles size={18} className="text-accent-400" aria-hidden="true" />
+    <div className="bg-gradient-to-br from-accent/10 to-highlight-soft border border-accent/20 rounded-2xl p-6">
+      <h2 className="text-lg font-display text-ink mb-3 flex items-center gap-2">
+        <Sparkles size={18} className="text-accent" aria-hidden="true" />
         {t.worldCreate.aiGenerateTitle}
       </h2>
-      <p className="text-xs text-ink-200/60 mb-4">{t.worldCreate.aiGenerateHint}</p>
+      <p className="text-xs text-ink-2/60 mb-4">{t.worldCreate.aiGenerateHint}</p>
 
       <label htmlFor="ai-world-prompt" className="sr-only">
         {t.worldCreate.aiGenerateTitle}
@@ -71,7 +71,7 @@ export function AiWorldGenerator({
       <textarea
         id="ai-world-prompt"
         rows={3}
-        className="w-full bg-ink-950 border border-ink-700 rounded-xl px-4 py-3 text-ink-100 placeholder:text-ink-500 focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all resize-none text-sm mb-3"
+        className="w-full bg-bg border border-line rounded-xl px-4 py-3 text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-all resize-none text-sm mb-3"
         placeholder={t.worldCreate.aiPromptPlaceholder}
         value={prompt}
         onChange={(e) => onChange(e.target.value)}
@@ -126,7 +126,7 @@ export function AiWorldGenerator({
         <button
           type="button"
           onClick={handleInspire}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-ink-200 hover:text-ink-100 border border-ink-700 hover:border-ink-600 rounded-xl text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-ink-2 hover:text-ink border border-line hover:border-line rounded-xl text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {t.worldCreate.inspireMe ?? 'Inspire me'}
         </button>
@@ -143,7 +143,7 @@ export function AiWorldGenerator({
             <button
               type="button"
               onClick={onClearError}
-              className="inline-flex items-center gap-1 text-danger/80 hover:text-danger text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md px-2 py-1"
+              className="inline-flex items-center gap-1 text-danger/80 hover:text-danger text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
               aria-label={t.common.retry ?? 'Retry'}
               data-testid="ai-retry-button"
             >
@@ -156,21 +156,21 @@ export function AiWorldGenerator({
 
       {(previewName || previewDescription) && !isGenerating && (
         <div
-          className="mt-3 p-3 rounded-xl border border-accent-500/30 bg-ink-950/60"
+          className="mt-3 p-3 rounded-xl border border-accent/30 bg-bg/60"
           data-testid="ai-world-preview"
           aria-live="polite"
         >
-          <p className="text-[10px] uppercase tracking-wider text-ink-200/40 mb-1">
+          <p className="text-[10px] uppercase tracking-wider text-ink-2/40 mb-1">
             {t.worldCreate.aiPreview ?? 'Live preview'}
           </p>
           {previewName && (
-            <p className="text-sm font-display text-ink-100">{previewName}</p>
+            <p className="text-sm font-display text-ink">{previewName}</p>
           )}
           {previewGenre && (
-            <p className="text-xs text-accent-300 capitalize">{previewGenre}</p>
+            <p className="text-xs text-accent capitalize">{previewGenre}</p>
           )}
           {previewDescription && (
-            <p className="text-xs text-ink-200/60 mt-1 line-clamp-3">{previewDescription}</p>
+            <p className="text-xs text-ink-2/60 mt-1 line-clamp-3">{previewDescription}</p>
           )}
         </div>
       )}

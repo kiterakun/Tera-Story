@@ -68,7 +68,7 @@ function FieldWrapper({
         </p>
       )}
       {helperText && !error && (
-        <p id={helperId} className="text-xs text-ink-500">
+        <p id={helperId} className="text-xs text-muted">
           {helperText}
         </p>
       )}
@@ -82,7 +82,7 @@ function FieldWrapper({
 
 const INPUT_CLASS =
   'w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line ' +
-  'text-ink placeholder:text-ink-500 ' +
+  'text-ink placeholder:text-muted ' +
   'transition-colors duration-fast ease-standard ' +
   'focus:outline-none focus:border-accent focus-visible:ring-2 ' +
   'focus-visible:ring-accent focus-visible:ring-offset-2 ' +
@@ -147,7 +147,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
 const TEXTAREA_CLASS =
   'w-full min-h-[80px] px-3 py-2 rounded-lg bg-bg border border-line ' +
-  'text-ink placeholder:text-ink-500 resize-y ' +
+  'text-ink placeholder:text-muted resize-y ' +
   'transition-colors duration-fast ease-standard ' +
   'focus:outline-none focus:border-accent focus-visible:ring-2 ' +
   'focus-visible:ring-accent focus-visible:ring-offset-2 ' +

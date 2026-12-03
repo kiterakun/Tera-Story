@@ -83,16 +83,16 @@ export const WhispersModal: FC<WhispersModalProps> = ({
         )}
       </ModalBody>
 
-      <ModalFooter className="sticky bottom-0 bg-ink-900 border-t border-ink-800 p-4">
+      <ModalFooter className="sticky bottom-0 bg-surface-2 border-t border-line p-4">
         <button
           onClick={onClose}
-          className="flex-1 px-4 py-2 text-sm text-ink-400 hover:text-ink-200 border border-ink-700 rounded-lg transition-colors"
+          className="flex-1 px-4 py-2 text-sm text-ink-2 hover:text-ink-2 border border-line rounded-lg transition-colors"
         >
           {t.whispers.skip}
         </button>
         <button
           onClick={onContinue}
-          className="flex-1 px-4 py-2 text-sm bg-gold-500 text-ink-950 rounded-lg font-semibold hover:bg-warning-soft transition-colors"
+          className="flex-1 px-4 py-2 text-sm bg-rar-legendary text-ink-950 rounded-lg font-semibold hover:bg-warning-soft transition-colors"
         >
           {t.whispers.continue}
         </button>

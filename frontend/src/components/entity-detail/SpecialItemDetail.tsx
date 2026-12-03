@@ -33,16 +33,16 @@ export function SpecialItemDetail({ data }: { data: SpecialItem }) {
       />
       {Object.keys(data.customFields || {}).length > 0 && (
         <div>
-          <h4 className="text-xs text-ink-200/50 uppercase tracking-wider mb-3 font-medium">{t.itemDetail.properties}</h4>
+          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-3 font-medium">{t.itemDetail.properties}</h4>
           <div className="space-y-2">
             {Object.entries(data.customFields).map(([key, val]) => {
               const template = specialItemTemplates.find((tmpl) => tmpl.category === data.category);
               const fieldDef = template?.fields.find((f) => f.name === key || (f as { key?: string }).key === key);
               return (
-                <div key={key} className="bg-ink-950/40 rounded-lg p-2 border border-ink-700/30">
+                <div key={key} className="bg-bg/40 rounded-lg p-2 border border-line/30">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs text-ink-200/60">{fieldDef?.name || key}</span>
-                    <span className="text-sm text-ink-100 font-medium">{String(val)}</span>
+                    <span className="text-xs text-ink-2/60">{fieldDef?.name || key}</span>
+                    <span className="text-sm text-ink font-medium">{String(val)}</span>
                   </div>
                 </div>
               );

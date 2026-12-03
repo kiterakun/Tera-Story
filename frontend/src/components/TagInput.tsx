@@ -161,7 +161,7 @@ export default function TagInput({
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-1.5 min-h-[2.5rem] bg-ink-800 border border-ink-700 rounded-lg px-3 py-2 cursor-text transition-all focus-within:border-accent-400 focus-within:ring-2 focus-within:ring-accent-400/20 ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}
+      className={`flex flex-wrap items-center gap-1.5 min-h-[2.5rem] bg-surface border border-line rounded-lg px-3 py-2 cursor-text transition-all focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}
       onClick={handleContainerClick}
       role="listbox"
       aria-label="Tag input"
@@ -171,12 +171,12 @@ export default function TagInput({
           key={`${tag}-${i}`}
           className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md transition-all ${
             editingIndex === i
-              ? 'bg-ink-700 border-2 border-accent-400 ring-2 ring-accent-400/30 scale-105'
+              ? 'bg-surface-2 border-2 border-accent ring-2 ring-accent/30 scale-105'
               : draggedIndex === i
-                ? 'opacity-50 bg-accent-600/20 text-accent-400 border border-accent-400/30'
+                ? 'opacity-50 bg-accent/20 text-accent border border-accent/30'
                 : dropTargetIndex === i
-                  ? 'bg-accent-600/20 text-accent-400 border-l-2 border-l-accent-400 border-t border-t-accent-400/30 border-r border-r-accent-400/30 border-b border-b-accent-400/30'
-                  : 'bg-accent-600/20 text-accent-400 border border-accent-400/30'
+                  ? 'bg-accent/20 text-accent border-l-2 border-l-accent-400 border-t border-t-accent-400/30 border-r border-r-accent-400/30 border-b border-b-accent-400/30'
+                  : 'bg-accent/20 text-accent border border-accent/30'
           }`}
           draggable={!disabled && editingIndex === null}
           onDragStart={(e) => handleDragStart(e, i)}
@@ -190,7 +190,7 @@ export default function TagInput({
             <input
               ref={editInputRef}
               type="text"
-              className="bg-ink-800 border-none outline-none text-xs font-medium text-accent-400 w-auto min-w-[40px] px-0.5"
+              className="bg-surface border-none outline-none text-xs font-medium text-accent w-auto min-w-[40px] px-0.5"
               value={editValue}
               onChange={handleEditChange}
               onKeyDown={handleEditKeyDown}
@@ -210,7 +210,7 @@ export default function TagInput({
                 e.stopPropagation();
                 removeTag(i);
               }}
-              className="w-3.5 h-3.5 flex items-center justify-center rounded-sm hover:bg-accent-400/30 transition-colors"
+              className="w-3.5 h-3.5 flex items-center justify-center rounded-sm hover:bg-accent/30 transition-colors"
               aria-label={`Remove ${tag}`}
               disabled={disabled}
             >
@@ -222,7 +222,7 @@ export default function TagInput({
       <input
         ref={inputRef}
         type="text"
-        className="flex-1 min-w-[80px] bg-transparent border-none outline-none text-sm text-ink-100 placeholder:text-ink-500 py-0.5"
+        className="flex-1 min-w-[80px] bg-transparent border-none outline-none text-sm text-ink placeholder:text-muted py-0.5"
         placeholder={tags.length === 0 ? placeholder : ''}
         value={inputValue}
         onChange={handleInputChange}

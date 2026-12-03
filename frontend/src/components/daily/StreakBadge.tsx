@@ -21,7 +21,7 @@ function streakColor(streak: number): string {
   if (streak >= 90) return 'bg-highlight-soft text-highlight ring-2 ring-highlight shadow-glow';
   if (streak >= 30) return 'bg-danger-soft text-danger';
   if (streak >= 7) return 'bg-warning-soft text-warning';
-  return 'bg-ink-700 text-ink-300';
+  return 'bg-surface-2 text-ink-2';
 }
 
 export const StreakBadge: FC<StreakBadgeProps> = ({ streak, size = 'md' }) => {

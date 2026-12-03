@@ -21,15 +21,15 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
 
   return (
     <div
-      className="mb-4 flex flex-col items-start gap-3 rounded-2xl border border-gold-400/30 bg-gold-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="mb-4 flex flex-col items-start gap-3 rounded-2xl border border-rar-legendary/30 bg-rar-legendary/10 p-4 sm:flex-row sm:items-center sm:justify-between"
       role="status"
       aria-live="polite"
     >
       <div>
-        <p className="font-display text-base text-ink-100">
+        <p className="font-display text-base text-ink">
           {t.layout?.autosaveTitle ?? 'Autosaved draft'}
         </p>
-        <p className="text-sm text-ink-200/75">
+        <p className="text-sm text-ink-2/75">
           {t.layout?.autosaveBody ?? 'We saved your progress. Would you like to resume where you left off?'}
         </p>
       </div>
@@ -38,7 +38,7 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
           variant="ghost"
           size="sm"
           onClick={onDiscard}
-          className="text-ink-200 hover:text-ink-100"
+          className="text-ink-2 hover:text-ink"
         >
           {t.layout?.autosaveDiscard ?? 'Discard'}
         </Button>

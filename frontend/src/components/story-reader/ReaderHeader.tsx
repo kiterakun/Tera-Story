@@ -31,7 +31,7 @@ export function ReaderHeader({
   return (
     <header
       aria-label="Chapter navigation"
-      className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-ink-900/85 backdrop-blur-md border-b border-ink-700/50"
+      className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-surface-2/85 backdrop-blur-md border-b border-line/50"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-h-[44px]">
         {/* Back / Previous chapter */}
@@ -42,9 +42,9 @@ export function ReaderHeader({
           aria-label={t.storyReader.prevChapter}
           className={cn(
             'min-h-[44px] min-w-[44px] inline-flex items-center justify-center',
-            'rounded-xl px-3 text-ink-200/70 hover:text-ink-100 hover:bg-ink-800/60',
+            'rounded-xl px-3 text-ink-2/70 hover:text-ink hover:bg-surface/60',
             'transition-colors duration-base ease-standard',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+            'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             'disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent',
           )}
           title={t.storyReader.prevChapter}
@@ -57,7 +57,7 @@ export function ReaderHeader({
           {chapterTitle && (
             <h3
               className={cn(
-                'font-display text-sm sm:text-base text-ink-100 truncate max-w-full',
+                'font-display text-sm sm:text-base text-ink truncate max-w-full',
                 'hidden sm:block', // hidden on mobile (<640px), shown ≥640px
               )}
               title={chapterTitle}
@@ -65,7 +65,7 @@ export function ReaderHeader({
               {chapterTitle}
             </h3>
           )}
-          <div className="flex items-center gap-2 text-xs text-ink-200/60">
+          <div className="flex items-center gap-2 text-xs text-ink-2/60">
             <BookOpen size={12} className="shrink-0" aria-hidden="true" />
             <span className="font-sans uppercase tracking-wider whitespace-nowrap">
               {t.storyNav.chapter} {currentChapterNum}{totalChapters > 0 ? ` / ${totalChapters}` : ''}
@@ -85,9 +85,9 @@ export function ReaderHeader({
           aria-label={t.storyReader.nextChapter}
           className={cn(
             'min-h-[44px] min-w-[44px] inline-flex items-center justify-center',
-            'rounded-xl px-3 text-ink-200/70 hover:text-ink-100 hover:bg-ink-800/60',
+            'rounded-xl px-3 text-ink-2/70 hover:text-ink hover:bg-surface/60',
             'transition-colors duration-base ease-standard',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+            'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             'disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent',
           )}
           title={t.storyReader.nextChapter}
@@ -99,7 +99,7 @@ export function ReaderHeader({
       {/* Progress bar (shown when >0 chapters) */}
       {totalChapters > 0 && (
         <div
-          className="mt-2 h-1 bg-ink-800 rounded-full overflow-hidden"
+          className="mt-2 h-1 bg-surface rounded-full overflow-hidden"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={totalChapters}
@@ -107,7 +107,7 @@ export function ReaderHeader({
           aria-label={`Chapter ${currentChapterNum} of ${totalChapters}`}
         >
           <div
-            className="h-full bg-accent-500 transition-[width] duration-slow ease-standard"
+            className="h-full bg-accent transition-[width] duration-slow ease-standard"
             style={{ width: `${progressPercent}%` }}
           />
         </div>

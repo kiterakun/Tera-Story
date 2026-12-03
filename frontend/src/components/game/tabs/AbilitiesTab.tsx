@@ -13,7 +13,7 @@ interface AbilitiesTabProps {
 export function AbilitiesTab({ sortedSpecialItems, setDetailEntity, t }: AbilitiesTabProps) {
   if (sortedSpecialItems.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-200/40">
+      <div className="flex items-center justify-center h-48 text-ink-2/40">
         <p className="text-sm font-sans">{t.characterPanel.noSpecialItems}</p>
       </div>
     );
@@ -30,7 +30,7 @@ export function AbilitiesTab({ sortedSpecialItems, setDetailEntity, t }: Abiliti
     <div className="space-y-4 animate-fade-in">
       {Object.entries(grouped).map(([category, items]) => (
         <div key={category}>
-          <h4 className="text-xs text-ink-200/50 uppercase tracking-wider mb-2">{category}</h4>
+          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-2">{category}</h4>
           <div className="space-y-2">
             {items.map((si) => (
               <AbilityCard
@@ -38,7 +38,7 @@ export function AbilitiesTab({ sortedSpecialItems, setDetailEntity, t }: Abiliti
                 ability={si}
                 rarityLabel={t.rarity[si.rarity as keyof typeof t.rarity] || si.rarity}
                 onOpen={() => setDetailEntity({ type: 'special', data: si })}
-                className="bg-ink-950/50"
+                className="bg-bg/50"
               />
             ))}
           </div>

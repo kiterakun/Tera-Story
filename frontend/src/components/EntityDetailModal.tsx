@@ -28,7 +28,7 @@ export function EntityDetailModal({ entity, onClose }: EntityDetailModalProps) {
       onClose={onClose}
       title={entity.data.name}
       size="md"
-      className={`rounded-3xl ${rc ? `${rc.border} ${rc.glow}` : 'border-ink-700'}`}
+      className={`rounded-3xl ${rc ? `${rc.border} ${rc.glow}` : 'border-line'}`}
     >
       {rarity === 'legendary' && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">

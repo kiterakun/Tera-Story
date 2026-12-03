@@ -63,17 +63,17 @@ interface GroupProps {
 function Group({ title, icon: Icon, count, defaultOpen = false, children }: GroupProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="rounded-2xl border border-ink-700/60 bg-ink-950/40">
+    <section className="rounded-2xl border border-line/60 bg-bg/40">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="w-full flex items-center gap-2 px-4 py-3 text-left"
         aria-expanded={open}
       >
-        <Icon className="h-4 w-4 text-gold-400" aria-hidden="true" />
-        <span className="text-sm font-semibold text-ink-100">{title}</span>
-        <span className="ml-1 text-xs text-ink-200/50">({count})</span>
-        <span className="ml-auto text-ink-200/50">
+        <Icon className="h-4 w-4 text-rar-legendary" aria-hidden="true" />
+        <span className="text-sm font-semibold text-ink">{title}</span>
+        <span className="ml-1 text-xs text-ink-2/50">({count})</span>
+        <span className="ml-auto text-ink-2/50">
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </span>
       </button>
@@ -135,13 +135,13 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
 
   const empty = t.director.memoryEmpty;
   return (
-    <Card variant="panel" className="border-gold-400/20 bg-ink-900/60">
+    <Card variant="panel" className="border-rar-legendary/20 bg-surface-2/60">
       <CardBody>
         <header className="mb-4">
-          <h3 className="font-display text-lg text-ink-100">
+          <h3 className="font-display text-lg text-ink">
             {t.director.memoryTitle}
           </h3>
-          <p className="text-xs text-ink-200/60 mt-1">
+          <p className="text-xs text-ink-2/60 mt-1">
             {t.director.memorySubtitle}
           </p>
         </header>
@@ -149,13 +149,13 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
         <div className="space-y-2">
           <Group title={t.characterPanel.characters} icon={Users} count={data.characters.length} defaultOpen>
             {data.characters.length === 0 ? (
-              <p className="text-xs text-ink-200/50">{empty}</p>
+              <p className="text-xs text-ink-2/50">{empty}</p>
             ) : (
               <ul className="space-y-1" role="list">
                 {data.characters.map((c) => (
                   <li key={c._id} className="flex items-center justify-between text-xs">
-                    <span className="text-ink-100">{c.name}</span>
-                    <span className="text-ink-200/50">{c.role} · {c.status}</span>
+                    <span className="text-ink">{c.name}</span>
+                    <span className="text-ink-2/50">{c.role} · {c.status}</span>
                   </li>
                 ))}
               </ul>
@@ -164,13 +164,13 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
 
           <Group title={t.characterPanel.items} icon={Package} count={data.items.length}>
             {data.items.length === 0 ? (
-              <p className="text-xs text-ink-200/50">{empty}</p>
+              <p className="text-xs text-ink-2/50">{empty}</p>
             ) : (
               <ul className="space-y-1" role="list">
                 {data.items.map((it) => (
                   <li key={it._id} className="flex items-center justify-between text-xs">
-                    <span className="text-ink-100">{it.name}</span>
-                    <span className="text-ink-200/50">{it.rarity}</span>
+                    <span className="text-ink">{it.name}</span>
+                    <span className="text-ink-2/50">{it.rarity}</span>
                   </li>
                 ))}
               </ul>
@@ -179,13 +179,13 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
 
           <Group title={t.characterPanel.specialItems} icon={Sparkles} count={data.specialItems.length}>
             {data.specialItems.length === 0 ? (
-              <p className="text-xs text-ink-200/50">{empty}</p>
+              <p className="text-xs text-ink-2/50">{empty}</p>
             ) : (
               <ul className="space-y-1" role="list">
                 {data.specialItems.map((s) => (
                   <li key={s._id} className="flex items-center justify-between text-xs">
-                    <span className="text-ink-100">{s.name}</span>
-                    <span className="text-ink-200/50">{s.category}</span>
+                    <span className="text-ink">{s.name}</span>
+                    <span className="text-ink-2/50">{s.category}</span>
                   </li>
                 ))}
               </ul>
@@ -194,13 +194,13 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
 
           <Group title={t.characterPanel.organizations} icon={Building2} count={data.organizations.length}>
             {data.organizations.length === 0 ? (
-              <p className="text-xs text-ink-200/50">{empty}</p>
+              <p className="text-xs text-ink-2/50">{empty}</p>
             ) : (
               <ul className="space-y-1" role="list">
                 {data.organizations.map((o) => (
                   <li key={o._id} className="flex items-center justify-between text-xs">
-                    <span className="text-ink-100">{o.name}</span>
-                    <span className="text-ink-200/50">{o.status}</span>
+                    <span className="text-ink">{o.name}</span>
+                    <span className="text-ink-2/50">{o.status}</span>
                   </li>
                 ))}
               </ul>
@@ -210,15 +210,15 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
           <Group title={t.map.currentLocation} icon={MapPin} count={data.currentLocation ? 1 : 0}>
             {data.currentLocation ? (
               <div className="text-xs">
-                <p className="text-ink-100">{data.currentLocation.name}</p>
+                <p className="text-ink">{data.currentLocation.name}</p>
                 {data.currentLocation.description && (
-                  <p className="text-ink-200/60 mt-0.5 line-clamp-3">
+                  <p className="text-ink-2/60 mt-0.5 line-clamp-3">
                     {data.currentLocation.description}
                   </p>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-ink-200/50">{empty}</p>
+              <p className="text-xs text-ink-2/50">{empty}</p>
             )}
           </Group>
         </div>
