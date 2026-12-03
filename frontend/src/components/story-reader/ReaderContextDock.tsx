@@ -122,7 +122,7 @@ export function ReaderContextDock({
             {pools.length > 0 ? (
               <DynamicStatList stats={pools} compact />
             ) : (
-              <p className="text-xs text-ink-2 italic">{t.characterPanel.noCharacters}</p>
+              <p className="text-xs text-ink-2 italic">{t.characterPanel.statsCount.replace('{count}', '0')}</p>
             )}
           </>
         ) : (

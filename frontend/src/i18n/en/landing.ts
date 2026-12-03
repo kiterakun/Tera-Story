@@ -143,10 +143,6 @@ export default {
         question: 'Is Tera-Story a writing app or a game?',
         answer: 'Both. It reads like premium interactive fiction while preserving RPG-style entities, stats, choices, maps, and progression.',
       },
-      {
-        question: 'Do I need to log in to view the landing page?',
-        answer: 'No. The homepage is public. Logged-in players get a direct path back to their worlds.',
-      },
     ],
   },
   cta: {

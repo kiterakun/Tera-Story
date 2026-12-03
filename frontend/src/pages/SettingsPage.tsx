@@ -3,7 +3,7 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { useUIStore } from '../stores/uiStore';
 import type { AppTheme } from '../stores/uiStore';
 import { APP_THEMES } from '../types/theme';
-import { fromWireTheme, toWireTheme } from '../utils/themeBridge';
+import { toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
 import type { AgentConfig, AISettings } from '../stores/settingsStore';
@@ -207,13 +207,12 @@ export default function SettingsPage() {
   useEffect(() => {
     if (settings) {
       setLanguage(settings.language || 'en');
-      // Server only knows the frozen legacy enum and does not validate it —
-      // clamp it to a real UI theme. Local theme stays the source of truth.
-      const clamped = fromWireTheme(settings.theme);
-      if (clamped !== theme) setTheme(clamped);
+      // Local theme is the source of truth (theme.ts). The server theme is
+      // only a seed for fresh installs — applied once by App.tsx on boot.
+      // Re-applying it here would revert the user's theme click whenever
+      // `settings` is re-fetched, so we deliberately do NOT call setTheme.
     }
-    // Only re-sync when the server document changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only re-sync the language when the server document changes.
   }, [settings]);
 
   const handleThemeSelect = (next: AppTheme) => {

@@ -184,6 +184,21 @@ export default function StoryReaderPage() {
     isGeneratingRef.current = isGenerating;
   }, [isGenerating]);
 
+  // The ContextBar / MobileContextNav "Game" tab links to `/play/:id`
+  // with `#section-game`. Open the full Game panel when that hash is
+  // present (and close it when the hash changes away), so the tab is a
+  // real entry point instead of a scroll to an empty anchor.
+  useEffect(() => {
+    const syncGamePanelFromHash = () => {
+      if (window.location.hash === '#section-game') {
+        setGamePanelOpen(true);
+      }
+    };
+    syncGamePanelFromHash();
+    window.addEventListener('hashchange', syncGamePanelFromHash);
+    return () => window.removeEventListener('hashchange', syncGamePanelFromHash);
+  }, []);
+
   const totalChapters = chapters.length;
   const isOnLatest = currentChapterIdx === -1 || currentChapterIdx >= totalChapters - 1;
   const activeChapter = isOnLatest ? chapters[totalChapters - 1] : chapters[currentChapterIdx];
@@ -675,6 +690,21 @@ export default function StoryReaderPage() {
       >
         <Wrench size={16} aria-hidden="true" />
         {focusMode ? t.context?.tools ?? 'Tools' : t.context?.tools ?? 'Tools'}
+      </button>
+
+      {/* Open the full Game panel (character / companions / inventory /
+          abilities / relationships / map / organizations / archive /
+          director). Previously `gamePanelOpen` was only ever closed, never
+          opened — the ContextBar "Game" tab just scrolled to an empty
+          anchor. This button is the always-available entry point. */}
+      <button
+        type="button"
+        onClick={() => setGamePanelOpen(true)}
+        aria-haspopup="dialog"
+        className="hidden lg:inline-flex xl:hidden fixed right-4 bottom-4 z-30 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <Swords size={16} aria-hidden="true" />
+        {t.storyReader.rpgPanel}
       </button>
 
       {/* Mobile navigation and drawers */}

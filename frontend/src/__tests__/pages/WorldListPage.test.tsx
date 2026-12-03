@@ -131,11 +131,6 @@ describe('WorldListPage hub strip (W3-S01)', () => {
     expect(screen.getByText(/Wanderer/)).toBeInTheDocument();
   });
 
-  it('exposes a drafts entry that links to /drafts', () => {
-    renderWithRouter(<WorldListPage />);
-    expect(screen.getByRole('link', { name: /Open drafts/i })).toHaveAttribute('href', '/drafts');
-  });
-
   it('offers three filter tabs and defaults to all', () => {
     renderWithRouter(<WorldListPage />);
     const tabs = screen.getAllByRole('tab');

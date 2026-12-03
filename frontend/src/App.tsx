@@ -66,17 +66,24 @@ function App() {
   // The server value is only a preference: the local theme stays the
   // source of truth unless the user has no valid local choice yet
   // (see utils/themeBridge.fromWireTheme clamping).
+  //
+  // The theme is seeded ONCE per server document (not on every local
+  // change) — otherwise clicking a theme in Settings would be reverted
+  // the moment this effect re-runs with the old server value.
+  const themeSeededRef = React.useRef(false);
   useEffect(() => {
     if (serverLanguage) {
       persistLanguage(serverLanguage)
     }
-    if (serverTheme) {
+  }, [serverLanguage])
+
+  useEffect(() => {
+    if (serverTheme && !themeSeededRef.current) {
+      themeSeededRef.current = true;
       const mapped = fromWireTheme(serverTheme)
-      if (mapped !== theme) {
-        setTheme(mapped)
-      }
+      setTheme(mapped)
     }
-  }, [serverLanguage, serverTheme, theme, setTheme])
+  }, [serverTheme, setTheme])
 
   return (
     <ErrorBoundary>

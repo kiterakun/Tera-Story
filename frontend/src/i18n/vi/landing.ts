@@ -143,10 +143,6 @@ export default {
         question: 'Tera-Story là ứng dụng viết hay trò chơi?',
         answer: 'Cả hai. Nó đọc như tiểu thuyết tương tác cao cấp trong khi bảo toàn các thực thể RPG, chỉ số, lựa chọn, bản đồ và tiến độ.',
       },
-      {
-        question: 'Tôi có cần đăng nhập để xem trang chủ không?',
-        answer: 'Không. Trang chủ công khai. Người chơi đã đăng nhập sẽ có đường dẫn trực tiếp về thế giới của họ.',
-      },
     ],
   },
   cta: {

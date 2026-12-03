@@ -176,14 +176,6 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
           error={dailyError}
           onClaim={handleQuestClaim}
         />
-
-        <Link
-          to="/drafts"
-          className="mt-auto inline-flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-4 min-h-[44px] text-sm text-ink hover:border-accent/40 transition-colors duration-fast ease-standard"
-        >
-          <span>{t.daily.openDrafts}</span>
-          <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        </Link>
       </article>
 
       <DailyCheckInModal
