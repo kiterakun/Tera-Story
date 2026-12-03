@@ -30,7 +30,7 @@ const BASE =
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent text-accent-ink hover:bg-accent/90 shadow-sm ' +
+    'bg-accent text-accent-ink border border-accent hover:bg-accent/90 shadow-sm ' +
     'active:translate-y-px',
   secondary:
     'bg-surface text-ink border border-line hover:bg-surface-2 ' +

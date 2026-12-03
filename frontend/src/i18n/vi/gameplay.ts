@@ -15,6 +15,11 @@ export default {
     rival: 'Đối thủ',
     neutral: 'Trung lập',
     family: 'Gia đình',
+    webTitle: 'Mạng lưới quan hệ',
+    legend: 'Chú giải',
+    intensityHint: 'Hạt thể hiện mức độ quan hệ.',
+    navigationHint: 'Dùng phím mũi tên hoặc Home/End để điều hướng nhân vật.',
+    noCharacters: 'Không có nhân vật trong mạng lưới.',
   },
   consequence: {
     minor: 'Nhỏ',

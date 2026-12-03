@@ -17,6 +17,7 @@ import { NavLink } from './NavLink';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
 import { MobileMenu } from './MobileMenu';
+import logo from '../../assets/logo.png';
 
 export function TopNav() {
   const t = useTranslation();
@@ -25,17 +26,12 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg h-16 flex items-center justify-between gap-2">
-        {/* Brand — wordmark lives in the Logo component style (DESIGN.md §1.1) */}
+        {/* Brand — logo image + wordmark */}
         <Link
           to="/worlds"
           className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
         >
-          <span
-            aria-hidden="true"
-            className="grid place-items-center w-8 h-8 rounded-lg bg-accent text-accent-ink font-display text-sm font-semibold"
-          >
-            TS
-          </span>
+          <img src={logo} alt="" aria-hidden="true" className="h-8 w-8 rounded-lg" />
           <span className="font-display text-xl text-ink group-hover:text-accent transition-colors duration-fast hidden sm:block">
             Tera<span className="text-accent">·</span>Story
           </span>

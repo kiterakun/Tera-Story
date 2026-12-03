@@ -20,7 +20,8 @@ const rels = [
 describe('RelationshipWebModal', () => {
   it('renders a listbox with character options', () => {
     render(<RelationshipWebModal isOpen onClose={() => undefined} relationships={rels} characters={chars} />);
-    expect(screen.getByRole('listbox', { name: 'Character navigation' })).toBeInTheDocument();
+    // test-setup forces VI; match both EN and VI labels.
+    expect(screen.getByRole('listbox', { name: /Character navigation|Nhân vật|Điều hướng nhân vật/i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Linh' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Quang' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Mai' })).toBeInTheDocument();
@@ -28,7 +29,7 @@ describe('RelationshipWebModal', () => {
 
   it('supports arrow key navigation between characters', () => {
     render(<RelationshipWebModal isOpen onClose={() => undefined} relationships={rels} characters={chars} />);
-    const listbox = screen.getByRole('listbox', { name: 'Character navigation' });
+    const listbox = screen.getByRole('listbox', { name: /Character navigation|Nhân vật|Điều hướng nhân vật/i });
     const linh = screen.getByRole('option', { name: 'Linh' });
     const quang = screen.getByRole('option', { name: 'Quang' });
     const mai = screen.getByRole('option', { name: 'Mai' });
@@ -43,7 +44,7 @@ describe('RelationshipWebModal', () => {
 
   it('supports Home and End keys', () => {
     render(<RelationshipWebModal isOpen onClose={() => undefined} relationships={rels} characters={chars} />);
-    const listbox = screen.getByRole('listbox', { name: 'Character navigation' });
+    const listbox = screen.getByRole('listbox', { name: /Character navigation|Nhân vật|Điều hướng nhân vật/i });
     const linh = screen.getByRole('option', { name: 'Linh' });
     const mai = screen.getByRole('option', { name: 'Mai' });
     fireEvent.keyDown(listbox, { key: 'End' });
@@ -54,7 +55,7 @@ describe('RelationshipWebModal', () => {
 
   it('renders a legend for every relationship type token', () => {
     render(<RelationshipWebModal isOpen onClose={() => undefined} relationships={rels} characters={chars} />);
-    expect(screen.getByText('Legend')).toBeInTheDocument();
+    expect(screen.getByText(/Legend|Chú giải/i)).toBeInTheDocument();
     const items = screen.getAllByTestId('relationship-legend-item');
     expect(items.length).toBe(Object.keys(RELATIONSHIP_TYPE_COLORS).length);
   });

@@ -8,7 +8,7 @@ export default {
     impact: 'Impact:',
     activeCharacters: 'Active Characters',
     characterPanel: 'Character panel',
-    rpgPanel: 'Character & Inventory',
+    rpgPanel: 'Game Menu',
     statsTab: 'Stats',
     inventoryTab: 'Inventory',
     abilitiesTab: 'Abilities',

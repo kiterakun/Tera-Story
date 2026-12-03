@@ -15,6 +15,11 @@ export default {
     rival: 'Rival',
     neutral: 'Neutral',
     family: 'Family',
+    webTitle: 'Relationship Web',
+    legend: 'Legend',
+    intensityHint: 'Particles indicate relationship intensity.',
+    navigationHint: 'Use arrow keys or Home/End to navigate characters.',
+    noCharacters: 'No characters in the web.',
   },
   consequence: {
     minor: 'Minor',

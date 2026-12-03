@@ -8,7 +8,7 @@ export default {
     impact: 'Tác động:',
     activeCharacters: 'Nhân vật đang hoạt động',
     characterPanel: 'Bảng nhân vật',
-    rpgPanel: 'Nhân vật & Kho đồ',
+    rpgPanel: 'Menu Trò Chơi',
     statsTab: 'Chỉ số',
     inventoryTab: 'Kho đồ',
     abilitiesTab: 'Năng lực',

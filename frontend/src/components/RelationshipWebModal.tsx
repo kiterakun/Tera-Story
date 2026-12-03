@@ -3,13 +3,10 @@ import { ZoomIn, ZoomOut, Maximize } from 'lucide-react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { Relationship, Character } from '../services/playthroughApi';
 import { useTranslation } from '../i18n';
-import { Modal, ModalHeader, ModalBody } from '../design-system';
-import { RELATIONSHIP_TYPE_COLORS, getRelationshipTypeColor, NODE_GRAPH_COLORS } from '../design-system/colors';
+import { Modal, ModalBody } from '../design-system';
+import { RELATIONSHIP_TYPE_COLORS, getRelationshipTypeColor } from '../design-system/colors';
+import { getImageUrl } from '../utils/url';
 import { cn } from '../design-system/cn';
-
-const PROTAGONIST_COLOR = NODE_GRAPH_COLORS.protagonist;
-const NPC_COLOR = NODE_GRAPH_COLORS.npc;
-const LABEL_TEXT_COLOR = NODE_GRAPH_COLORS.label;
 
 interface RelationshipWebModalProps {
   isOpen: boolean;
@@ -29,9 +26,21 @@ interface GraphNode {
   name: string;
   val: number;
   color: string;
+  imageUrl?: string;
+  role: string;
   x?: number;
   y?: number;
 }
+
+interface GraphLink {
+  source: string;
+  target: string;
+  type: string;
+  intensity: number;
+  color: string;
+}
+
+const NODE_SIZE = 14;
 
 export function RelationshipWebModal({ isOpen, onClose, relationships, characters }: RelationshipWebModalProps) {
   const t = useTranslation();
@@ -40,7 +49,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
   const [focusedIndex, setFocusedIndex] = useState(0);
 
   const { nodes, links } = useMemo(() => {
-    if (!isOpen) return { nodes: [] as GraphNode[], links: [] as Array<{ source: string; target: string; type: string; intensity: number; color: string }> };
+    if (!isOpen) return { nodes: [] as GraphNode[], links: [] as GraphLink[] };
     const charIdsInRels = new Set<string>();
     relationships.forEach((r) => {
       charIdsInRels.add(r.characterA._id);
@@ -49,13 +58,20 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
 
     const graphNodes: GraphNode[] = characters
       .filter((c) => charIdsInRels.has(c._id) || c.role === 'protagonist')
-      .map((c) => ({
-        id: c._id,
-        name: c.name,
-        val: c.role === 'protagonist' ? 30 : 15,
-        color: c.role === 'protagonist' ? PROTAGONIST_COLOR : NPC_COLOR,
-      }));
-    const graphLinks = relationships.map((r) => ({
+      .map((c) => {
+        const relColor = c.role === 'protagonist'
+          ? 'var(--accent)'
+          : 'var(--info)';
+        return {
+          id: c._id,
+          name: c.name,
+          val: c.role === 'protagonist' ? NODE_SIZE + 4 : NODE_SIZE,
+          color: relColor,
+          imageUrl: getImageUrl(c.imageUrl),
+          role: c.role,
+        };
+      });
+    const graphLinks: GraphLink[] = relationships.map((r) => ({
       source: r.characterA._id,
       target: r.characterB._id,
       type: r.type,
@@ -68,7 +84,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
   useEffect(() => {
     if (!isOpen) return;
     const timer = setTimeout(() => {
-      fgRef.current?.zoomToFit(400, 50);
+      fgRef.current?.zoomToFit(400, 60);
     }, 500);
     return () => clearTimeout(timer);
   }, [isOpen, nodes, links]);
@@ -106,71 +122,92 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
     }
   };
 
+  const imagesLoaded = useRef<Set<string>>(new Set());
+
   return (
     <Modal
       open={isOpen}
       onClose={onClose}
+      title={`${t.storyReader.rpgPanel} — ${t.relationship?.webTitle ?? 'Relationship Web'}`}
       size="xl"
-      closeOnEsc
-      closeOnScrimClick
       className="max-w-5xl h-[85vh] overflow-hidden rounded-2xl"
     >
-      <ModalHeader className="bg-ink-900/50">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-display text-ink-100 uppercase tracking-wide">
-            {t.storyReader.rpgPanel} - Relationship Web
-          </h2>
-          <span className="px-2 py-0.5 rounded-full bg-accent-500/10 text-accent-400 text-xs font-medium border border-accent-500/20">
-            Interactive
-          </span>
-        </div>
-      </ModalHeader>
-
-      <ModalBody className="flex-1 relative bg-ink-950/50 p-0 flex flex-col md:flex-row">
+      <ModalBody className="flex-1 relative bg-bg p-0 flex flex-col md:flex-row">
         <div className="flex-1 relative">
           <ForceGraph2D
             ref={fgRef}
             graphData={{ nodes, links }}
             nodeLabel="name"
             nodeColor="color"
-            nodeRelSize={6}
+            nodeRelSize={NODE_SIZE}
             linkColor="color"
-            linkWidth={(link: { intensity: number }) => 1 + (link.intensity / 2)}
-            linkDirectionalParticles={(link: { intensity: number }) => link.intensity / 2}
-            linkDirectionalParticleSpeed={(link: { intensity: number }) => link.intensity * 0.001}
+            linkWidth={(link: GraphLink) => 1.5 + (link.intensity / 3)}
+            linkDirectionalParticles={(link: GraphLink) => link.intensity / 3}
+            linkDirectionalParticleSpeed={(link: GraphLink) => link.intensity * 0.0015}
             d3AlphaDecay={0.02}
             d3VelocityDecay={0.3}
-            onNodeClick={(node: { x?: number; y?: number }) => {
+            onNodeClick={(node: GraphNode) => {
               fgRef.current?.centerAt(node.x, node.y, 1000);
               fgRef.current?.zoom(3, 2000);
             }}
             nodeCanvasObject={(node: GraphNode, ctx, globalScale) => {
-              const label = node.name;
-              const fontSize = 12 / globalScale;
-              ctx.font = `${fontSize}px Sans-Serif`;
-              const textWidth = ctx.measureText(label).width;
-              const bckgDimensions = [textWidth, fontSize].map((n) => n + fontSize * 0.2);
+              const r = node.val;
+              const x = node.x ?? 0;
+              const y = node.y ?? 0;
 
-              ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+              // Outer ring — accent for protagonist, info for NPC
+              ctx.beginPath();
+              ctx.arc(x, y, r + 2, 0, 2 * Math.PI, false);
+              ctx.fillStyle = node.color;
+              ctx.fill();
+
+              // Inner circle — image or fallback
+              if (node.imageUrl && imagesLoaded.current.has(node.id)) {
+                const img = new Image();
+                img.src = node.imageUrl;
+                if (img.complete) {
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.arc(x, y, r, 0, 2 * Math.PI, false);
+                  ctx.clip();
+                  ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+                  ctx.restore();
+                }
+              } else {
+                // Fallback: colored circle with initial
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, 2 * Math.PI, false);
+                ctx.fillStyle = 'var(--surface)';
+                ctx.fill();
+                ctx.fillStyle = node.color;
+                ctx.font = `bold ${r}px Sans-Serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(node.name.charAt(0).toUpperCase(), x, y);
+              }
+
+              // Label below node
+              const fontSize = 11 / globalScale;
+              ctx.font = `${fontSize}px Sans-Serif`;
+              const textWidth = ctx.measureText(node.name).width;
+              const padX = fontSize * 0.3;
+              const labelY = y + r + fontSize + 2;
+
+              ctx.fillStyle = 'var(--surface)';
               ctx.beginPath();
               ctx.roundRect(
-                (node.x ?? 0) - bckgDimensions[0] / 2,
-                (node.y ?? 0) - bckgDimensions[1] / 2 - 12,
-                bckgDimensions[0],
-                bckgDimensions[1],
+                x - textWidth / 2 - padX,
+                labelY - fontSize / 2 - 1,
+                textWidth + padX * 2,
+                fontSize + 2,
                 4,
               );
               ctx.fill();
 
-              ctx.beginPath();
-              ctx.arc(node.x ?? 0, node.y ?? 0, node.val / 2, 0, 2 * Math.PI, false);
-              ctx.fillStyle = node.color;
-              ctx.fill();
-
+              ctx.fillStyle = 'var(--ink)';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillStyle = LABEL_TEXT_COLOR;
-              ctx.fillText(label, node.x ?? 0, (node.y ?? 0) - 12);
+              ctx.fillText(node.name, x, labelY);
             }}
           />
 
@@ -180,7 +217,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
               type="button"
               onClick={() => fgRef.current?.zoom((fgRef.current?.zoom() ?? 1) * 1.2, 400)}
               aria-label="Zoom In"
-              className="p-2 bg-ink-800/80 border border-ink-700 text-ink-200 hover:text-ink-100 rounded-lg backdrop-blur shadow hover:bg-ink-700/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+              className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ZoomIn size={18} aria-hidden="true" />
             </button>
@@ -188,15 +225,15 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
               type="button"
               onClick={() => fgRef.current?.zoom((fgRef.current?.zoom() ?? 1) / 1.2, 400)}
               aria-label="Zoom Out"
-              className="p-2 bg-ink-800/80 border border-ink-700 text-ink-200 hover:text-ink-100 rounded-lg backdrop-blur shadow hover:bg-ink-700/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+              className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ZoomOut size={18} aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => fgRef.current?.zoomToFit(400, 50)}
+              onClick={() => fgRef.current?.zoomToFit(400, 60)}
               aria-label="Fit to Screen"
-              className="p-2 bg-ink-800/80 border border-ink-700 text-ink-200 hover:text-ink-100 rounded-lg backdrop-blur shadow hover:bg-ink-700/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+              className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Maximize size={18} aria-hidden="true" />
             </button>
@@ -204,17 +241,21 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
         </div>
 
         {/* Character navigation list */}
-        <div className="md:w-56 border-t md:border-t-0 md:border-l border-ink-800 p-3 bg-ink-900/70 flex flex-col gap-2">
-          <h4 className="text-xs font-semibold text-ink-300 uppercase tracking-wider">Characters</h4>
+        <div className="md:w-56 border-t md:border-t-0 md:border-l border-line p-3 bg-surface flex flex-col gap-2">
+          <h4 className="text-xs font-semibold text-ink-2 uppercase tracking-wider">
+            {t.characterPanel?.characters ?? 'Characters'}
+          </h4>
           <div
             role="listbox"
-            aria-label="Character navigation"
+            aria-label={t.characterPanel?.characters ?? 'Character navigation'}
             aria-orientation="vertical"
             onKeyDown={handleListKeyDown}
             className="flex flex-col gap-1 max-h-60 md:max-h-full overflow-y-auto"
           >
             {nodes.length === 0 && (
-              <p className="text-xs text-ink-300/60 italic">No characters in the web.</p>
+              <p className="text-xs text-ink-2/60 italic">
+                {t.relationship?.noCharacters ?? 'No characters in the web.'}
+              </p>
             )}
             {nodes.map((node, idx) => (
               <button
@@ -223,39 +264,54 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
                 type="button"
                 role="option"
                 aria-selected={idx === focusedIndex}
+                aria-label={node.name}
                 tabIndex={idx === focusedIndex ? 0 : -1}
                 onClick={() => focusNode(idx)}
                 onFocus={() => setFocusedIndex(idx)}
                 className={cn(
-                  'text-left text-sm rounded-md px-2 py-1 transition-colors',
-                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+                  'flex items-center gap-2 text-left text-sm rounded-md px-2 py-1.5 transition-colors',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                   idx === focusedIndex
-                    ? 'bg-accent-500/20 text-accent-200'
-                    : 'text-ink-100 hover:bg-ink-800/70',
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-ink hover:bg-surface-2',
                 )}
-                style={{ minHeight: '32px' }}
               >
-                {node.name}
+                {node.imageUrl ? (
+                  <img
+                    src={node.imageUrl}
+                    alt=""
+                    className="h-6 w-6 rounded-full object-cover border border-line shrink-0"
+                  />
+                ) : (
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-surface-2 border border-line text-xs font-bold text-ink-2 shrink-0">
+                    {node.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="truncate">{node.name}</span>
               </button>
             ))}
           </div>
-          <div className="mt-2 text-[10px] text-ink-400">
-            Use arrow keys or Home/End to navigate characters.
+          <div className="mt-2 text-[10px] text-ink-2/60">
+            {t.relationship?.navigationHint ?? 'Use arrow keys or Home/End to navigate characters.'}
           </div>
         </div>
 
         {/* Legend */}
-        <div className="absolute top-4 left-4 bg-ink-900/80 backdrop-blur-md border border-ink-800 p-3 rounded-xl shadow-lg">
-          <h4 className="text-xs font-semibold text-ink-300 mb-2 uppercase tracking-wider">Legend</h4>
+        <div className="absolute top-4 left-4 bg-surface/80 backdrop-blur-md border border-line p-3 rounded-xl shadow-lg">
+          <h4 className="text-xs font-semibold text-ink-2 mb-2 uppercase tracking-wider">
+            {t.relationship?.legend ?? 'Legend'}
+          </h4>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             {(Object.keys(RELATIONSHIP_TYPE_COLORS) as Array<keyof typeof RELATIONSHIP_TYPE_COLORS>).map((key) => (
               <div key={key} data-testid="relationship-legend-item" className="flex items-center gap-1.5">
                 <span className={cn('w-2 h-2 rounded-full', RELATIONSHIP_TYPE_COLORS[key].swatchClass)} aria-hidden="true" />
-                <span className="text-[10px] text-ink-200 capitalize">{(t.relationship as Record<string, string>)[key] || key}</span>
+                <span className="text-[10px] text-ink capitalize">{(t.relationship as Record<string, string>)[key] || key}</span>
               </div>
             ))}
           </div>
-          <div className="mt-3 text-[9px] text-ink-400 italic">Particles indicate relationship intensity.</div>
+          <div className="mt-3 text-[9px] text-ink-2/60 italic">
+            {t.relationship?.intensityHint ?? 'Particles indicate relationship intensity.'}
+          </div>
         </div>
       </ModalBody>
     </Modal>
