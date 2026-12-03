@@ -31,6 +31,8 @@ interface WorldCreateWizardProps {
   setState: Dispatch<SetStateAction<WizardFormState>>;
   aiGenerate: () => void;
   isGenerating: boolean;
+  aiError?: string | null;
+  onClearAiError?: () => void;
   isSubmitting: boolean;
   onSubmit: () => void;
   onCancel: () => void;
@@ -52,6 +54,8 @@ export function WorldCreateWizard({
   setState,
   aiGenerate,
   isGenerating,
+  aiError,
+  onClearAiError,
   isSubmitting,
   onSubmit,
   onCancel,
@@ -132,6 +136,8 @@ export function WorldCreateWizard({
               setAiPrompt={(v) => setState((s) => ({ ...s, aiPrompt: typeof v === 'function' ? v(s.aiPrompt) : v }))}
               onAiGenerate={aiGenerate}
               isGenerating={isGenerating}
+              errorMessage={aiError}
+              onClearError={onClearAiError}
             />
           </div>
         )}

@@ -74,6 +74,8 @@ export default function WorldCreatePage() {
           });
         }}
         isGenerating={actions.isEnrichingWorld}
+        aiError={actions.aiError}
+        onClearAiError={actions.clearAiError}
         isSubmitting={actions.isSubmitting}
         onSubmit={async () => {
           const result = await actions.handleSubmit();

@@ -15,6 +15,8 @@ interface BasicInfoStepProps {
   setAiPrompt: Dispatch<SetStateAction<string>>;
   onAiGenerate: () => void;
   isGenerating: boolean;
+  errorMessage?: string | null;
+  onClearError?: () => void;
 }
 
 export function BasicInfoStep({
@@ -28,6 +30,8 @@ export function BasicInfoStep({
   setAiPrompt,
   onAiGenerate,
   isGenerating,
+  errorMessage,
+  onClearError,
 }: BasicInfoStepProps) {
   const t = useTranslation();
   return (
@@ -37,6 +41,8 @@ export function BasicInfoStep({
         onChange={setAiPrompt}
         onGenerate={onAiGenerate}
         isGenerating={isGenerating}
+        errorMessage={errorMessage}
+        onClearError={onClearError}
       />
       <WorldBasicInfoForm
         name={name}

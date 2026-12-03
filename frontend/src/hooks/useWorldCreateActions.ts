@@ -17,12 +17,14 @@ export function useWorldCreateActions(draft: WorldDraftState) {
   const [mapData, setMapData] = useState<MapData | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEnrichingWorld, setIsEnrichingWorld] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [premise, setPremise] = useState('');
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
 
   const handleAiGenerate = useCallback(async () => {
     if (!draft.aiPrompt.trim()) return;
     setIsEnrichingWorld(true);
+    setAiError(null);
     try {
       const result = await supportApi.enrichWorld(draft.aiPrompt.trim());
       // Returns from the API; merge into a fresh draft copy returned
@@ -32,12 +34,15 @@ export function useWorldCreateActions(draft: WorldDraftState) {
       return result;
     } catch (err) {
       console.error('AI world generation failed:', err);
+      setAiError(t.toast.aiWorldGenFailed);
       showError(t.toast.aiWorldGenFailed);
       return null;
     } finally {
       setIsEnrichingWorld(false);
     }
   }, [draft.aiPrompt, t.toast.aiWorldGenFailed]);
+
+  const clearAiError = useCallback(() => setAiError(null), []);
 
   const handleSubmit = useCallback(async (): Promise<{ world: World; hasMap: boolean } | null> => {
     if (!draft.name.trim()) return null;
@@ -102,6 +107,8 @@ export function useWorldCreateActions(draft: WorldDraftState) {
     setMapData,
     isSubmitting,
     isEnrichingWorld,
+    aiError,
+    clearAiError,
     premise,
     setPremise,
     selectedRegionId,
