@@ -33,6 +33,9 @@ export default function PlaythroughPage() {
   const navigate = useNavigate();
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const currentPlaythrough = useStoryStore((s) => s.currentPlaythrough);
   const characters = useStoryStore((s) => s.characters);
@@ -68,6 +71,37 @@ export default function PlaythroughPage() {
       showError(t.toast.playthroughDeleteFailed);
       setIsDeleting(false);
       // Keep the confirmation open so the user can retry or cancel.
+    }
+  };
+
+  const handleRename = async () => {
+    if (!id || !renameValue.trim()) return;
+    setIsUpdating(true);
+    try {
+      await playthroughApi.updatePlaythrough(id, { name: renameValue.trim() });
+      await fetchPlaythrough(id);
+      showSuccess(t.toast.playthroughUpdated ?? 'Playthrough updated');
+      setRenameOpen(false);
+    } catch (err) {
+      console.error('Failed to rename playthrough:', err);
+      showError(t.toast.playthroughUpdateFailed ?? 'Failed to update playthrough');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleStatusChange = async (status: 'active' | 'paused' | 'completed') => {
+    if (!id) return;
+    setIsUpdating(true);
+    try {
+      await playthroughApi.updatePlaythrough(id, { status });
+      await fetchPlaythrough(id);
+      showSuccess(t.toast.playthroughUpdated ?? 'Playthrough updated');
+    } catch (err) {
+      console.error('Failed to update playthrough status:', err);
+      showError(t.toast.playthroughUpdateFailed ?? 'Failed to update playthrough');
+    } finally {
+      setIsUpdating(false);
     }
   };
 
@@ -136,6 +170,33 @@ export default function PlaythroughPage() {
             {/* Continue uses the id from the URL, never a store value. */}
             <Button href={`/play/${id}`} variant="primary" leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}>
               {t.playthrough.continueStory}
+            </Button>
+            {currentPlaythrough.status !== 'completed' && (
+              <Button
+                variant="secondary"
+                onClick={() => handleStatusChange(currentPlaythrough.status === 'paused' ? 'active' : 'paused')}
+                disabled={isUpdating}
+              >
+                {currentPlaythrough.status === 'paused'
+                  ? (t.playthrough.resumePlaythrough ?? 'Resume')
+                  : (t.playthrough.pausePlaythrough ?? 'Pause')}
+              </Button>
+            )}
+            {currentPlaythrough.status !== 'completed' && (
+              <Button
+                variant="secondary"
+                onClick={() => handleStatusChange('completed')}
+                disabled={isUpdating}
+              >
+                {t.playthrough.completePlaythrough ?? 'Complete'}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => { setRenameValue(currentPlaythrough.name); setRenameOpen(true); }}
+              disabled={isUpdating}
+            >
+              {t.playthrough.renamePlaythrough ?? 'Rename'}
             </Button>
             <Button
               variant="ghost"
@@ -311,6 +372,40 @@ export default function PlaythroughPage() {
           </section>
         </div>
       </div>
+
+      {/* Rename modal */}
+      <Modal
+        open={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        title={t.playthrough.renamePlaythrough ?? 'Rename'}
+      >
+        <ModalHeader>
+          <ModalTitle id="playthrough-rename-title">{t.playthrough.renamePlaythrough ?? 'Rename'}</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <input
+            type="text"
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder={t.playthrough.namePlaceholder ?? 'Playthrough name'}
+            className="w-full bg-surface border border-line rounded-lg px-3 py-2 text-ink placeholder:text-ink-2/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); }}
+          />
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setRenameOpen(false)}>
+            {t.characterCreate.cancel}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleRename}
+            disabled={!renameValue.trim() || isUpdating}
+          >
+            {t.characterCreate.forgeCharacter ?? 'Save'}
+          </Button>
+        </ModalFooter>
+      </Modal>
 
       {/* Delete confirmation — focus trapped (W3-S06 must-do). */}
       <Modal

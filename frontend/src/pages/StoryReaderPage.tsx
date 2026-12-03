@@ -8,7 +8,7 @@ import * as playthroughApi from '../services/playthroughApi';
 import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
-import { Swords, Compass, Wrench, ScrollText, Sparkles, Layers } from 'lucide-react';
+import { Swords, Compass, ScrollText, Sparkles, Layers } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
@@ -124,7 +124,7 @@ export default function StoryReaderPage() {
   const [gamePanelOpen, setGamePanelOpen] = useState(false);
   const [echoesOpen, setEchoesOpen] = useState(false);
   const [whispersOpen, setWhispersOpen] = useState(false);
-  const [focusMode, setFocusMode] = useState(false);
+
   const [eventLogOpen, setEventLogOpen] = useState(false);
   const [recentEvents, setRecentEvents] = useState<EventLogEntry[]>([]);
   const [prevLevel, setPrevLevel] = useState<number | null>(null);
@@ -720,18 +720,7 @@ export default function StoryReaderPage() {
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={() => setFocusMode((v) => !v)}
-          aria-pressed={focusMode}
-          title={t.context?.tools ?? 'Tools'}
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Wrench size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{t.context?.tools ?? 'Tools'}</span>
-          <span className="sr-only sm:hidden">{t.context?.tools ?? 'Tools'}</span>
-        </button>
-      </div>
+</div>
 
       {/* Mobile navigation and drawers */}
       <ReaderMobileNav

@@ -120,21 +120,21 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
   if (!data) {
     return (
       <p className="text-sm text-ink-200/60">
-        {t.memoryEmpty ?? 'No entities recorded yet.'}
+        {t.director.memoryEmpty ?? 'No entities recorded yet.'}
       </p>
     );
   }
 
-  const empty = t.memoryEmpty ?? 'No entities recorded yet.';
+  const empty = t.director.memoryEmpty ?? 'No entities recorded yet.';
   return (
     <Card variant="panel" className="border-gold-400/20 bg-ink-900/60">
       <CardBody>
         <header className="mb-4">
           <h3 className="font-display text-lg text-ink-100">
-            {t.memoryTitle ?? 'Memory inspector'}
+            {t.director.memoryTitle ?? 'Memory inspector'}
           </h3>
           <p className="text-xs text-ink-200/60 mt-1">
-            {t.memorySubtitle ?? 'What the AI currently knows about this story.'}
+            {t.director.memorySubtitle ?? 'What the AI currently knows about this story.'}
           </p>
         </header>
 
