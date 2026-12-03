@@ -30,7 +30,6 @@ export interface FateThreadsGraph {
     totalArcs: number;
     currentChapterId: string;
     totalGhostBranches: number;
-    totalPeekedGhosts: number;
   };
 }
 

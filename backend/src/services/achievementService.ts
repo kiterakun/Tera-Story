@@ -185,8 +185,12 @@ async function unlockAchievement(
   achievement: { key: string; xpReward: number },
   ua: { progress: number }
 ): Promise<void> {
-  await UserAchievement.updateOne(
-    { userId, achievementKey: achievement.key },
+  // Atomic claim: only the first caller whose update matches the
+  // `unlockedAt: null` guard actually flips it (modifiedCount === 1). This
+  // closes the TOCTOU window where two concurrent checkAchievements calls
+  // could both pass the candidate query and both award XP.
+  const result = await UserAchievement.updateOne(
+    { userId, achievementKey: achievement.key, unlockedAt: null },
     {
       $set: {
         unlockedAt: new Date(),
@@ -194,6 +198,8 @@ async function unlockAchievement(
       },
     }
   );
+
+  if (result.modifiedCount !== 1) return; // already unlocked by a concurrent call
 
   // Award XP — import dynamically to avoid circular dependency concern
   const { addXp } = await import('./progressionService');

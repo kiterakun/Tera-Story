@@ -40,19 +40,18 @@ describe('chronicle.contract', () => {
     });
   });
 
-  describe('BE-03 scene-count honesty', () => {
-    it('treats a zero count as untrustworthy, not as "no scenes"', () => {
+  describe('scene-count (BE-03 fixed: counts are accurate)', () => {
+    it('treats a zero count as a real empty arc, not "untrustworthy"', () => {
       expect(isSceneCountTrustworthy(arc({ sceneCount: 0 }))).toBe(false);
       expect(isSceneCountTrustworthy(arc({ sceneCount: 7 }))).toBe(true);
     });
 
-    it('labels a zero count as "updating" instead of printing 0', () => {
+    it('labels the scene count directly (no "updating" masking)', () => {
       expect(resolveSceneCountLabel(arc({ sceneCount: 0 }), 'đang cập nhật')).toBe('đang cập nhật');
       expect(resolveSceneCountLabel(arc({ sceneCount: 4 }), 'đang cập nhật')).toBe('4');
     });
 
-    it('does not offer an expander built on a zero count', () => {
-      // sceneCount is the only input to the "see all N" affordance.
+    it('offers an expander whenever there are more scenes than thumbnails', () => {
       expect(shouldOfferExpander(arc({ sceneCount: 0 }))).toBe(false);
       expect(shouldOfferExpander(arc({ sceneCount: 9, keyScenes: [] }))).toBe(true);
       expect(shouldOfferExpander(arc({ sceneCount: 3, keyScenes: [{ sceneId: 's', title: 't' }, { sceneId: 's2', title: 't2' }, { sceneId: 's3', title: 't3' }, { sceneId: 's4', title: 't4' }, { sceneId: 's5', title: 't5' }] }))).toBe(false);

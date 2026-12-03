@@ -145,7 +145,7 @@ describe('ChroniclePage', () => {
     expect(back).toHaveAttribute('href', '/play/test-playthrough-123');
   });
 
-  it('shows "updating" instead of a false 0 scene count (BE-03)', () => {
+  it('renders the real 0 scene count for a genuinely empty arc (BE-03 fixed)', () => {
     const zeroScene = {
       ...mockChronicleData,
       chronicle: {
@@ -155,7 +155,7 @@ describe('ChroniclePage', () => {
             arcId: 'arc1',
             title: 'The Beginning',
             summary: 'A journey starts',
-            // Backend query bug (BE-03) returns this for every arc.
+            // BE-03 is fixed: the backend counts by arcId, so 0 is real.
             sceneCount: 0,
             keyScenes: [],
           },
@@ -171,11 +171,9 @@ describe('ChroniclePage', () => {
 
     renderWithRouter(<ChroniclePage />);
 
-    expect(screen.getByText(/đang cập nhật/)).toBeInTheDocument();
-    // No "0 cảnh" — the count is not trustworthy, so it is not printed.
-    expect(screen.queryByText('0 cảnh')).not.toBeInTheDocument();
-    // The user is told why.
-    expect(screen.getByText(/dữ liệu mới nhất máy chủ ghi được/)).toBeInTheDocument();
+    // The real count is shown, not masked as "đang cập nhật".
+    expect(screen.queryByText(/đang cập nhật/)).not.toBeInTheDocument();
+    expect(screen.getByText(/0 cảnh/)).toBeInTheDocument();
   });
 
   it('renders dashes, not zeros, for missing stats', () => {

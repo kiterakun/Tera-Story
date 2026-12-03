@@ -1,12 +1,12 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { Playthrough } from '../models/Playthrough';
 import { World } from '../models/World';
 import { generateChronicleCache } from '../services/chronicleService';
 import { checkAchievements } from '../services/achievementService';
+import { addXp, XP_REWARDS } from '../services/progressionService';
 import { addLocation } from '../agents/mapAgent';
 import { Region } from '../models/Region';
 import { UserSettings } from '../models/UserSettings';
@@ -231,15 +231,26 @@ router.put('/:id', validate(updatePlaythroughSchema), async (req: AuthRequest, r
       { returnDocument: 'after' }
     );
 
-    // Trigger chronicle generation + achievement check on completion
-    if (req.body.status === 'completed') {
+    // Trigger chronicle generation + completion rewards on transition to
+    // completed (not when already completed — avoids double-award on re-save).
+    const wasCompleted = playthrough.status === 'completed';
+    if (req.body.status === 'completed' && !wasCompleted) {
       try {
         await generateChronicleCache(id as string);
         await Playthrough.findByIdAndUpdate(id, {
           $set: { completedAt: new Date() },
         });
-        // Check achievements for playthrough completion
-        checkAchievements(userId, {
+        // Grant completion XP (also increments totalPlaythroughsCompleted) and
+        // check achievements — both awaited so rewards are durable and errors
+        // surface instead of becoming floating promises.
+        try {
+          await addXp(userId, XP_REWARDS.playthrough_complete!, 'playthrough_complete', {
+            playthroughId: id as string,
+          });
+        } catch (xpErr) {
+          console.error('Failed to award playthrough completion XP:', xpErr);
+        }
+        await checkAchievements(userId, {
           type: 'playthrough_completed',
           data: { playthroughId: id },
         });
@@ -273,34 +284,21 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       return;
     }
 
-    // Cascade delete related models (Arc, Chapter, Character) if they exist
-    try {
-      const Arc = mongoose.models.Arc || mongoose.model('Arc');
-      await Arc.deleteMany({ playthroughId: id });
-    } catch {
-      // Arc model not yet defined, skip
-    }
-
-    try {
-      const Chapter = mongoose.models.Chapter || mongoose.model('Chapter');
-      await Chapter.deleteMany({ playthroughId: id });
-    } catch {
-      // Chapter model not yet defined, skip
-    }
-
-    try {
-      const Character = mongoose.models.Character || mongoose.model('Character');
-      await Character.deleteMany({ playthroughId: id });
-    } catch {
-      // Character model not yet defined, skip
-    }
-
-    try {
-      const Location = mongoose.models.Location || mongoose.model('Location');
-      await Location.deleteMany({ playthroughId: id });
-    } catch {
-      // Location model not yet defined, skip
-    }
+    // Cascade delete related models. Models are imported directly so a real
+    // DB error propagates to the error handler instead of being swallowed —
+    // silent catches previously left orphaned chapters/characters behind.
+    const [{ Arc }, { Chapter }, { Character }, { Location }] = await Promise.all([
+      import('../models/Arc'),
+      import('../models/Chapter'),
+      import('../models/Character'),
+      import('../models/Location'),
+    ]);
+    await Promise.all([
+      Arc.deleteMany({ playthroughId: id }),
+      Chapter.deleteMany({ playthroughId: id }),
+      Character.deleteMany({ playthroughId: id }),
+      Location.deleteMany({ playthroughId: id }),
+    ]);
 
     await Playthrough.findByIdAndDelete(id);
 

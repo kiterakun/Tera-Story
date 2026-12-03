@@ -3,16 +3,9 @@ import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { Arc } from '../models/Arc';
 import { Chapter } from '../models/Chapter';
+import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
-
-// Safe model access for Playthrough
-function getPlaythroughModel() {
-  return (
-    mongoose.models['Playthrough'] ||
-    mongoose.model('Playthrough', new mongoose.Schema({}, { strict: false }))
-  );
-}
 
 // GET /api/playthroughs/:playthroughId/arcs — list arcs in playthrough with chapter counts
 router.get(
@@ -22,17 +15,9 @@ router.get(
       const userId = req.user!.id;
       const { playthroughId } = req.params;
 
-      // Verify user owns the playthrough
-      const Playthrough = getPlaythroughModel();
-      const playthrough = await Playthrough.findById(playthroughId).lean();
-
-      if (!playthrough) {
-        res.status(404).json({ error: 'Playthrough not found' });
-        return;
-      }
-
-      if ((playthrough as Record<string, unknown>).userId?.toString() !== userId) {
-        res.status(403).json({ error: 'Forbidden' });
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -78,6 +63,7 @@ router.get(
   '/arcs/:arcId/chapters',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { arcId } = req.params;
 
       // Verify arc exists
@@ -85,6 +71,13 @@ router.get(
 
       if (!arc) {
         res.status(404).json({ error: 'Arc not found' });
+        return;
+      }
+
+      // Ownership: the arc's playthrough must belong to the caller.
+      const ownership = await verifyPlaythroughOwnership(arc.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -111,12 +104,20 @@ router.get(
   '/chapters/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
 
       const chapter = await Chapter.findById(id).lean();
 
       if (!chapter) {
         res.status(404).json({ error: 'Chapter not found' });
+        return;
+      }
+
+      // Ownership: the chapter's playthrough must belong to the caller.
+      const ownership = await verifyPlaythroughOwnership(chapter.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 

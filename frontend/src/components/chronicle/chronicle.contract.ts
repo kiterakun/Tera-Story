@@ -31,13 +31,8 @@ export function resolveChroniclePhase(input: {
 }
 
 /**
- * BE-03: the backend queries `Chapter.find({ playthroughId, arcIndex })`,
- * but the `Chapter` model has no `arcIndex` field (it has `arcId`), so
- * every per-arc lookup comes back empty. `sceneCount` therefore reads 0
- * and `keyScenes` is always `[]` for every arc.
- *
- * The page must not print "0 cảnh" — that is a lie about the user's
- * progress. When sceneCount is 0 the honest copy is "đang cập nhật".
+ * BE-03 is fixed: the backend counts chapters per arc by `arcId`, so
+ * `sceneCount` is now accurate (it is 0 only for a genuinely empty arc).
  */
 export function isSceneCountTrustworthy(arc: ArcSummary): boolean {
   return arc.sceneCount > 0;
@@ -54,12 +49,11 @@ export function hasKeyScenes(arc: ArcSummary): boolean {
 }
 
 /**
- * BE-03 companion: the "N more scenes" expander relies on sceneCount, so
- * it is meaningless when the count is 0 — there may well be more scenes,
- * we simply cannot count them yet.
+ * The "N more scenes" expander is offered whenever there are more scenes
+ * than the key-scene thumbnails shown.
  */
 export function shouldOfferExpander(arc: ArcSummary): boolean {
-  return isSceneCountTrustworthy(arc) && arc.sceneCount > arc.keyScenes.length;
+  return arc.sceneCount > arc.keyScenes.length;
 }
 
 /** The stats row: any missing value renders as "—", never a wrong 0. */

@@ -39,7 +39,6 @@ const graph = {
     totalArcs: 1,
     currentChapterId: 'ch-0',
     totalGhostBranches: 0,
-    totalPeekedGhosts: 0,
   },
 };
 

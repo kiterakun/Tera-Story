@@ -65,7 +65,6 @@ const graphWithChapters = {
     totalArcs: 1,
     currentChapterId: 'ch-1',
     totalGhostBranches: 1,
-    totalPeekedGhosts: 0,
   },
 };
 

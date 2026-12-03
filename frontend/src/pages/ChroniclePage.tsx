@@ -5,13 +5,10 @@
  * which playthrough you are in and links back to its reader using the real
  * route param (never a bare `/`, never a world-scoped detour).
  *
- * BE-03 honesty: the backend looks chapters up by `arcIndex`, a field the
- * `Chapter` model does not have, so every arc's `sceneCount` comes back 0
- * and its `keyScenes` is always empty. Printing "0 cảnh" would be a lie
- * about the reader's progress, so those slots read "đang cập nhật" and the
- * expander that depends on the count is not offered. `totalScenes`,
- * `totalChoices` and `totalCombats` are counted across all chapters and
- * stay accurate, so they are still shown as numbers.
+ * BE-03 was a real backend bug (per-arc lookups used a nonexistent
+ * `arcIndex` field) but it is FIXED: `chronicleService` queries chapters by
+ * `arcId` and sorts by `chapterIndex`, so `sceneCount` and `keyScenes` are
+ * accurate. The UI now renders the real counts directly.
  */
 
 import { useState } from 'react';
@@ -23,12 +20,10 @@ import { ShareDialog } from '../components/ShareDialog';
 import {
   resolveChroniclePhase,
   resolveCurrentArcIndex,
-  resolveSceneCountLabel,
   shouldOfferExpander,
   resolveStatValue,
   resolvePlayTimeLabel,
   resolveReaderTarget,
-  isSceneCountTrustworthy,
 } from '../components/chronicle/chronicle.contract';
 import { Button, Card, Spinner } from '../design-system';
 import { useTranslation } from '../i18n';
@@ -191,9 +186,7 @@ export default function ChroniclePage() {
                     className={`absolute left-0 top-1.5 h-4 w-4 rounded-full border-2 ${
                       idx === currentArc
                         ? 'border-accent bg-accent/20'
-                        : isSceneCountTrustworthy(arc)
-                          ? 'border-accent bg-accent'
-                          : 'border-line bg-surface-2'
+                        : 'border-accent bg-accent'
                     }`}
                   />
                   {idx < arcs.length - 1 && (
@@ -214,7 +207,7 @@ export default function ChroniclePage() {
                         {t.chronicle.arcLabel.replace('{count}', String(idx + 1))}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs text-ink-2">
-                        {resolveSceneCountLabel(arc, t.chronicle.sceneCountUpdating)} {t.chronicle.scenes}
+                        {arc.sceneCount} {t.chronicle.scenes}
                       </span>
                     </div>
 
