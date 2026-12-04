@@ -294,10 +294,12 @@ export async function runContextAgent(
   // reads `chapter.chapterIndex` (0-based) directly — otherwise the context
   // outline and the written prose would target different opening phases.
   const currentChapterIndex = Math.max(0, chapterCount - 1);
+  const openingPhase = getOpeningPhase(currentChapterIndex);
   const openingContextInstruction = buildOpeningContextInstruction(
-    getOpeningPhase(currentChapterIndex),
+    openingPhase,
     currentChapterIndex
   );
+  console.log(`[Context] chapterCount=${chapterCount} chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'}`);
 
   const userPrompt = `
 Language: ${language}

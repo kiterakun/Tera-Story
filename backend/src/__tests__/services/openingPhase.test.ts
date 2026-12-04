@@ -26,13 +26,13 @@ describe('openingPhase', () => {
   describe('buildOpeningWriterInstruction', () => {
     it('produces world guidance for the world phase', () => {
       const text = buildOpeningWriterInstruction('world', 0);
-      expect(text).toContain('WORLD INTRODUCTION');
+      expect(text).toContain('ESTABLISH THE WORLD');
       expect(text).toContain('CHAPTER 1');
     });
 
     it('produces character guidance for the character phase', () => {
       const text = buildOpeningWriterInstruction('character', 2);
-      expect(text).toContain('CHARACTER INTRODUCTION');
+      expect(text).toContain('INTRODUCE THE MAIN CHARACTER');
       expect(text).toContain('CHAPTER 3');
     });
 

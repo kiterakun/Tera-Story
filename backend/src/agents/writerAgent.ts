@@ -199,15 +199,14 @@ export async function runWriterAgent(
   // --- Opening phase (gradual onboarding across the first chapters) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
-  const openingInstruction = buildOpeningWriterInstruction(
-    getOpeningPhase(currentChapterIndex),
-    currentChapterIndex
-  );
+  const openingPhase = getOpeningPhase(currentChapterIndex);
+  const openingInstruction = buildOpeningWriterInstruction(openingPhase, currentChapterIndex);
+  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'}`);
 
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
 
   const writePrompt = `
-Write the next chapter in ${language}.
+${openingInstruction ? `${openingInstruction}\n` : ''}Write the next chapter in ${language}.
 
 === STORY CONTEXT ===
 ${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Danger: ${contextOutput.directorSettings.danger}/100, Romance: ${contextOutput.directorSettings.romance}/100, Comedy: ${contextOutput.directorSettings.comedy}/100, Pacing: ${contextOutput.directorSettings.pacing}\n` : ''}
@@ -239,8 +238,6 @@ ${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organ
 ${consequencesBlock}
 
 ${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}
-${openingInstruction}
-
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
 
 ${cleanProseInstruction}`.trim();

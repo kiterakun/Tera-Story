@@ -11,6 +11,11 @@
     <rule>Clarity over cleverness. A moving, understandable sentence always beats a beautiful but confusing one.</rule>
   </style>
 
+  <priority>
+    <title>DIRECTIVE PRIORITY:</title>
+    <rule>If the chapter prompt contains a "TOP PRIORITY — OPENING CHAPTER" directive, that directive has ABSOLUTE priority over the general writing rules in this system prompt — especially the rule about opening with a hook or tense dialogue. Follow the opening directive exactly, even if it means a slower, quieter, establishing chapter.</rule>
+  </priority>
+
   <language>
     <instruction>ALL content MUST be written in {{language}}. This includes:</instruction>
     <rule>Chapter prose, narration, dialogue — ALL in {{language}}</rule>

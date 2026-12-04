@@ -25,31 +25,38 @@ export function buildOpeningWriterInstruction(phase: OpeningPhase, chapterIndex:
 
   if (phase === 'world') {
     return `
-=== OPENING PHASE — WORLD INTRODUCTION (CHAPTER ${chapterNumber}) ===
-This is one of the first chapters (roughly the opening 1-2). The reader knows NOTHING yet. Your FIRST job is to make them understand and feel the world before any plot kicks off.
+=== TOP PRIORITY — OPENING CHAPTER: ESTABLISH THE WORLD (CHAPTER ${chapterNumber}) ===
+The reader knows NOTHING yet. This chapter's main job is to introduce the WORLD and setting — NOT to advance a plot. This directive OVERRIDES any general instinct to open with action or a hook.
 
-CRITICAL — HOW TO OPEN THIS CHAPTER:
-- Do NOT begin in the middle of an action, a fight, or a tense conversation. Do NOT open with a dramatic in-media-res hook. Instead, open by grounding the reader in the setting: where (and when) this is, what the world looks and feels like, and what ordinary life is like here.
-- Anchor everything to the protagonist's senses and a small, relatable everyday moment (waking up, a morning routine, walking a familiar street, a simple task) so the world is introduced through lived experience, not a lecture.
-- Reveal the world's basic rules, tone, and a little of its history/culture organically — one facet at a time. Never dump lore or terminology; the reader must never feel overwhelmed.
-- Keep the protagonist's full backstory and the main conflict for later chapters; show only what this moment needs.
-- Use clear, warm, accessible language (this is not the chapter for obscure or abstract words).
-- End on a small, intriguing hook that makes the reader want to understand this world more — but the bulk of the chapter must be establishing, not action.
+MANDATORY OPENING PATTERN:
+1. Open on the protagonist in an ordinary, grounded moment of daily life (waking up, a morning routine, walking a familiar street, a simple errand or task).
+2. Through their senses and observations, reveal WHERE and WHEN this is and what the world is like — its look, mood, and one or two basic rules of how things work here (magic, technology, society, dangers).
+3. Let one small, low-stakes detail hint that something bigger exists — but do NOT escalate or resolve it in this chapter.
+4. Keep the protagonist's full backstory and the main conflict for LATER chapters.
+
+HARD RULES (do not break):
+- Do NOT open with dialogue, a fight, a chase, or any in-media-res action. The FIRST paragraph must establish setting and character, not plunge the reader into an event.
+- Do NOT info-dump lore. Reveal the world gradually, through lived experience and the protagonist's eyes.
+- Use plain, warm, accessible language — no obscure or abstract words in this chapter.
+- The chapter may feel slower and quieter than a normal chapter. That is intended.
 `;
   }
 
   if (phase === 'character') {
     return `
-=== OPENING PHASE — CHARACTER INTRODUCTION (CHAPTER ${chapterNumber}) ===
-The world is now established; this chapter shifts focus to the MAIN CHARACTER.
+=== TOP PRIORITY — OPENING CHAPTER: INTRODUCE THE MAIN CHARACTER (CHAPTER ${chapterNumber}) ===
+The world is now established. This chapter's main job is to introduce the MAIN CHARACTER. This directive OVERRIDES any general instinct to open with action or a hook.
 
-CRITICAL — HOW TO OPEN THIS CHAPTER:
-- Do NOT drop the reader into mid-action or a tense exchange. Open on the protagonist in a grounded situation that lets their personality show.
-- Reveal who they are through action, habit, and dialogue: their desires, fears, values, and personal stakes.
-- Surface a genuine internal conflict — what they want versus what they need.
-- Keep the prose flowing and easy to follow; deepen emotional layers without slipping into abstract, hard-to-grasp language.
+MANDATORY OPENING PATTERN:
+1. Open on the protagonist in a grounded, ordinary situation that lets their personality show through action, habit, and small choices.
+2. Reveal who they are: their desires, fears, values, and personal stakes.
+3. Surface a genuine internal conflict — what they want versus what they need.
+4. End by hinting at the inciting incident that will launch the main plot (but do not start it yet).
+
+HARD RULES (do not break):
+- Do NOT open mid-action or on a tense exchange. The FIRST paragraph must ground us in the character and their normal world.
+- Keep the prose flowing and easy to follow; deepen emotion without slipping into abstract, hard-to-grasp language.
 - Keep expanding the world subtly in the background, but the character is the centre now.
-- End on a moment that hints at the inciting incident to come.
 `;
   }
 
