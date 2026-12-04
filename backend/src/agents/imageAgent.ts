@@ -215,26 +215,68 @@ function parseSize(size: string): { width: number; height: number } {
   return { width: w || 1024, height: h || 1024 };
 }
 
-/** Pull a base64 image out of the various NVIDIA FLUX response shapes. */
+/** Pull a base64 image out of the various NVIDIA response shapes. */
 function extractNvidiaBase64(result: Record<string, unknown>): string | undefined {
+  // NIM native: { artifacts: [{ base64 }] }
   const artifacts = result.artifacts;
   if (Array.isArray(artifacts)) {
     const first = artifacts[0] as { base64?: unknown } | undefined;
     if (first && typeof first.base64 === "string") return first.base64;
   }
-  if (typeof result.image === "string" && result.image.includes("base64,")) return result.image;
+  // OpenAI-compatible: { data: [{ b64_json }] } (or a single object)
+  const data = result.data;
+  if (Array.isArray(data)) {
+    const first = data[0] as { b64_json?: unknown } | undefined;
+    if (first && typeof first.b64_json === "string") return first.b64_json;
+  } else if (data && typeof data === "object") {
+    const b = (data as { b64_json?: unknown }).b64_json;
+    if (typeof b === "string") return b;
+  }
+  // Top-level b64_json
   if (typeof result.b64_json === "string") return result.b64_json;
+  // `image` as a data URI or raw base64 (no http url)
+  if (typeof result.image === "string" && !/^https?:\/\//.test(result.image)) {
+    return result.image;
+  }
+  // { images: ["<base64>"] } or { images: [{ url: "<base64>" }] }
+  const images = result.images;
+  if (Array.isArray(images)) {
+    const first = images[0];
+    if (typeof first === "string" && !/^https?:\/\//.test(first)) return first;
+    if (first && typeof first === "object") {
+      const u = (first as { url?: unknown }).url;
+      if (typeof u === "string" && !/^https?:\/\//.test(u)) return u;
+    }
+  }
   return undefined;
 }
 
-/** Pull an image URL out of the various NVIDIA FLUX response shapes. */
+/** Pull an image URL out of the various NVIDIA response shapes. */
 function extractNvidiaUrl(result: Record<string, unknown>): string | undefined {
   if (typeof result.image === "string" && /^https?:\/\//.test(result.image)) return result.image;
   if (typeof result.url === "string") return result.url;
+  // OpenAI-compatible: { data: [{ url }] } (or a single object)
+  const data = result.data;
+  if (Array.isArray(data)) {
+    const first = data[0] as { url?: unknown } | undefined;
+    if (first && typeof first.url === "string") return first.url;
+  } else if (data && typeof data === "object") {
+    const u = (data as { url?: unknown }).url;
+    if (typeof u === "string") return u;
+  }
   const artifacts = result.artifacts;
   if (Array.isArray(artifacts)) {
     const first = artifacts[0] as { url?: unknown } | undefined;
     if (first && typeof first.url === "string") return first.url;
+  }
+  const images = result.images;
+  if (Array.isArray(images)) {
+    const first = images[0];
+    if (typeof first === "string" && /^https?:\/\//.test(first)) return first;
+    if (first && typeof first === "object") {
+      const u = (first as { url?: unknown }).url;
+      if (typeof u === "string" && /^https?:\/\//.test(u)) return u;
+    }
   }
   return undefined;
 }
@@ -242,8 +284,9 @@ function extractNvidiaUrl(result: Record<string, unknown>): string | undefined {
 /**
  * Generate an image via an NVIDIA NIM image endpoint (e.g. FLUX.3 Klein).
  * Endpoint: `${baseUrl}/${model}` (default base https://ai.api.nvidia.com/v1/genai).
- * Auth: Bearer <apiKey>. Payload: { prompt, width, height, steps }.
- * Response shapes vary: artifacts[].base64 | image (base64/url) | b64_json | url.
+ * Auth: Bearer <apiKey>. Payload: { prompt, width, height, steps, negative_prompt }.
+ * Response shapes vary: artifacts[].base64 (NIM) | data[].b64_json (OpenAI-compatible)
+ * | image (base64/url) | b64_json | url | images[].
  */
 async function generateNvidiaImage(
   imageConfig: IAgentConfig,
@@ -306,7 +349,10 @@ async function generateNvidiaImage(
   }
 
   const errorMsg = "NVIDIA image response contained no base64 image or URL";
-  console.error(`[Image] ${errorMsg}`);
+  // Log the actual shape so an unexpected response format is diagnosable.
+  const keys = Object.keys(result).join(",");
+  const preview = JSON.stringify(result).slice(0, 400);
+  console.error(`[Image] ${errorMsg}; keys=[${keys}] body=${preview}`);
   throw new Error(errorMsg);
 }
 

@@ -355,6 +355,22 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(secondBody.negative_prompt).toBeUndefined();
   });
 
+  it('nvidia provider: decodes OpenAI-style data[].b64_json responses', async () => {
+    const pngB64 = Buffer.from('fake-png-bytes').toString('base64');
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ data: [{ b64_json: pngB64 }] }),
+    });
+
+    await expect(generateImage(
+      { ...baseDetails, name: 'OpenAI Shape' },
+      'world',
+      '507f1f77bcf86cd7994fb011',
+      baseWorld,
+      fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
+    )).resolves.toBeUndefined();
+  });
+
   it('nvidia provider: throws on non-ok response', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
