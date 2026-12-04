@@ -8,6 +8,7 @@ import * as storyApi from '../services/storyApi';
 import * as playthroughApi from '../services/playthroughApi';
 import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { Swords, Compass, ScrollText, Sparkles, Layers } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
@@ -166,6 +167,7 @@ export default function StoryReaderPage() {
   const invalidateItems = useStoryStore(s => s.invalidateItems);
   const invalidateSpecialItems = useStoryStore(s => s.invalidateSpecialItems);
   const token = useAuthStore(s => s.token ?? undefined);
+  const contextWindow = useSettingsStore(s => s.settings?.aiSettings?.contextAgent?.contextWindow);
   const { progress, refetch: refetchProgress } = useProgression();
 
   const { data: whispersData, isLoading: whispersLoading, error: whispersError, markViewed: markWhispersViewed } = useWhispers(playthroughId);
@@ -692,7 +694,8 @@ export default function StoryReaderPage() {
               chapterTitle={activeChapter ? t.storyNav.chapter + ' ' + (activeChapter.chapterIndex + 1) : undefined}
               onOpenNav={() => setNavOpen(true)}
               showSummaryHint={
-                (contextTokens ?? 0) >= 200_000 || totalChapters >= 30
+                (contextTokens ?? 0) >= 0.7 * (contextWindow ?? 200_000) ||
+                totalChapters >= 30
               }
               onSummarizeArc={handleSummarizeArc}
               isSummarizingArc={isSummarizingArc}

@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { UserSettings } from '../models/UserSettings';
 import { encrypt, decrypt } from '../services/encryption';
+import { checkModel } from '../services/modelCheckService';
 import { IAgentConfig, IAISettings } from '../types/user.types';
 
 const router = Router();
@@ -153,6 +154,12 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
           merged.apiKey = existing.apiKey;
         }
 
+        if (incoming.contextWindow !== undefined) {
+          merged.contextWindow = incoming.contextWindow;
+        } else if (existing?.contextWindow) {
+          merged.contextWindow = existing.contextWindow;
+        }
+
         updatedAI[key] = merged;
       } else if (existing) {
         updatedAI[key] = {
@@ -160,6 +167,7 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
           model: existing.model,
           ...(existing.baseUrl && { baseUrl: existing.baseUrl }),
           ...(existing.apiKey && { apiKey: existing.apiKey }),
+          ...(existing.contextWindow && { contextWindow: existing.contextWindow }),
         };
       } else {
         updatedAI[key] =
@@ -184,6 +192,57 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
     res.json({ settings: maskSettingsResponse(settings) });
   } catch (err) {
     console.error('Update AI settings error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/settings/check-model — ping a model + resolve its context window.
+// Accepts either a stored agentKey (uses the saved, decrypted key) or an inline
+// config (provider/model/baseUrl/apiKey) so the user can test before saving.
+router.post('/check-model', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { agentKey, provider, model, baseUrl, apiKey } = req.body as {
+      agentKey?: string;
+      provider?: IAgentConfig['provider'];
+      model?: string;
+      baseUrl?: string;
+      apiKey?: string;
+    };
+
+    let config: IAgentConfig;
+    let resolvedKey: string | undefined;
+
+    if (agentKey) {
+      if (!AGENT_KEYS.includes(agentKey as (typeof AGENT_KEYS)[number])) {
+        res.status(400).json({ error: 'Invalid agentKey' });
+        return;
+      }
+      const doc = await UserSettings.findOne({ userId });
+      const stored = doc?.aiSettings?.[agentKey as (typeof AGENT_KEYS)[number]];
+      if (!stored) {
+        res.status(404).json({ error: 'Agent config not found' });
+        return;
+      }
+      config = stored;
+      resolvedKey = stored.apiKey ? decrypt(stored.apiKey) : undefined;
+    } else {
+      if (!provider || !model) {
+        res.status(400).json({ error: 'provider and model are required' });
+        return;
+      }
+      if (!VALID_PROVIDERS.includes(provider)) {
+        res.status(400).json({ error: 'Invalid provider' });
+        return;
+      }
+      config = { provider, model, ...(baseUrl && { baseUrl }) };
+      resolvedKey = apiKey || undefined;
+    }
+
+    const result = await checkModel(config, resolvedKey);
+    res.json(result);
+  } catch (err) {
+    console.error('Check model error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

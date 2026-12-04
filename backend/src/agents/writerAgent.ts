@@ -25,6 +25,7 @@ import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
 import { extractJson } from '../utils/jsonExtractor';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
+import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
 
 type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
@@ -204,16 +205,18 @@ export async function runWriterAgent(
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
   const openingPhase = getOpeningPhase(currentChapterIndex);
   const openingInstruction = buildOpeningWriterInstruction(openingPhase, currentChapterIndex);
+  const arcPhase = getArcPhase(contextOutput.arcChapterCount ?? 0);
+  const arcEndInstruction = arcPhase === 'ending' ? buildArcEndWriterInstruction(currentChapterIndex + 1) : '';
   const narrativeStyle = isNarrativeStyle(contextOutput.directorSettings?.narrativeStyle)
     ? contextOutput.directorSettings.narrativeStyle
     : 'balanced';
   const narrativeStyleInstruction = buildNarrativeStyleWriterInstruction(narrativeStyle);
-  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} narrativeStyle=${narrativeStyle}`);
+  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcPhase=${arcPhase ?? 'none'} narrativeStyle=${narrativeStyle}`);
 
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
 
   const writePrompt = `
-${openingInstruction ? `${openingInstruction}\n` : ''}${narrativeStyleInstruction}
+${openingInstruction ? `${openingInstruction}\n` : ''}${arcEndInstruction ? `${arcEndInstruction}\n` : ''}${narrativeStyleInstruction}
 Write the next chapter in ${language}.
 
 === STORY CONTEXT ===
@@ -247,7 +250,7 @@ ${consequencesBlock}
 
 ${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
-
+${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}
 ${cleanProseInstruction}`.trim();
 
   let chapterContent: string;

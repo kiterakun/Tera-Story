@@ -12,6 +12,7 @@ import { UserSettings } from '../../models/UserSettings';
 import { World } from '../../models/World';
 import { addLocation } from '../../agents/mapAgent';
 import { createUserProviderRegistry } from '../../providers/registry';
+import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
@@ -81,6 +82,23 @@ async function ensureMapExists(
 function getNextPhase(phase: GenerationPhase): GenerationPhase | null {
   const idx = PHASE_ORDER.indexOf(phase);
   return idx >= 0 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1]! : null;
+}
+
+/**
+ * The most recent ACTUAL context size (input tokens) recorded for any chapter
+ * in this arc — i.e. the real size the context agent produced last time, NOT an
+ * estimate. Returns null when no chapter in the arc has a recorded size yet.
+ */
+async function getLastArcContextTokens(arcId: string): Promise<number | null> {
+  const last = await Chapter.findOne({
+    arcId,
+    'metadata.contextTokens': { $exists: true, $ne: null },
+  })
+    .sort({ chapterIndex: -1 })
+    .select('metadata.contextTokens')
+    .lean();
+  const tokens = last?.metadata?.contextTokens;
+  return typeof tokens === 'number' ? tokens : null;
 }
 
 async function log(
@@ -431,6 +449,31 @@ async function runGenerationFromState(
 
   // Start from current phase if resuming, otherwise context
   let phase: GenerationPhase = state.currentPhase;
+
+  // Pre-flight: if the arc's last recorded (ACTUAL) context size already meets
+  // the safe ceiling (70% of the model window), do NOT start another chapter —
+  // force the user to summarize the arc or switch to a bigger-context model.
+  // We never auto-summarize (it can drop context and hurt output quality).
+  const contextWindow = resolveContextWindow(state.modelSnapshot.contextAgent);
+  const needsContext = phase === 'context' || (state.currentPhase === 'context' && !stateService.isPhaseCompleted(state, 'context'));
+  if (contextWindow && needsContext) {
+    const cap = Math.floor(contextWindow * 0.7);
+    const lastTokens = await getLastArcContextTokens(state.arcId.toString());
+    if (lastTokens !== null && lastTokens >= cap) {
+      const message =
+        settings.language === 'vi'
+          ? `Ngữ cảnh hiện tại (${lastTokens} token) đã đạt trần an toàn ${cap} token của model. Hãy tự tóm tắt Arc hoặc chuyển sang model có cửa sổ ngữ cảnh lớn hơn.`
+          : `Current context (${lastTokens} tokens) has reached the safe ceiling (${cap}) for this model. Summarize the arc yourself or switch to a larger-context model.`;
+      await stateService.failPhase(state._id.toString(), 'context', {
+        message,
+        code: 'arc_context_full',
+        provider: state.modelSnapshot.contextAgent.provider,
+        model: state.modelSnapshot.contextAgent.model,
+      });
+      throw new Error(message);
+    }
+  }
+
   while (phase) {
     if (stateService.isPhaseCompleted(state, phase) && phase !== 'complete') {
       if (phase === 'context' && state.contextOutput) contextOutput = state.contextOutput;

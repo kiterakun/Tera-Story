@@ -20,6 +20,7 @@ import { Continent } from '../models/Continent';
 import { Region } from '../models/Region';
 import { Location } from '../models/Location';
 import { getOpeningPhase, buildOpeningContextInstruction } from '../services/story/openingPhase';
+import { getArcPhase, buildArcEndContextInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleContextInstruction } from '../services/story/narrativeStyle';
 
 export interface ContextAgentParams {
@@ -139,17 +140,28 @@ export async function runContextAgent(
     }
   }
 
-  // 3. Fetch recent chapters from current arc
+  // 3. Fetch chapters from current arc.
+  // Default (no limit): read the WHOLE arc so the context agent sees the full
+  // arc, not just the last few chapters. A per-call `recentChapterLimit` still
+  // caps it for tests or when a caller explicitly wants a window.
   let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
   if (currentArcId) {
-    recentChapters = await Chapter.find({ arcId: currentArcId })
-      .sort({ chapterIndex: -1 })
-      .limit(recentChapterLimit)
-      .select('content chapterIndex')
-      .lean();
-    // Reverse so they're in chronological order
-    recentChapters.reverse();
+    if (recentChapterLimit) {
+      recentChapters = await Chapter.find({ arcId: currentArcId })
+        .sort({ chapterIndex: -1 })
+        .limit(recentChapterLimit)
+        .select('content chapterIndex')
+        .lean();
+      // Reverse so they're in chronological order
+      recentChapters.reverse();
+    } else {
+      recentChapters = await Chapter.find({ arcId: currentArcId })
+        .sort({ chapterIndex: 1 })
+        .select('content chapterIndex')
+        .lean();
+    }
   }
+  const arcChapterCount = recentChapters.length;
 
   // 4. Fetch previous arcs (summary only)
   const previousArcs = await Arc.find({
@@ -301,7 +313,10 @@ export async function runContextAgent(
     openingPhase,
     currentChapterIndex
   );
-  console.log(`[Context] chapterCount=${chapterCount} chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'}`);
+  const arcPhase = getArcPhase(arcChapterCount);
+  const arcEndContextInstruction =
+    arcPhase === 'ending' ? buildArcEndContextInstruction(currentChapterIndex + 1) : '';
+  console.log(`[Context] chapterCount=${chapterCount} chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcChapters=${arcChapterCount} arcPhase=${arcPhase ?? 'none'}`);
 
   const userPrompt = `
 Language: ${language}
@@ -335,6 +350,8 @@ ${arcSummaries}
 ${isColdStart ? 'This is the very beginning of the story. No chapters have been written yet.' : chapterTexts}
 
 ${openingContextInstruction}
+
+${arcEndContextInstruction}
 
 Based on the player's choice and the FULL story state above (including all items, special items, character stats, relationships, organizations, consequences, and world templates), produce the JSON context for the next chapter writer.
 `.trim();
@@ -513,6 +530,7 @@ Based on the player's choice and the FULL story state above (including all items
       : undefined,
     currentScene: validated.currentScene ?? '',
     relevantPlotPoints: validated.relevantPlotPoints ?? [],
+    arcChapterCount,
     usage: usage ? { inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 } : undefined,
   };
 }

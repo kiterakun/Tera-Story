@@ -7,6 +7,7 @@ import { toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
 import type { AgentConfig, AISettings, UserSettings } from '../stores/settingsStore';
+import { checkModel, type ModelCheckResult } from '../services/settingsApi';
 import { PrivacySettings, type PrivacySettingsData } from '../components/social/PrivacySettings';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
 import { Button, Card, Input, Spinner } from '../design-system';
@@ -56,9 +57,12 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
     model: config.model,
     baseUrl: config.baseUrl || '',
     apiKey: config.apiKey || '',
+    ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
   });
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<ModelCheckResult | null>(null);
 
   useEffect(() => {
     setLocalConfig({
@@ -66,10 +70,38 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
       model: config.model,
       baseUrl: config.baseUrl || '',
       apiKey: config.apiKey || '',
+      ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
     });
-  }, [config.provider, config.model, config.baseUrl, config.apiKey]);
+  }, [config.provider, config.model, config.baseUrl, config.apiKey, config.contextWindow]);
 
   const idBase = `agent-${agentKey}`;
+
+  const handleCheck = async () => {
+    setIsChecking(true);
+    setCheckResult(null);
+    try {
+      // Use the inline config when the user typed a fresh key; otherwise fall
+      // back to the stored (saved) config so the server can decrypt the key.
+      const hasFreshKey = localConfig.apiKey && !localConfig.apiKey.startsWith('sk-****');
+      const payload = hasFreshKey
+        ? {
+            provider: localConfig.provider,
+            model: localConfig.model,
+            baseUrl: localConfig.baseUrl || undefined,
+            apiKey: localConfig.apiKey,
+          }
+        : { agentKey };
+      const result = await checkModel(payload);
+      setCheckResult(result);
+      if (result.contextWindow) {
+        setLocalConfig((p) => ({ ...p, contextWindow: result.contextWindow! }));
+      }
+    } catch {
+      showError(t.toast.aiConfigSaveFailed);
+    } finally {
+      setIsChecking(false);
+    }
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -80,6 +112,9 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
         model: localConfig.model,
         baseUrl: localConfig.baseUrl || '',
       };
+      if (localConfig.contextWindow && localConfig.contextWindow > 0) {
+        payload.contextWindow = localConfig.contextWindow;
+      }
       // The server returns a masked key (sk-****1234). Never send the mask back
       // as if it were a real key — only send a freshly typed value.
       if (localConfig.apiKey && !localConfig.apiKey.startsWith('sk-****')) {
@@ -165,16 +200,61 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
           helperText={t.settings.apiKeyHint}
         />
 
-        <div className="pt-2 flex justify-end items-center gap-3">
-          {saveSuccess && (
-            <span role="status" aria-live="polite" className="text-success text-xs font-medium animate-fade-in">
-              {t.settings.saved}
-            </span>
-          )}
-          <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
-            {isSaving ? t.settings.saving : t.settings.applyDetails}
+        <Input
+          id={`${idBase}-contextwindow`}
+          label={t.settings.contextWindow}
+          type="number"
+          name="contextWindow"
+          value={localConfig.contextWindow ? String(localConfig.contextWindow) : ''}
+          onChange={(e) => {
+            const v = e.target.value ? Number(e.target.value) : undefined;
+            setLocalConfig((p) => ({ ...p, contextWindow: v && v > 0 ? v : undefined }));
+          }}
+          helperText={t.settings.contextWindowHint}
+        />
+
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleCheck}
+            disabled={isChecking || !localConfig.model}
+            leftIcon={isChecking ? <Spinner size="sm" className="w-4 h-4" /> : undefined}
+          >
+            {isChecking ? t.settings.checkingModel : t.settings.checkModel}
           </Button>
+          <div className="flex items-center gap-3">
+            {saveSuccess && (
+              <span role="status" aria-live="polite" className="text-success text-xs font-medium animate-fade-in">
+                {t.settings.saved}
+              </span>
+            )}
+            <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
+              {isSaving ? t.settings.saving : t.settings.applyDetails}
+            </Button>
+          </div>
         </div>
+
+        {checkResult && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'text-xs',
+              !checkResult.ok
+                ? 'text-danger'
+                : checkResult.contextWindow
+                  ? 'text-success'
+                  : 'text-warning',
+            )}
+          >
+            {!checkResult.ok
+              ? `${t.settings.modelCheckFail}${checkResult.error ? `: ${checkResult.error}` : ''}`
+              : checkResult.contextWindow
+                ? `${t.settings.modelCheckOk} · ${checkResult.contextWindow.toLocaleString()} tokens${checkResult.source === 'provider' || checkResult.source === 'builtin' ? ` (${t.settings.autoDetected})` : ''}`
+                : t.settings.modelCheckUnknown}
+          </p>
+        )}
       </div>
     </Card>
   );

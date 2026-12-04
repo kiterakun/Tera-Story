@@ -16,7 +16,25 @@ export interface RetryOptions {
   model?: string;
 }
 
+function isContextOverflowError(err?: unknown): boolean {
+  if (!err) return false;
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('context length') ||
+    msg.includes('context_length') ||
+    msg.includes('maximum context') ||
+    msg.includes('prompt is too long') ||
+    msg.includes('too many tokens') ||
+    msg.includes('exceeds the context') ||
+    msg.includes('input is too long') ||
+    msg.includes('reduce the length')
+  );
+}
+
 function isRetryableError(err?: unknown): boolean {
+  // Context-window overflow is permanent for this model — retrying just wastes
+  // tokens and time. The user must switch models or summarize the arc.
+  if (isContextOverflowError(err)) return false;
   // Retry transient errors (5xx, network, rate-limit); don't retry permanent 4xx.
   if (!err) return true;
   const status = (err as { status?: number; statusCode?: number; response?: { status?: number } });
@@ -127,7 +145,7 @@ export async function withAgentRetry<T>(
       if (isLastAttempt || !isRetryableError(err)) {
         await stateService.failPhase(options.stateId, options.phase, {
           message: lastError.message,
-          code: lastError.code,
+          code: isContextOverflowError(err) ? 'context_exceeded' : lastError.code,
           stack: lastError.stack,
           provider: options.provider,
           model: options.model,

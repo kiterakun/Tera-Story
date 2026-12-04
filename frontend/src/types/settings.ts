@@ -5,6 +5,8 @@ export interface AgentConfig {
   model: string;
   baseUrl?: string;
   apiKey?: string;
+  /** Context window (max input tokens). Auto-detected or user-entered. */
+  contextWindow?: number;
 }
 
 export interface AISettings {

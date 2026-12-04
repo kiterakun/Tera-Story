@@ -81,6 +81,8 @@ export interface IContextOutput {
     nearbyLocations?: Array<{ name: string; type: string; description: string; status: string; dynamicStats?: Record<string, string | number | boolean> }>;
   };
   currentRegionId?: string;
+  /** Number of chapters in the current arc (so the writer knows arc length). */
+  arcChapterCount?: number;
   usage?: { inputTokens: number; outputTokens: number };
 }
 
