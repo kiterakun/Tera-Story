@@ -59,3 +59,6 @@ backend/src/
 - `uploads/images/` is gitignored; created at runtime
 - Rate limits: 15 req/15min for auth, 100 req/15min for API
 - ts-node-dev for development with `--respawn --transpile-only`
+- **Image providers**: `imageAgent.generateImage` branches on `imageConfig.provider`. `openai`/`custom` → OpenAI-compatible `POST {baseUrl}/images/generations`. `nvidia` → `generateNvidiaImage` posts to `{baseUrl}/{model}` (default base `https://ai.api.nvidia.com/v1/genai`, e.g. model `black-forest-labs/flux-3-image-klein`) with `{prompt,width,height,steps:50}` and parses the image from `artifacts[].base64` / `image` (base64 or url) / `b64_json` / `url`. `modelCheckService.checkModel` short-circuits `nvidia` (image-only, no chat ping).
+- **Masked API keys**: `PUT /api/settings/ai` treats a masked key (`sk-****1234` / `****`, see `isMaskedApiKey`) as "no change" and keeps the stored encrypted key — editing only model/baseUrl must not wipe it.
+- **Auth refresh**: a missing/expired access-token cookie yields `401 {code:'token_expired'}` (even "No token provided"); `/auth/refresh` clears stale cookies (`clearAuthCookies`) when the refresh token is invalid.

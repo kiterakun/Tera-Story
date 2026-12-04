@@ -1,7 +1,7 @@
 # PROJECT KNOWLEDGE BASE
 
 **Generated:** 2026-05-16
-**Updated:** 2026-12-04
+**Updated:** 2026-12-05
 **Branch:** master
 
 ## OVERVIEW
@@ -294,6 +294,7 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 - **Ownership checks**: every playthrough-scoped resource (items, special items, relationships, chapters, arcs, organizations, combat, whispers, echoes) verifies the caller owns the playthrough via `backend/src/utils/ownership.ts` `verifyPlaythroughOwnership()`. Standalone `/api/items/:id`, `/api/special-items/:id`, `/api/relationships/:id`, `/api/chapters/:id`, `/api/arcs/:arcId/chapters` all check ownership — never trust the id alone.
 - **Server-side progression**: XP/quest/achievement mutations derive `userId` from the JWT (`req.user.id`), never from the request body. `POST /api/user/xp` is disabled in production (dev/test only). `POST /api/achievements/check` and `POST /api/daily/quest/progress` ignore any body `userId`.
 - **SSE auth**: `GET /api/events/user` reads the `id` claim (tokens are signed with `id`, not `userId`); `GET /api/events/:playthroughId` verifies playthrough ownership before subscribing.
+- **Session refresh (no premature logout)**: the access-token cookie and JWT share a 15-minute lifetime, so the cookie can expire first and the server replies `401 {code:'token_expired'}` even for "No token provided" (`middleware/auth.ts`). The frontend interceptor (`services/api.ts` `requestNeedsRefresh`) treats **every** non-auth 401 as a refresh candidate, refreshes once, and retries the original request (one extra retry on a refresh race) before logging out. `/auth/refresh` clears the stale cookies (`clearAuthCookies`) when the refresh token is expired/invalid. Refresh token lifetime is 7 days — re-login after that is expected.
 - **Idempotency**: combat `xpAwarded` is persisted in the same atomic `$set` that ends the encounter; achievement unlock is a conditional `updateOne({ unlockedAt: null })` (only `modifiedCount === 1` awards XP); `postChapterEffects` uses mark-before-do with rollback.
 - **Rate limiting**: `authLimiter` (auth), `apiLimiter` (general), `storyLimiter` (generation).
 
@@ -306,10 +307,11 @@ The default rule "DO NOT add new dependencies without discussion" stays in force
 | `@fontsource/fraunces` | Display/heading face (token `--font-display`), self-hosted, subset latin + vietnamese |
 | `@fontsource/newsreader` | Reading prose face (token `--font-read`), self-hosted |
 | `@fontsource/dm-sans` | UI face (token `--font-ui`), self-hosted |
+| `@fontsource/lora` | Alternative reading face (Settings → Typography), self-hosted, full vietnamese subset |
 
 Rules:
 
-- Install exact versions; import only the weights actually used in `frontend/src/index.css`.
+- Install exact versions; import the **weight-level** CSS (`<face>/<weight>.css`) from the JS entry `frontend/src/main.tsx` (NOT `index.css` — Tailwind v4 does not rebase the package `url()` there, so fonts 404 in production). The weight-level file ships a real `unicode-range` per subset, which is what makes Vietnamese diacritics render correctly.
 - Any other new dependency (Radix/shadcn primitives, `framer-motion`/`motion`, form/state library, CSS framework, backend deps) needs orchestrator approval first; the approval must be recorded in `Plan/progress.json` `notes` for the step that installs it.
 - The old 5 theme enum in backend stays frozen. New UI theme IDs (`mist`, `dusk`, `library`, `moon`) map to it via `frontend/src/utils/themeBridge.ts`.
 
@@ -347,6 +349,7 @@ npm test           # Run tests
 - No Docker setup — consider for deployment
 - Backend tests use MongoDB Memory Server
 - AI agents resolve per-user provider keys from `UserSettings.aiSettings` (encrypted with `ENCRYPTION_KEY`), not server env vars — see `providers/registry.ts`
+- **API key retention on edit**: the API returns a masked key (`sk-****1234` / `****`). Both layers treat a masked key as "no change": the frontend `settingsStore.updateAIConfig` strips it from the payload, and the backend `PUT /api/settings/ai` (`isMaskedApiKey`) keeps the stored key instead of encrypting the mask over it — so editing only the model/baseUrl never wipes the key.
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion). Providers: OpenAI-compatible `/images/generations` (openai/custom) and NVIDIA NIM (`nvidia` → `POST {baseUrl}/{model}`, default base `https://ai.api.nvidia.com/v1/genai`, e.g. model `black-forest-labs/flux-3-image-klein`); NVIDIA responses parsed from `artifacts[].base64` / `image` / `b64_json` / `url`.
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
