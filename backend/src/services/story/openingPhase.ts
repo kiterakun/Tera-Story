@@ -26,23 +26,29 @@ export function buildOpeningWriterInstruction(phase: OpeningPhase, chapterIndex:
   if (phase === 'world') {
     return `
 === OPENING PHASE — WORLD INTRODUCTION (CHAPTER ${chapterNumber}) ===
-This is one of the first chapters (roughly the opening 1-2). The reader knows nothing yet, so ground them in the WORLD before anything else:
-- Reveal the world's rules, geography, culture, and tone organically through the protagonist's senses and small everyday routines.
-- Prioritize a clear, flowing, accessible narrative voice over dense literary language. Favour concrete, easy-to-picture images over abstract or obscure words.
-- Introduce ONE new facet of the world at a time. Do NOT dump lore or terminology — the reader must never feel overwhelmed.
-- Keep the protagonist's full backstory for later; show only what this moment requires.
-- Close on a small, intriguing hook that makes the reader want to understand this world more.
+This is one of the first chapters (roughly the opening 1-2). The reader knows NOTHING yet. Your FIRST job is to make them understand and feel the world before any plot kicks off.
+
+CRITICAL — HOW TO OPEN THIS CHAPTER:
+- Do NOT begin in the middle of an action, a fight, or a tense conversation. Do NOT open with a dramatic in-media-res hook. Instead, open by grounding the reader in the setting: where (and when) this is, what the world looks and feels like, and what ordinary life is like here.
+- Anchor everything to the protagonist's senses and a small, relatable everyday moment (waking up, a morning routine, walking a familiar street, a simple task) so the world is introduced through lived experience, not a lecture.
+- Reveal the world's basic rules, tone, and a little of its history/culture organically — one facet at a time. Never dump lore or terminology; the reader must never feel overwhelmed.
+- Keep the protagonist's full backstory and the main conflict for later chapters; show only what this moment needs.
+- Use clear, warm, accessible language (this is not the chapter for obscure or abstract words).
+- End on a small, intriguing hook that makes the reader want to understand this world more — but the bulk of the chapter must be establishing, not action.
 `;
   }
 
   if (phase === 'character') {
     return `
 === OPENING PHASE — CHARACTER INTRODUCTION (CHAPTER ${chapterNumber}) ===
-The world is now established; shift the focus to the MAIN CHARACTER:
-- Reveal the protagonist's personality, desires, fears, and personal stakes through action and dialogue.
-- Surface genuine internal conflict — what they want versus what they need.
+The world is now established; this chapter shifts focus to the MAIN CHARACTER.
+
+CRITICAL — HOW TO OPEN THIS CHAPTER:
+- Do NOT drop the reader into mid-action or a tense exchange. Open on the protagonist in a grounded situation that lets their personality show.
+- Reveal who they are through action, habit, and dialogue: their desires, fears, values, and personal stakes.
+- Surface a genuine internal conflict — what they want versus what they need.
 - Keep the prose flowing and easy to follow; deepen emotional layers without slipping into abstract, hard-to-grasp language.
-- Continue expanding the world subtly in the background, but the character is the centre now.
+- Keep expanding the world subtly in the background, but the character is the centre now.
 - End on a moment that hints at the inciting incident to come.
 `;
   }
@@ -57,8 +63,9 @@ export function buildOpeningContextInstruction(phase: OpeningPhase, chapterIndex
   if (phase === 'world') {
     return `
 === OPENING PHASE — OUTLINE FOR WORLD INTRODUCTION (CHAPTER ${chapterNumber}) ===
-This is one of the first chapters (roughly the opening 1-2). Plan "outline", "currentScene", and "filteredContext" to INTRODUCE THE WORLD first:
-- The outline must plan a slow, immersive start: reveal the world's setting, rules, and atmosphere organically through a normal activity or a small, compelling incident.
+This is one of the first chapters (roughly the opening 1-2). The reader knows nothing. Plan "outline", "currentScene", and "filteredContext" to INTRODUCE THE WORLD first:
+- Plan a slow, immersive, ESTABLISHING start. Do NOT plan a mid-action or in-media-res opening (no fight, no tense standoff to open on). The scene should begin by grounding the reader in the setting and everyday life.
+- Reveal the world's setting, basic rules, and atmosphere organically through a normal activity or a small, low-stakes moment.
 - Design a sensory, atmospheric "currentScene" that helps the reader understand the baseline of this world without feeling overwhelmed.
 - Hold back the protagonist's full backstory and the main conflict; introduce only ONE new world facet this chapter.
 - Set "relevantPlotPoints" to an empty array — the story is still establishing itself.
@@ -70,8 +77,9 @@ This is one of the first chapters (roughly the opening 1-2). Plan "outline", "cu
     return `
 === OPENING PHASE — OUTLINE FOR CHARACTER INTRODUCTION (CHAPTER ${chapterNumber}) ===
 The world is now established; plan this chapter to INTRODUCE THE MAIN CHARACTER:
-- The outline should centre on the protagonist's personality, motivations, fears, and internal conflict.
-- Design a "currentScene" that reveals character through action, dialogue, and choice.
+- Plan a grounded opening on the protagonist in an ordinary situation — do NOT open mid-action or on a tense exchange.
+- The outline should centre on the protagonist's personality, motivations, fears, and internal conflict, revealed through action, habit, and dialogue.
+- Design a "currentScene" that reveals character in a believable everyday context.
 - Begin hinting at the inciting incident that will launch the main plot.
 - Keep "relevantPlotPoints" minimal — a single early hook is fine.
 `;
