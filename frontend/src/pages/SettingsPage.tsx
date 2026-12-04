@@ -454,7 +454,7 @@ export default function SettingsPage() {
                     aria-label={label}
                     onClick={() => setReadingFont(font.id)}
                     className={cn(
-                      'group flex flex-col items-stretch gap-2 rounded-xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                      'group flex flex-col items-stretch gap-2 rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow,transform] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
                       selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent/50',
                     )}
                   >
