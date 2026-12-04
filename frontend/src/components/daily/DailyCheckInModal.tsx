@@ -5,6 +5,7 @@ import { Modal, ModalBody } from '../../design-system';
 import type { DailyStatus, ClaimDailyResponse } from '../../services/dailyApi';
 import { useTranslation } from '../../i18n';
 import { StreakBadge } from './StreakBadge';
+import { MonthCheckInCalendar } from './MonthCheckInCalendar';
 
 interface DailyCheckInModalProps {
   isOpen: boolean;
@@ -40,18 +41,6 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
       setClaiming(false);
     }
   };
-
-  // Current-month calendar (UTC, matching the backend's UTC date strings).
-  // Guard: a partial error response can leave monthCheckIns undefined.
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth(); // 0-based
-  const todayDate = now.getUTCDate();
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay(); // 0=Sun
-  const checkIns = new Set(status.monthCheckIns ?? []);
-  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-  const monthLabel = t.daily.monthTitle.replace('{month}', `${month + 1}/${year}`);
 
   return (
     <Modal
@@ -99,57 +88,10 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
             </div>
 
             {/* Current-month calendar */}
-            <div className="mb-5">
-              <p className="text-center text-sm font-semibold text-ink mb-2">{monthLabel}</p>
-              <div className="grid grid-cols-7 gap-1.5">
-                {t.daily.monthWeekdays.map((label, i) => (
-                  <span key={`wd-${i}`} className="text-center text-[10px] text-muted font-medium">
-                    {label}
-                  </span>
-                ))}
-                {Array.from({ length: firstWeekday }).map((_, i) => (
-                  <span key={`blank-${i}`} />
-                ))}
-                {Array.from({ length: daysInMonth }).map((_, i) => {
-                  const day = i + 1;
-                  const dateStr = `${monthPrefix}-${String(day).padStart(2, '0')}`;
-                  const isChecked = checkIns.has(dateStr);
-                  const isToday = day === todayDate;
-                  const isMissed = day < todayDate && !isChecked;
-
-                  const cls = isChecked
-                    ? 'bg-success-soft border border-success text-success'
-                    : isToday
-                      ? 'bg-rar-legendary/20 border-2 border-rar-legendary text-rar-legendary animate-[pulse_2s_ease-in-out_infinite]'
-                      : isMissed
-                        ? 'bg-danger-soft border border-danger text-danger'
-                        : 'bg-surface border border-line text-muted';
-
-                  return (
-                    <div
-                      key={dateStr}
-                      className={`aspect-square w-full rounded-lg flex items-center justify-center text-xs font-semibold transition-colors ${cls}`}
-                    >
-                      {day}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="flex items-center justify-center gap-4 mt-3 text-[10px] text-ink-2">
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-success-soft border border-success" />
-                  {t.daily.monthLegendChecked}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-danger-soft border border-danger" />
-                  {t.daily.monthLegendMissed}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-rar-legendary/20 border border-rar-legendary" />
-                  {t.daily.monthLegendToday}
-                </span>
-              </div>
-            </div>
+            <MonthCheckInCalendar
+              monthCheckIns={status.monthCheckIns ?? []}
+              className="mb-5"
+            />
 
             {/* Claim button / claimed state */}
             {claimedResult ? (

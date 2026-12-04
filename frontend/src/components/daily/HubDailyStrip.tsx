@@ -8,6 +8,7 @@ import { useDaily } from '../../hooks/useDaily';
 import { useProgression } from '../../hooks/useProgression';
 import { DailyCheckInModal } from '../daily/DailyCheckInModal';
 import { DailyQuestsWidget } from '../daily/DailyQuestsWidget';
+import { MonthCheckInCalendar } from '../daily/MonthCheckInCalendar';
 import { StreakBadge } from '../daily/StreakBadge';
 import { ProgressPanel } from '../progression/ProgressPanel';
 import { showSuccess, showError } from '../../lib/toast';
@@ -19,6 +20,7 @@ const EMPTY_STATUS: DailyStatus = {
   currentStreak: 0,
   longestStreak: 0,
   weekProgress: [false, false, false, false, false, false, false],
+  monthCheckIns: [],
   streakFreezesAvailable: 0,
   dailyQuests: [],
   nextResetTime: '',
@@ -127,6 +129,13 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
               ? t.daily.streakRecord.replace('{count}', String(dailyStatus.longestStreak))
               : t.daily.checkInHint}
           </p>
+        )}
+
+        {dailyStatus && (
+          <MonthCheckInCalendar
+            monthCheckIns={dailyStatus.monthCheckIns ?? []}
+            className="rounded-xl bg-surface-2 border border-line p-3"
+          />
         )}
 
         <div className="mt-auto flex items-center gap-3">
