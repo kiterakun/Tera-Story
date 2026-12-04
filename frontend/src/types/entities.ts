@@ -65,6 +65,7 @@ export interface Organization {
   memberIds: string[] | Character[];
   playthroughId: string;
   worldId: string;
+  imageUrl?: string;
   archivedAt?: string | null;
   createdAt: string;
 }

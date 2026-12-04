@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Spinner } from '../design-system/Spinner';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useWorldStore } from '../stores/worldStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
 import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon } from 'lucide-react';
@@ -12,7 +13,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { getImageUrl } from '../utils/url';
 import { getWorldMap } from '../services/mapApi';
 import type { Region } from '../services/mapApi';
-import { Badge, Button, cn } from '../design-system';
+import { Badge, Button, Card, cn } from '../design-system';
 import { Input, Textarea } from '../design-system';
 import { Modal, ModalBody, ModalFooter } from '../design-system';
 import { WorldTabs } from '../components/world/WorldTabs';
@@ -41,8 +42,15 @@ export default function WorldDetailPage() {
   const [newName, setNewName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [regions, setRegions] = useState<Region[]>([]);
+  const [regionsError, setRegionsError] = useState(false);
+  const [playthroughsError, setPlaythroughsError] = useState(false);
   const [selectedRegionId, setSelectedRegionId] = useState<string>('');
   const [premise, setPremise] = useState('');
+  // Date formatting follows the active UI language (same locale pattern as
+  // GalleryPage / AchievementsPage), not the browser's default locale.
+  const language = useSettingsStore((s) => s.settings?.language);
+  const dateLocale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(dateLocale);
   // Pending destructive confirmations, shown via the shared focus-trapped Modal
   // (replaces the native window.confirm used previously).
   const [pendingDeletePlaythrough, setPendingDeletePlaythrough] = useState<{ id: string; name: string } | null>(null);
@@ -82,6 +90,7 @@ export default function WorldDetailPage() {
   const loadRegions = async (worldId: string) => {
     try {
       const map = await getWorldMap(worldId);
+      setRegionsError(false);
       const allRegions: Region[] = [];
       if (map.regions) {
         allRegions.push(...map.regions);
@@ -99,6 +108,7 @@ export default function WorldDetailPage() {
       }
     } catch (error) {
       console.error('Failed to load regions:', error);
+      setRegionsError(true);
     }
   };
 
@@ -107,8 +117,10 @@ export default function WorldDetailPage() {
     try {
       const list = await playthroughApi.listPlaythroughs(worldId);
       setPlaythroughs(list);
+      setPlaythroughsError(false);
     } catch (error) {
       console.error('Failed to load playthroughs:', error);
+      setPlaythroughsError(true);
     } finally {
       setIsLoadingPlaythroughs(false);
     }
@@ -190,7 +202,7 @@ export default function WorldDetailPage() {
   };
 
   const playthroughsPanel = (
-    <div className="rounded-2xl border border-line bg-surface p-6">
+    <Card variant="panel" className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-display text-ink">{t.worldDetail.playthroughs}</h2>
         <Button
@@ -206,6 +218,13 @@ export default function WorldDetailPage() {
         <div className="py-8 text-center">
           <Spinner size="lg" className="w-6 h-6 mx-auto text-accent mb-2" />
         </div>
+      ) : playthroughsError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-line bg-surface-2 py-6 text-sm text-danger">
+          <span>{t.toast.loadFailed}</span>
+          <Button variant="secondary" size="sm" onClick={() => id && loadPlaythroughs(id)}>
+            {t.worldList.retry}
+          </Button>
+        </div>
       ) : playthroughs.length === 0 ? (
         <div className="border border-dashed border-line py-10 text-center rounded-xl">
           <div className="mb-3">
@@ -217,10 +236,15 @@ export default function WorldDetailPage() {
       ) : (
         <ul role="list" className="space-y-3">
           {playthroughs.map(pt => (
-            <li key={pt._id}>
+            <li
+              key={pt._id}
+              className="flex items-center gap-2 bg-surface-2 border border-line rounded-xl p-1 hover:border-accent/40 transition-colors duration-fast ease-standard"
+            >
+              {/* Link and delete button are siblings — never nest an interactive
+                  control inside another interactive control. */}
               <Link
                 to={`/worlds/${currentWorld._id}/playthroughs/${pt._id}`}
-                className="group flex items-center justify-between p-4 bg-surface-2 border border-line rounded-xl hover:border-accent/40 transition-colors duration-fast ease-standard"
+                className="group flex flex-1 min-w-0 items-center justify-between gap-3 p-3 rounded-lg"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-accent-soft border border-accent/20 flex items-center justify-center shrink-0">
@@ -228,48 +252,43 @@ export default function WorldDetailPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-ink text-sm font-medium truncate group-hover:text-accent transition-colors">{pt.name}</p>
-                    <p className="text-ink-2 text-xs">{new Date(pt.createdAt).toLocaleDateString()}</p>
+                    <p className="text-ink-2 text-xs">{formatDate(pt.createdAt)}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={cn(
-                    'text-[10px] uppercase tracking-wider font-medium px-2.5 py-1 rounded-lg border',
-                    statusStyle[pt.status] ?? statusStyle.active,
-                  )}>
-                    {statusLabel[pt.status] || pt.status}
-                  </span>
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setPendingDeletePlaythrough({ id: pt._id, name: pt.name });
-                    }}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-ink-2 hover:text-danger hover:bg-danger/10 transition-colors"
-                    title={t.worldDetail.deletePlaythroughBtn}
-                    aria-label={`${t.worldDetail.deletePlaythroughBtn} — ${pt.name}`}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                </div>
+                <span className={cn(
+                  'text-[10px] uppercase tracking-wider font-medium px-2.5 py-1 rounded-lg border shrink-0',
+                  statusStyle[pt.status] ?? statusStyle.active,
+                )}>
+                  {statusLabel[pt.status] || pt.status}
+                </span>
               </Link>
+              <button
+                type="button"
+                onClick={() => setPendingDeletePlaythrough({ id: pt._id, name: pt.name })}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-ink-2 hover:text-danger hover:bg-danger/10 transition-colors"
+                title={t.worldDetail.deletePlaythroughBtn}
+                aria-label={`${t.worldDetail.deletePlaythroughBtn} — ${pt.name}`}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </Card>
   );
 
   const overviewPanel = (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Hero + lore */}
       <div className="lg:col-span-2 space-y-6">
-        <div className="rounded-2xl border border-line bg-surface overflow-hidden">
-          <div className="relative w-full h-48 sm:h-64 bg-surface-2">
+        <Card variant="panel" className="overflow-hidden">
+          <div className="relative w-full aspect-[7/4] bg-surface-2">
             {currentWorld.imageUrl ? (
               <img src={getImageUrl(currentWorld.imageUrl)} alt={currentWorld.name} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center gap-2">
-                <ImageIcon size={40} className="text-ink-2/40" aria-hidden="true" />
+                <ImageIcon size={40} className="text-ink-2" aria-hidden="true" />
                 <RetryImageButton entityType="world" entityId={currentWorld._id} showLabel className="mt-1" />
               </div>
             )}
@@ -285,7 +304,7 @@ export default function WorldDetailPage() {
                 <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
                   {t.worldList.eyebrow}
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-display text-ink mt-1">{currentWorld.name}</h1>
+                <h2 className="text-3xl sm:text-4xl font-display text-ink mt-1">{currentWorld.name}</h2>
               </div>
               <Badge size="sm" shape="square">
                 {currentWorld.genre}
@@ -295,19 +314,26 @@ export default function WorldDetailPage() {
               {currentWorld.description || t.worldDetail.noDescription}
             </p>
           </div>
-        </div>
+        </Card>
 
         {/* Regions summary — the map itself lives at
             /worlds/:worldId/map ("Bản đồ thế giới"), never on the
             playthrough map route. */}
-        <div className="rounded-2xl border border-line bg-surface p-6">
+        <Card variant="panel" className="p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-display text-ink">{t.worldDetail.regions}</h2>
             <Button href={`/worlds/${currentWorld._id}/map`} variant="secondary" size="sm">
               {t.worldDetail.openWorldMap}
             </Button>
           </div>
-          {regions.length === 0 ? (
+          {regionsError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+              <span>{t.toast.loadFailed}</span>
+              <Button variant="secondary" size="sm" onClick={() => id && loadRegions(id)}>
+                {t.worldList.retry}
+              </Button>
+            </div>
+          ) : regions.length === 0 ? (
             <p className="text-sm text-ink-2">{t.worldDetail.noRegions}</p>
           ) : (
             <ul role="list" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -321,26 +347,21 @@ export default function WorldDetailPage() {
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Sidebar — world-level only */}
       <div className="space-y-6">
-        <div className="rounded-2xl border border-line bg-surface p-6">
+        <Card variant="panel" className="p-6">
           <h3 className="text-base font-display text-ink border-b border-line pb-4 mb-4">{t.worldDetail.worldManagement}</h3>
           <p className="text-xs text-ink-2 mb-5 flex items-center gap-1.5">
             <Calendar size={14} className="text-ink-2" aria-hidden="true" />
-            {t.worldDetail.created} {new Date(currentWorld.createdAt).toLocaleDateString()}
+            {t.worldDetail.created} {formatDate(currentWorld.createdAt)}
           </p>
           <div className="space-y-2.5">
-            <Button
-              variant="secondary"
-              className="w-full"
-              disabled
-              title={t.worldDetail.editNotAvailable}
-            >
-              {t.worldDetail.editWorldInfo}
-            </Button>
+            {/* The old "Edit World Info" control was permanently disabled:
+                no edit flow exists on this page, so it was removed instead of
+                leaving a dead button in the tab order. */}
             <Button
               variant="ghost"
               className="w-full text-danger hover:text-danger"
@@ -349,11 +370,11 @@ export default function WorldDetailPage() {
               {t.worldDetail.deleteWorld}
             </Button>
           </div>
-        </div>
+        </Card>
 
-        <div className="rounded-2xl border border-line bg-surface p-6">
+        <Card variant="panel" className="p-6">
           <h3 className="text-base font-display text-ink border-b border-line pb-4 mb-4">{t.worldDetail.resourceTemplates}</h3>
-          {currentWorld.resourceTemplates?.length === 0 ? (
+          {!currentWorld.resourceTemplates?.length ? (
             <p className="text-sm text-ink-2">{t.worldDetail.noResourcesDefined}</p>
           ) : (
             <ul className="space-y-3">
@@ -397,9 +418,9 @@ export default function WorldDetailPage() {
               ))}
             </ul>
           )}
-        </div>
+        </Card>
 
-        <div className="rounded-2xl border border-line bg-surface p-6">
+        <Card variant="panel" className="p-6">
           <h3 className="text-base font-display text-ink border-b border-line pb-4 mb-4">{t.worldDetail.specialItemTemplates}</h3>
           {currentWorldTemplates.length === 0 ? (
             <p className="text-sm text-ink-2">{t.worldDetail.noSpecialItems}</p>
@@ -430,7 +451,7 @@ export default function WorldDetailPage() {
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );
@@ -481,7 +502,7 @@ export default function WorldDetailPage() {
                 <legend className="text-sm font-medium text-ink mb-2">
                   {t.worldCreate.selectSpawn}
                 </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
                   {regions.map((reg) => (
                     <button
                       key={reg._id}

@@ -33,6 +33,16 @@ export function makeUpdateRelationshipTool(playthroughId: string) {
       // Ensure consistent ordering (smaller ID first) to prevent A-B / B-A duplicates
       const [idA, idB] = [charA._id.toString(), charB._id.toString()].sort();
 
+      // A character cannot have a relationship with itself — reject it
+      // instead of persisting a meaningless self-loop row.
+      if (idA === idB) {
+        return validateToolOutput(
+          { updated: false, error: `Cannot create a relationship of "${characterAName}" with itself` },
+          updateRelationshipOutput,
+          'updateRelationship',
+        );
+      }
+
       await Relationship.findOneAndUpdate(
         { playthroughId, characterA: idA, characterB: idB },
         { type, intensity: Math.max(-100, Math.min(100, intensity)) },

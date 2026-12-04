@@ -5,7 +5,7 @@ import { RetryImageButton } from '../RetryImageButton';
 interface HeroImageProps {
   imageUrl?: string;
   alt: string;
-  entityType: 'character' | 'item' | 'special-item';
+  entityType: 'character' | 'item' | 'special-item' | 'organization';
   entityId: string;
   fallbackIcon: ReactNode;
   borderClass?: string;

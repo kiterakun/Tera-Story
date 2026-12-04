@@ -690,11 +690,11 @@ export default function StoryReaderPage() {
         />
       </div>
 
-      {/* Floating action bar — popup buttons for Game panel, Event log,
-          Echoes, and Whispers. Replaces the old right-side ContextDock
-          rail so the reading column gets full width on all screens. */}
+      {/* Compact floating action dock — the four reader tools stay reachable
+          by accessible name, but occupy one small token-based cluster instead
+          of four wide stacked bars (21st Dock structure, no new deps). */}
       <div
-        className="fixed right-4 bottom-4 z-30 flex flex-col gap-2"
+        className="fixed bottom-4 right-4 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm"
         role="toolbar"
         aria-label={t.context.playthroughTools}
       >
@@ -702,36 +702,33 @@ export default function StoryReaderPage() {
           type="button"
           onClick={openGamePanel}
           aria-haspopup="dialog"
+          aria-label={t.storyReader.rpgPanel}
           title={t.storyReader.rpgPanel}
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Swords size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{t.storyReader.rpgPanel}</span>
-          <span className="sr-only sm:hidden">{t.storyReader.rpgPanel}</span>
+          <Swords size={18} aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => setEventLogOpen(true)}
           aria-haspopup="dialog"
+          aria-label={t.eventLog.title}
           title={t.eventLog.title}
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <ScrollText size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{t.eventLog.title}</span>
-          <span className="sr-only sm:hidden">{t.eventLog.title}</span>
+          <ScrollText size={18} aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => setEchoesOpen(true)}
           aria-haspopup="dialog"
+          aria-label={t.echoes.indicatorTitle}
           title={t.echoes.indicatorTitle}
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Layers size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{t.echoes.indicatorTitle}</span>
-          <span className="sr-only sm:hidden">{t.echoes.indicatorTitle}</span>
+          <Layers size={18} aria-hidden="true" />
         </button>
 
         {Boolean(playthrough?.lastActiveAt) && (
@@ -739,16 +736,14 @@ export default function StoryReaderPage() {
             type="button"
             onClick={() => setWhispersOpen(true)}
             aria-haspopup="dialog"
+            aria-label={t.whispers.title}
             title={t.whispers.title}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:text-ink hover:border-accent/40 transition-colors duration-fast ease-standard shadow-lg min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Sparkles size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">{t.whispers.title}</span>
-            <span className="sr-only sm:hidden">{t.whispers.title}</span>
+            <Sparkles size={18} aria-hidden="true" />
           </button>
         )}
-
-</div>
+      </div>
 
       {/* Mobile navigation and drawers */}
       <ReaderMobileNav

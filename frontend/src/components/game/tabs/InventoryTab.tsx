@@ -27,6 +27,7 @@ export function InventoryTab({ sortedItems, setDetailEntity, t }: InventoryTabPr
           item={item}
           rarityLabel={t.rarity[item.rarity as keyof typeof t.rarity] || item.rarity}
           onOpen={() => setDetailEntity({ type: 'item', data: item })}
+          className="h-32 overflow-hidden"
         />
       ))}
     </div>

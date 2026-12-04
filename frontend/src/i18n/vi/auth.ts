@@ -13,6 +13,7 @@ export default {
     failed: 'Đăng nhập thất bại',
   },
   register: {
+    title: 'Đăng ký',
     subtitle: 'Tạo tài khoản người kể chuyện',
     username: 'Tên người dùng',
     usernamePlaceholder: 'Tên hiển thị của bạn',

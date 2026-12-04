@@ -3,6 +3,7 @@ import { AuthRequest } from '../middleware/auth';
 import { Character } from '../models/Character';
 import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
+import { Organization } from '../models/Organization';
 import { Playthrough } from '../models/Playthrough';
 import { World } from '../models/World';
 import { queueImageGeneration } from '../services/imageService';
@@ -22,7 +23,7 @@ router.post(
         return;
       }
 
-      if (!['character', 'item', 'special-item', 'world'].includes(entityType)) {
+      if (!['character', 'item', 'special-item', 'world', 'organization'].includes(entityType)) {
         res.status(400).json({ error: 'Invalid entityType' });
         return;
       }
@@ -59,6 +60,17 @@ router.post(
           'world',
           entityId,
           entityId, // world IS the worldId
+          userId
+        );
+      } else if (entityType === 'organization') {
+        const org = await Organization.findById(entityId).lean();
+        if (!org) { res.status(404).json({ error: 'Organization not found' }); return; }
+        if (org.userId.toString() !== userId) { res.status(403).json({ error: 'Forbidden' }); return; }
+        queueImageGeneration(
+          { name: org.name, description: org.description || 'A mysterious organization' },
+          'organization',
+          entityId,
+          org.worldId.toString(),
           userId
         );
       } else {

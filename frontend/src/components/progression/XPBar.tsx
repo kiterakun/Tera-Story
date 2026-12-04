@@ -23,7 +23,9 @@ export const XPBar: FC<XPBarProps> = ({
   const t = useTranslation();
   const pct = xpToNextLevel > 0 ? Math.min(100, Math.max(0, Math.round((currentXp / xpToNextLevel) * 100))) : 100;
 
-  // XP values must stay a real ARIA value, not a formatted string with commas.
+  // ARIA progressbar semantics: valueNow is a percentage (0-100), so valuemax
+  // MUST be 100. Using xpToNextLevel here made AT read e.g. 50/200 = 25%
+  // while the bar was visually half full.
   const valueNow = pct;
   const transitionClass = animated && !prefersReducedMotion() ? motionClass : '';
 
@@ -43,7 +45,7 @@ export const XPBar: FC<XPBarProps> = ({
         role="progressbar"
         aria-valuenow={valueNow}
         aria-valuemin={0}
-        aria-valuemax={xpToNextLevel}
+        aria-valuemax={100}
         aria-valuetext={`${pct}%`}
         aria-label={ariaLabel ?? t.progression.xpProgressLabel}
       >

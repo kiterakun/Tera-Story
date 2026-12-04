@@ -18,7 +18,14 @@ interface RelationshipWebModalProps {
 interface ForceGraphRef {
   zoomToFit: (duration?: number, padding?: number) => void;
   centerAt: (x?: number, y?: number, duration?: number) => void;
-  zoom: (scale: number, duration?: number) => void;
+  /** No-arg call returns the current scale; with args it sets the scale. */
+  zoom: {
+    (): number;
+    (scale: number, duration?: number): void;
+  };
+  /** Get the live d3 force so its parameters (distance/strength) can be tuned. */
+  d3Force(name: string): { distance?: (d: number) => unknown; strength?: (s: number) => unknown } | undefined;
+  d3ReheatSimulation(): unknown;
 }
 
 interface GraphNode {
@@ -41,6 +48,19 @@ interface GraphLink {
 }
 
 const NODE_SIZE = 14;
+
+/**
+ * Canvas 2D `fillStyle`/`strokeStyle` do NOT resolve CSS `var()` references
+ * (unlike SVG attributes) — assigning `"var(--success)"` is ignored and the
+ * context keeps its previous value, which is why links rendered black. Resolve
+ * each token to its concrete computed color before handing it to the canvas.
+ */
+function resolveCssVar(value: string): string {
+  const match = /^var\((--[\w-]+)\)$/.exec(value.trim());
+  if (!match) return value;
+  const resolved = getComputedStyle(document.documentElement).getPropertyValue(match[1]!).trim();
+  return resolved || value;
+}
 
 export function RelationshipWebModal({ isOpen, onClose, relationships, characters }: RelationshipWebModalProps) {
   const t = useTranslation();
@@ -66,7 +86,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
           id: c._id,
           name: c.name,
           val: c.role === 'protagonist' ? NODE_SIZE + 4 : NODE_SIZE,
-          color: relColor,
+          color: resolveCssVar(relColor),
           imageUrl: getImageUrl(c.imageUrl),
           role: c.role,
         };
@@ -76,10 +96,26 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
       target: r.characterB._id,
       type: r.type,
       intensity: r.intensity,
-      color: getRelationshipTypeColor(r.type).color,
+      color: resolveCssVar(getRelationshipTypeColor(r.type).color),
     }));
     return { nodes: graphNodes, links: graphLinks };
   }, [isOpen, relationships, characters]);
+
+  // Stable graphData reference — a new object literal each render would make
+  // force-graph re-create the simulation and reset the forces we configure.
+  const graphData = useMemo(() => ({ nodes, links }), [nodes, links]);
+
+  // Configure the live d3 forces via the ref (d3Force is a ref method, not a
+  // prop). Without this the default link distance is smaller than a node
+  // diameter, so unconnected/dragged nodes snap back on top of each other.
+  useEffect(() => {
+    if (!isOpen) return;
+    const fg = fgRef.current;
+    if (!fg) return;
+    fg.d3Force('link')?.distance?.(140);
+    fg.d3Force('charge')?.strength?.(-700);
+    fg.d3ReheatSimulation();
+  }, [isOpen, graphData]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -137,6 +173,10 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
     return () => { cache.clear(); };
   }, [isOpen, nodes]);
 
+  // Resolve label/fallback colors once per render (canvas can't use var()).
+  const surfaceColor = resolveCssVar('var(--surface)');
+  const inkColor = resolveCssVar('var(--ink)');
+
   return (
     <Modal
       open={isOpen}
@@ -149,7 +189,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
         <div className="flex-1 relative">
           <ForceGraph2D
             ref={fgRef}
-            graphData={{ nodes, links }}
+            graphData={graphData}
             nodeLabel="name"
             nodeColor="color"
             nodeRelSize={NODE_SIZE}
@@ -158,7 +198,8 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             linkDirectionalParticles={(link: GraphLink) => link.intensity / 3}
             linkDirectionalParticleSpeed={(link: GraphLink) => link.intensity * 0.0015}
             d3AlphaDecay={0.02}
-            d3VelocityDecay={0.3}
+            d3VelocityDecay={0.15}
+            warmupTicks={120}
             onNodeClick={(node: GraphNode) => {
               fgRef.current?.centerAt(node.x, node.y, 1000);
               fgRef.current?.zoom(3, 2000);
@@ -187,7 +228,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
                 // Fallback: colored circle with initial
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, 2 * Math.PI, false);
-                ctx.fillStyle = 'var(--surface)';
+                ctx.fillStyle = surfaceColor;
                 ctx.fill();
                 ctx.fillStyle = node.color;
                 ctx.font = `bold ${r}px Sans-Serif`;
@@ -203,7 +244,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
               const padX = fontSize * 0.3;
               const labelY = y + r + fontSize + 2;
 
-              ctx.fillStyle = 'var(--surface)';
+              ctx.fillStyle = surfaceColor;
               ctx.beginPath();
               ctx.roundRect(
                 x - textWidth / 2 - padX,
@@ -214,7 +255,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
               );
               ctx.fill();
 
-              ctx.fillStyle = 'var(--ink)';
+              ctx.fillStyle = inkColor;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
               ctx.fillText(node.name, x, labelY);

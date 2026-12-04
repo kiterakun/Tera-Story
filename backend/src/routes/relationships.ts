@@ -31,14 +31,18 @@ router.get(
         Relationship.countDocuments(filter),
       ]);
 
-      // Transform for frontend: include character names
-      const result = relationships.map((r) => ({
-        _id: r._id,
-        characterA: { _id: (r.characterA as { _id?: unknown; name?: string })?._id, name: (r.characterA as { _id?: unknown; name?: string })?.name },
-        characterB: { _id: (r.characterB as { _id?: unknown; name?: string })?._id, name: (r.characterB as { _id?: unknown; name?: string })?.name },
-        type: r.type,
-        intensity: r.intensity,
-      }));
+      // Transform for frontend: include character names. Drop orphaned rows
+      // where a referenced character no longer exists (populate → null) —
+      // otherwise the UI renders a "relationship with no one" entry.
+      const result = relationships
+        .filter((r) => r.characterA && r.characterB)
+        .map((r) => ({
+          _id: r._id,
+          characterA: { _id: (r.characterA as { _id?: unknown; name?: string })?._id, name: (r.characterA as { _id?: unknown; name?: string })?.name },
+          characterB: { _id: (r.characterB as { _id?: unknown; name?: string })?._id, name: (r.characterB as { _id?: unknown; name?: string })?.name },
+          type: r.type,
+          intensity: r.intensity,
+        }));
 
       res.json({ relationships: result, total, page, limit, totalPages: Math.ceil(total / limit) });
     } catch (err) {

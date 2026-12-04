@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStoryStore } from '../stores/storyStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
 import { Search, UserRound, Plus, Play, BookOpen, Trash2, ChevronRight } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Badge, Button, Card, Input, Modal, ModalBody, ModalFooter } from '../design-system';
+import { EntityDetailModal, type EntityData } from '../components/EntityDetailModal';
 import { getImageUrl } from '../utils/url';
 
 /**
@@ -20,12 +22,23 @@ import { getImageUrl } from '../utils/url';
  * primitive so it gets a focus trap (W3-S06 must-do).
  */
 
-/** Status badge styles by playthrough status (semantic tokens per theme). */
-const STATUS_BADGE: Record<string, { rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'; labelKey: string }> = {
-  active: { rarity: 'uncommon', labelKey: 'active' },
-  completed: { rarity: 'rare', labelKey: 'completed' },
-  paused: { rarity: 'common', labelKey: 'paused' },
+/**
+ * Playthrough status is a status, not a rarity. The Badge status palette has
+ * active / injured / missing / dead; paused maps to the warning (`injured`)
+ * style and completed to the neutral (`missing`) style — the primitive has no
+ * dedicated "completed" status kind.
+ */
+interface StatusBadge {
+  status: 'active' | 'injured' | 'missing';
+  labelKey: string;
+}
+
+const STATUS_BADGE: Record<string, StatusBadge> = {
+  active: { status: 'active', labelKey: 'active' },
+  paused: { status: 'injured', labelKey: 'paused' },
+  completed: { status: 'missing', labelKey: 'completed' },
 };
+const DEFAULT_STATUS_BADGE: StatusBadge = { status: 'missing', labelKey: 'paused' };
 
 export default function PlaythroughPage() {
   const t = useTranslation();
@@ -36,6 +49,15 @@ export default function PlaythroughPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  // Character details open in the shared modal (like the game panel) instead
+  // of navigating to the create/edit form.
+  const [detailEntity, setDetailEntity] = useState<EntityData | null>(null);
+  // Format dates in the active UI language, not the browser default.
+  const language = useSettingsStore((s) => s.settings?.language);
+  const dateLocale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(dateLocale);
 
   const currentPlaythrough = useStoryStore((s) => s.currentPlaythrough);
   const characters = useStoryStore((s) => s.characters);
@@ -50,14 +72,24 @@ export default function PlaythroughPage() {
   const fetchSpecialItems = useStoryStore((s) => s.fetchSpecialItems);
 
   useEffect(() => {
-    if (id) {
-      fetchPlaythrough(id);
-      fetchCharacters(id);
-      fetchArcs(id);
-      fetchItems(id);
-      fetchSpecialItems(id);
-    }
-  }, [id, fetchPlaythrough, fetchCharacters, fetchArcs, fetchItems, fetchSpecialItems]);
+    if (!id) return;
+    let cancelled = false;
+    setLoadFailed(false);
+    void fetchPlaythrough(id).catch((error: unknown) => {
+      if (cancelled) return;
+      console.error('Failed to load playthrough:', error);
+      setLoadFailed(true);
+    });
+    void Promise.all([
+      fetchCharacters(id),
+      fetchArcs(id),
+      fetchItems(id),
+      fetchSpecialItems(id),
+    ]).catch((error: unknown) => {
+      if (!cancelled) console.error('Failed to load playthrough details:', error);
+    });
+    return () => { cancelled = true; };
+  }, [id, loadAttempt, fetchPlaythrough, fetchCharacters, fetchArcs, fetchItems, fetchSpecialItems]);
 
   const handleDeletePlaythrough = async () => {
     if (!id || !currentPlaythrough) return;
@@ -113,6 +145,22 @@ export default function PlaythroughPage() {
     );
   }
 
+  if (loadFailed && !currentPlaythrough) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center pt-24">
+        <Card variant="panel" className="p-10">
+          <div className="w-16 h-16 rounded-2xl bg-surface-2 flex items-center justify-center mx-auto mb-5">
+            <Search size={28} className="text-ink-2" aria-hidden="true" />
+          </div>
+          <p role="alert" className="text-sm text-danger mb-4">{t.toast.loadFailed}</p>
+          <Button variant="secondary" onClick={() => setLoadAttempt((n) => n + 1)}>
+            {t.playthrough.retry}
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
   if (!currentPlaythrough) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center pt-24">
@@ -134,7 +182,7 @@ export default function PlaythroughPage() {
   const cast = protagonist ? [protagonist, ...npcs] : npcs;
   const characterCreateHref = `/worlds/${worldId}/playthroughs/${id}/characters/create`;
   const premise = currentPlaythrough.premise?.trim();
-  const statusBadge = STATUS_BADGE[currentPlaythrough.status] ?? STATUS_BADGE.paused!;
+  const statusBadge = STATUS_BADGE[currentPlaythrough.status] ?? DEFAULT_STATUS_BADGE;
   const statusLabel = (t.worldDetail as Record<string, string>)[statusBadge.labelKey] ?? currentPlaythrough.status;
 
   const premiseLabel = t.playthrough.premise ?? t.worldCreate.premiseLabel;
@@ -153,23 +201,25 @@ export default function PlaythroughPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-3xl sm:text-4xl font-display text-ink">{currentPlaythrough.name}</h1>
-              <Badge variant="rarity" rarity={statusBadge.rarity} size="sm" shape="square">
+              <Badge variant="status" status={statusBadge.status} size="sm" shape="square">
                 {statusLabel}
               </Badge>
             </div>
-            <p className="text-ink-2 mt-1 text-sm">
-              {t.playthrough.created} {new Date(currentPlaythrough.createdAt).toLocaleDateString()}
-            </p>
+            {/* "Created" is shown once, in the quick-facts list below. */}
           </div>
 
-          <div className="flex flex-wrap gap-3 shrink-0">
+          {/* Responsive action cluster: two columns on narrow screens, a
+              wrapping row on wider ones. Every action keeps the Button
+              primitive's >=44px target. */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
             {/* Continue uses the id from the URL, never a store value. */}
-            <Button href={`/play/${id}`} variant="primary" leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}>
+            <Button href={`/play/${id}`} variant="primary" size="sm" leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}>
               {t.playthrough.continueStory}
             </Button>
             {currentPlaythrough.status !== 'completed' && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => handleStatusChange(currentPlaythrough.status === 'paused' ? 'active' : 'paused')}
                 disabled={isUpdating}
               >
@@ -181,6 +231,7 @@ export default function PlaythroughPage() {
             {currentPlaythrough.status !== 'completed' && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => handleStatusChange('completed')}
                 disabled={isUpdating}
               >
@@ -189,6 +240,7 @@ export default function PlaythroughPage() {
             )}
             <Button
               variant="ghost"
+              size="sm"
               onClick={() => { setRenameValue(currentPlaythrough.name); setRenameOpen(true); }}
               disabled={isUpdating}
             >
@@ -196,9 +248,10 @@ export default function PlaythroughPage() {
             </Button>
             <Button
               variant="ghost"
+              size="sm"
               onClick={() => setConfirmOpen(true)}
               disabled={isDeleting}
-              className="text-ink-2 hover:text-danger"
+              className="col-span-2 text-ink-2 hover:text-danger sm:col-span-1"
               leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
             >
               {t.playthrough.deletePlaythrough}
@@ -245,10 +298,9 @@ export default function PlaythroughPage() {
                     ? t.playthrough.protagonist
                     : (t.characterCard.npc);
                   const imageUrl = getImageUrl(character.imageUrl);
-                  const detailsHref = `/worlds/${worldId}/playthroughs/${id}/characters/create?edit=${character._id}`;
                   return (
-                    <li key={character._id} className="overflow-hidden rounded-xl border border-line bg-surface">
-                      <div className="flex items-start gap-3 p-3">
+                    <li key={character._id} className="flex flex-col h-36 overflow-hidden rounded-xl border border-line bg-surface">
+                      <div className="flex items-start gap-3 p-3 flex-1 min-h-0 overflow-hidden">
                         {imageUrl ? (
                           <img
                             src={imageUrl}
@@ -269,17 +321,19 @@ export default function PlaythroughPage() {
                             <span className="text-[10px] uppercase tracking-wider text-ink-2 shrink-0">{roleLabel}</span>
                           </div>
                           {character.description && (
-                            <span className="mt-0.5 block text-xs text-ink-2 line-clamp-2">{character.description}</span>
+                            <span className="mt-0.5 text-xs text-ink-2 line-clamp-2">{character.description}</span>
                           )}
                         </div>
                       </div>
-                      <Link
-                        to={detailsHref}
-                        className="flex items-center justify-end gap-1 border-t border-line px-3 py-2 text-xs font-medium text-accent hover:bg-accent/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px]"
+                      <button
+                        type="button"
+                        onClick={() => setDetailEntity({ type: 'character', data: character })}
+                        aria-label={`${t.characterPanel.details} — ${character.name}`}
+                        className="flex items-center justify-end gap-1 border-t border-line px-3 py-2 text-xs font-medium text-accent hover:bg-accent/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] shrink-0"
                       >
                         {t.characterPanel.details}
                         <ChevronRight size={14} aria-hidden="true" />
-                      </Link>
+                      </button>
                     </li>
                   );
                 })}
@@ -308,7 +362,7 @@ export default function PlaythroughPage() {
               <dl className="space-y-3 text-sm">
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-ink-2">{t.playthrough.created}</dt>
-                  <dd className="text-ink tabular-nums">{new Date(currentPlaythrough.createdAt).toLocaleDateString()}</dd>
+                  <dd className="text-ink tabular-nums">{formatDate(currentPlaythrough.createdAt)}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-ink-2">{chaptersLabel}</dt>
@@ -427,6 +481,9 @@ export default function PlaythroughPage() {
           </Button>
         </ModalFooter>
       </Modal>
+
+      {/* Character details — shared modal (no dedicated detail route exists). */}
+      <EntityDetailModal entity={detailEntity} onClose={() => setDetailEntity(null)} />
     </div>
   );
 }

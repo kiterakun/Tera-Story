@@ -38,7 +38,7 @@ export function AbilitiesTab({ sortedSpecialItems, setDetailEntity, t }: Abiliti
                 ability={si}
                 rarityLabel={t.rarity[si.rarity as keyof typeof t.rarity] || si.rarity}
                 onOpen={() => setDetailEntity({ type: 'special', data: si })}
-                className="bg-bg/50"
+                className="h-32 overflow-hidden bg-bg/50"
               />
             ))}
           </div>

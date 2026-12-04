@@ -5,7 +5,7 @@ import { api } from '../services/api';
 import { useTranslation } from '../i18n';
 
 interface RetryImageButtonProps {
-  entityType: 'character' | 'item' | 'special-item' | 'world';
+  entityType: 'character' | 'item' | 'special-item' | 'world' | 'organization';
   entityId: string;
   showLabel?: boolean;
   className?: string;

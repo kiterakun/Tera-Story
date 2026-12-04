@@ -1,16 +1,32 @@
 import { useState, useEffect, useRef } from 'react';
+import {
+  UserPlus,
+  UserCheck,
+  UserX,
+  ShieldBan,
+  Search,
+  Clock,
+  Ban,
+  Trophy,
+  Lock,
+  type LucideIcon,
+} from 'lucide-react';
 import { useFriends } from '../hooks/useFriends';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
-import { Spinner, Button, Modal, ModalBody, ModalFooter } from '../design-system';
+import { Spinner, Button, Card, Modal, ModalBody, ModalFooter } from '../design-system';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { showSuccess, showError } from '../lib/toast';
 import type { FriendUser, FriendRequest } from '../services/friendsApi';
 import { LevelBadge } from '../components/progression/LevelBadge';
 import { LeaderboardWidget } from '../components/social/LeaderboardWidget';
 import { PrivacySettings } from '../components/social/PrivacySettings';
-import { UserPlus, UserCheck, UserX, ShieldBan, Search, Clock, Ban, Trophy, Lock } from 'lucide-react';
 import { useTranslation } from '../i18n';
 
 type Tab = 'friends' | 'requests' | 'blocked' | 'board' | 'privacy';
+
+/** Same pill contract as the gallery and achievements filter strips. */
+const FILTER_TAB_BASE =
+  'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -19,6 +35,46 @@ function useDebounce<T>(value: T, delay: number): T {
     return () => clearTimeout(timer);
   }, [value, delay]);
   return debouncedValue;
+}
+
+/** Avatar + name + secondary line, shared by friend, request and search rows. */
+function PersonIdentity({
+  user,
+  hint,
+  unknownLabel,
+}: {
+  user: FriendUser;
+  hint: string;
+  unknownLabel: string;
+}) {
+  const nameToUse = user.displayName || user.username || unknownLabel;
+  const initial = nameToUse.charAt(0).toUpperCase();
+
+  return (
+    <>
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-ink-2">
+        {user.avatar ? (
+          <img src={user.avatar} alt="" className="h-11 w-11 rounded-full object-cover" />
+        ) : (
+          <span aria-hidden="true">{initial}</span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-ink">{nameToUse}</p>
+        <p className="truncate text-xs text-ink-2">{hint}</p>
+      </div>
+    </>
+  );
+}
+
+/** A single, token-only panel for every "nothing here" state. */
+function EmptyPanel({ icon: Icon, message }: { icon: LucideIcon; message: string }) {
+  return (
+    <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+      <Icon size={40} className="mb-3 text-ink-2" aria-hidden="true" />
+      <p className="text-sm text-ink-2">{message}</p>
+    </Card>
+  );
 }
 
 function FriendCard({
@@ -36,29 +92,22 @@ function FriendCard({
   destructive?: boolean;
   primary?: boolean;
 }) {
-  const nameToUse = user.displayName || user.username || '?';
-  const initial = nameToUse.charAt(0).toUpperCase();
+  const t = useTranslation();
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-accent/40 transition-colors">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-ink-2">
-        {user.avatar ? (
-          <img src={user.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
-        ) : (
-          <span aria-hidden="true">{initial}</span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-ink truncate">{nameToUse}</p>
-        <p className="text-xs text-ink-2">@{user.username}</p>
-      </div>
+    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent/40">
+      <PersonIdentity
+        user={user}
+        hint={`@${user.username}`}
+        unknownLabel={t.worldCreate.unnamed}
+      />
       <LevelBadge level={user.level} size="sm" />
       <Button
         variant={destructive ? 'ghost' : primary ? 'primary' : 'secondary'}
         size="sm"
         onClick={action}
         leftIcon={<ActionIcon size={14} />}
-        className={destructive ? 'text-ink-2 hover:text-danger shrink-0' : 'shrink-0'}
+        className={destructive ? 'shrink-0 text-ink-2 hover:text-danger' : 'shrink-0'}
       >
         {actionLabel}
       </Button>
@@ -74,32 +123,24 @@ function RequestCard({
 }: {
   request: FriendRequest;
   isIncoming: boolean;
-  onAccept: () => void;
+  /** Only incoming requests have an accept action. */
+  onAccept?: () => void;
+  /** Accepting aside, this also cancels an outgoing request (rejectRequest). */
   onReject: () => void;
 }) {
   const t = useTranslation();
   const user = request.user;
-  const nameToUse = user.displayName || user.username || '?';
-  const initial = nameToUse.charAt(0).toUpperCase();
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-accent/40 transition-colors">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-ink-2">
-        {user.avatar ? (
-          <img src={user.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
-        ) : (
-          <span aria-hidden="true">{initial}</span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-ink truncate">{nameToUse}</p>
-        <p className="text-xs text-ink-2">
-          {isIncoming ? t.friends.wantsToFriend : t.friends.sentRequest}
-        </p>
-      </div>
+    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent/40">
+      <PersonIdentity
+        user={user}
+        hint={isIncoming ? t.friends.wantsToFriend : t.friends.sentRequest}
+        unknownLabel={t.worldCreate.unnamed}
+      />
       <LevelBadge level={user.level} size="sm" />
-      <div className="flex items-center gap-1.5 shrink-0">
-        {isIncoming && (
+      <div className="flex shrink-0 items-center gap-1.5">
+        {isIncoming && onAccept && (
           <Button variant="primary" size="sm" onClick={onAccept} leftIcon={<UserCheck size={14} />}>
             {t.friends.accept}
           </Button>
@@ -136,6 +177,7 @@ export default function FriendsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('friends');
   const [searchQuery, setSearchQuery] = useState('');
   const prevDebouncedRef = useRef('');
+  const genericError = t.errors?.somethingWentWrong ?? t.friends.loadFailed ?? '';
 
   // Confirm dialog state for destructive friend actions.
   const [confirm, setConfirm] = useState<
@@ -235,10 +277,10 @@ export default function FriendsPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <header className="mb-6">
-        <h1 className="text-2xl font-display text-ink">{t.friends.title}</h1>
+        <h1 className="font-display text-2xl text-ink">{t.friends.title}</h1>
       </header>
 
-      {/* Search */}
+      {/* Search — same Input surface and 44px height as the other pages. */}
       <div className="relative mb-6">
         <label htmlFor="friends-search" className="sr-only">{t.friends.searchPlaceholder}</label>
         <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden="true" />
@@ -248,11 +290,11 @@ export default function FriendsPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t.friends.searchPlaceholder}
-          className="w-full min-h-[44px] rounded-xl border border-line bg-surface py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-2 focus:border-accent/50 focus:ring-1 focus:ring-accent/30 outline-none transition-all"
+          className="w-full min-h-[44px] rounded-lg border border-line bg-bg px-3 py-2 pl-10 text-sm text-ink placeholder:text-ink-2 transition-colors duration-fast ease-standard focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         />
         {isSearching && (
           <div className="absolute right-3 top-1/2 -translate-y-1/2">
-            <Spinner size="sm" className="h-4 w-4 border-2 border-accent border-t-transparent rounded-full" />
+            <Spinner size="sm" />
           </div>
         )}
       </div>
@@ -260,33 +302,23 @@ export default function FriendsPage() {
       {hasSearchQuery ? (
         <div>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-ink uppercase tracking-wider">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
               {t.friends.searchResults}
             </h2>
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="text-xs font-medium text-ink-2 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md"
-            >
+            <Button variant="ghost" size="sm" onClick={() => setSearchQuery('')}>
               {t.worldCreate.cancel}
-            </button>
+            </Button>
           </div>
 
           {isSearching ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Spinner size="md" className="h-6 w-6 border-2 border-accent border-t-transparent rounded-full mb-3" />
-              <p className="text-sm text-ink-2">{t.friends.searching}</p>
-            </div>
+            <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+              <Spinner size="md" />
+              <p className="mt-3 text-sm text-ink-2">{t.friends.searching}</p>
+            </Card>
           ) : debouncedQuery.length < 3 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center border border-line rounded-xl bg-surface">
-              <Search size={40} className="text-ink-2 mb-3" aria-hidden="true" />
-              <p className="text-sm text-ink-2">{t.friends.minChars}</p>
-            </div>
+            <EmptyPanel icon={Search} message={t.friends.minChars} />
           ) : searchResults.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center border border-line rounded-xl bg-surface">
-              <UserX size={40} className="text-ink-2 mb-3" aria-hidden="true" />
-              <p className="text-sm text-ink-2">{t.friends.noPlayers}</p>
-            </div>
+            <EmptyPanel icon={UserX} message={t.friends.noPlayers} />
           ) : (
             <div className="space-y-2">
               {searchResults.map((user) => (
@@ -304,31 +336,33 @@ export default function FriendsPage() {
         </div>
       ) : (
         <>
-          {/* Tabs */}
-          <div role="tablist" aria-label={t.friends.title} className="flex gap-1 rounded-xl bg-surface p-1 mb-4 border border-line overflow-x-auto">
+          {/* Tabs — the same pill strip as gallery/achievements, with the
+              section icons and counts kept intact. */}
+          <div role="tablist" aria-label={t.friends.title} className="mb-4 flex flex-wrap items-center gap-2">
             {tabs.map((tab) => {
               const Icon = tab.icon;
+              const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   role="tab"
                   id={`friends-tab-${tab.id}`}
-                  aria-selected={activeTab === tab.id}
+                  aria-selected={active}
                   aria-controls={`friends-panel-${tab.id}`}
-                  tabIndex={activeTab === tab.id ? 0 : -1}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 min-h-[40px] rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
-                    activeTab === tab.id
-                      ? 'bg-surface-2 text-ink'
-                      : 'text-ink-2 hover:text-ink hover:bg-surface-2'
+                  className={`${FILTER_TAB_BASE} ${
+                    active
+                      ? 'border-accent/50 bg-accent/10 text-accent'
+                      : 'border-line bg-surface text-ink-2 hover:bg-surface-2'
                   }`}
                 >
                   {Icon && <Icon size={14} />}
                   {tab.label}
                   {tab.count !== undefined && tab.count > 0 && (
-                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      activeTab === tab.id ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-2'
+                    <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
+                      active ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-2'
                     }`}>
                       {tab.count}
                     </span>
@@ -340,25 +374,21 @@ export default function FriendsPage() {
 
           {/* Content */}
           {error ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <p role="alert" className="text-sm text-danger mb-3">{error === 'loadFailed' ? t.friends.loadFailed : error}</p>
+            <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+              <p role="alert" className="mb-3 text-sm text-ink-2">{genericError}</p>
+              {error !== 'loadFailed' && <p className="mb-3 text-xs text-ink-2">{error}</p>}
               <Button variant="secondary" size="sm" onClick={fetchFriends}>
                 {t.gallery.retry}
               </Button>
-            </div>
+            </Card>
           ) : isLoading ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <UserPlus size={40} className="text-ink-2 mb-3" aria-hidden="true" />
-              <p className="text-sm text-ink-2">{t.friends.noFriends}</p>
-              <Spinner size="sm" className="mt-4 h-5 w-5 border-2 border-accent border-t-transparent rounded-full" />
+            <div role="status" aria-label={t.friends.title}>
+              <LoadingSkeleton variant="card-grid" count={4} />
             </div>
           ) : activeTab === 'friends' ? (
             <div role="tabpanel" id="friends-panel-friends" aria-labelledby="friends-tab-friends">
               {friends.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <UserPlus size={40} className="text-ink-2 mb-3" aria-hidden="true" />
-                  <p className="text-sm text-ink-2">{t.friends.noFriends}</p>
-                </div>
+                <EmptyPanel icon={UserPlus} message={t.friends.noFriends} />
               ) : (
                 <div className="space-y-2">
                   {friends.map((friend) => (
@@ -377,15 +407,12 @@ export default function FriendsPage() {
           ) : activeTab === 'requests' ? (
             <div role="tabpanel" id="friends-panel-requests" aria-labelledby="friends-tab-requests">
               {requests.incoming.length === 0 && requests.outgoing.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Clock size={40} className="text-ink-2 mb-3" aria-hidden="true" />
-                  <p className="text-sm text-ink-2">{t.friends.noRequests}</p>
-                </div>
+                <EmptyPanel icon={Clock} message={t.friends.noRequests} />
               ) : (
                 <div className="space-y-4">
                   {requests.incoming.length > 0 && (
                     <div>
-                      <p className="text-xs font-medium text-ink-2 mb-2 uppercase tracking-wider">
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-2">
                         {t.friends.incoming} ({requests.incoming.length})
                       </p>
                       <div className="space-y-2">
@@ -403,16 +430,17 @@ export default function FriendsPage() {
                   )}
                   {requests.outgoing.length > 0 && (
                     <div>
-                      <p className="text-xs font-medium text-ink-2 mb-2 uppercase tracking-wider">
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-2">
                         {t.friends.outgoing} ({requests.outgoing.length})
                       </p>
                       <div className="space-y-2">
                         {requests.outgoing.map((req) => (
+                          /* rejectRequest doubles as "cancel request" for
+                             outgoing invites — no accept stub is rendered. */
                           <RequestCard
                             key={req.requestId}
                             request={req}
                             isIncoming={false}
-                            onAccept={() => {}}
                             onReject={() => handleReject(req.requestId)}
                           />
                         ))}
@@ -425,10 +453,7 @@ export default function FriendsPage() {
           ) : activeTab === 'blocked' ? (
             <div role="tabpanel" id="friends-panel-blocked" aria-labelledby="friends-tab-blocked">
               {blockedUsers.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Ban size={40} className="text-ink-2 mb-3" aria-hidden="true" />
-                  <p className="text-sm text-ink-2">{t.friends.noBlocked}</p>
-                </div>
+                <EmptyPanel icon={Ban} message={t.friends.noBlocked} />
               ) : (
                 <div className="space-y-2">
                   {blockedUsers.map((blocked) => (
@@ -451,18 +476,18 @@ export default function FriendsPage() {
           ) : (
             <div role="tabpanel" id="friends-panel-privacy" aria-labelledby="friends-tab-privacy">
               {privacy.isLoading ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Spinner size="md" className="h-6 w-6 border-2 border-accent border-t-transparent rounded-full" />
-                </div>
+                <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+                  <Spinner size="md" />
+                </Card>
               ) : privacy.error ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <p role="alert" className="text-sm text-danger mb-3">
-                    {t.privacySettings.loadFailed}
+                <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+                  <p role="alert" className="mb-3 text-sm text-ink-2">
+                    {t.errors?.somethingWentWrong ?? t.privacySettings.loadFailed}
                   </p>
                   <Button variant="secondary" size="sm" onClick={privacy.refetch}>
                     {t.gallery.retry}
                   </Button>
-                </div>
+                </Card>
               ) : privacy.settings ? (
                 <PrivacySettings settings={privacy.settings} onUpdate={privacy.setSettings} />
               ) : null}

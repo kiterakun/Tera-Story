@@ -38,6 +38,7 @@ export function CompanionsTab({ sortedNpcs, setDetailEntity, t }: CompanionsTabP
             statusLabel={statusLabel}
             onClick={() => setDetailEntity({ type: 'character', data: npc })}
             aria-label={`${npc.name}, ${statusLabel}`}
+            className="h-32 overflow-hidden"
           />
         );
       })}

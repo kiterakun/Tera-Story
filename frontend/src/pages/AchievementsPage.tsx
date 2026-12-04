@@ -2,10 +2,11 @@
  * /achievements — user-level achievement collection.
  *
  * Locked / in-progress / unlocked / hidden are four DIFFERENT states and
- * the page says which one each card is in (W4-S04 must-do). The unlock
- * bar is a real `role="progressbar"` (rendered by the XPBar-shaped
- * `AchievementBar` below, not a decorative div), and every bar reads
- * "current of target" so a locked card never renders "0/undefined".
+ * the page says which one each card is in (W4-S04 must-do). Unlocked and
+ * in-progress cards are visually distinct through tokens (success vs
+ * accent surfaces), and the unlock bar is a real `role="progressbar"`
+ * (the XPBar-shaped `AchievementBar` below, with a 0–100 scale), so a
+ * locked card never renders "0/undefined".
  *
  * BE-02 fallback: the user-level SSE channel does not reliably reach the
  * browser, so instead of pretending to be live the page shows the last
@@ -38,9 +39,15 @@ import {
   ModalFooter,
   Spinner,
 } from '../design-system';
-import { rarityTextBorder, rarityText } from '../design-system/colors';
+import { rarityText } from '../design-system/colors';
 import type { AchievementWithProgress } from '../services/achievementApi';
 import { useTranslation, useLanguage } from '../i18n';
+
+/** Same pill + field contract as the gallery and friends filter strips. */
+const FILTER_TAB_BASE =
+  'inline-flex min-h-[44px] items-center justify-center rounded-full border px-3 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+const SELECT_CLASS =
+  'min-h-[44px] rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 
 function formatDate(iso: string, lang: string): string {
   try {
@@ -50,7 +57,7 @@ function formatDate(iso: string, lang: string): string {
   }
 }
 
-/** The unlock bar — a real progressbar, not a decorative fill. */
+/** The unlock bar — a real 0–100 progressbar, not a decorative fill. */
 function AchievementBar({ percent, label }: { percent: number; label: string }) {
   return (
     <div
@@ -82,26 +89,29 @@ function AchievementCard({
   const percent = resolveProgressPercent(achievement.progress, threshold);
   const showBar = state === 'in-progress' || state === 'unlocked';
 
-  const rarityStyle = rarityText(achievement.rarity);
+  // Locked, in-progress and unlocked must not read as the same row. Rings
+  // and icon chips use tokens only, so they hold across all four themes.
+  const stateClass =
+    state === 'unlocked'
+      ? 'ring-1 ring-inset ring-success/40'
+      : state === 'in-progress'
+        ? 'ring-1 ring-inset ring-accent/40'
+        : 'border-dashed';
+  const iconClass =
+    state === 'unlocked'
+      ? 'bg-success-soft text-success'
+      : state === 'in-progress'
+        ? 'bg-accent-soft text-accent'
+        : 'bg-surface-2 text-ink-2';
 
   return (
-    <button
-      type="button"
+    <Card
+      variant="interactive"
       onClick={onOpen}
       aria-label={state === 'hidden' ? t.achievements.hidden : `${t.achievements.viewAchievement} — ${name}`}
-      className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${
-        state === 'unlocked'
-          ? 'border-line bg-surface hover:bg-surface-2'
-          : state === 'in-progress'
-            ? 'border-line bg-surface hover:bg-surface-2'
-            : 'border-dashed border-line bg-surface-2/40'
-      }`}
+      className={`flex items-start gap-3 p-4 ${stateClass}`}
     >
-      <span
-        className={`shrink-0 rounded-lg p-2 ${
-          state === 'unlocked' ? 'bg-accent/10 text-accent' : 'bg-surface-2 text-ink-2'
-        }`}
-      >
+      <span className={`shrink-0 rounded-lg p-2 ${iconClass}`}>
         {state === 'hidden' ? (
           <HelpCircle size={20} aria-hidden="true" />
         ) : state === 'locked' ? (
@@ -121,7 +131,7 @@ function AchievementCard({
             {state === 'hidden' ? t.achievements.hidden : name}
           </span>
           {achievement.xpReward > 0 && (
-            <span className={`shrink-0 text-[10px] font-semibold uppercase tracking-wider ${rarityStyle}`}>
+            <span className={`shrink-0 text-xs font-semibold uppercase tracking-wider ${rarityText(achievement.rarity)}`}>
               {t.achievements.xpReward.replace('{count}', String(achievement.xpReward))}
             </span>
           )}
@@ -140,14 +150,14 @@ function AchievementCard({
                 .replace('{target}', String(threshold))
                 .replace('{percent}', String(percent))}
             />
-            <span className="mt-1 block text-[10px] text-ink-2">
+            <span className="mt-1 block text-xs text-ink-2">
               {t.achievements.inProgressHint
                 .replace('{current}', String(achievement.progress))
                 .replace('{target}', String(threshold))}
             </span>
           </span>
         ) : (
-          <span className="mt-2 flex items-center gap-1 text-[10px] text-ink-2">
+          <span className="mt-2 flex items-center gap-1 text-xs text-ink-2">
             {state === 'hidden' ? (
               t.achievements.hidden
             ) : state === 'unlocked' && achievement.unlockedAt ? (
@@ -161,7 +171,7 @@ function AchievementCard({
           </span>
         )}
       </span>
-    </button>
+    </Card>
   );
 }
 
@@ -195,12 +205,13 @@ export default function AchievementsPage() {
   if (phase === 'error') {
     return (
       <div className="p-4 md:p-6">
-        <div className="mx-auto max-w-md py-20 text-center">
-          <p className="text-sm text-ink-2">{error}</p>
+        <Card variant="panel" className="mx-auto max-w-md py-16 text-center">
+          <p className="font-read text-lg text-ink">{t.errors.somethingWentWrong}</p>
+          {error && <p className="mt-1 text-sm text-ink-2">{error}</p>}
           <Button variant="primary" size="md" onClick={refetch} className="mt-4">
             {t.achievements.retry}
           </Button>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -229,37 +240,41 @@ export default function AchievementsPage() {
 
       {/* Recent unlocks — the honest fallback while the user SSE channel
           cannot reach this page (BE-02). No fake live indicator. Hidden
-          while the main list is still loading so the page has exactly one
+          while the main list is loading so the page has exactly one
           loading indicator. */}
       {phase !== 'loading' && (
-      <Card variant="panel" className="mb-6 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink">{t.achievements.recentTitle}</h2>
-          {recentLoading && <Spinner size="sm" label={t.achievements.recentTitle} />}
-        </div>
-        {recentRows.length === 0 ? (
-          <p className="mt-2 text-xs text-ink-2">{t.achievements.recentEmpty}</p>
-        ) : (
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {recentRows.map((row, i) => (
-              <li
-                key={row.key ?? `recent-${i}`}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${rarityTextBorder(row.rarity ?? 'common')}`}
-              >
-                <Trophy size={12} aria-hidden="true" />
-                {resolveLocalizedText(row.name ?? undefined, lang)}
-                {row.unlockedAt && (
-                  <span className="text-ink-2">· {formatDate(row.unlockedAt, lang)}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 text-[11px] text-ink-2">{t.achievements.recentNote}</p>
-      </Card>
+        <Card variant="panel" className="mb-6 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">{t.achievements.recentTitle}</h2>
+            {recentLoading && <Spinner size="sm" label={t.achievements.recentTitle} />}
+          </div>
+          {recentRows.length === 0 ? (
+            <p className="mt-2 text-xs text-ink-2">{t.achievements.recentEmpty}</p>
+          ) : (
+            <ul className="mt-2 flex flex-wrap items-center gap-2">
+              {recentRows.map((row, i) => (
+                <li key={row.key ?? `recent-${i}`} className="inline-flex items-center gap-1.5">
+                  <Badge
+                    variant="rarity"
+                    rarity={row.rarity ?? 'common'}
+                    shape="pill"
+                    size="md"
+                    icon={<Trophy size={12} aria-hidden="true" />}
+                  >
+                    {resolveLocalizedText(row.name ?? undefined, lang)}
+                  </Badge>
+                  {row.unlockedAt && (
+                    <span className="text-xs text-ink-2">· {formatDate(row.unlockedAt, lang)}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-ink-2">{t.achievements.recentNote}</p>
+        </Card>
       )}
 
-      {/* Filters — group tabs (Design/achievements.html) + status select */}
+      {/* Filters — group tabs + status select, same 44px contract as gallery. */}
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t.achievements.filterLabel}>
           {(['all', ...ACHIEVEMENT_CATEGORIES] as string[]).map((cat) => {
@@ -275,7 +290,7 @@ export default function AchievementsPage() {
                 type="button"
                 aria-selected={selectedTab}
                 onClick={() => setCategory(cat)}
-                className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`${FILTER_TAB_BASE} ${
                   selectedTab
                     ? 'border-accent/50 bg-accent/10 text-accent'
                     : 'border-line bg-surface text-ink-2 hover:bg-surface-2'
@@ -286,13 +301,13 @@ export default function AchievementsPage() {
             );
           })}
         </div>
-        <label className="inline-flex items-center gap-1.5 text-xs text-ink-2 md:ml-auto">
+        <label className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-ink-2 md:ml-auto">
           <span className="sr-only">{t.achievements.statusLabel}</span>
           <select
             value={filters.status ?? 'all'}
             onChange={(e) => setStatus(e.target.value)}
             aria-label={t.achievements.statusLabel}
-            className="h-9 rounded-lg border border-line bg-surface px-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={SELECT_CLASS}
           >
             {ACHIEVEMENT_STATUSES.map((s: AchievementStatus) => (
               <option key={s} value={s}>

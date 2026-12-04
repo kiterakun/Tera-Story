@@ -7,6 +7,7 @@ import {
   Map,
   Users,
   Clock,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
@@ -46,13 +47,19 @@ export default function LandingPage() {
       </header>
 
       <main id="content">
-        {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24" aria-labelledby="hero-h">
-          <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+        {/* Hero — editorial collage (21st hero-04 structure, adapted to the
+            app's own fonts and theme tokens; no extra dependencies). */}
+        <section className="relative isolate mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24" aria-labelledby="hero-h">
+          {/* Soft material wash behind the headline, never a hard gradient. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] bg-gradient-to-br from-accent-soft via-surface to-highlight-soft" />
+          <div className="grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-center">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">{t.hero.eyebrow}</p>
-              <h1 id="hero-h" className="mt-3 font-display text-4xl text-ink sm:text-5xl">{t.hero.title}</h1>
-              <p className="mt-5 text-lg leading-8 text-ink-2">{t.hero.subtitle}</p>
+              <p className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+                <span aria-hidden="true" className="h-px w-8 bg-accent" />
+                {t.hero.eyebrow}
+              </p>
+              <h1 id="hero-h" className="mt-4 font-display text-4xl leading-[1.1] text-ink sm:text-5xl lg:text-[3.25rem]">{t.hero.title}</h1>
+              <p className="mt-6 max-w-xl text-lg leading-8 text-ink-2">{t.hero.subtitle}</p>
               <p className="mt-3 text-sm text-ink-2">{t.hero.fact}</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button href={primaryHref} variant="primary" size="lg" rightIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />}>{primaryLabel}</Button>
@@ -60,28 +67,33 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* App frame preview (static, decorative) */}
-            <div className="rounded-2xl border border-line bg-surface overflow-hidden" role="img" aria-label={t.hero.frameLabel}>
-              <div className="flex items-center gap-1.5 border-b border-line px-4 py-2.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-line" />
-                <span className="h-2.5 w-2.5 rounded-full bg-line" />
-                <span className="h-2.5 w-2.5 rounded-full bg-line" />
-                <span className="ml-2 text-[10px] text-ink-2 truncate">{t.hero.frameUrl}</span>
-              </div>
-              <div className="grid grid-cols-[auto_1fr] gap-0">
-                <aside className="border-r border-line p-3 space-y-2 hidden sm:block">
-                  <p className="text-[10px] uppercase tracking-wider text-ink-2">{t.hero.frameChapters}</p>
-                  {[t.hero.frameCh1, t.hero.frameCh2, t.hero.frameCh3].map((c, i) => (
-                    <div key={i} className={`text-xs px-2 py-1 rounded ${i === 2 ? 'bg-accent-soft text-accent' : 'text-ink-2'}`}>{c}</div>
-                  ))}
-                </aside>
-                <div className="p-4 space-y-3">
+            {/* Layered story preview — a real app surface plus a floating
+                chapter note, so the hero feels like a product, not a mockup. */}
+            <div role="img" aria-label={t.hero.frameLabel} className="relative mx-auto w-full max-w-lg pb-10 pr-6 sm:pr-10">
+              <div aria-hidden="true" className="absolute -left-6 -top-6 h-44 w-44 rounded-full bg-accent-soft/70 blur-3xl" />
+              <div className="relative overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-2)] transition-transform duration-base ease-standard hover:-translate-y-1">
+                <div className="flex items-center gap-1.5 border-b border-line px-4 py-2.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-line" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-line" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-line" />
+                  <span className="ml-2 truncate text-[10px] text-ink-2">{t.hero.frameUrl}</span>
+                </div>
+                <div className="p-5">
                   <p className="text-[10px] uppercase tracking-wider text-ink-2">{t.hero.frameProseLabel}</p>
-                  <p className="font-read text-sm leading-7 text-ink">{t.hero.frameProse}</p>
-                  <div className="space-y-2">
-                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink">{t.hero.frameChoice1}</div>
-                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink">{t.hero.frameChoice2}</div>
+                  <p className="mt-2 font-read text-base leading-8 text-ink">{t.hero.frameProse}</p>
+                  <div className="mt-5 space-y-2">
+                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink transition-colors duration-fast hover:border-accent/40">{t.hero.frameChoice1}</div>
+                    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink transition-colors duration-fast hover:border-accent/40">{t.hero.frameChoice2}</div>
                   </div>
+                </div>
+              </div>
+              {/* Floating chapter note */}
+              <div className="absolute -bottom-2 right-0 w-56 rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-1)] transition-transform duration-base ease-standard hover:-translate-y-1 sm:w-64">
+                <p className="text-[10px] uppercase tracking-wider text-ink-2">{t.hero.frameChapters}</p>
+                <div className="mt-2 space-y-1.5">
+                  {[t.hero.frameCh1, t.hero.frameCh2, t.hero.frameCh3].map((c, i) => (
+                    <div key={i} className={`truncate rounded-md px-2 py-1 text-xs ${i === 2 ? 'bg-accent-soft text-accent' : 'text-ink-2'}`}>{c}</div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -115,7 +127,7 @@ export default function LandingPage() {
                 const Icon = FEATURE_ICONS[i];
                 if (!Icon) return null;
                 return (
-                  <article key={i} className="rounded-2xl border border-line bg-surface p-5">
+                  <article key={i} className="rounded-2xl border border-line bg-surface p-5 transition-all duration-base ease-standard hover:-translate-y-1 hover:border-accent/40 hover:shadow-[var(--shadow-1)]">
                     <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -150,8 +162,11 @@ export default function LandingPage() {
             <h2 id="faq-h" className="font-display text-3xl text-ink text-center">{t.faq.title}</h2>
             <div className="mt-8 space-y-3">
               {t.faq.questions.map((faq) => (
-                <details key={faq.question} className="rounded-2xl border border-line bg-surface p-5">
-                  <summary className="cursor-pointer list-none font-display text-lg text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">{faq.question}</summary>
+                <details key={faq.question} className="group rounded-2xl border border-line bg-surface p-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded font-display text-lg text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                    {faq.question}
+                    <ChevronDown className="h-4 w-4 shrink-0 text-ink-2 transition-transform duration-fast ease-standard group-open:rotate-180" aria-hidden="true" />
+                  </summary>
                   <p className="mt-3 leading-7 text-ink-2">{faq.answer}</p>
                 </details>
               ))}

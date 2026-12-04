@@ -33,17 +33,21 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
     try {
       const result = await onClaim();
       setClaimedResult(result);
+    } catch {
+      // The parent (HubDailyStrip) already surfaced the error via toast and
+      // refreshed the status; swallow here so the rejection is not unhandled.
     } finally {
       setClaiming(false);
     }
   };
 
-  // Find today's index (0-6) — use first false as "today" if not claimed.
-  // Guard: a partial error response can leave the array undefined, and the
-  // week grid below maps over it index-by-index.
+  // Monday-first index (0=Mon … 6=Sun) of the current UTC day, matching the
+  // backend's UTC week grid. The old "first unclaimed day" heuristic both
+  // highlighted the wrong column and kept the claim button live after today
+  // was already claimed, which produced a 400 AlreadyClaimedError on click.
+  // Guard: a partial error response can leave the array undefined.
   const week = status.weekProgress ?? [];
-  const todayIndex = week.findIndex((claimed) => !claimed);
-  const todayDay = todayIndex >= 0 ? todayIndex : -1;
+  const todayDay = (new Date().getUTCDay() + 6) % 7;
 
   return (
     <Modal
@@ -140,6 +144,12 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                 >
                   {t.common.close}
                 </button>
+              </div>
+            ) : status.todayClaimed ? (
+              <div className="text-center py-3">
+                <p className="text-sm font-medium text-success">
+                  {t.daily.checkedInToday}
+                </p>
               </div>
             ) : todayDay >= 0 ? (
               <div className="text-center">

@@ -40,22 +40,28 @@ export interface WorldContext {
 }
 
 // ── Size per entity type ──────────────────────────────────────────────
-// DALL-E 3: 1024x1024 | 1024x1792 | 1792x1024
+// DALL-E 3 / OpenAI: 1024x1024 | 1024x1792 | 1792x1024
 // DALL-E 2 & many providers: 256x256 | 512x512 | 1024x1024
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function getImageSize(_entityType: EntityType, _model: string): string {
-  // const isDalle3 = model.includes("dall-e-3") || model.includes("dalle-3");
+function getImageSize(
+  entityType: EntityType,
+  model: string,
+  provider: string,
+): string {
+  // OpenAI (DALL-E 3 / gpt-image) renders the full size range.
+  const isOpenAI =
+    provider === "openai" ||
+    model.includes("dall-e") ||
+    model.includes("gpt-image");
 
-  // switch (entityType) {
-  //   case "world":
-  //     return isDalle3 ? "1792x1024" : "1024x1024"; // landscape panorama
-  //   case "character":
-  //     return "1024x1024"; // square portrait — needs detail
-  //   case "item":
-  //   case "special-item":
-  //     return isDalle3 ? "1024x1024" : "512x512"; // icon — smallest available
-  // }
-  return "1024x1024"; // Use 1024x1024 for all types to maximize quality and compatibility
+  switch (entityType) {
+    case "world":
+      // World hero art is a landscape panorama (matches the "Panoramic
+      // landscape vista" prompt). OpenAI renders 1792x1024; other providers
+      // fall back to square 1024x1024.
+      return isOpenAI ? "1792x1024" : "1024x1024";
+    default:
+      return "1024x1024"; // Square for characters/items/abilities/organizations
+  }
 }
 
 // ── Genre → visual style mapping ──────────────────────────────────────
@@ -187,7 +193,7 @@ export async function generateImage(
     const model = imageConfig.model || "dall-e-3";
 
     const prompt = buildImagePrompt(entityDetails, entityType, worldContext);
-    const size = getImageSize(entityType, model);
+    const size = getImageSize(entityType, model, imageConfig.provider);
 
     console.log(
       `[Image] Generating entity=${entityType}/${entityId} size=${size} model=${model}`,

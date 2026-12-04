@@ -4,6 +4,7 @@ import { Organization } from '../models/Organization';
 import { initializeOrganizationDynamicStats } from '../services/organizationService';
 import { queueImageGeneration } from '../services/imageService';
 import { createOrganizationOutput, validateToolOutput } from './schemas';
+import { validateEntityStats } from '../utils/entityStats';
 import type { IDynamicStat } from '../types/character.types';
 
 /**
@@ -79,6 +80,7 @@ export function makeCreateOrganizationTool(
       if (aiStats && Object.keys(aiStats).length > 0) {
         mergeAiStats(defaultStats, aiStats);
       }
+      validateEntityStats(defaultStats, 'organization', name);
 
       const organization = await Organization.create({
         name,

@@ -6,12 +6,12 @@ import { APP_THEMES } from '../types/theme';
 import { toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import type { AgentConfig, AISettings } from '../stores/settingsStore';
+import type { AgentConfig, AISettings, UserSettings } from '../stores/settingsStore';
 import { PrivacySettings, type PrivacySettingsData } from '../components/social/PrivacySettings';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
-import { Button, Card, Spinner } from '../design-system';
+import { Button, Card, Input, Spinner } from '../design-system';
 import { cn } from '../design-system';
-import { Brain, PenTool, Sparkles, Image, Globe, Palette, Languages, ShieldCheck, Cpu } from 'lucide-react';
+import { Brain, PenTool, Sparkles, Image, Palette, Languages, ShieldCheck, Cpu } from 'lucide-react';
 
 const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?: string }>> = {
   contextAgent: Brain,
@@ -21,13 +21,6 @@ const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?:
 };
 
 const PROVIDERS: AgentConfig['provider'][] = ['openai', 'anthropic', 'google', 'custom'];
-
-const providerDefaultUrls: Record<AgentConfig['provider'], string> = {
-  openai: 'https://api.openai.com/v1',
-  anthropic: 'https://api.anthropic.com',
-  google: 'https://generativelanguage.googleapis.com',
-  custom: 'https://your-api.example.com/v1',
-};
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -46,7 +39,7 @@ const THEME_SWATCH: Record<AppTheme, { bg: string; a: string; b: string }> = {
 
 function SectionHeading({ icon: Icon, children }: { icon: React.FC<{ size?: number; className?: string }>; children: React.ReactNode }) {
   return (
-    <h2 className="font-display text-xl text-ink flex items-center gap-2 mb-4">
+    <h2 className="font-display text-2xl text-ink flex items-center gap-2 mb-4">
       <Icon size={18} className="text-accent" aria-hidden="true" />
       {children}
     </h2>
@@ -130,59 +123,54 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
             onChange={(e) => setLocalConfig((p) => ({ ...p, provider: e.target.value as AgentConfig['provider'] }))}
             className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all"
           >
+            {/* No provider-label keys exist in i18n (en or vi), so the enum
+                remains its own label. Report as a missing key rather than
+                inventing one. */}
             {PROVIDERS.map((p) => (
               <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
             ))}
           </select>
         </div>
 
-        <div>
-          <label htmlFor={`${idBase}-model`} className="block text-xs font-medium text-ink-2 mb-1.5">{t.settings.modelName}</label>
-          <input
-            id={`${idBase}-model`}
-            type="text"
-            name="model"
-            value={localConfig.model}
-            onChange={(e) => setLocalConfig((p) => ({ ...p, model: e.target.value }))}
-            placeholder="e.g. gpt-4o"
-            className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all placeholder:text-ink-2"
-          />
-        </div>
+        {/* The Input primitive supplies the label association, focus ring,
+            44px target and aria-describedby for helper text. No i18n key
+            exists for an example model name, so there is no placeholder. */}
+        <Input
+          id={`${idBase}-model`}
+          label={t.settings.modelName}
+          type="text"
+          name="model"
+          value={localConfig.model}
+          onChange={(e) => setLocalConfig((p) => ({ ...p, model: e.target.value }))}
+        />
 
-        <div>
-          <label htmlFor={`${idBase}-baseurl`} className="block text-xs font-medium text-ink-2 mb-1.5 flex items-center gap-1.5">
-            <Globe size={12} className="text-ink-2" aria-hidden="true" />
-            {t.settings.apiUrl}
-          </label>
-          <input
-            id={`${idBase}-baseurl`}
-            type="text"
-            name="baseUrl"
-            value={localConfig.baseUrl}
-            onChange={(e) => setLocalConfig((p) => ({ ...p, baseUrl: e.target.value }))}
-            placeholder={providerDefaultUrls[localConfig.provider]}
-            className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all placeholder:text-ink-2"
-          />
-          <p className="text-[10px] text-ink-2 mt-1">{t.settings.apiUrlHint}</p>
-        </div>
+        <Input
+          id={`${idBase}-baseurl`}
+          label={t.settings.apiUrl}
+          type="text"
+          name="baseUrl"
+          value={localConfig.baseUrl}
+          onChange={(e) => setLocalConfig((p) => ({ ...p, baseUrl: e.target.value }))}
+          helperText={t.settings.apiUrlHint}
+        />
 
-        <div>
-          <label htmlFor={`${idBase}-apikey`} className="block text-xs font-medium text-ink-2 mb-1.5">{t.settings.apiKey}</label>
-          <input
-            id={`${idBase}-apikey`}
-            type="password"
-            name="apiKey"
-            value={localConfig.apiKey}
-            onChange={(e) => setLocalConfig((p) => ({ ...p, apiKey: e.target.value }))}
-            placeholder="••••••••••••••••"
-            autoComplete="off"
-            className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all placeholder:text-ink-2"
-          />
-          <p className="text-[10px] text-ink-2 mt-1">{t.settings.apiKeyHint}</p>
-        </div>
+        <Input
+          id={`${idBase}-apikey`}
+          label={t.settings.apiKey}
+          type="password"
+          name="apiKey"
+          value={localConfig.apiKey}
+          onChange={(e) => setLocalConfig((p) => ({ ...p, apiKey: e.target.value }))}
+          autoComplete="off"
+          helperText={t.settings.apiKeyHint}
+        />
 
         <div className="pt-2 flex justify-end items-center gap-3">
-          {saveSuccess && <span className="text-success text-xs font-medium animate-fade-in">{t.settings.saved}</span>}
+          {saveSuccess && (
+            <span role="status" aria-live="polite" className="text-success text-xs font-medium animate-fade-in">
+              {t.settings.saved}
+            </span>
+          )}
           <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
             {isSaving ? t.settings.saving : t.settings.applyDetails}
           </Button>
@@ -201,10 +189,11 @@ export default function SettingsPage() {
 
   const [language, setLanguage] = useState('en');
   const [isSaving, setIsSaving] = useState(false);
+  const [fetchAttempt, setFetchAttempt] = useState(0);
 
   useEffect(() => {
-    fetchSettings();
-  }, [fetchSettings]);
+    void fetchSettings();
+  }, [fetchSettings, fetchAttempt]);
 
   useEffect(() => {
     if (settings) {
@@ -231,10 +220,12 @@ export default function SettingsPage() {
     setIsSaving(true);
     try {
       // Never send the new theme id up — the backend enum is frozen. Convert
-      // the local theme to its legacy wire value first.
-      // The store forwards this as `unknown` to PUT /settings; the wire value
-      // is intentionally the legacy enum, not the local AppTheme id.
-      await updateSettings({ language, theme: toWireTheme(theme) } as unknown as { language: string });
+      // the local theme to its legacy wire value first. The store types the
+      // payload as Partial<UserSettings> (whose `theme` is the local AppTheme),
+      // so Object.assign carries the legacy wire value without a type escape.
+      const payload: Partial<UserSettings> = { language };
+      Object.assign(payload, { theme: toWireTheme(theme) });
+      await updateSettings(payload);
       showSuccess(t.toast.settingsSaved);
     } catch {
       showError(t.toast.settingsSaveFailed);
@@ -255,7 +246,24 @@ export default function SettingsPage() {
     );
   }
 
+  // The store swallows fetch errors, so a null settings document after loading
+  // is the load-failed state (distinct from the initial loading spinner).
+  if (!settings) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <h1 className="font-display text-3xl sm:text-4xl text-ink mb-8">{t.settings.title}</h1>
+        <Card variant="panel" className="p-6 text-center">
+          <p role="alert" className="text-sm text-danger mb-3">{t.toast.loadFailed}</p>
+          <Button variant="secondary" onClick={() => setFetchAttempt((n) => n + 1)}>
+            {t.errors.reloadPage}
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
   const agentKeys: (keyof AISettings)[] = ['contextAgent', 'writerAgent', 'supportAgent', 'imageAgent'];
+  const languageIsDirty = language !== (settings.language || 'en');
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
@@ -286,8 +294,8 @@ export default function SettingsPage() {
                     )}
                   >
                     <span className={cn('block h-16 rounded-lg overflow-hidden relative', swatch.bg)}>
-                      <span className={cn('absolute left-2 top-2 h-5 w-5 rounded-full', swatch.a)} />
-                      <span className={cn('absolute left-9 top-2 h-5 w-5 rounded-full', swatch.b)} />
+                      <span aria-hidden="true" className={cn('absolute left-2 top-2 h-5 w-5 rounded-full', swatch.a)} />
+                      <span aria-hidden="true" className={cn('absolute left-9 top-2 h-5 w-5 rounded-full', swatch.b)} />
                     </span>
                     <span className={cn('text-sm font-medium px-1 pb-1', selected ? 'text-accent' : 'text-ink')}>
                       {themeLabels[id] ?? id}
@@ -327,7 +335,15 @@ export default function SettingsPage() {
             </div>
           </fieldset>
           <p className="text-xs text-ink-2 mt-4">{t.settings.languageHint}</p>
-          <div className="pt-4 flex justify-end">
+          <div className="pt-4 flex flex-wrap items-center justify-end gap-3">
+            {/* Theme applies instantly; language waits for Save. No dedicated
+                "unsaved" key exists, so reuse the settings-scoped save label
+                as a polite status chip. */}
+            {languageIsDirty && (
+              <span role="status" aria-live="polite" className="text-xs text-warning">
+                {t.privacySettings.saveChanges}
+              </span>
+            )}
             <Button variant="primary" size="sm" onClick={saveGeneral} disabled={isSaving}>
               {isSaving ? t.settings.saving : t.settings.saveGeneral}
             </Button>
@@ -359,7 +375,7 @@ export default function SettingsPage() {
           <Card variant="panel" className="p-6 text-center">
             <p role="alert" className="text-sm text-danger mb-3">{t.privacySettings.loadFailed}</p>
             <Button variant="secondary" size="sm" onClick={privacy.refetch}>
-              {t.gallery.retry}
+              {t.errors.reloadPage}
             </Button>
           </Card>
         ) : privacy.settings ? (

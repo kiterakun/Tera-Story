@@ -489,7 +489,7 @@ export async function updateQuestProgress(
           },
         },
       ],
-      { returnDocument: 'after' }
+      { returnDocument: 'after', updatePipeline: true }
     );
 
     if (!doc) continue;

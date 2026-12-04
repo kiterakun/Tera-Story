@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trash2, X, ScrollText, ChevronRight } from 'lucide-react';
-import { useTranslation } from '../i18n';
+import { Trash2, ScrollText, ChevronRight, ArrowLeft } from 'lucide-react';
+import { useLanguage, useTranslation } from '../i18n';
 import { listEvents, deleteEvent, deleteAllEvents, type EventLogEntry } from '../services/storyApi';
 import { Spinner } from '../design-system/Spinner';
-import { Button, Modal, ModalBody, ModalFooter } from '../design-system';
+import { Button, Drawer, DrawerBody, Modal, ModalBody, ModalFooter } from '../design-system';
 import { showError, showSuccess } from '../lib/toast';
 
 interface EventLogPanelProps {
@@ -13,7 +13,7 @@ interface EventLogPanelProps {
 }
 
 const SEVERITY_FILTERS = [
-  { key: 'all', color: 'text-ink-2/60' },
+  { key: 'all', color: 'text-ink-2' },
   { key: 'error', color: 'text-danger' },
   { key: 'warning', color: 'text-warning' },
   { key: 'info', color: 'text-info' },
@@ -29,10 +29,10 @@ function severityDotClass(severity: string): string {
   }
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, language: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleString();
+    return d.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US');
   } catch {
     return iso;
   }
@@ -40,6 +40,7 @@ function formatDate(iso: string): string {
 
 export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelProps) {
   const t = useTranslation();
+  const language = useLanguage();
   const [events, setEvents] = useState<EventLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<'all' | 'error' | 'warning' | 'info' | 'success'>('all');
@@ -132,128 +133,133 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end">
-      <div
-        className="absolute inset-0 bg-scrim backdrop-blur-sm animate-fade-in"
-        onClick={onClose}
-      />
-      <div className="relative w-full max-w-md h-full bg-surface border-l border-line shadow-2xl flex flex-col animate-fade-in">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line/20">
-          <div className="flex items-center gap-2">
-            <ScrollText size={18} className="text-accent" />
-            <h2 className="text-base font-sans font-semibold text-ink">{t.eventLog.title}</h2>
-            {total > 0 && (
-              <span className="text-xs font-sans text-ink-2/40">{total}</span>
+    <>
+      {/*
+        Drawer owns the WAI-ARIA dialog contract: role="dialog", aria-modal,
+        labelled title, focus trap, ESC dismiss, focus restore and scroll lock.
+        It also strips its slide animation for prefers-reduced-motion.
+      */}
+      <Drawer
+        open={isOpen}
+        onClose={onClose}
+        title={t.eventLog.title}
+        side="right"
+        width="md"
+      >
+        <DrawerBody className="flex flex-col gap-3 overflow-hidden px-5 py-3">
+          <div className="flex items-center gap-2 text-xs font-sans text-ink-2 shrink-0">
+            <ScrollText size={16} className="text-accent" aria-hidden="true" />
+            {total > 0 && <span>{total}</span>}
+          </div>
+
+          {/* Filters */}
+          <div className="flex items-center gap-1 border-b border-line overflow-x-auto shrink-0">
+            {SEVERITY_FILTERS.map((f) => {
+              const labelKey = f.key === 'all' ? 'filterAll' : f.key === 'error' ? 'filterErrors' : f.key === 'warning' ? 'filterWarnings' : f.key === 'success' ? 'filterSuccess' : 'filterInfo';
+              const label = t.eventLog[labelKey] ?? f.key;
+              const active = filter === f.key;
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => handleFilterChange(f.key)}
+                  aria-pressed={active}
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-sans font-medium transition-colors duration-fast motion-reduce:transition-none whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    active
+                      ? 'bg-accent-soft text-accent'
+                      : `${f.color} hover:text-ink hover:bg-surface-2`
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+            <div className="flex-1" />
+            {events.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPendingDelete('all')}
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-lg text-xs font-sans text-danger hover:text-ink hover:bg-danger-soft transition-colors duration-fast motion-reduce:transition-none whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                {t.eventLog.deleteAll}
+              </button>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="text-ink-2/50 hover:text-ink transition-colors p-1"
-            aria-label={t.common.close}
-          >
-            <X size={18} />
-          </button>
-        </div>
 
-        {/* Filters */}
-        <div className="flex items-center gap-1 px-5 py-3 border-b border-line/20 overflow-x-auto">
-          {SEVERITY_FILTERS.map((f) => {
-            const labelKey = f.key === 'all' ? 'filterAll' : f.key === 'error' ? 'filterErrors' : f.key === 'warning' ? 'filterWarnings' : f.key === 'success' ? 'filterSuccess' : 'filterInfo';
-            const label = t.eventLog[labelKey] ?? f.key;
-            const active = filter === f.key;
-            return (
-              <button
-                key={f.key}
-                onClick={() => handleFilterChange(f.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-sans font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-accent/15 text-accent border border-accent/20'
-                    : 'text-ink-2/50 hover:text-ink-2/80 border border-transparent'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-          <div className="flex-1" />
-          {events.length > 0 && (
-            <button
-              onClick={() => setPendingDelete('all')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-sans text-danger/70 hover:text-danger hover:bg-danger-soft transition-colors whitespace-nowrap"
-            >
-              <Trash2 size={12} />
-              {t.eventLog.deleteAll}
-            </button>
-          )}
-        </div>
-
-        {/* List */}
-        <div className="flex-1 overflow-y-auto px-3 py-2">
-          {loading && events.length === 0 ? (
-            <div className="flex items-center justify-center py-12">
-              <Spinner size="md" className="w-5 h-5 text-accent" />
-            </div>
-          ) : events.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-              <ScrollText size={32} className="text-ink-2/20 mb-3" />
-              <p className="text-sm font-sans text-ink-2/40">{t.eventLog.empty}</p>
-            </div>
-          ) : (
-            <ul className="space-y-1">
-              {events.map((ev) => (
-                <li
-                  key={ev._id}
-                  className="group flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-2 transition-colors"
-                >
-                  <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${severityDotClass(ev.severity)}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-sans text-ink/90 leading-snug">{ev.title}</p>
-                    {ev.description && (
-                      <p className="text-xs font-sans text-ink-2/40 mt-0.5 break-words">{ev.description}</p>
-                    )}
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] font-sans text-ink-2/30 uppercase tracking-wide">
-                        {eventTypeLabel(ev.type)}
-                      </span>
-                      <span className="text-[10px] font-sans text-ink-2/30">·</span>
-                      <span className="text-[10px] font-sans text-ink-2/30">{formatDate(ev.createdAt)}</span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setPendingDelete({ id: ev._id })}
-                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 text-ink-2/30 hover:text-danger transition-all p-1 shrink-0"
-                    aria-label={t.eventLog.delete}
+          {/* List */}
+          <div className="flex-1 overflow-y-auto">
+            {loading && events.length === 0 ? (
+              <div className="flex items-center justify-center py-12">
+                <Spinner size="md" className="w-5 h-5 text-accent" />
+              </div>
+            ) : events.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center px-6">
+                <ScrollText size={32} className="text-muted mb-3" aria-hidden="true" />
+                <p className="text-sm font-sans text-muted">{t.eventLog.empty}</p>
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {events.map((ev) => (
+                  <li
+                    key={ev._id}
+                    className="group flex items-start gap-3 px-2 py-2 rounded-xl hover:bg-surface-2 transition-colors duration-fast motion-reduce:transition-none"
                   >
-                    <Trash2 size={13} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-line/20">
-            <button
-              onClick={() => load(Math.max(1, page - 1), filter)}
-              disabled={page <= 1 || loading}
-              className="text-xs font-sans text-ink-2/50 hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              ← {t.eventLog.prev}
-            </button>
-            <span className="text-xs font-sans text-ink-2/40">{page} / {totalPages}</span>
-            <button
-              onClick={() => load(Math.min(totalPages, page + 1), filter)}
-              disabled={page >= totalPages || loading}
-              className="inline-flex items-center gap-1 text-xs font-sans text-ink-2/50 hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              {t.eventLog.loadMore} <ChevronRight size={12} />
-            </button>
+                    <span className={`mt-4 w-2 h-2 rounded-full shrink-0 ${severityDotClass(ev.severity)}`} aria-hidden="true" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-sans text-ink leading-snug">{ev.title}</p>
+                      {ev.description && (
+                        <p className="text-xs font-sans text-ink-2 mt-0.5 break-words">{ev.description}</p>
+                      )}
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-[11px] font-sans text-muted uppercase tracking-wide">
+                          {eventTypeLabel(ev.type)}
+                        </span>
+                        <span className="text-[11px] font-sans text-muted" aria-hidden="true">·</span>
+                        <span className="text-[11px] font-sans text-muted">
+                          {formatDate(ev.createdAt, language)}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete({ id: ev._id })}
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-ink-2 hover:text-danger hover:bg-danger-soft transition-colors duration-fast motion-reduce:transition-none shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      aria-label={t.eventLog.delete}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        )}
-      </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-line pt-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => load(Math.max(1, page - 1), filter)}
+                disabled={page <= 1 || loading}
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 rounded-lg text-xs font-sans text-ink-2 hover:text-ink hover:bg-surface-2 disabled:opacity-50 transition-colors duration-fast motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                {t.eventLog.prev}
+              </button>
+              <span className="text-xs font-sans text-ink-2 tabular-nums">{page} / {totalPages}</span>
+              <button
+                type="button"
+                onClick={() => load(Math.min(totalPages, page + 1), filter)}
+                disabled={page >= totalPages || loading}
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 rounded-lg text-xs font-sans text-ink-2 hover:text-ink hover:bg-surface-2 disabled:opacity-50 transition-colors duration-fast motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {t.eventLog.loadMore} <ChevronRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </DrawerBody>
+      </Drawer>
 
       <Modal
         open={pendingDelete !== null}
@@ -275,6 +281,6 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
           </Button>
         </ModalFooter>
       </Modal>
-    </div>
+    </>
   );
 }

@@ -24,7 +24,7 @@ export function CharacterDetail({ data }: { data: Character }) {
       <EntityCard
         variant="character"
         name={data.name}
-        subtitle={data.role === 'protagonist' ? t.characterPanel.protagonist : 'NPC'}
+        subtitle={data.role === 'protagonist' ? t.characterPanel.protagonist : t.characterCard.npc}
         description={data.description}
         imageUrl={data.imageUrl ? getImageUrl(data.imageUrl) : undefined}
         imageAlt={data.name}

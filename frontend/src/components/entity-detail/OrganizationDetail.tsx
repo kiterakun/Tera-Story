@@ -5,6 +5,7 @@ import { useStoryStore } from '../../stores/storyStore';
 import { DynamicStatList } from '../DynamicStatDisplay';
 import { EntityCard } from '../../design-system/EntityCard';
 import { ORGANIZATION_STATUS_STYLES } from '../../design-system/colors';
+import { HeroImage } from './HeroImage';
 
 export function OrganizationDetail({ data }: { data: Organization }) {
   const t = useTranslation();
@@ -12,6 +13,14 @@ export function OrganizationDetail({ data }: { data: Organization }) {
   const statusStyle = ORGANIZATION_STATUS_STYLES[data.status as keyof typeof ORGANIZATION_STATUS_STYLES] ?? ORGANIZATION_STATUS_STYLES.hidden;
   return (
     <div className="space-y-4">
+      <HeroImage
+        imageUrl={data.imageUrl}
+        alt={data.name}
+        entityType="organization"
+        entityId={data._id}
+        fallbackIcon={<Landmark size={40} className="text-ink-2/40" />}
+        borderClass="border-accent/30"
+      />
       <EntityCard
         variant="organization"
         name={data.name}
@@ -19,11 +28,6 @@ export function OrganizationDetail({ data }: { data: Organization }) {
         description={data.description}
         status={data.status}
         statusLabel={t.entityStatus[data.status as keyof typeof t.entityStatus] || data.status}
-        imageFallback={
-          <div className="w-full h-full flex items-center justify-center bg-accent/20">
-            <Landmark size={24} className="text-accent" aria-hidden="true" />
-          </div>
-        }
         className="p-3"
       >
         <span className={`mt-1 inline-flex items-center text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded ${statusStyle.text} ${statusStyle.bg}`}>

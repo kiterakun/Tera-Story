@@ -80,10 +80,25 @@ function formatUpdated(iso: string): string {
 
 export default function DraftsPage() {
   const t = useTranslation();
-  const drafts = useDraftStore((s) => s.listAll());
+  // Select the raw slices (stable references) and derive the list with
+  // useMemo. The previous `useDraftStore((s) => s.listAll())` returned a
+  // brand-new array on every snapshot check, so useSyncExternalStore never
+  // saw a cached value and looped forever ("getSnapshot should be cached"
+  // → "Maximum update depth exceeded"). listAll() reads these slices via
+  // get(), so depending on them recomputes exactly when a draft changes.
+  const world = useDraftStore((s) => s.world);
+  const character = useDraftStore((s) => s.character);
+  const choices = useDraftStore((s) => s.choices);
+  const listAll = useDraftStore((s) => s.listAll);
   const clearWorld = useDraftStore((s) => s.clearWorld);
   const clearCharacter = useDraftStore((s) => s.clearCharacter);
   const clearChoice = useDraftStore((s) => s.clearChoice);
+
+  // listAll() reads world/character/choices via get(); they are listed as
+  // deps so the memo recomputes when any draft changes. The linter cannot
+  // see through listAll(), so the "extra" deps are intentional.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const drafts = useMemo(() => listAll(), [listAll, world, character, choices]);
 
   const [pendingDiscard, setPendingDiscard] = useState<(DraftEntry & { id: string }) | null>(null);
 

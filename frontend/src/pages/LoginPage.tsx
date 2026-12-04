@@ -33,11 +33,10 @@ export default function LoginPage() {
     try {
       await login(email, password);
       navigate('/worlds');
-    } catch (err: unknown) {
-      const message = err && typeof err === 'object' && 'response' in err
-        ? (err as { response?: { data?: { message?: string } } }).response?.data?.message || t.login.failed
-        : err instanceof Error ? err.message : t.login.failed;
-      setError(message);
+    } catch {
+      // One translated form-level alert; per-field copies would be announced
+      // two or three times by screen readers (Input emits role="alert").
+      setError(t.login.failed);
     }
   };
 
@@ -69,7 +68,6 @@ export default function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            error={error || undefined}
           />
           <Input
             id="login-password"
@@ -80,7 +78,6 @@ export default function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            error={error || undefined}
           />
 
           <Button

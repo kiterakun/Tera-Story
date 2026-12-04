@@ -109,7 +109,7 @@ export default {
     role: 'Vai trò',
     protagonist: 'Nhân vật chính',
     protagonistDesc: 'Nhân vật chính dẫn dắt câu chuyện.',
-    npc: 'NPC',
+    npc: 'Nhân vật phụ',
     npcDesc: 'Nhân vật phụ, đồng minh hoặc phản diện.',
     description: 'Mô tả',
     descriptionPlaceholder: 'Ngoại hình, tính cách, sơ lược quá khứ...',

@@ -57,6 +57,19 @@ interface LayoutNode {
   y: number;
 }
 
+/** Active mobile gesture: one finger pans, two fingers pinch-zoom. */
+type TouchGesture =
+  | { mode: 'pan'; startX: number; startY: number; panX: number; panY: number }
+  | {
+      mode: 'pinch';
+      initialDistance: number;
+      initialScale: number;
+      centerX: number;
+      centerY: number;
+      panX: number;
+      panY: number;
+    };
+
 interface ArcInfo {
   arcId: string;
   arcIndex: number;
@@ -178,6 +191,15 @@ export default function FateThreadsPage() {
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
   const hasDraggedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const arcTriggerRef = useRef<HTMLButtonElement>(null);
+  const arcMenuRef = useRef<HTMLDivElement>(null);
+  const touchGestureRef = useRef<TouchGesture | null>(null);
+  // Native touch/wheel listeners read the latest viewport values without
+  // re-registering on every pan; state still drives rendering.
+  const viewRef = useRef({ scale, panX, panY });
+  useEffect(() => {
+    viewRef.current = { scale, panX, panY };
+  }, [scale, panX, panY]);
 
   // ── Selection ──
   const [selectedNode, setSelectedNode] = useState<ThreadNode | null>(null);
@@ -243,28 +265,139 @@ export default function FateThreadsPage() {
   // ── Zoom / pan ──
   const clampScale = useCallback((s: number) => Math.min(3, Math.max(0.2, s)), []);
 
+  // React attaches wheel/touch listeners as passive, so preventDefault() in a
+  // synthetic handler cannot stop page zoom/scroll. Register natively instead.
   const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
+    (e: WheelEvent) => {
       e.preventDefault();
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) return;
 
+      const { scale: currentScale, panX: currentPanX, panY: currentPanY } = viewRef.current;
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
 
       const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      const newScale = clampScale(scale * delta);
+      const newScale = clampScale(currentScale * delta);
 
       // Zoom toward mouse position
-      const newPanX = mouseX - (mouseX - panX) * (newScale / scale);
-      const newPanY = mouseY - (mouseY - panY) * (newScale / scale);
+      const newPanX = mouseX - (mouseX - currentPanX) * (newScale / currentScale);
+      const newPanY = mouseY - (mouseY - currentPanY) * (newScale / currentScale);
 
       setScale(newScale);
       setPanX(newPanX);
       setPanY(newPanY);
     },
-    [scale, panX, panY, clampScale],
+    [clampScale],
   );
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, [handleWheel]);
+
+  // ── Touch pan / pinch-zoom ──
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const touchDistance = (a: Touch, b: Touch) =>
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const touchCenter = (a: Touch, b: Touch) => ({
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+    });
+
+    const onTouchStart = (e: TouchEvent) => {
+      // Controls (zoom buttons, arc menu) keep their native behaviour.
+      if ((e.target as Element).closest('button')) return;
+      const { scale: currentScale, panX, panY } = viewRef.current;
+      if (e.touches.length === 1) {
+        const finger = e.touches[0]!;
+        hasDraggedRef.current = false;
+        touchGestureRef.current = {
+          mode: 'pan',
+          startX: finger.clientX,
+          startY: finger.clientY,
+          panX,
+          panY,
+        };
+      } else if (e.touches.length >= 2) {
+        hasDraggedRef.current = true;
+        const [a, b] = [e.touches[0]!, e.touches[1]!];
+        const center = touchCenter(a, b);
+        touchGestureRef.current = {
+          mode: 'pinch',
+          initialDistance: Math.max(1, touchDistance(a, b)),
+          initialScale: currentScale,
+          centerX: center.x,
+          centerY: center.y,
+          panX,
+          panY,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const gesture = touchGestureRef.current;
+      if (!gesture) return;
+      const rect = el.getBoundingClientRect();
+
+      if (gesture.mode === 'pan' && e.touches.length === 1) {
+        const finger = e.touches[0]!;
+        const dx = finger.clientX - gesture.startX;
+        const dy = finger.clientY - gesture.startY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) hasDraggedRef.current = true;
+        e.preventDefault();
+        setPanX(gesture.panX + dx);
+        setPanY(gesture.panY + dy);
+      } else if (gesture.mode === 'pinch' && e.touches.length >= 2) {
+        e.preventDefault();
+        const [a, b] = [e.touches[0]!, e.touches[1]!];
+        const distance = Math.max(1, touchDistance(a, b));
+        const center = touchCenter(a, b);
+        const newScale = clampScale(gesture.initialScale * (distance / gesture.initialDistance));
+        const ratio = newScale / gesture.initialScale;
+        // Zoom toward the pinch centre, expressed in container coordinates.
+        const cx = center.x - rect.left;
+        const cy = center.y - rect.top;
+        setScale(newScale);
+        setPanX(cx - (cx - gesture.panX) * ratio);
+        setPanY(cy - (cy - gesture.panY) * ratio);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        touchGestureRef.current = null;
+        return;
+      }
+      // If one finger remains after a pinch, continue panning from there.
+      if (touchGestureRef.current?.mode === 'pinch' && e.touches.length === 1) {
+        const finger = e.touches[0]!;
+        touchGestureRef.current = {
+          mode: 'pan',
+          startX: finger.clientX,
+          startY: finger.clientY,
+          panX: viewRef.current.panX,
+          panY: viewRef.current.panY,
+        };
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [clampScale]);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -397,6 +530,49 @@ export default function FateThreadsPage() {
     clearPeek();
   }, [clearPeek]);
 
+  // ── Arc menu: roving focus + focus return ──
+  const closeArcMenu = useCallback(() => {
+    setArcDropdownOpen(false);
+    arcTriggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!arcDropdownOpen) return;
+    arcMenuRef.current
+      ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+      ?.focus();
+  }, [arcDropdownOpen]);
+
+  const handleArcMenuKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeArcMenu();
+        return;
+      }
+      const items = Array.from(
+        arcMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+      );
+      if (items.length === 0) return;
+      const index = items.indexOf(document.activeElement as HTMLButtonElement);
+      const focusItem = (next: number) => items[(next + items.length) % items.length]?.focus();
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        focusItem(index + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        focusItem(index - 1);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        focusItem(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        focusItem(items.length - 1);
+      }
+    },
+    [closeArcMenu],
+  );
+
   // ── Render ──
 
   // Loading state
@@ -433,7 +609,7 @@ export default function FateThreadsPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 px-4 text-center">
         <GitBranch size={40} className="text-ink-2" aria-hidden="true" />
         <div>
-          <h1 className="font-display text-lg text-ink mb-2">{t.fateThreads.emptyTitle}</h1>
+          <h1 className="font-display text-2xl text-ink mb-2">{t.fateThreads.emptyTitle}</h1>
           <p className="text-sm text-ink-2 max-w-md">{t.fateThreads.emptySubtitle}</p>
         </div>
         {/* Real URL param — never navigate(-1), which can leave the reader. */}
@@ -450,8 +626,12 @@ export default function FateThreadsPage() {
   const fateGraph = graph;
   if (!fateGraph) return null;
 
+  // TopNav is h-16 (4rem) and /play/:id adds a PlaythroughContextBar (~4rem).
+  // On small screens the fixed MobileContextNav is accounted for by the
+  // shell's bottom padding, so the canvas flows with a min-height instead of
+  // a hard viewport clamp. dvh keeps mobile browser chrome from cropping it.
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)]">
+    <div className="flex flex-col min-h-[calc(100dvh-4rem)] md:h-[calc(100dvh-8rem)]">
       {/* ── Header ── */}
       <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-line bg-surface-2/60">
         <div className="flex items-center gap-3 min-w-0">
@@ -463,7 +643,7 @@ export default function FateThreadsPage() {
           >
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>
-          <h1 className="text-lg font-display text-ink flex items-center gap-2">
+          <h1 className="text-2xl font-display text-ink flex items-center gap-2">
             <GitBranch size={20} className="text-accent shrink-0" aria-hidden="true" />
             {t.fateThreads.title}
           </h1>
@@ -480,11 +660,12 @@ export default function FateThreadsPage() {
           {/* Arc selector */}
           <div className="relative">
             <button
+              ref={arcTriggerRef}
               type="button"
               onClick={() => setArcDropdownOpen((v) => !v)}
               aria-expanded={arcDropdownOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-lg border border-line bg-surface text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-lg border border-line bg-surface text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Layers size={14} aria-hidden="true" />
               <span>
@@ -501,19 +682,25 @@ export default function FateThreadsPage() {
               <ChevronDown
                 size={14}
                 aria-hidden="true"
-                className={`transition-transform ${
+                className={`transition-transform duration-fast motion-reduce:transition-none ${
                   arcDropdownOpen ? 'rotate-180' : ''
                 }`}
               />
             </button>
             {arcDropdownOpen && (
               <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setArcDropdownOpen(false)}
+                {/* Dismiss layer is a real button so it is keyboard-operable. */}
+                <button
+                  type="button"
+                  className="fixed inset-0 z-10 cursor-default"
+                  aria-label={t.fateThreads.close}
+                  onClick={closeArcMenu}
                 />
                 <div
+                  ref={arcMenuRef}
                   role="menu"
+                  aria-label={t.fateThreads.allArcs}
+                  onKeyDown={handleArcMenuKeyDown}
                   className="absolute right-0 top-full mt-1 z-20 w-48 rounded-lg border border-line bg-surface shadow-lg py-1"
                 >
                   <button
@@ -521,9 +708,9 @@ export default function FateThreadsPage() {
                     role="menuitem"
                     onClick={() => {
                       setSelectedArcId(null);
-                      setArcDropdownOpen(false);
+                      closeArcMenu();
                     }}
-                    className={`w-full text-left px-3 py-2 text-sm hover:bg-surface-2 transition-colors ${
+                    className={`w-full text-left min-h-[44px] px-3 py-2 text-sm hover:bg-surface-2 transition-colors duration-fast motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
                       !selectedArcId ? 'text-accent' : 'text-ink-2'
                     }`}
                   >
@@ -536,9 +723,9 @@ export default function FateThreadsPage() {
                       role="menuitem"
                       onClick={() => {
                         setSelectedArcId(arc.arcId);
-                        setArcDropdownOpen(false);
+                        closeArcMenu();
                       }}
-                      className={`w-full text-left px-3 py-2 text-sm hover:bg-surface-2 transition-colors ${
+                      className={`w-full text-left min-h-[44px] px-3 py-2 text-sm hover:bg-surface-2 transition-colors duration-fast motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
                         selectedArcId === arc.arcId
                           ? 'text-accent'
                           : 'text-ink-2'
@@ -569,8 +756,7 @@ export default function FateThreadsPage() {
       {/* ── Graph canvas ── */}
       <div
         ref={containerRef}
-        className="flex-1 relative overflow-hidden bg-bg cursor-grab active:cursor-grabbing"
-        onWheel={handleWheel}
+        className="flex-1 relative overflow-hidden bg-bg cursor-grab active:cursor-grabbing touch-none"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -606,7 +792,7 @@ export default function FateThreadsPage() {
             ))}
 
             {/* ── Edges ── */}
-{fateGraph.edges.map((edge) => {
+            {fateGraph.edges.map((edge) => {
               const from = nodePosMap.get(edge.from);
               if (!from) return null;
 
@@ -631,8 +817,17 @@ export default function FateThreadsPage() {
                       y2={y2}
                       stroke="transparent"
                       strokeWidth={16}
-                      className="cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={t.fateThreads.peekEdgeLabel.replace('{from}', from.node.title)}
+                      className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       onClick={() => handleEdgeClick(edge)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleEdgeClick(edge);
+                        }
+                      }}
                     />
                   )}
                   <line
@@ -647,7 +842,7 @@ export default function FateThreadsPage() {
                     className={
                       edge.isChosen
                         ? ''
-                        : 'cursor-pointer hover:stroke-ink transition-colors'
+                        : 'cursor-pointer hover:stroke-ink transition-colors duration-fast motion-reduce:transition-none'
                     }
                     onClick={
                       edge.isChosen
@@ -681,8 +876,17 @@ export default function FateThreadsPage() {
                 <g
                   key={ln.node.id}
                   data-node
-                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={t.fateThreads.nodeLabel.replace('{title}', ln.node.title)}
+                  className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   onClick={() => handleNodeClick(ln.node)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleNodeClick(ln.node);
+                    }
+                  }}
                 >
                   <rect
                     x={ln.x}
@@ -693,7 +897,7 @@ export default function FateThreadsPage() {
                     fill={bgColor}
                     stroke={borderColor}
                     strokeWidth={isCurrent ? 2 : 1}
-                    className="transition-colors hover:brightness-110"
+                    className="transition-colors duration-fast motion-reduce:transition-none hover:brightness-110"
                   />
                   <text
                     x={ln.x + NODE_WIDTH / 2}
@@ -763,6 +967,9 @@ export default function FateThreadsPage() {
         {/* ── Minimap ── */}
         <div className="absolute bottom-6 right-6 rounded-lg border border-line bg-surface overflow-hidden shadow-sm">
           <svg
+            role="presentation"
+            aria-hidden="true"
+            focusable="false"
             width={minimapWidth}
             height={minimapHeight}
             viewBox={`0 0 ${minimapWidth} ${minimapHeight}`}

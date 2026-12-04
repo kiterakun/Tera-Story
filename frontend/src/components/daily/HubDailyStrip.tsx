@@ -51,6 +51,7 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
     dailyStatus,
     loading: dailyLoading,
     error: dailyError,
+    fetchStatus,
     claimDaily,
     claimQuest,
   } = useDaily();
@@ -63,14 +64,25 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
   const [checkInOpen, setCheckInOpen] = useState(false);
 
   const handleClaim = async () => {
-    const result = await claimDaily();
-    showSuccess(
-      t.daily.claimed + (result.xpEarned > 0 ? ` · +${result.xpEarned} XP` : ''),
-    );
-    // The claim response carries XP/streak only, not the resulting level,
-    // so we never guess a level-up from here. Level-ups surface from the
-    // reader SSE handler (W2-S05) and from `/user/progress` on next mount.
-    return result;
+    try {
+      const result = await claimDaily();
+      showSuccess(
+        t.daily.claimed + (result.xpEarned > 0 ? ` · +${result.xpEarned} XP` : ''),
+      );
+      // The claim response carries XP/streak only, not the resulting level,
+      // so we never guess a level-up from here. Level-ups surface from the
+      // reader SSE handler (W2-S05) and from `/user/progress` on next mount.
+      return result;
+    } catch (err) {
+      // The backend returns 400 (AlreadyClaimedError) when today's reward was
+      // already taken — e.g. a second tab, or a stale status. Surface it as a
+      // friendly message and refresh so the UI reflects todayClaimed, then
+      // rethrow so the modal can clear its own pending state.
+      const httpStatus = (err as { response?: { status?: number } })?.response?.status;
+      showError(httpStatus === 400 ? t.daily.checkedInToday : t.daily.loadFailed);
+      await fetchStatus();
+      throw err;
+    }
   };
 
   const handleQuestClaim = async (questId: string) => {

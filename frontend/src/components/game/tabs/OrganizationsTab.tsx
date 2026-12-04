@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { Landmark } from 'lucide-react';
 import type { EntityData } from '../../EntityDetailModal';
 import type { useTranslation } from '../../../i18n';
 import { useStoryStore } from '../../../stores/storyStore';
 import { ORGANIZATION_STATUS_STYLES } from '../../../design-system/colors';
 import { Spinner } from '../../../design-system/Spinner';
+import { getImageUrl } from '../../../utils/url';
 import type { Organization } from '@/types';
 
 interface OrganizationsTabProps {
@@ -79,30 +81,48 @@ export function OrganizationsTab({
             onClick={() => setDetailEntity({ type: 'organization', data: org })}
             className="w-full bg-surface-2 rounded-xl border border-line p-4 cursor-pointer hover:border-accent/40 transition-colors duration-fast ease-standard text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h4 className="text-sm font-medium text-ink truncate">{org.name}</h4>
-                <p className="text-xs text-ink-2 mt-0.5 capitalize">{org.type}</p>
-              </div>
-              <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusStyle}`}>
-                {t.entityStatus[org.status as keyof typeof t.entityStatus] || org.status}
-              </span>
-            </div>
-            {org.description && (
-              <p className="text-xs text-ink-2 mt-2 line-clamp-2">{org.description}</p>
-            )}
-            <div className="flex items-center gap-3 mt-2 text-xs text-ink-2">
-              <span>
-                {t.characterPanel.membersCount.replace(
-                  '{count}',
-                  String(Array.isArray(org.memberIds) ? org.memberIds.length : 0),
-                )}
-              </span>
-              {org.dynamicStats.length > 0 && (
-                <span>
-                  {t.characterPanel.statsCount.replace('{count}', String(org.dynamicStats.length))}
+            <div className="flex items-start gap-3">
+              {org.imageUrl ? (
+                <img
+                  src={getImageUrl(org.imageUrl)}
+                  alt={org.name}
+                  className="h-16 w-16 shrink-0 rounded-lg object-cover border border-line"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-surface border border-line text-ink-2"
+                >
+                  <Landmark size={24} />
                 </span>
               )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-medium text-ink truncate">{org.name}</h4>
+                    <p className="text-xs text-ink-2 mt-0.5 capitalize">{org.type}</p>
+                  </div>
+                  <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusStyle}`}>
+                    {t.entityStatus[org.status as keyof typeof t.entityStatus] || org.status}
+                  </span>
+                </div>
+                {org.description && (
+                  <p className="text-xs text-ink-2 mt-2 line-clamp-2">{org.description}</p>
+                )}
+                <div className="flex items-center gap-3 mt-2 text-xs text-ink-2">
+                  <span>
+                    {t.characterPanel.membersCount.replace(
+                      '{count}',
+                      String(Array.isArray(org.memberIds) ? org.memberIds.length : 0),
+                    )}
+                  </span>
+                  {org.dynamicStats.length > 0 && (
+                    <span>
+                      {t.characterPanel.statsCount.replace('{count}', String(org.dynamicStats.length))}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           </button>
         );

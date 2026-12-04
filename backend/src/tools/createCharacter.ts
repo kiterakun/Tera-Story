@@ -4,6 +4,7 @@ import { Character } from '../models/Character';
 import { initializeDynamicStats } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
 import { createCharacterOutput, validateToolOutput } from './schemas';
+import { validateEntityStats } from '../utils/entityStats';
 import type { IDynamicStat } from '../types/character.types';
 
 /**
@@ -83,6 +84,7 @@ export function makeCreateCharacterTool(
       if (aiStats && Object.keys(aiStats).length > 0) {
         mergeAiStats(defaultStats, aiStats);
       }
+      validateEntityStats(defaultStats, 'character', name);
 
       const character = await Character.create({
         name,

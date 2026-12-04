@@ -4,6 +4,7 @@ import { addLocation } from '../agents/mapAgent';
 import { initializeLocationDynamicStats } from '../services/characterService';
 import { Location } from '../models/Location';
 import { validateToolOutput } from './schemas';
+import { validateEntityStats } from '../utils/entityStats';
 import type { IDynamicStat } from '../types/character.types';
 
 /**
@@ -85,6 +86,7 @@ export function makeDiscoverLocationTool(params: DiscoverLocationToolParams) {
       if (aiStats && Object.keys(aiStats).length > 0) {
         mergeAiStats(defaultStats, aiStats);
       }
+      validateEntityStats(defaultStats, 'location', name);
 
       const location = await addLocation({
         regionId,

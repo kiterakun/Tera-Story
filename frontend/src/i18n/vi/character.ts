@@ -10,8 +10,8 @@ export default {
     specialItems: 'Vật phẩm đặc biệt',
     noSpecialItems: 'Chưa có vật phẩm đặc biệt.',
     otherCategory: 'Khác',
-    companions: 'Đồng Đội',
-    noCompanions: 'Chưa có đồng đội.',
+    companions: 'Nhân vật phụ',
+    noCompanions: 'Chưa có nhân vật phụ.',
     organizations: 'Tổ Chức',
     noOrganizations: 'Chưa phát hiện tổ chức nào.',
     background: 'Bối Cảnh',
@@ -33,7 +33,7 @@ export default {
   },
   characterCard: {
     protagonist: 'Nhân vật chính',
-    npc: 'NPC',
+    npc: 'Nhân vật phụ',
   },
   organizationDetail: {
     goals: 'Mục Tiêu',

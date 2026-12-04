@@ -6,10 +6,12 @@
  * (W4-S03 must-do) so nobody reads the grid as "one run's gallery".
  *
  * Structure follows Design/gallery.html: eyebrow + h1, a rarity tab strip,
- * then the card grid. The lightbox is the accessible `Modal` primitive
- * (focus trap, ESC, scrim, focus restore) instead of a hand-rolled
- * overlay, and images degrade gracefully — a broken url, a missing url
- * and a missing thumbnail each fall back to a labelled stand-in frame.
+ * then the card grid. Cards use a cover-image frame + caption hierarchy
+ * (21st.dev bento-grid / item-02, structure only) with a token-only hover
+ * lift. The lightbox is the accessible `Modal` primitive (focus trap, ESC,
+ * scrim, focus restore) instead of a hand-rolled overlay, and images degrade
+ * gracefully — a broken url, a missing url and a missing thumbnail each
+ * fall back to a labelled stand-in frame that says it failed visibly.
  *
  * Share is minted per-playthrough through the v1 share token endpoint
  * and produces a `/share/:token` link — the only public route that
@@ -17,12 +19,29 @@
  * so it must never be used for the public share route (FE-04).
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Image as ImageIcon, Share2, Download, X, Search } from 'lucide-react';
+import {
+  Image as ImageIcon,
+  Search,
+  Share2,
+  Download,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useGallery } from '../hooks/useGallery';
 import { resolveGalleryPhase, hasActiveFilter, filterByKeyword } from '../components/gallery/gallery.contract';
-import { Spinner, Card, Badge, Button, Modal, ModalBody, ModalFooter } from '../design-system';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import {
+  Spinner,
+  Card,
+  Badge,
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalFooter,
+} from '../design-system';
 import { createShareToken } from '../services/shareApi';
 import type { StoryCard } from '../services/galleryApi';
 import { rarityBorderBg, rarityText } from '../design-system/colors';
@@ -33,6 +52,12 @@ const RARITIES = ['all', 'common', 'uncommon', 'rare', 'epic'] as const;
 type Rarity = (typeof RARITIES)[number];
 
 type Sort = 'newest' | 'rarity';
+
+/** Shared filter-bar contract — the same pill + field shapes on every page. */
+const FILTER_TAB_BASE =
+  'inline-flex min-h-[44px] items-center justify-center rounded-full border px-3 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+const SELECT_CLASS =
+  'min-h-[44px] rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 
 function formatDate(iso: string, lang: string): string {
   try {
@@ -45,6 +70,8 @@ function formatDate(iso: string, lang: string): string {
 /**
  * Stand-in art for a card whose illustration is missing or failed.
  * `alt` stays in sync with the i18n label, and the icon is decorative.
+ * A failed load keeps the `brokenLabel` visible on the frame — never
+ * sr-only — so the failure is an affordance, not a silent swap.
  */
 function CardArt({
   url,
@@ -79,9 +106,37 @@ function CardArt({
         </div>
       )}
       {failed && (
-        <p className="sr-only">{brokenLabel}</p>
+        <span
+          role="status"
+          className="absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 text-xs text-ink-2"
+        >
+          <ImageIcon size={12} aria-hidden="true" />
+          <span className="truncate">{brokenLabel}</span>
+        </span>
       )}
     </div>
+  );
+}
+
+/** One empty-collection card, reused by both "truly empty" render paths. */
+function GalleryEmptyState({
+  icon: Icon,
+  title,
+  hint,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  action?: ReactNode;
+}) {
+  return (
+    <Card variant="panel" className="py-16 text-center">
+      <Icon className="mx-auto h-10 w-10 text-ink-2" aria-hidden="true" />
+      <p className="mt-4 font-read text-lg text-ink">{title}</p>
+      <p className="mt-1 text-sm text-ink-2">{hint}</p>
+      {action && <div className="mt-6 flex justify-center">{action}</div>}
+    </Card>
   );
 }
 
@@ -160,12 +215,15 @@ function CardDetailModal({ card, onClose }: { card: StoryCard | null; onClose: (
           {t.gallery.share}
         </Button>
         {card.imageUrl && (
-          <a href={card.imageUrl} download className="inline-flex">
-            <Button variant="primary" size="sm">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {t.gallery.download}
-            </Button>
-          </a>
+          <Button
+            variant="primary"
+            size="sm"
+            href={card.imageUrl}
+            download
+            leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+          >
+            {t.gallery.download}
+          </Button>
         )}
       </ModalFooter>
     </Modal>
@@ -200,12 +258,13 @@ export default function GalleryPage() {
   if (phase === 'error') {
     return (
       <div className="p-4 md:p-6">
-        <div className="mx-auto max-w-md py-20 text-center">
-          <p className="text-sm text-ink-2">{error}</p>
+        <Card variant="panel" className="mx-auto max-w-md py-16 text-center">
+          <p className="font-read text-lg text-ink">{t.errors.somethingWentWrong}</p>
+          {error && <p className="mt-1 text-sm text-ink-2">{error}</p>}
           <Button variant="primary" size="md" onClick={refetch} className="mt-4">
             {t.gallery.retry}
           </Button>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -214,7 +273,7 @@ export default function GalleryPage() {
     <div className="p-4 md:p-6">
       <header className="mb-6">
         <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
-          {t.worldList.eyebrow}
+          {t.layout.gallery}
         </p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-ink">{t.gallery.title}</h1>
         <p className="mt-1 text-sm text-narration">{t.gallery.multiPlaythroughNote}</p>
@@ -231,7 +290,8 @@ export default function GalleryPage() {
         {!stats && <p className="mt-1 text-sm text-ink-2">{`${total} ${t.gallery.cards}`}</p>}
       </header>
 
-      {/* Filter bar — rarity tabs (Design/gallery.html) + sort + keyword. */}
+      {/* Filter bar — rarity tabs + sort + keyword, same 44px pill contract as
+          the achievements and friends filter strips. */}
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
         <div
           className="flex flex-wrap items-center gap-2"
@@ -248,7 +308,7 @@ export default function GalleryPage() {
                 type="button"
                 aria-selected={selected}
                 onClick={() => setRarity(r)}
-                className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`${FILTER_TAB_BASE} ${
                   selected
                     ? 'border-accent/50 bg-accent/10 text-accent'
                     : 'border-line bg-surface text-ink-2 hover:bg-surface-2'
@@ -262,25 +322,30 @@ export default function GalleryPage() {
           })}
         </div>
 
-        <div className="flex gap-2 md:ml-auto">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
-            <input
+        <div className="flex flex-col gap-2 md:ml-auto md:flex-row md:items-center">
+          <div className="relative w-full md:w-56">
+            <Input
+              label={t.gallery.keywordLabel}
+              wrapperClassName="[&>label]:sr-only"
+              aria-label={t.gallery.keywordLabel}
               type="search"
               value={filters.keyword ?? ''}
               onChange={(e) => setKeyword(e.target.value)}
-              aria-label={t.gallery.keywordLabel}
               placeholder={t.gallery.keywordPlaceholder}
-              className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:w-56"
+              className="pl-9"
+            />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2"
+              aria-hidden="true"
             />
           </div>
-          <label className="inline-flex items-center gap-1.5 text-xs text-ink-2">
+          <label className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-ink-2">
             <span className="sr-only">{t.gallery.sortLabel}</span>
             <select
               value={filters.sort ?? 'newest'}
               onChange={(e) => setSort(e.target.value as Sort)}
               aria-label={t.gallery.sortLabel}
-              className="h-9 rounded-lg border border-line bg-surface px-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={SELECT_CLASS}
             >
               <option value="newest">{t.gallery.sortNewest}</option>
               <option value="rarity">{t.gallery.sortRarity}</option>
@@ -290,60 +355,71 @@ export default function GalleryPage() {
       </div>
 
       {phase === 'loading' && (
-        <div className="flex items-center justify-center py-20">
-          <Spinner size="lg" label={t.gallery.title} />
+        <div role="status" aria-label={t.gallery.title} className="space-y-4">
+          <div className="flex items-center gap-2 text-sm text-ink-2">
+            <Spinner size="md" label="" />
+            <span>{t.gallery.title}</span>
+          </div>
+          <LoadingSkeleton variant="card-grid" count={6} />
         </div>
       )}
 
       {phase === 'empty' && (
-        <Card variant="panel" className="py-16 text-center">
-          <ImageIcon className="mx-auto h-10 w-10 text-ink-2" aria-hidden="true" />
-          <p className="mt-4 font-read text-lg text-ink">{t.gallery.empty}</p>
-          <p className="mt-1 text-sm text-ink-2">{t.gallery.emptyHint}</p>
-          <Link
-            to="/worlds"
-            className="mt-6 inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
-          >
-            {t.worldList.title}
-          </Link>
-        </Card>
+        <GalleryEmptyState
+          icon={ImageIcon}
+          title={t.gallery.empty}
+          hint={t.gallery.emptyHint}
+          action={
+            <Link
+              to="/worlds"
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
+            >
+              {t.worldList.title}
+            </Link>
+          }
+        />
       )}
 
       {phase === 'ready' && visibleCards.length === 0 && filtersActive && (
-        <Card variant="panel" className="py-16 text-center">
-          <p className="font-read text-lg text-ink">{t.gallery.noMatches}</p>
-          <p className="mt-1 text-sm text-ink-2">{t.gallery.noMatchesHint}</p>
-          <Button variant="secondary" size="sm" className="mt-4" onClick={clearFilters}>
-            {t.gallery.clearFilters}
-          </Button>
-        </Card>
+        <GalleryEmptyState
+          icon={ImageIcon}
+          title={t.gallery.noMatches}
+          hint={t.gallery.noMatchesHint}
+          action={
+            <Button variant="secondary" size="sm" onClick={clearFilters}>
+              {t.gallery.clearFilters}
+            </Button>
+          }
+        />
       )}
 
       {phase === 'ready' && visibleCards.length === 0 && !filtersActive && (
-        <Card variant="panel" className="py-16 text-center">
-          <ImageIcon className="mx-auto h-10 w-10 text-ink-2" aria-hidden="true" />
-          <p className="mt-4 font-read text-lg text-ink">{t.gallery.empty}</p>
-          <p className="mt-1 text-sm text-ink-2">{t.gallery.emptyHint}</p>
-          <Link
-            to="/worlds"
-            className="mt-6 inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
-          >
-            {t.worldList.title}
-          </Link>
-        </Card>
+        <GalleryEmptyState
+          icon={ImageIcon}
+          title={t.gallery.empty}
+          hint={t.gallery.emptyHint}
+          action={
+            <Link
+              to="/worlds"
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
+            >
+              {t.worldList.title}
+            </Link>
+          }
+        />
       )}
 
       {phase === 'ready' && visibleCards.length > 0 && (
         <>
           {/* Grid — 2 cols at 390px, 3 at 768, 4 at 1024, 5 at 1440.
-              aspect-[3/4] keeps the frame stable before images decode. */}
+              Cover image + caption frame, with a token-only hover lift. */}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {visibleCards.map((card) => (
               <div key={card._id} className="flex flex-col">
                 <button
                   type="button"
                   onClick={() => setSelectedId(card._id)}
-                  className={`group block text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${rarityBorderBg(card.rarity)} overflow-hidden rounded-xl border-2 transition-transform hover:-translate-y-0.5`}
+                  className={`group block text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${rarityBorderBg(card.rarity)} overflow-hidden rounded-xl border-2 shadow-sm transition-all duration-fast ease-standard hover:-translate-y-0.5 hover:shadow-md`}
                   aria-label={`${t.gallery.viewCard} — ${card.title}`}
                 >
                   <CardArt
@@ -355,7 +431,7 @@ export default function GalleryPage() {
                   />
                   <span className="block bg-surface px-3 py-2">
                     <span className="line-clamp-2 text-sm font-medium text-ink">{card.title}</span>
-                    <span className={`mt-1 inline-flex text-[10px] font-semibold uppercase tracking-wider ${rarityText(card.rarity)}`}>
+                    <span className={`mt-1 inline-flex text-xs font-semibold uppercase tracking-wider ${rarityText(card.rarity)}`}>
                       {t.rarity[card.rarity as Exclude<keyof typeof t.rarity, 'rarity'>] ?? t.gallery.rarityUnknown}
                     </span>
                   </span>

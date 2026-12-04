@@ -21,6 +21,7 @@ import { TopNav } from './TopNav';
 import { WorldContextBar } from './WorldContextBar';
 import { PlaythroughContextBar } from './PlaythroughContextBar';
 import { MobileContextNav } from './MobileContextNav';
+import { useWorldStore } from '../../stores/worldStore';
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -31,6 +32,13 @@ export function Layout({ children }: { children: ReactNode }) {
   // changes so stale ids can never leak between playthroughs.
   const worldMatch = /^\/worlds\/([^/]+)/.exec(location.pathname);
   const worldId = worldMatch?.[1] ?? null;
+  // Display name only — tool visibility stays driven by the verified URL id.
+  // Without this the context bar always showed the generic fallback name.
+  const worldName = useWorldStore((s) =>
+    (s.currentWorld?._id === worldId
+      ? s.currentWorld.name
+      : s.worlds.find((w) => w._id === worldId)?.name) ?? null,
+  );
   const isWorldCreate = location.pathname === '/worlds/create';
 
   const ptMatch = /^\/(?:play|playthroughs)\/([^/]+)/.exec(location.pathname);
@@ -59,7 +67,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <TopNav />
 
-      {showWorldBar && !showPlaythroughBar && <WorldContextBar key={`world-${worldId}`} />}
+      {showWorldBar && !showPlaythroughBar && <WorldContextBar key={`world-${worldId}`} worldName={worldName} />}
       {showPlaythroughBar && (
         <PlaythroughContextBar key={`pt-${resolvedPlaythroughId}`} worldId={worldId} />
       )}

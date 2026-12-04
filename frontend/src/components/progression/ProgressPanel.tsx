@@ -12,11 +12,11 @@ export const ProgressPanel: FC = () => {
   if (isLoading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-12 bg-surface rounded-lg" />
-        <div className="h-4 bg-surface rounded w-3/4" />
+        <div className="h-12 bg-surface-2 rounded-lg" />
+        <div className="h-4 bg-surface-2 rounded w-3/4" />
         <div className="grid grid-cols-2 gap-3">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-16 bg-surface rounded-lg" />
+            <div key={i} className="h-16 bg-surface-2 rounded-lg" />
           ))}
         </div>
       </div>
@@ -26,7 +26,7 @@ export const ProgressPanel: FC = () => {
   if (error || !progress) {
     return (
       <div className="text-center py-8 text-ink-2">
-        <p>{error ?? t.progression.noProgressionData}</p>
+        <p>{t.progression.noProgressionData}</p>
       </div>
     );
   }
@@ -74,7 +74,7 @@ export const ProgressPanel: FC = () => {
           <div className="space-y-1">
             {progress.recentXpHistory.map((entry, i) => (
               <div key={i} className="flex justify-between text-xs text-ink">
-                <span>+{entry.amount} XP — {entry.source}</span>
+                <span>{t.achievements.xpReward.replace('{count}', String(entry.amount))}</span>
                 <span className="text-ink-2">{new Date(entry.timestamp).toLocaleDateString()}</span>
               </div>
             ))}
