@@ -102,11 +102,6 @@ const NO_TEXT_RULE =
   "No text, no watermark, no letters, no words, no numbers, no captions, no labels, " +
   "no logos, no signature, no border, no frame, no user interface, no HUD";
 
-// ── Negative prompt (sent to providers that accept one, e.g. NVIDIA NIM) ─
-const NEGATIVE_PROMPT =
-  "text, letters, words, numbers, typography, captions, labels, watermark, signature, " +
-  "logo, UI, HUD, border, frame, writing, calligraphy, runes, glyphs";
-
 // ── Centralized prompt builder ────────────────────────────────────────
 function buildImagePrompt(
   entityDetails: ImageJobDetails,
@@ -179,6 +174,38 @@ function buildImagePrompt(
         `${NO_TEXT_RULE}.`,
       ].join(" ");
   }
+}
+
+// ── Minimal fallback prompt ───────────────────────────────────────────
+// Used only when a provider's safety filter rejects the rich prompt (e.g. NVIDIA
+// returns finishReason=CONTENT_FILTERED with an empty artifact). Short + safe so
+// it passes the filter while still asking for a text-free game-art asset.
+function buildMinimalImagePrompt(
+  entityDetails: ImageJobDetails,
+  entityType: EntityType,
+  worldContext: WorldContext,
+): string {
+  const genreStyle =
+    GENRE_STYLE_MAP[worldContext.genre] || GENRE_STYLE_MAP.custom;
+  let subject: string;
+  switch (entityType) {
+    case "character":
+      subject = `Character portrait of ${entityDetails.name}`;
+      break;
+    case "item":
+      subject = `Item illustration of ${entityDetails.name}`;
+      break;
+    case "special-item":
+      subject = `Magical ability icon of ${entityDetails.name}`;
+      break;
+    case "world":
+      subject = `Panoramic landscape vista of the realm of ${entityDetails.name}`;
+      break;
+    case "organization":
+      subject = `Organization emblem of ${entityDetails.name}`;
+      break;
+  }
+  return `${subject}. ${genreStyle}. Consistent game art asset, no text, no watermark, no letters, no title, no UI.`;
 }
 
 async function derivePlaythroughId(entityType: EntityType, entityId: string): Promise<string | undefined> {
@@ -284,14 +311,16 @@ function extractNvidiaUrl(result: Record<string, unknown>): string | undefined {
 /**
  * Generate an image via an NVIDIA NIM image endpoint (e.g. FLUX.3 Klein).
  * Endpoint: `${baseUrl}/${model}` (default base https://ai.api.nvidia.com/v1/genai).
- * Auth: Bearer <apiKey>. Payload: { prompt, width, height, steps, negative_prompt }.
+ * Auth: Bearer <apiKey>. Payload: { prompt, width, height, steps }.
  * Response shapes vary: artifacts[].base64 (NIM) | data[].b64_json (OpenAI-compatible)
- * | image (base64/url) | b64_json | url | images[].
+ * | image (base64/url) | b64_json | url | images[]. If the safety filter returns an
+ * empty artifact (finishReason=CONTENT_FILTERED), retry once with a minimal prompt.
  */
 async function generateNvidiaImage(
   imageConfig: IAgentConfig,
   model: string,
   prompt: string,
+  fallbackPrompt: string,
   size: string,
   apiKey: string,
 ): Promise<Buffer> {
@@ -310,14 +339,7 @@ async function generateNvidiaImage(
       body: JSON.stringify(body),
     });
 
-  // Lead with a negative prompt so text/lettering is suppressed where the model
-  // supports it. Some NIM models reject unknown fields, so fall back to the
-  // plain body on 400/422 (a rejected negative_prompt must not fail the image).
-  const baseBody: Record<string, unknown> = { prompt, width, height, steps: 50 };
-  let response = await request({ ...baseBody, negative_prompt: NEGATIVE_PROMPT });
-  if (!response.ok && (response.status === 400 || response.status === 422)) {
-    response = await request(baseBody);
-  }
+  const response = await request({ prompt, width, height, steps: 50 });
 
   if (!response.ok) {
     const errBody = await response.text().catch(() => "");
@@ -326,15 +348,40 @@ async function generateNvidiaImage(
     throw new Error(errorMsg);
   }
 
-  const result = (await response.json()) as Record<string, unknown>;
+  let result = (await response.json()) as Record<string, unknown>;
 
-  const b64 = extractNvidiaBase64(result);
+  let b64 = extractNvidiaBase64(result);
+  let url = extractNvidiaUrl(result);
+
+  // The safety filter can return an empty artifact (finishReason=CONTENT_FILTERED)
+  // for a long/complex prompt. Retry once with a short, safe prompt.
+  if (!b64 && !url) {
+    const artifacts = result.artifacts;
+    const finishReason =
+      Array.isArray(artifacts) && artifacts[0]
+        ? (artifacts[0] as { finishReason?: unknown }).finishReason
+        : undefined;
+    console.warn(
+      `[Image] NVIDIA returned no image (finishReason=${String(finishReason ?? "none")}); retrying with a minimal prompt`,
+    );
+
+    const retryResponse = await request({ prompt: fallbackPrompt, width, height, steps: 50 });
+    if (!retryResponse.ok) {
+      const errBody = await retryResponse.text().catch(() => "");
+      const errorMsg = `NVIDIA image error on retry (${retryResponse.status}): ${errBody.slice(0, 200)}`;
+      console.error(`[Image] ${errorMsg}`);
+      throw new Error(errorMsg);
+    }
+    result = (await retryResponse.json()) as Record<string, unknown>;
+    b64 = extractNvidiaBase64(result);
+    url = extractNvidiaUrl(result);
+  }
+
   if (b64) {
     const base64Data = b64.replace(/^data:image\/\w+;base64,/, "");
     return Buffer.from(base64Data, "base64");
   }
 
-  const url = extractNvidiaUrl(result);
   if (url) {
     let imageResponse = await fetch(url);
     if (imageResponse.status === 401) {
@@ -382,7 +429,8 @@ export async function generateImage(
     let buffer: Buffer;
 
     if (imageConfig.provider === "nvidia") {
-      buffer = await generateNvidiaImage(imageConfig, model, prompt, size, apiKey);
+      const fallbackPrompt = buildMinimalImagePrompt(entityDetails, entityType, worldContext);
+      buffer = await generateNvidiaImage(imageConfig, model, prompt, fallbackPrompt, size, apiKey);
     } else {
       const baseUrl = imageConfig.baseUrl || "https://api.openai.com/v1";
       const endpoint = `${baseUrl.replace(/\/+$/, "")}/images/generations`;

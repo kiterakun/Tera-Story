@@ -334,25 +334,33 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(body.prompt).toContain('Character portrait');
   });
 
-  it('nvidia provider: retries without negative_prompt when the model rejects it (422)', async () => {
+  it('nvidia provider: retries with a minimal prompt when the safety filter blocks the rich one (CONTENT_FILTERED)', async () => {
     const pngB64 = Buffer.from('fake-png-bytes').toString('base64');
     mockFetch
-      .mockResolvedValueOnce({ ok: false, status: 422, text: () => Promise.resolve('unknown field: negative_prompt') })
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ artifacts: [{ base64: pngB64 }] }) });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ artifacts: [{ base64: '', finishReason: 'CONTENT_FILTERED' }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ artifacts: [{ base64: pngB64 }] }),
+      });
 
     await expect(generateImage(
-      { ...baseDetails, name: 'Fallback World' },
+      { ...baseDetails, name: 'Filtered World' },
       'world',
-      '507f1f77bcf86cd7994fa011',
+      '507f1f77bcf86cd7994fc011',
       baseWorld,
       fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
     )).resolves.toBeUndefined();
 
-    // First attempt carried the negative prompt; the 422 fallback dropped it.
-    const firstBody = JSON.parse(mockFetch.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
-    const secondBody = JSON.parse(mockFetch.mock.calls[1]![1]!.body as string) as Record<string, unknown>;
-    expect(firstBody.negative_prompt).toBeDefined();
-    expect(secondBody.negative_prompt).toBeUndefined();
+    // First attempt used the rich prompt; the retry used the short fallback.
+    const firstPrompt = (JSON.parse(mockFetch.mock.calls[0]![1]!.body as string) as { prompt: string }).prompt;
+    const secondPrompt = (JSON.parse(mockFetch.mock.calls[1]![1]!.body as string) as { prompt: string }).prompt;
+    expect(firstPrompt).toContain('text-free game art image');
+    expect(secondPrompt).toContain('game art asset');
+    expect(secondPrompt).toContain('no text');
+    expect(secondPrompt.length).toBeLessThan(firstPrompt.length);
   });
 
   it('nvidia provider: decodes OpenAI-style data[].b64_json responses', async () => {
