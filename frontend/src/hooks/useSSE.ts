@@ -115,10 +115,26 @@ export function useSSE(
         } catch { /* ignore */ }
       });
 
+      es.addEventListener('item:updated', (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          console.log('[SSE] Item updated:', data);
+          optionsRef.current.onEntityUpdated?.(data);
+        } catch { /* ignore */ }
+      });
+
       es.addEventListener('special_item:created', (e) => {
         try {
           const data = JSON.parse(e.data);
           console.log('[SSE] Special item created:', data);
+          optionsRef.current.onEntityUpdated?.(data);
+        } catch { /* ignore */ }
+      });
+
+      es.addEventListener('special_item:updated', (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          console.log('[SSE] Special item updated:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });

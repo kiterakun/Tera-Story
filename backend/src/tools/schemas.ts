@@ -46,6 +46,30 @@ export const createSpecialItemOutput = z.union([
   z.object({ error: z.string() }),
 ]);
 
+// ── Item (full update) ──
+
+export const updateItemOutput = z.discriminatedUnion('updated', [
+  z.object({
+    updated: z.literal(true),
+    itemName: z.string(),
+    updatedFields: z.array(z.string()),
+    imageRegenerating: z.boolean(),
+  }),
+  z.object({ updated: z.literal(false), error: z.string() }),
+]);
+
+// ── SpecialItem (full update) ──
+
+export const updateSpecialItemOutput = z.discriminatedUnion('updated', [
+  z.object({
+    updated: z.literal(true),
+    specialItemName: z.string(),
+    updatedFields: z.array(z.string()),
+    imageRegenerating: z.boolean(),
+  }),
+  z.object({ updated: z.literal(false), error: z.string() }),
+]);
+
 // ── Stats ──
 
 export const updateStatsOutput = z.discriminatedUnion('updated', [

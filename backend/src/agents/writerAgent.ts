@@ -6,6 +6,8 @@ import { renderPrompt } from './prompts/renderPrompt';
 import { makeCreateCharacterTool } from '../tools/createCharacter';
 import { makeCreateItemTool } from '../tools/createItem';
 import { makeCreateSpecialItemTool } from '../tools/createSpecialItem';
+import { makeUpdateItemTool } from '../tools/updateItem';
+import { makeUpdateSpecialItemTool } from '../tools/updateSpecialItem';
 import { makeUpdateStatsTool } from '../tools/updateStats';
 import { makeUpdateCharacterTool } from '../tools/updateCharacter';
 import { makeUpdateEntityStatusTool } from '../tools/updateEntityStatus';
@@ -243,7 +245,7 @@ ${existingSpecialItemsBlock}
 ${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
 ${consequencesBlock}
 
-${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}
+${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
 
 ${cleanProseInstruction}`.trim();
@@ -301,6 +303,8 @@ ${cleanProseInstruction}`.trim();
     createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId),
     createItem: makeCreateItemTool(playthroughId, worldId, userId, chapterId),
     createSpecialItem: makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId),
+    updateItem: makeUpdateItemTool(playthroughId, worldId, userId),
+    updateSpecialItem: makeUpdateSpecialItemTool(playthroughId, worldId, userId),
     updateStats: makeUpdateStatsTool(playthroughId, userId),
     updateCharacter: makeUpdateCharacterTool(playthroughId, worldId, userId),
     updateEntityStatus: makeUpdateEntityStatusTool(playthroughId),
@@ -323,6 +327,8 @@ ${cleanProseInstruction}`.trim();
     createCharacter: 'character:created',
     createItem: 'item:created',
     createSpecialItem: 'special_item:created',
+    updateItem: 'item:updated',
+    updateSpecialItem: 'special_item:updated',
     updateStats: 'stats:updated',
     updateCharacter: 'character:updated',
     updateEntityStatus: 'entity:updated',
@@ -373,8 +379,10 @@ Based on the chapter above:
 3. Create any NEW special items/abilities (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
 4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV.
 4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
-5. Update entity statuses for any deaths, injuries, destructions, etc.
-6. Update relationships if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.).
+4c. Update EXISTING items with updateItem when they change hands (ownerName), are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.
+4d. Update EXISTING special items with updateSpecialItem when their power/rank changes (customFields), they change owner, or their description/name/rarity changes — do NOT recreate them.
+5. Update entity statuses for any deaths, injuries, destructions, etc. (For items/special-items, updateItem/updateSpecialItem can also set status alongside other edits.)
+6. Update relationships with updateRelationship if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.). Also update organizations with updateOrganization when a faction's power, membership, or status shifts.
 7. Plant consequence seeds for significant player decisions with delayed effects.
 8. Activate any MATURE CONSEQUENCES that were incorporated into this chapter.
 9. Initiate combat if a fight scene begins in this chapter.
