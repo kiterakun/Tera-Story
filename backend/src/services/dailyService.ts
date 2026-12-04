@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { DailyLogin } from '../models/DailyLogin';
 import { User } from '../models/User';
 import { DailyQuest } from '../models/DailyQuest';
@@ -174,7 +175,16 @@ export async function getDailyStatus(
       DailyLogin.findOne({ userId, date: today }).lean(),
       DailyLogin.findOne({ userId }).sort({ date: -1 }).lean(),
       DailyLogin.aggregate([
-        { $match: { userId } },
+        // `$match` does NOT auto-cast a string userId to ObjectId the way
+        // findOne() does, so cast explicitly — otherwise the aggregation
+        // matches nothing and longestStreak is always 0.
+        {
+          $match: {
+            userId: mongoose.Types.ObjectId.isValid(userId)
+              ? new mongoose.Types.ObjectId(userId)
+              : userId,
+          },
+        },
         { $group: { _id: null, maxStreak: { $max: '$streak' } } },
       ]),
       DailyLogin.find({
