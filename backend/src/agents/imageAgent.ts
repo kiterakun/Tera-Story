@@ -145,11 +145,11 @@ function buildImagePrompt(
 
     case "world":
       return [
-        `Panoramic landscape vista of "${entityDetails.name}".`,
+        `Panoramic landscape vista of "${entityDetails.name}", epic establishing hero shot.`,
         entityDetails.description,
         `Genre: ${worldContext.genre}.`,
-        `Art direction: ${genreStyle}. Epic scale, sweeping scenery, atmospheric lighting, concept art, cinematic composition. ${GAME_ART_STYLE}.`,
-        `${NO_TEXT_RULE}, no characters.`,
+        `Art direction: ${genreStyle}. Epic scale, sweeping scenery, atmospheric depth, concept art, cinematic composition, matte-painting finish. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}, no title, no typography, no signage, no characters.`,
       ].join(" ");
 
     case "organization":

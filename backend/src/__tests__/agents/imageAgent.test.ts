@@ -158,6 +158,10 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(prompt).toContain('Epic scale');
     expect(prompt).toContain('cinematic composition');
     expect(prompt).toContain('no characters');
+    // World art must not bake in a title / lettering.
+    expect(prompt).toContain('no letters');
+    expect(prompt).toContain('no title');
+    expect(prompt).toContain('no typography');
   });
 
   it('uses sci-fi style for sci-fi genre', async () => {
