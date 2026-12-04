@@ -36,6 +36,7 @@ export default {
     contextTokensHint: 'Kích thước ngữ cảnh hiện tại mà AI sử dụng. Tóm tắt arc để giảm bớt.',
     summarizeArc: 'Tóm tắt Arc & Bắt đầu mới',
     summarizeArcDesc: 'Nén toàn bộ chương trong arc hiện tại thành bản tóm tắt ngắn gọn để giảm kích thước ngữ cảnh, sau đó bắt đầu arc mới.',
+    summaryHint: 'Ngữ cảnh đang lớn dần hoặc arc này đã dài. Hãy tóm tắt arc để giữ mạch truyện mạch lạc và giảm kích thước ngữ cảnh.',
     summarizingArc: 'Đang tóm tắt arc...',
     confirmSummarize: 'Thao tác này sẽ tóm tắt tất cả chương trong arc hiện tại và bắt đầu arc mới. Tiếp tục?',
 

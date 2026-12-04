@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, Menu, Scissors } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
+import { Spinner } from '../../design-system/Spinner';
 
 interface ReaderHeaderProps {
   currentChapterIdx: number;
@@ -10,6 +11,12 @@ interface ReaderHeaderProps {
   onGoToLatest: () => void;
   /** Optional chapter title for the chapter being read. */
   chapterTitle?: string;
+  /** Mobile only — opens the chapter navigation drawer. */
+  onOpenNav?: () => void;
+  /** Show the "summarize arc" recommendation banner. */
+  showSummaryHint?: boolean;
+  onSummarizeArc?: () => void;
+  isSummarizingArc?: boolean;
 }
 
 export function ReaderHeader({
@@ -19,6 +26,10 @@ export function ReaderHeader({
   onGoToChapter,
   onGoToLatest,
   chapterTitle,
+  onOpenNav,
+  showSummaryHint = false,
+  onSummarizeArc,
+  isSummarizingArc = false,
 }: ReaderHeaderProps) {
   const t = useTranslation();
 
@@ -34,6 +45,24 @@ export function ReaderHeader({
       className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-surface-2/85 backdrop-blur-md border-b border-line/50"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-h-[44px]">
+        {/* Mobile only — open chapter navigation drawer (desktop uses the left rail) */}
+        {onOpenNav && (
+          <button
+            type="button"
+            onClick={onOpenNav}
+            aria-label={t.storyReader.storyNavigation}
+            title={t.storyReader.storyNavigation}
+            className={cn(
+              'lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center',
+              'rounded-xl text-ink-2 hover:text-ink hover:bg-surface/60',
+              'transition-colors duration-base ease-standard',
+              'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+            )}
+          >
+            <Menu size={20} />
+          </button>
+        )}
+
         {/* Back / Previous chapter */}
         <button
           type="button"
@@ -110,6 +139,36 @@ export function ReaderHeader({
             className="h-full bg-accent transition-[width] duration-slow ease-standard"
             style={{ width: `${progressPercent}%` }}
           />
+        </div>
+      )}
+
+      {/* Summarize-arc recommendation (large context or many chapters) */}
+      {showSummaryHint && (
+        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3 py-2">
+          <p className="text-xs text-ink-2 leading-snug">{t.storyReader.summaryHint}</p>
+          <button
+            type="button"
+            onClick={onSummarizeArc}
+            disabled={isSummarizingArc}
+            className={cn(
+              'shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs font-medium',
+              'bg-warning text-accent-ink hover:opacity-90 transition-opacity duration-fast ease-standard',
+              'disabled:opacity-50 disabled:cursor-not-allowed',
+              'focus:outline-none focus-visible:ring-2 focus-visible:ring-warning',
+            )}
+          >
+            {isSummarizingArc ? (
+              <>
+                <Spinner size="sm" className="w-3 h-3" />
+                {t.storyReader.summarizingArc}
+              </>
+            ) : (
+              <>
+                <Scissors size={12} aria-hidden="true" />
+                {t.storyReader.summarizeArc}
+              </>
+            )}
+          </button>
         </div>
       )}
     </header>

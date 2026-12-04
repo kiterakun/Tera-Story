@@ -36,6 +36,7 @@ export default {
     contextTokensHint: 'Current context size used by the AI. Summarize the arc to reduce it.',
     summarizeArc: 'Summarize Arc & Start New',
     summarizeArcDesc: 'Condense the current arc into a brief summary to reduce context size, then start a new arc.',
+    summaryHint: 'Context is getting large or this arc is getting long. Summarize the arc to keep the story coherent and reduce context.',
     summarizingArc: 'Summarizing...',
     confirmSummarize: 'This will summarize all chapters in the current arc and start a new arc. Continue?',
 

@@ -690,6 +690,12 @@ export default function StoryReaderPage() {
               onGoToChapter={goToChapter}
               onGoToLatest={goToLatest}
               chapterTitle={activeChapter ? t.storyNav.chapter + ' ' + (activeChapter.chapterIndex + 1) : undefined}
+              onOpenNav={() => setNavOpen(true)}
+              showSummaryHint={
+                (contextTokens ?? 0) >= 200_000 || totalChapters >= 30
+              }
+              onSummarizeArc={handleSummarizeArc}
+              isSummarizingArc={isSummarizingArc}
             />
           </div>
         )}
