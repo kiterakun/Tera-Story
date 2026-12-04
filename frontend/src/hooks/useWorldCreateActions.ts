@@ -5,6 +5,7 @@ import { showSuccess, showError } from '../lib/toast';
 import type { MapData, World } from '../services/worldApi';
 import * as supportApi from '../services/supportApi';
 import { api } from '../services/api';
+import { useDraftStore } from '../stores/draftStore';
 import type { WorldDraftState } from './useWorldDraft';
 
 export type FlowStep = 'form' | 'map' | 'creating';
@@ -58,6 +59,9 @@ export function useWorldCreateActions(draft: WorldDraftState) {
         organizationTemplates: draft.organizationTemplates.filter((t) => t.type.trim()),
       });
       showSuccess(t.toast.worldCreated);
+      // The world now exists — drop the persisted form draft so it is not
+      // treated as an unfinished draft on /drafts or resumed on next visit.
+      useDraftStore.getState().clearWorld();
       const hasMap = Boolean(returnedMapData?.regions && returnedMapData.regions.length > 0);
       setCreatedWorld(newWorld);
       if (hasMap) {

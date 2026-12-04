@@ -1,7 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import WorldListPage from '../../pages/WorldListPage';
 import { renderWithRouter, screen } from '../test-utils';
-import userEvent from '@testing-library/user-event';
 import { useWorldStore } from '../../stores/worldStore';
 
 vi.mock('../../lib/toast', () => ({
@@ -86,8 +85,6 @@ const staleWorld = {
   resourceTemplates: [{ _id: 'r1', k: 'HP', t: 'pool', v: 100, maxV: 100 }],
 };
 
-const freshWorld = { ...staleWorld, _id: 'w2', name: 'Fresh World', createdAt: new Date().toISOString() };
-
 function setWorlds(list: Array<Record<string, unknown>>) {
   vi.mocked(useWorldStore).mockReturnValue({
     worlds: list,
@@ -131,41 +128,9 @@ describe('WorldListPage hub strip (W3-S01)', () => {
     expect(screen.getByText(/Wanderer/)).toBeInTheDocument();
   });
 
-  it('offers three filter tabs and defaults to all', () => {
-    renderWithRouter(<WorldListPage />);
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.length).toBe(3);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('filters the world grid when a filter tab is selected', async () => {
-    setWorlds([staleWorld, freshWorld]);
-    const user = userEvent.setup();
-
-    renderWithRouter(<WorldListPage />);
-    expect(screen.getByText('Old World')).toBeInTheDocument();
-    expect(screen.getByText('Fresh World')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: /Draft/i }));
-
-    expect(screen.queryByText('Old World')).not.toBeInTheDocument();
-    expect(screen.getByText('Fresh World')).toBeInTheDocument();
-  });
-
   it('renders a world card as a link to its detail route', () => {
     setWorlds([staleWorld]);
     renderWithRouter(<WorldListPage />);
     expect(screen.getByRole('link', { name: /Old World/ })).toHaveAttribute('href', '/worlds/w1');
-  });
-
-  it('keeps the empty state when no world matches the filter', async () => {
-    setWorlds([staleWorld]);
-    const user = userEvent.setup();
-    renderWithRouter(<WorldListPage />);
-    await user.click(screen.getByRole('tab', { name: /Draft/i }));
-    // Only the stale world exists, so "Draft" yields the empty layout,
-    // not a broken grid.
-    expect(screen.queryByText('Old World')).not.toBeInTheDocument();
-    expect(screen.getByText('No worlds yet')).toBeInTheDocument();
   });
 });

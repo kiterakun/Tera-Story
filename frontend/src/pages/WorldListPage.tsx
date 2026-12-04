@@ -7,7 +7,7 @@ import { Castle, Rocket, Swords, Building2, Wand2, Globe, Plus } from 'lucide-re
 import type { LucideIcon } from 'lucide-react';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { getImageUrl } from '../utils/url';
-import { Badge, Button, cn } from '../design-system';
+import { Badge, Button } from '../design-system';
 import { HubDailyStrip } from '../components/daily/HubDailyStrip';
 
 const genreIcons: Record<string, LucideIcon> = {
@@ -18,19 +18,11 @@ const genreIcons: Record<string, LucideIcon> = {
   custom: Wand2,
 };
 
-/** Filter tabs on the hub — "all / active / draft" mirrors Design/worlds.html. */
-const FILTERS = ['all', 'active', 'draft'] as const;
-type Filter = (typeof FILTERS)[number];
-
 export default function WorldListPage() {
   const t = useTranslation();
   const navigate = useNavigate();
   const { worlds, isLoading, fetchWorlds, createFromTemplate } = useWorldStore();
-  const [filter, setFilter] = useState<Filter>('all');
   const [loadError, setLoadError] = useState(false);
-  // Snapshot once per mount: a re-render must not shift which worlds count
-  // as "draft" (react-hooks/purity forbids Date.now() in the render body).
-  const [nowMs] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
@@ -52,15 +44,6 @@ export default function WorldListPage() {
       showError(t.toast.worldCreateFailed);
     }
   };
-
-  // The World model has no draft state; `updatedAt` is the only proxy the
-  // backend exposes, so "draft" = created in the last 24 h and "active" =
-  // everything else. Labels are UI-only, they do not persist anywhere.
-  const isDraft = (createdAt: string) => nowMs - new Date(createdAt).getTime() < 86_400_000;
-  const visibleWorlds =
-    filter === 'all'
-      ? worlds
-      : worlds.filter((w) => (filter === 'draft' ? isDraft(w.createdAt) : !isDraft(w.createdAt)));
 
   const GenreIcon = ({ genre }: { genre: string }) => {
     const Icon = genreIcons[genre] || Wand2;
@@ -86,29 +69,9 @@ export default function WorldListPage() {
           progression components that had code but no caller. */}
       <HubDailyStrip className="mb-12" />
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
-        <div role="tablist" aria-label={t.worldList.filterLabel} className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1">
-          {FILTERS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={filter === key}
-              onClick={() => setFilter(key)}
-              className={cn(
-                'min-h-[36px] px-3 rounded-lg text-sm font-medium transition-colors duration-fast ease-standard',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                filter === key ? 'bg-accent text-accent-ink' : 'text-ink-2 hover:text-ink hover:bg-surface-2',
-              )}
-            >
-              {t.worldList.filters[key]}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-ink-2 tabular-nums">
-          {t.worldList.count.replace('{count}', String(visibleWorlds.length))}
-        </p>
-      </div>
+      <p className="text-sm text-ink-2 tabular-nums mb-5">
+        {t.worldList.count.replace('{count}', String(worlds.length))}
+      </p>
 
       {isLoading && worlds.length === 0 ? (
         <LoadingSkeleton variant="card-grid" />
@@ -130,7 +93,7 @@ export default function WorldListPage() {
             {t.worldList.retry}
           </Button>
         </div>
-      ) : visibleWorlds.length === 0 ? (
+      ) : worlds.length === 0 ? (
         <div className="rounded-3xl border border-line bg-surface p-12 text-center">
           <div className="w-16 h-16 rounded-2xl bg-surface-2 flex items-center justify-center mx-auto mb-5">
             <Globe size={28} className="text-ink-2" aria-hidden="true" />
@@ -143,7 +106,7 @@ export default function WorldListPage() {
         </div>
       ) : (
         <ul role="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {visibleWorlds.map((world) => (
+          {worlds.map((world) => (
             <li key={world._id}>
               <Link
                 to={`/worlds/${world._id}`}
@@ -174,11 +137,6 @@ export default function WorldListPage() {
                   </p>
                   <div className="flex justify-between items-center text-xs text-ink-2 pt-3 border-t border-line">
                     <span>{world.resourceTemplates?.length || 0} {t.worldList.resources}</span>
-                    <span>
-                      {isDraft(world.createdAt)
-                        ? t.worldList.badgeDraft
-                        : t.worldList.badgeActive}
-                    </span>
                   </div>
                 </div>
               </Link>
