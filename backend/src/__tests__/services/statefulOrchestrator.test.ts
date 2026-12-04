@@ -234,4 +234,44 @@ describe('statefulOrchestrator', () => {
     const resumedState = await ChapterGenerationState.findOne({ playthroughId }).lean();
     expect(resumedState?.status).toBe('completed');
   });
+
+  it('persists context tokens and the new-entity snapshot on the chapter', async () => {
+    // Pass 2 creates an NPC scoped to this chapter (as the real tools do).
+    mockWriterAgent.mockImplementation(
+      async (params: { skipPass1?: boolean; chapterId?: string }) => {
+        if (!params.skipPass1 && params.chapterId) {
+          await Chapter.findByIdAndUpdate(params.chapterId, {
+            content: 'Once upon a time...',
+            status: 'completed',
+            toolsStatus: 'pending',
+          });
+        } else if (params.skipPass1 && params.chapterId) {
+          await Character.create({
+            playthroughId,
+            worldId,
+            userId,
+            name: 'A New NPC',
+            description: 'Introduced this chapter',
+            role: 'npc',
+            createdInChapterId: params.chapterId,
+          });
+        }
+        return {
+          text: 'Once upon a time...',
+          usage: { totalTokens: 100, promptTokens: 60, completionTokens: 40 },
+        };
+      },
+    );
+
+    await generateChapter(playthroughId, 'Continue the story', userId);
+
+    const saved = await Chapter.findById(chapterId).lean();
+    // contextTokens comes from the context agent's usage.inputTokens (mocked 10).
+    expect(saved?.metadata?.contextTokens).toBe(10);
+    // The chapter's denormalized snapshot is now populated from created entities.
+    expect(saved?.newCharacters).toHaveLength(1);
+    expect(saved?.newCharacters?.[0]?.name).toBe('A New NPC');
+    expect(saved?.newItems).toEqual([]);
+    expect(saved?.newSpecialItems).toEqual([]);
+  });
 });

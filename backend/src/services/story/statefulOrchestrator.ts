@@ -323,6 +323,28 @@ async function runToolsPhase(
     'Game state updated',
     { chapterId, language: settings.language }
   );
+
+  // Populate the chapter's denormalized "new entities" snapshot from the
+  // entities the tools phase actually created for this chapter. These arrays
+  // were previously never written (always empty); readers/consumers that show
+  // "what this chapter introduced" relied on them. Idempotent: the tools phase
+  // deletes and recreates these entities on retry, so re-deriving here is safe.
+  const [newCharacters, newItems, newSpecialItems] = await Promise.all([
+    Character.find({ playthroughId: state.playthroughId, createdInChapterId: chapterId })
+      .select('name description role')
+      .lean(),
+    Item.find({ playthroughId: state.playthroughId, createdInChapterId: chapterId })
+      .select('name description rarity')
+      .lean(),
+    SpecialItem.find({ playthroughId: state.playthroughId, createdInChapterId: chapterId })
+      .select('name description category rarity')
+      .lean(),
+  ]);
+  await Chapter.findByIdAndUpdate(chapter._id, {
+    newCharacters,
+    newItems,
+    newSpecialItems,
+  });
 }
 
 async function runPostEffectsPhase(

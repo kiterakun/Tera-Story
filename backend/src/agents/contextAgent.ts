@@ -405,6 +405,19 @@ Based on the player's choice and the FULL story state above (including all items
   const text = await result.text;
   const usage = await result.usage;
 
+  // Robust input-token count. Some providers (notably OpenAI-compatible /
+  // self-hosted) omit `inputTokens`, which would otherwise persist as 0 and
+  // make the reader's context meter read 0. Fall back to totalTokens, then to
+  // a characters/4 estimate of the actual prompt so the value is never 0.
+  const rawInputTokens = usage?.inputTokens ?? usage?.totalTokens ?? 0;
+  const estimatedInputTokens = Math.ceil(
+    (userPrompt.length + getSystemPrompt(language).length) / 4,
+  );
+  const inputTokens =
+    typeof rawInputTokens === 'number' && rawInputTokens > 0
+      ? rawInputTokens
+      : estimatedInputTokens;
+
   // Robust JSON extraction: handles <think> blocks, markdown fences, leading text
   const parsed = extractJson(text);
 
@@ -566,6 +579,6 @@ Based on the player's choice and the FULL story state above (including all items
     currentScene: validated.currentScene ?? '',
     relevantPlotPoints: validated.relevantPlotPoints ?? [],
     arcChapterCount,
-    usage: usage ? { inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 } : undefined,
+    usage: { inputTokens, outputTokens: usage?.outputTokens ?? 0 },
   };
 }
