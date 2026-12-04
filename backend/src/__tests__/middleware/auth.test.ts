@@ -34,7 +34,7 @@ describe('authMiddleware', () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({ error: 'No token provided' });
+    expect(res.json).toHaveBeenCalledWith({ error: 'No token provided', code: 'token_expired' });
   });
 
   it('returns 401 for expired token', () => {

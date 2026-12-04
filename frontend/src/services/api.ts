@@ -23,6 +23,7 @@ interface ApiErrorBody {
 
 interface RetryRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
+  _retryRefresh?: boolean;
 }
 
 let isRefreshing = false;
@@ -33,13 +34,38 @@ function resolveRefreshQueue(token: string | null): void {
   refreshQueue = [];
 }
 
+/** Endpoints that must never trigger a refresh-and-retry loop. */
+function isAuthEndpoint(url?: string): boolean {
+  return Boolean(
+    url?.includes('/auth/me') ||
+      url?.includes('/auth/login') ||
+      url?.includes('/auth/register') ||
+      url?.includes('/auth/logout') ||
+      url?.includes('/auth/refresh'),
+  );
+}
+
+/**
+ * A 401 is a "try to refresh" candidate unless it is an auth endpoint or the
+ * request already exhausted its refresh-and-retry. Treating every other 401 as
+ * recoverable (not only `code === 'token_expired'`) covers the case where the
+ * access-token cookie was dropped, so the server replies "No token provided".
+ */
+export function requestNeedsRefresh(config?: RetryRequestConfig): boolean {
+  return Boolean(
+    config &&
+      !config._retry &&
+      !config._retryRefresh &&
+      !isAuthEndpoint(config.url),
+  );
+}
+
 function clearAuthAndRedirect(config?: InternalAxiosRequestConfig): void {
-  const isAuthEndpoint = config?.url?.includes('/auth/me') || config?.url?.includes('/auth/login') || config?.url?.includes('/auth/logout') || config?.url?.includes('/auth/refresh');
   const isAuthPage = window.location.pathname === '/login' || window.location.pathname === '/register';
 
   useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
 
-  if (!isAuthEndpoint && !isAuthPage) {
+  if (!isAuthEndpoint(config?.url) && !isAuthPage) {
     window.location.href = '/login';
   }
 }
@@ -57,9 +83,9 @@ api.interceptors.response.use(
     const originalRequest = error.config as RetryRequestConfig | undefined;
 
     if (error.response?.status === 401) {
-      const code = error.response.data?.code;
-
-      if (code === 'token_expired' && originalRequest && !originalRequest._retry && !originalRequest.url?.includes('/auth/refresh')) {
+      // The access-token cookie expired (or was dropped). Try a transparent
+      // refresh; only log out once refresh truly fails.
+      if (requestNeedsRefresh(originalRequest) && originalRequest) {
         originalRequest._retry = true;
 
         if (isRefreshing) {
@@ -87,6 +113,15 @@ api.interceptors.response.use(
           return api(originalRequest);
         } catch (refreshError) {
           resolveRefreshQueue(null);
+          // The refresh request itself may have 401'd (expired refresh token).
+          // Retry the original once in case of a refresh race, then give up.
+          if (
+            (refreshError as AxiosError)?.response?.status === 401 &&
+            !originalRequest._retryRefresh
+          ) {
+            originalRequest._retryRefresh = true;
+            return api(originalRequest);
+          }
           clearAuthAndRedirect(originalRequest);
           return Promise.reject(refreshError);
         } finally {

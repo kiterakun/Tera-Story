@@ -71,6 +71,13 @@ function setAuthCookies(res: Response, token: string, refreshToken: string): voi
   });
 }
 
+/** Clear the auth cookies (expired/invalid refresh — nothing left to refresh). */
+function clearAuthCookies(res: Response): void {
+  const cookieOptions = { path: '/' };
+  res.clearCookie('token', cookieOptions);
+  res.clearCookie('refreshToken', cookieOptions);
+}
+
 async function issueRefreshToken(user: IUserDocument): Promise<string> {
   const refreshToken = generateRefreshToken();
   user.refreshToken = hashRefreshToken(refreshToken);
@@ -161,6 +168,7 @@ router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
   const currentRefreshToken = readRefreshToken(req);
 
   if (!currentRefreshToken) {
+    clearAuthCookies(res);
     res.status(401).json({ error: 'Invalid refresh token', code: 'token_expired' });
     return;
   }
@@ -168,6 +176,9 @@ router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
   const user = await findUserByRefreshToken(currentRefreshToken);
 
   if (!user) {
+    // Refresh token expired/unknown — clear the stale cookies so the browser
+    // stops sending them and the client can fall back to a clean login.
+    clearAuthCookies(res);
     res.status(401).json({ error: 'Invalid refresh token', code: 'token_expired' });
     return;
   }
@@ -208,8 +219,7 @@ router.post('/logout', async (req: AuthRequest, res: Response): Promise<void> =>
     );
   }
 
-  res.clearCookie('token', { path: '/' });
-  res.clearCookie('refreshToken', { path: '/' });
+  clearAuthCookies(res);
   res.json({ message: 'Logged out' });
 });
 

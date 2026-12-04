@@ -24,7 +24,10 @@ export function authMiddleware(
   }
 
   if (!token) {
-    res.status(401).json({ error: 'No token provided' });
+    // No token (e.g. the access-token cookie expired and was dropped). This is
+    // a recoverable "needs refresh" state, not a hard auth failure — tag it so
+    // the client interceptor transparently refreshes instead of logging out.
+    res.status(401).json({ error: 'No token provided', code: 'token_expired' });
     return;
   }
 

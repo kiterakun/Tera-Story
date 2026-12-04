@@ -350,5 +350,5 @@ npm test           # Run tests
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion)
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- Backend: 665 tests across 57 files; Frontend: 892 tests across 113 files
+- Backend: 665 tests across 57 files; Frontend: 896 tests across 114 files
 - Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService
