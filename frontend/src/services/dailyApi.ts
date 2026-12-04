@@ -3,10 +3,8 @@ import { api } from './api';
 export interface DailyQuest {
   _id: string;
   questType: 'read_scenes' | 'make_choices' | 'win_combat' | 'unlock_achievement' | 'collect_card';
-  title: string;
-  description: string;
-  currentProgress: number;
-  targetProgress: number;
+  target: number;
+  progress: number;
   completed: boolean;
   claimed: boolean;
   xpReward: number;

@@ -73,10 +73,16 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
         <div className="space-y-2">
           {quests.map((quest) => {
             const Icon = questIcons[quest.questType] ?? Gift;
+            const target = Number.isFinite(quest.target) ? quest.target : 0;
+            const progress = Number.isFinite(quest.progress) ? quest.progress : 0;
             const progressPct =
-              quest.targetProgress > 0
-                ? Math.min(100, Math.round((quest.currentProgress / quest.targetProgress) * 100))
+              target > 0
+                ? Math.min(100, Math.round((progress / target) * 100))
                 : 0;
+            const descKey = quest.questType as keyof typeof t.daily.questDesc;
+            const desc = t.daily.questDesc[descKey]
+              ? t.daily.questDesc[descKey].replace('{count}', String(target))
+              : quest.questType;
 
             return (
               <div
@@ -90,9 +96,7 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
 
                 {/* Info + Progress */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-ink-2 truncate">
-                    {t.daily.questDesc[quest.questType as keyof typeof t.daily.questDesc]?.replace('{count}', String(quest.targetProgress)) ?? quest.title}
-                  </p>
+                  <p className="text-xs text-ink-2 truncate">{desc}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <div className="flex-1 h-1.5 bg-surface-2 rounded-full overflow-hidden">
                       <div
@@ -105,7 +109,7 @@ export const DailyQuestsWidget: FC<DailyQuestsWidgetProps> = ({
                       />
                     </div>
                     <span className="text-[10px] text-muted shrink-0">
-                      {quest.currentProgress}/{quest.targetProgress}
+                      {progress}/{target}
                     </span>
                   </div>
                 </div>
