@@ -127,11 +127,11 @@ export async function runWriterAgent(
     : 'No characters yet — you may create new ones.';
 
   const existingItemsBlock = contextOutput.existingItems.length > 0
-    ? contextOutput.existingItems.map(i => `- ${i.name} (${i.rarity})${i.owner ? ` [owned by ${i.owner}]` : ''}`).join('\n')
+    ? contextOutput.existingItems.map(i => `- ${i.name} (${i.rarity})`).join('\n')
     : 'No items yet.';
 
   const existingSpecialItemsBlock = contextOutput.existingSpecialItems.length > 0
-    ? contextOutput.existingSpecialItems.map(si => `- ${si.name} [${si.category}] (${si.rarity})${si.owner ? ` [owned by ${si.owner}]` : ''}`).join('\n')
+    ? contextOutput.existingSpecialItems.map(si => `- ${si.name} [${si.category}] (${si.rarity})`).join('\n')
     : 'No special items yet.';
 
   const templateCategoriesBlock = contextOutput.specialItemTemplateCategories.length > 0

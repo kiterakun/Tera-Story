@@ -59,7 +59,7 @@ const baseProps = {
   handleBeginStory: vi.fn(),
   rpgTab: 'stats' as const,
   setRpgTab: vi.fn(),
-  tabLabels: { stats: 'Stats', inventory: 'Items', abilities: 'Abilities', relations: 'Relations' },
+  tabLabels: { stats: 'Stats', inventory: 'Items', relations: 'Relations' },
   protagonist: null,
   sortedNpcs: [],
   sortedItems: [],

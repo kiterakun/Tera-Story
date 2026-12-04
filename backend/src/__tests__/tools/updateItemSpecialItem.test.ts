@@ -9,7 +9,6 @@ import { makeUpdateItemTool } from '../../tools/updateItem';
 import { makeUpdateSpecialItemTool } from '../../tools/updateSpecialItem';
 import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
-import { Character } from '../../models/Character';
 
 describe('updateItem tool', () => {
   let playthroughId: string;
@@ -63,31 +62,6 @@ describe('updateItem tool', () => {
     expect(items[0]?.properties).toEqual({ origin: 'forge', enchanted: 'fire' });
   });
 
-  it('transfers ownership to a character and can clear it', async () => {
-    await Item.create({ playthroughId, name: 'Signet Ring', description: 'A ring', rarity: 'uncommon' });
-    await Character.create({
-      playthroughId, worldId, userId,
-      name: 'Kael', description: 'A thief', role: 'npc', status: 'active', dynamicStats: [],
-    });
-
-    const tool = makeUpdateItemTool(playthroughId, worldId, userId);
-    const granted = await tool.execute!({
-      itemName: 'Signet Ring', ownerName: 'Kael', regenerateImage: false,
-    }, {} as never) as { updated: boolean };
-    expect(granted.updated).toBe(true);
-
-    const owned = await Item.findOne({ playthroughId, name: 'Signet Ring' }).lean();
-    const kael = await Character.findOne({ playthroughId, name: 'Kael' }).lean();
-    expect(owned?.ownerId?.toString()).toBe(kael?._id.toString());
-
-    const cleared = await tool.execute!({
-      itemName: 'Signet Ring', ownerName: 'none', regenerateImage: false,
-    }, {} as never) as { updated: boolean };
-    expect(cleared.updated).toBe(true);
-    const afterClear = await Item.findOne({ playthroughId, name: 'Signet Ring' }).lean();
-    expect(afterClear?.ownerId).toBeFalsy();
-  });
-
   it('rejects a rename that collides with an existing item', async () => {
     await Item.create({ playthroughId, name: 'Iron Sword', description: 'A', rarity: 'common' });
     await Item.create({ playthroughId, name: 'Steel Sword', description: 'B', rarity: 'common' });
@@ -99,18 +73,6 @@ describe('updateItem tool', () => {
 
     expect(result.updated).toBe(false);
     expect(result.error).toContain('already exists');
-  });
-
-  it('returns updated:false when the owner character is missing', async () => {
-    await Item.create({ playthroughId, name: 'Locket', description: 'A', rarity: 'common' });
-
-    const tool = makeUpdateItemTool(playthroughId, worldId, userId);
-    const result = await tool.execute!({
-      itemName: 'Locket', ownerName: 'Ghost', regenerateImage: false,
-    }, {} as never) as { updated: boolean; error?: string };
-
-    expect(result.updated).toBe(false);
-    expect(result.error).toContain('not found');
   });
 
   it('returns updated:false when the item is missing', async () => {
@@ -169,26 +131,20 @@ describe('updateSpecialItem tool', () => {
     expect(items[0]?.customFields).toEqual({ Element: 'Fire', Power: 90, Rank: 'A' });
   });
 
-  it('transfers ownership and updates status', async () => {
+  it('updates status alongside other fields', async () => {
     await SpecialItem.create({
       playthroughId, name: 'Dragon Breath', description: 'A technique', category: 'Technique', rarity: 'rare', customFields: {},
-    });
-    await Character.create({
-      playthroughId, worldId, userId,
-      name: 'Hero', description: 'The chosen', role: 'protagonist', status: 'active', dynamicStats: [],
     });
 
     const tool = makeUpdateSpecialItemTool(playthroughId, worldId, userId);
     const result = await tool.execute!({
-      specialItemName: 'Dragon Breath', ownerName: 'Hero', status: 'sealed', regenerateImage: false,
+      specialItemName: 'Dragon Breath', status: 'sealed', regenerateImage: false,
     }, {} as never) as { updated: boolean; updatedFields: string[] };
 
     expect(result.updated).toBe(true);
-    expect(result.updatedFields).toEqual(expect.arrayContaining(['owner', 'status']));
+    expect(result.updatedFields).toEqual(expect.arrayContaining(['status']));
 
     const saved = await SpecialItem.findOne({ playthroughId, name: 'Dragon Breath' }).lean();
-    const hero = await Character.findOne({ playthroughId, name: 'Hero' }).lean();
-    expect(saved?.ownerId?.toString()).toBe(hero?._id.toString());
     expect(saved?.status).toBe('sealed');
   });
 

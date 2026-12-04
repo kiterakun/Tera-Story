@@ -10,7 +10,7 @@ React SPA built with Vite + TailwindCSS v4 + Zustand + d3 (SVG maps). Consumes b
 frontend/src/
 ├── components/      # Reusable UI (Modals, Cards, etc.)
 │   ├── Layout/       # App shell: TopNav, WorldContextBar, PlaythroughContextBar, MobileContextNav
-│   ├── game/         # GamePanel + 9 tab components (Character/Companions/Inventory/Abilities/Relationships/Map/Organizations/Archive/Director)
+│   ├── game/         # GamePanel + 8 tab components (Character/Companions/Inventory/Relationships/Map/Organizations/Archive/Director) — special items live in the Inventory tab
 │   ├── story-reader/ # Modular reader: ReaderHeader, ReaderContent, ReaderMobileNav, ReaderContextDock, ProtagonistGuard
 │   ├── social/       # PrivacySettings, LeaderboardWidget, ShareMenu
 │   ├── daily/        # DailyCheckInModal, DailyQuestsWidget, StreakBadge, HubDailyStrip
@@ -43,7 +43,7 @@ frontend/src/
 | Theme tokens | `design-system/tokens/themes.ts` + `index.css` | 4 themes × 34 tokens; contract test enforces parity |
 | Theme bridge | `utils/themeBridge.ts` | Maps 4 UI themes ↔ frozen backend enum (light/dark/cyberpunk/sepia/abyssal) |
 | Hardcoded colors | `design-system/colors.ts` | Rarity/status/relationship/fate/node palettes — all use CSS `var()` or token classes |
-| Game panel tabs | `components/game/tabs/` | 9 tab components; GameShell provides tab nav |
+| Game panel tabs | `components/game/tabs/` | 8 tab components (special items shown in Inventory); GameShell provides tab nav |
 | Reader context dock | `components/story-reader/ReaderContextDock.tsx` | Right rail: protagonist pools, roster counts, echoes, whispers |
 | Daily check-in | `components/daily/DailyCheckInModal.tsx` | Uses `Modal` primitive with `title` prop (no overlap) |
 
@@ -103,4 +103,4 @@ Rules for these additions:
 - Game panel opens via: (1) `#section-game` hash listener in StoryReaderPage (ContextBar/MobileContextNav "Game" tab), (2) the floating action bar (Game / Event log / Echoes / Whispers popup buttons), (3) `setGamePanelOpen(true)` programmatically. The reader uses a floating action bar, not a right-side ContextDock rail.
 - Whispers backend sanitizes non-ObjectId `relatedEntityId` values (LLM sometimes returns slugs) before caching — see `backend/src/routes/whispers.ts`.
 - **All API calls go through the shared axios `api` client** (`services/api.ts`) so a 401 transparently refreshes the access token and retries. The only intentional raw-`fetch` exceptions: (1) SSE streaming in `services/storyApi.ts` (`generateChapterStream`/`resumeChapterStream`) — the browser axios/XHR adapter cannot stream `response.body`; (2) `ShareMenu` image download — a media asset URL (Cloudinary/CDN), not a backend `/api` route. Do not reintroduce raw `fetch` for ordinary API calls (e.g. director/memory used to fail with "Không tải được …" after the 15-min cookie expired because they bypassed the refresh interceptor).
-- Tests: 899 across 114 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.
+- Tests: 902 across 115 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.

@@ -115,7 +115,7 @@ export default function StoryReaderPage() {
   const [backendGenerating, setBackendGenerating] = useState(false);
   const [isNewGame, setIsNewGame] = useState(false);
   const [currentChapterIdx, setCurrentChapterIdx] = useState(-1); // -1 = latest
-  const [rpgTab, setRpgTab] = useState<'stats' | 'inventory' | 'abilities' | 'relations'>('stats');
+  const [rpgTab, setRpgTab] = useState<'stats' | 'inventory' | 'relations'>('stats');
   const [rpgOpen, setRpgOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [detailEntity, setDetailEntity] = useState<EntityData | null>(null);
@@ -181,7 +181,6 @@ export default function StoryReaderPage() {
   const tabLabels = {
     stats: t.storyReader.statsTab,
     inventory: t.storyReader.inventoryTab,
-    abilities: t.storyReader.abilitiesTab,
     relations: t.storyReader.relationshipsTab,
   };
 

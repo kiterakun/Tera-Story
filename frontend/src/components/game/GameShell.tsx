@@ -5,7 +5,6 @@ import {
   Network,
   MapPin,
   Package,
-  Sparkles,
   Archive,
   Landmark,
   Sliders,
@@ -20,7 +19,6 @@ export type GameTab =
   | 'relationships'
   | 'map'
   | 'inventory'
-  | 'abilities'
   | 'organizations'
   | 'archive'
   | 'director';
@@ -31,7 +29,6 @@ const TABS: { id: GameTab; icon: typeof UserRound; labelKey: string }[] = [
   { id: 'relationships', icon: Network, labelKey: 'relationships' },
   { id: 'map', icon: MapPin, labelKey: 'map' },
   { id: 'inventory', icon: Package, labelKey: 'inventory' },
-  { id: 'abilities', icon: Sparkles, labelKey: 'specialItems' },
   { id: 'organizations', icon: Landmark, labelKey: 'organizations' },
   { id: 'archive', icon: Archive, labelKey: 'archive' },
   { id: 'director', icon: Sliders, labelKey: 'directorTab' },

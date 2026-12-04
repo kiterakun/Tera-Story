@@ -9,7 +9,6 @@ import { CompanionsTab } from './tabs/CompanionsTab';
 import { RelationshipsTab } from './tabs/RelationshipsTab';
 import { MapTab } from './tabs/MapTab';
 import { InventoryTab } from './tabs/InventoryTab';
-import { AbilitiesTab } from './tabs/AbilitiesTab';
 import { OrganizationsTab } from './tabs/OrganizationsTab';
 import { ArchiveTab } from './tabs/ArchiveTab';
 import { DirectorTabContent } from './DirectorTabContent';
@@ -63,9 +62,7 @@ export function GamePanelContent({
     case 'map':
       return <MapTab playthroughId={playthroughId} t={t} />;
     case 'inventory':
-      return <InventoryTab sortedItems={sortedItems} setDetailEntity={setDetailEntity} t={t} />;
-    case 'abilities':
-      return <AbilitiesTab sortedSpecialItems={sortedSpecialItems} setDetailEntity={setDetailEntity} t={t} />;
+      return <InventoryTab sortedItems={sortedItems} sortedSpecialItems={sortedSpecialItems} setDetailEntity={setDetailEntity} t={t} />;
     case 'organizations':
       return <OrganizationsTab worldId={worldId} playthroughId={playthroughId} setDetailEntity={setDetailEntity} t={t} />;
     case 'archive':

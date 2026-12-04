@@ -225,30 +225,24 @@ export async function runContextAgent(
     })
     .join('\n');
 
-  // Items info with status
+  // Items info with status (items always belong to the protagonist)
   const itemsInfo =
     items.length > 0
       ? items
           .map((i) => {
-            const ownerChar = i.ownerId
-              ? characters.find((c) => c._id.toString() === i.ownerId?.toString())
-              : null;
             const statusTag = (i as { status?: string }).status && (i as { status?: string }).status !== 'active' ? ` [STATUS: ${(i as { status?: string }).status!.toUpperCase()}]` : '';
-            return `- ${i.name} (${i.rarity ?? 'common'}${statusTag}): ${i.description}${ownerChar ? ` [owned by ${ownerChar.name}]` : ''}`;
+            return `- ${i.name} (${i.rarity ?? 'common'}${statusTag}): ${i.description}`;
           })
           .join('\n')
       : 'No items yet.';
 
-  // Special items info with status
+  // Special items info with status (special items are the protagonist's abilities)
   const specialItemsInfo =
     specialItems.length > 0
       ? specialItems
           .map((si) => {
-            const ownerChar = si.ownerId
-              ? characters.find((c) => c._id.toString() === si.ownerId?.toString())
-              : null;
             const statusTag = (si as { status?: string }).status && (si as { status?: string }).status !== 'active' ? ` [STATUS: ${(si as { status?: string }).status!.toUpperCase()}]` : '';
-            return `- ${si.name} [${si.category}] (${si.rarity}${statusTag}): ${si.description}${ownerChar ? ` [owned by ${ownerChar.name}]` : ''}`;
+            return `- ${si.name} [${si.category}] (${si.rarity}${statusTag}): ${si.description}`;
           })
           .join('\n')
       : 'No special items yet.';
@@ -459,30 +453,18 @@ Based on the player's choice and the FULL story state above (including all items
   }));
 
   // Build structured entity refs directly from DB (authoritative, not LLM-summarized)
-  const existingItems = items.map((i) => {
-    const ownerChar = i.ownerId
-      ? characters.find((c) => c._id.toString() === i.ownerId?.toString())
-      : null;
-    return {
-      name: i.name,
-      rarity: i.rarity ?? 'common',
-      status: (i as { status?: string }).status ?? 'active',
-      owner: ownerChar?.name,
-    };
-  });
+  const existingItems = items.map((i) => ({
+    name: i.name,
+    rarity: i.rarity ?? 'common',
+    status: (i as { status?: string }).status ?? 'active',
+  }));
 
-  const existingSpecialItems = specialItems.map((si) => {
-    const ownerChar = si.ownerId
-      ? characters.find((c) => c._id.toString() === si.ownerId?.toString())
-      : null;
-    return {
-      name: si.name,
-      rarity: si.rarity ?? 'common',
-      status: (si as { status?: string }).status ?? 'active',
-      category: si.category,
-      owner: ownerChar?.name,
-    };
-  });
+  const existingSpecialItems = specialItems.map((si) => ({
+    name: si.name,
+    rarity: si.rarity ?? 'common',
+    status: (si as { status?: string }).status ?? 'active',
+    category: si.category,
+  }));
 
   // Build relationship refs
   const relationshipRefs = relationships.map((r) => {

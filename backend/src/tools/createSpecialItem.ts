@@ -2,7 +2,6 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { SpecialItem } from '../models/SpecialItem';
 import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
-import { Character } from '../models/Character';
 import { Playthrough } from '../models/Playthrough';
 import { User } from '../models/User';
 import { queueImageGeneration } from '../services/imageService';
@@ -11,7 +10,7 @@ import { createSpecialItemOutput, validateToolOutput } from './schemas';
 export function makeCreateSpecialItemTool(playthroughId: string, worldId: string, userId: string, chapterId?: string) {
   return tool({
     description:
-      'Create a new special item (skill, technique, spiritual root, etc.) in the story. The category MUST match one of the world\'s special item template categories. You MUST provide customFields with values for each field defined in the template (see AVAILABLE SPECIAL ITEM CATEGORIES in the prompt for field definitions).',
+      'Create a new special item (skill, technique, spiritual root, etc.) that the PROTAGONIST owns/learns. Special items are always the protagonist\'s — only create one when the protagonist actually acquires or learns it. The category MUST match one of the world\'s special item template categories. You MUST provide customFields with values for each field defined in the template (see AVAILABLE SPECIAL ITEM CATEGORIES in the prompt for field definitions).',
     inputSchema: z.object({
       name: z.string().describe('The special item name'),
       description: z.string().describe('A brief description of the special item'),
@@ -21,16 +20,12 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       rarity: z
         .enum(['common', 'uncommon', 'rare', 'epic', 'legendary'])
         .describe('The rarity tier of the special item'),
-      ownerName: z
-        .string()
-        .optional()
-        .describe('Name of the character who acquires/learns this special item'),
       customFields: z
         .record(z.string(), z.union([z.string(), z.number()]))
         .optional()
         .describe('REQUIRED: Key-value pairs matching the template field definitions. Keys must match field names from the template. Values must match field types: string for text, number for number, one of the allowed options for enum fields. Example: { "Power": 85, "Element": "Fire", "Rank": "B" }'),
     }),
-    execute: async ({ name, description, category, rarity, ownerName, customFields }) => {
+    execute: async ({ name, description, category, rarity, customFields }) => {
       const existingItem = await SpecialItem.findOne({
         playthroughId,
         name,
@@ -64,19 +59,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       // If no template found, still allow creation but without templateId
       // (AI may use slightly different naming — we don't hard-fail)
 
-      // 3. Resolve owner
-      let ownerId: string | undefined;
-      if (ownerName) {
-        const owner = await Character.findOne({
-          playthroughId,
-          name: ownerName,
-        }).lean();
-        if (owner) {
-          ownerId = owner._id.toString();
-        }
-      }
-
-      // 4. Build validated customFields from template definition
+      // 3. Build validated customFields from template definition
       let finalCustomFields: Record<string, unknown> = {};
       if (template && template.fields && template.fields.length > 0) {
         for (const fieldDef of template.fields) {
@@ -108,7 +91,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         finalCustomFields = customFields ?? {};
       }
 
-      // 5. Create SpecialItem with templateId FK and validated customFields
+      // 4. Create SpecialItem with templateId FK and validated customFields
       const specialItem = await SpecialItem.create({
         name,
         description,
@@ -117,7 +100,6 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         playthroughId,
         customFields: finalCustomFields,
         ...(templateId ? { templateId } : {}),
-        ...(ownerId ? { ownerId } : {}),
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 

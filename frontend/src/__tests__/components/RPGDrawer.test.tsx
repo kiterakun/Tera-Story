@@ -12,7 +12,7 @@ const baseProps = {
   onClose: () => undefined,
   rpgTab: 'stats' as const,
   setRpgTab: () => undefined,
-  tabLabels: { stats: 'Thống kê', inventory: 'Hành trang', abilities: 'Kỹ năng', relations: 'Quan hệ' },
+  tabLabels: { stats: 'Thống kê', inventory: 'Hành trang', relations: 'Quan hệ' },
   protagonist: null,
   sortedNpcs: [],
   sortedItems: [],

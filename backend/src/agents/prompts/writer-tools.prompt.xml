@@ -33,11 +33,13 @@
     <detail>appearance: brief but referenceable. e.g. "Tall, sharp-featured, late 30s; short gray hair, burn scars up the left forearm, a miner's pendant."</detail>
 
     <rule number="2" tool="createItem">createItem — ONLY for NEW, IMPORTANT items that are crucial to the plot or have significant value/power. Do NOT create for generic or common objects (basic weapons, everyday tools, ordinary food, common loot).</rule>
+    <detail>Items ALWAYS belong to the protagonist — only create an item the protagonist actually possesses. It goes straight into the protagonist's inventory; there is no separate owner to set.</detail>
     <detail>A 'common' rarity item is allowed ONLY if it has a specific, concrete story reason to exist (e.g. a humble locket that unlocks a secret). Otherwise leave it in the prose and do NOT create it.</detail>
     <detail>Provide name, description, rarity matching the [[item:Name:rarity]] markup used in the chapter</detail>
     <detail>Write descriptions that make items feel legendary. Instead of "A powerful sword" → "A blade forged from meteorite iron, its edge never dulls. The crossguard is shaped like two ravens in flight, and ancient runes along the fuller glow faintly in moonlight — said to be a prayer against the Nameless Dark."</detail>
 
     <rule number="3" tool="createSpecialItem">createSpecialItem — ONLY for NEW, NOTABLE special abilities/skills/spells that are powerful or unique.</rule>
+    <detail>Special items are the PROTAGONIST's own abilities/techniques — ONLY create one when the protagonist actually acquires or learns it. They live in the protagonist's inventory alongside regular items; there is no separate owner to set.</detail>
     <detail>The category MUST match one of the AVAILABLE SPECIAL ITEM CATEGORIES</detail>
     <detail>Provide customFields matching the category's field definitions</detail>
     <detail>Category name MUST be in the story's language</detail>
@@ -140,14 +142,13 @@
     <detail>Update dynamicStats when the organization's properties change</detail>
 
     <rule number="17" tool="updateItem">updateItem — When an EXISTING item (in EXISTING ITEMS) changes during the chapter:</rule>
-    <detail>Changes hands → set ownerName to the new owner (empty string / "none" clears ownership)</detail>
     <detail>Reforged/upgraded → set rarity; true nature revealed → set description and/or newName (must be unique)</detail>
     <detail>Damaged/consumed → set status (active|destroyed|lost|consumed); gains traits → merge properties</detail>
     <detail>Only provided fields change. Values CONCISE and factual. Do NOT recreate the item with createItem.</detail>
     <detail>A new image is generated automatically when description or rarity changes; pass regenerateImage=false to keep it.</detail>
 
     <rule number="18" tool="updateSpecialItem">updateSpecialItem — When an EXISTING special item/ability (in EXISTING SPECIAL ITEMS) changes:</rule>
-    <detail>Grows stronger → merge customFields (e.g. { "Power": 90, "Rank": "A" }); new wielder → set ownerName</detail>
+    <detail>Grows stronger → merge customFields (e.g. { "Power": 90, "Rank": "A" })</detail>
     <detail>True name revealed → set description and/or newName (must be unique); tier shift → set rarity</detail>
     <detail>Sealed/lost → set status (active|sealed|lost|consumed). Only provided fields change. Values CONCISE.</detail>
     <detail>Do NOT recreate the special item with createSpecialItem.</detail>

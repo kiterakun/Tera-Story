@@ -105,6 +105,7 @@
     <format>Organizations: [[org:OrganizationName]]</format>
     <example>Examples: "[[char:Vương Quân]] drew the [[item:Flame Sword:epic]] and channeled his [[special:Dragon Breath:legendary]] technique as a member of the [[org:Crimson Order]]."</example>
     <rule>Use this markup for EXISTING entities (listed below) and any IMPORTANT NEW entities you introduce in the chapter.</rule>
+    <rule>Items and special items ALWAYS belong to the protagonist — they are the protagonist's possessions and abilities. Only introduce a NEW item or special item when the protagonist actually gains, finds, or learns it; never register items that belong to other characters.</rule>
     <rule>Use the EXACT rarity listed for existing entities. For new entities, assign appropriate rarity: common (basic), uncommon (notable), rare (powerful), epic (extraordinary), legendary (mythical).</rule>
     <rule>Do NOT markup generic nouns, background extras, or ordinary objects. Only markup entities that matter to the plot.</rule>
   </entityMarkup>

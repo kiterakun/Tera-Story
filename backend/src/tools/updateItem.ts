@@ -1,17 +1,19 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { Item } from '../models/Item';
-import { Character } from '../models/Character';
 import { queueImageGeneration } from '../services/imageService';
 import { updateItemOutput, validateToolOutput } from './schemas';
 
 /**
  * Full item update for the writer agent (Pass 2).
  *
- * Use when an EXISTING item changes as the story develops: it changes hands
- * (owner transfer), is reforged/upgraded (rarity), its true nature is revealed
- * (description / newName), it is damaged/destroyed/lost/consumed (status), or
- * it gains custom properties.
+ * Use when an EXISTING item changes as the story develops: it is reforged/
+ * upgraded (rarity), its true nature is revealed (description / newName), it is
+ * damaged/destroyed/lost/consumed (status), or it gains custom properties.
+ *
+ * Items always belong to the protagonist (their inventory), so there is no
+ * owner transfer — an item that "changes hands" in the prose simply stays in
+ * the protagonist's inventory.
  *
  * Idempotency: every field is SET to an absolute value (never a relative
  * delta), so re-running the same update (e.g. on chapter resume) converges to
@@ -29,7 +31,7 @@ export function makeUpdateItemTool(
 ) {
   return tool({
     description:
-      'Update an EXISTING item as the story develops — description, rarity, status, owner (transfer), or properties. Use when an item changes hands, is reforged/upgraded, its true nature is revealed, or it is damaged. Only provided fields are changed; values are CONCISE and factual. For a pure status change (destroyed/lost/consumed) updateEntityStatus also works. Do NOT use this to create items — use createItem.',
+      'Update an EXISTING item as the story develops — description, rarity, status, or properties. Use when an item is reforged/upgraded, its true nature is revealed, or it is damaged. Only provided fields are changed; values are CONCISE and factual. For a pure status change (destroyed/lost/consumed) updateEntityStatus also works. Do NOT use this to create items — use createItem.',
     inputSchema: z.object({
       itemName: z.string().describe('Current name of the item to update'),
       newName: z
@@ -45,10 +47,6 @@ export function makeUpdateItemTool(
         .enum(['active', 'destroyed', 'lost', 'consumed'])
         .optional()
         .describe('Updated status'),
-      ownerName: z
-        .string()
-        .optional()
-        .describe('New owner character name (to transfer ownership). Pass an empty string or "none" to clear ownership.'),
       properties: z
         .record(z.string(), z.union([z.string(), z.number()]))
         .optional()
@@ -65,7 +63,6 @@ export function makeUpdateItemTool(
       description,
       rarity,
       status,
-      ownerName,
       properties,
       regenerateImage,
     }) => {
@@ -109,29 +106,6 @@ export function makeUpdateItemTool(
       if (description !== undefined) { update.description = description; updatedFields.push('description'); }
       if (rarity !== undefined) { update.rarity = rarity; updatedFields.push('rarity'); }
       if (status !== undefined) { update.status = status; updatedFields.push('status'); }
-
-      // Ownership transfer / clear.
-      if (ownerName !== undefined) {
-        const trimmedOwner = ownerName.trim();
-        if (!trimmedOwner || trimmedOwner.toLowerCase() === 'none') {
-          update.ownerId = null;
-          updatedFields.push('owner');
-        } else {
-          const owner = await Character.findOne({
-            playthroughId,
-            name: trimmedOwner,
-          }).lean();
-          if (!owner) {
-            return validateToolOutput(
-              { updated: false, error: `Owner character "${trimmedOwner}" not found` },
-              updateItemOutput,
-              'updateItem',
-            );
-          }
-          update.ownerId = owner._id;
-          updatedFields.push('owner');
-        }
-      }
 
       // Merge properties (shallow) rather than replace, so partial updates work.
       if (properties !== undefined) {

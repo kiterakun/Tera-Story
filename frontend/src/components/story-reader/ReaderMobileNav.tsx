@@ -8,7 +8,7 @@ import { useStoryStore } from '../../stores/storyStore';
 import type { EntityData } from '../EntityDetailModal';
 import type { Relationship, Character, Item, SpecialItem } from '../../types';
 
-type RpgTab = 'stats' | 'inventory' | 'abilities' | 'relations';
+type RpgTab = 'stats' | 'inventory' | 'relations';
 
 interface ReaderMobileNavProps {
   navOpen: boolean;

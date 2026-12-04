@@ -8,6 +8,5 @@ export { CompanionsTab } from './tabs/CompanionsTab';
 export { RelationshipsTab } from './tabs/RelationshipsTab';
 export { MapTab } from './tabs/MapTab';
 export { InventoryTab } from './tabs/InventoryTab';
-export { AbilitiesTab } from './tabs/AbilitiesTab';
 export { OrganizationsTab } from './tabs/OrganizationsTab';
 export { ArchiveTab, type ArchivedEntities } from './tabs/ArchiveTab';

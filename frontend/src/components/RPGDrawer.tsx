@@ -6,7 +6,7 @@ import { useTranslation } from '../i18n';
 import { Drawer, DrawerBody } from '../design-system';
 import RPGPanel from './RPGPanel';
 
-export type RpgTab = 'stats' | 'inventory' | 'abilities' | 'relations';
+export type RpgTab = 'stats' | 'inventory' | 'relations';
 
 interface RPGDrawerProps {
   open: boolean;

@@ -39,7 +39,7 @@ Tera-Story/
 │   └── src/
 │       ├── components/ # Reusable UI components
 │       │   ├── Layout/         # App shell: TopNav, WorldContextBar, PlaythroughContextBar, MobileContextNav, UserMenu, MobileMenu, ThemeToggle
-│       │   ├── game/           # GamePanel + GameShell + 9 tab components (Character/Companions/Inventory/Abilities/Relationships/Map/Organizations/Archive/Director)
+│       │   ├── game/           # GamePanel + GameShell + 8 tab components (Character/Companions/Inventory/Relationships/Map/Organizations/Archive/Director) — special items live in the Inventory tab
 │       │   ├── story-reader/   # Modularized reader (ReaderHeader, ReaderContent, ReaderMobileNav, ReaderContextDock, ProtagonistGuard)
 │       │   ├── world-create/   # World creation components (ResourceTemplateEditor, SpecialItemTemplateEditor, AiWorldGenerator, WorldBasicInfoForm, MapSelectionStep, CreationOverlay)
 │       │   ├── echoes/         # Echo indicator + list
@@ -224,7 +224,7 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 | `ReaderContent` | Component | `frontend/src/components/story-reader/ReaderContent.tsx` | Main story text, combat, and choices |
 | `ReaderMobileNav` | Component | `frontend/src/components/story-reader/ReaderMobileNav.tsx` | Mobile drawers for navigation/RPG state |
 | `ProtagonistGuard` | Component | `frontend/src/components/story-reader/ProtagonistGuard.tsx` | Prevents play without a character |
-| `GamePanel` | Component | `frontend/src/components/game/GamePanel.tsx` | 9-tab game interface |
+| `GamePanel` | Component | `frontend/src/components/game/GamePanel.tsx` | 8-tab game interface (special items in Inventory) |
 | `GameShell` | Component | `frontend/src/components/game/GameShell.tsx` | Tab navigation shell for GamePanel |
 | `GamePanelContent` | Component | `frontend/src/components/game/GamePanelContent.tsx` | Routes active tab to tab component |
 | `CharacterTab` | Component | `frontend/src/components/game/tabs/CharacterTab.tsx` | GamePanel character tab |
@@ -353,5 +353,5 @@ npm test           # Run tests
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion). Providers: OpenAI-compatible `/images/generations` (openai/custom) and NVIDIA NIM (`nvidia` → `POST {baseUrl}/{model}`, default base `https://ai.api.nvidia.com/v1/genai`, e.g. model `black-forest-labs/flux-3-image-klein`); NVIDIA responses parsed from `artifacts[].base64` / `image` / `b64_json` / `url`.
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- Backend: 669 tests across 57 files; Frontend: 899 tests across 114 files
+- Backend: 667 tests across 57 files; Frontend: 902 tests across 115 files
 - Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService

@@ -9,7 +9,7 @@ import { DynamicStatList } from './DynamicStatDisplay';
 import { rarityText } from '../design-system/colors';
 import { cn } from '../design-system';
 
-type RpgTab = 'stats' | 'inventory' | 'abilities' | 'relations';
+type RpgTab = 'stats' | 'inventory' | 'relations';
 
 interface RPGPanelProps {
   rpgTab: RpgTab;
@@ -63,7 +63,7 @@ export default function RPGPanel({
     <div className="flex flex-col flex-1 min-h-0">
       {/* Tabs */}
       <div className="flex border-b border-line mb-4 shrink-0">
-        {(['stats', 'inventory', 'abilities'] as const).map(tab => (
+        {(['stats', 'inventory'] as const).map(tab => (
           <button
             key={tab}
             type="button"
@@ -144,69 +144,74 @@ export default function RPGPanel({
         </div>
       )}
 
-      {/* Inventory Tab */}
+      {/* Inventory Tab — items + special items (both belong to the protagonist) */}
       {rpgTab === 'inventory' && (
-        <div className="space-y-2 overflow-y-auto flex-1">
-          {sortedItems.length > 0 ? sortedItems.map(item => {
-            const isInactive = item.status && item.status !== 'active';
-            return (
-              <button key={item._id} type="button" onClick={() => setDetailEntity({ type: 'item', data: item })} className={cn('bg-surface-2 border border-line rounded-xl p-3 w-full text-left hover:border-accent/40 transition-colors cursor-pointer', isInactive && 'opacity-50')}>
-                <div className="flex items-start gap-2.5">
-                  {item.imageUrl ? (
-                    <img src={getImageUrl(item.imageUrl)} alt={item.name} className={cn('w-9 h-9 rounded-lg object-cover border border-line shrink-0', isInactive && 'grayscale')} />
-                  ) : (
-                    <div className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0"><Package size={14} className="text-ink-2" /></div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className={cn('text-sm font-medium truncate', isInactive ? 'text-ink-2 line-through' : 'text-ink')}>{item.name}</p>
-                      {isInactive && (
-                        <span className={cn('text-[9px] px-1 py-0.5 rounded font-medium shrink-0', statusBadge(item.status))}>{t.entityStatus[item.status]}</span>
+        <div className="space-y-4 overflow-y-auto flex-1">
+          {sortedItems.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs text-ink-2/50 uppercase tracking-wider px-1">{t.characterPanel.items}</h4>
+              {sortedItems.map(item => {
+                const isInactive = item.status && item.status !== 'active';
+                return (
+                  <button key={item._id} type="button" onClick={() => setDetailEntity({ type: 'item', data: item })} className={cn('bg-surface-2 border border-line rounded-xl p-3 w-full text-left hover:border-accent/40 transition-colors cursor-pointer', isInactive && 'opacity-50')}>
+                    <div className="flex items-start gap-2.5">
+                      {item.imageUrl ? (
+                        <img src={getImageUrl(item.imageUrl)} alt={item.name} className={cn('w-9 h-9 rounded-lg object-cover border border-line shrink-0', isInactive && 'grayscale')} />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0"><Package size={14} className="text-ink-2" /></div>
                       )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className={cn('text-sm font-medium truncate', isInactive ? 'text-ink-2 line-through' : 'text-ink')}>{item.name}</p>
+                          {isInactive && (
+                            <span className={cn('text-[9px] px-1 py-0.5 rounded font-medium shrink-0', statusBadge(item.status))}>{t.entityStatus[item.status]}</span>
+                          )}
+                        </div>
+                        <span className={cn('text-[10px] uppercase tracking-wide font-medium', rarityText(item.rarity))}>{t.rarity[item.rarity]}</span>
+                      </div>
                     </div>
-                    <span className={cn('text-[10px] uppercase tracking-wide font-medium', rarityText(item.rarity))}>{t.rarity[item.rarity]}</span>
-                  </div>
-                </div>
-                <p className="text-ink-2 text-xs mt-1.5 line-clamp-2">{item.description}</p>
-              </button>
-            );
-          }) : (
-            <p className="text-ink-2 text-sm italic">{t.characterPanel.noItems}</p>
+                    <p className="text-ink-2 text-xs mt-1.5 line-clamp-2">{item.description}</p>
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </div>
-      )}
 
-      {/* Abilities Tab */}
-      {rpgTab === 'abilities' && (
-        <div className="space-y-2 overflow-y-auto flex-1">
-          {sortedSpecialItems.length > 0 ? sortedSpecialItems.map(si => {
-            const isInactive = si.status && si.status !== 'active';
-            return (
-              <button key={si._id} type="button" onClick={() => setDetailEntity({ type: 'special', data: si })} className={cn('bg-surface-2 border border-line rounded-xl p-3 w-full text-left hover:border-accent/40 transition-colors cursor-pointer', isInactive && 'opacity-50')}>
-                <div className="flex items-start gap-2.5">
-                  {si.imageUrl ? (
-                    <img src={getImageUrl(si.imageUrl)} alt={si.name} className={cn('w-9 h-9 rounded-lg object-cover border border-line shrink-0', isInactive && 'grayscale')} />
-                  ) : (
-                    <div className="w-9 h-9 rounded-lg bg-accent-soft border border-accent/20 flex items-center justify-center shrink-0"><Sparkles size={14} className="text-accent/60" /></div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className={cn('text-sm font-medium truncate', isInactive ? 'text-ink-2 line-through' : 'text-ink')}>{si.name}</p>
-                      {isInactive && (
-                        <span className={cn('text-[9px] px-1 py-0.5 rounded font-medium shrink-0', statusBadge(si.status))}>{t.entityStatus[si.status]}</span>
+          {sortedSpecialItems.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs text-ink-2/50 uppercase tracking-wider px-1">{t.characterPanel.specialItems}</h4>
+              {sortedSpecialItems.map(si => {
+                const isInactive = si.status && si.status !== 'active';
+                return (
+                  <button key={si._id} type="button" onClick={() => setDetailEntity({ type: 'special', data: si })} className={cn('bg-surface-2 border border-line rounded-xl p-3 w-full text-left hover:border-accent/40 transition-colors cursor-pointer', isInactive && 'opacity-50')}>
+                    <div className="flex items-start gap-2.5">
+                      {si.imageUrl ? (
+                        <img src={getImageUrl(si.imageUrl)} alt={si.name} className={cn('w-9 h-9 rounded-lg object-cover border border-line shrink-0', isInactive && 'grayscale')} />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg bg-accent-soft border border-accent/20 flex items-center justify-center shrink-0"><Sparkles size={14} className="text-accent/60" /></div>
                       )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className={cn('text-sm font-medium truncate', isInactive ? 'text-ink-2 line-through' : 'text-ink')}>{si.name}</p>
+                          {isInactive && (
+                            <span className={cn('text-[9px] px-1 py-0.5 rounded font-medium shrink-0', statusBadge(si.status))}>{t.entityStatus[si.status]}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-[10px] text-accent bg-accent-soft px-1.5 py-0.5 rounded">{si.category}</span>
+                          <span className={cn('text-[10px] uppercase tracking-wide font-medium', rarityText(si.rarity))}>{t.rarity[si.rarity]}</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-[10px] text-accent bg-accent-soft px-1.5 py-0.5 rounded">{si.category}</span>
-                      <span className={cn('text-[10px] uppercase tracking-wide font-medium', rarityText(si.rarity))}>{t.rarity[si.rarity]}</span>
-                    </div>
-                  </div>
-                </div>
-                <p className="text-ink-2 text-xs mt-1.5 line-clamp-2">{si.description}</p>
-              </button>
-            );
-          }) : (
-            <p className="text-ink-2 text-sm italic">{t.characterPanel.noSpecialItems}</p>
+                    <p className="text-ink-2 text-xs mt-1.5 line-clamp-2">{si.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {sortedItems.length === 0 && sortedSpecialItems.length === 0 && (
+            <p className="text-ink-2 text-sm italic">{t.characterPanel.noItems}</p>
           )}
         </div>
       )}
