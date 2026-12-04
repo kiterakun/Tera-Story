@@ -1,7 +1,7 @@
 import type { AppTheme } from './theme';
 
 export interface AgentConfig {
-  provider: 'openai' | 'anthropic' | 'google' | 'custom';
+  provider: 'openai' | 'anthropic' | 'google' | 'custom' | 'nvidia';
   model: string;
   baseUrl?: string;
   apiKey?: string;

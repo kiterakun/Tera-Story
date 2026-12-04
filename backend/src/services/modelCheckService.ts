@@ -114,6 +114,17 @@ async function fetchProviderContextWindow(config: IAgentConfig, apiKey?: string)
 export async function checkModel(config: IAgentConfig, apiKey?: string): Promise<ModelCheckResult> {
   const started = Date.now();
 
+  // Image-only providers (NVIDIA NIM) have no text context window to probe —
+  // report success without a misleading chat ping.
+  if (config.provider === 'nvidia') {
+    return {
+      ok: true,
+      latencyMs: Date.now() - started,
+      contextWindow: config.contextWindow ?? null,
+      source: config.contextWindow ? 'config' : 'none',
+    };
+  }
+
   // 1. Explicit config value wins.
   const fromConfig = resolveContextWindow(config);
   if (config.contextWindow && config.contextWindow > 0) {

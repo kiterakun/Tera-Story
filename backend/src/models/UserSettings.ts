@@ -15,7 +15,7 @@ const AgentConfigSchema = new Schema(
   {
     provider: {
       type: String,
-      enum: ['openai', 'anthropic', 'google', 'custom'],
+      enum: ['openai', 'anthropic', 'google', 'custom', 'nvidia'],
       required: true,
     },
     model: { type: String, required: true },

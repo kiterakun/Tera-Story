@@ -347,8 +347,8 @@ npm test           # Run tests
 - No Docker setup — consider for deployment
 - Backend tests use MongoDB Memory Server
 - AI agents resolve per-user provider keys from `UserSettings.aiSettings` (encrypted with `ENCRYPTION_KEY`), not server env vars — see `providers/registry.ts`
-- Image generation uses an in-memory queue system (single iterative drainer, no recursion)
+- Image generation uses an in-memory queue system (single iterative drainer, no recursion). Providers: OpenAI-compatible `/images/generations` (openai/custom) and NVIDIA NIM (`nvidia` → `POST {baseUrl}/{model}`, default base `https://ai.api.nvidia.com/v1/genai`, e.g. model `black-forest-labs/flux-3-image-klein`); NVIDIA responses parsed from `artifacts[].base64` / `image` / `b64_json` / `url`.
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- Backend: 666 tests across 57 files; Frontend: 896 tests across 114 files
+- Backend: 668 tests across 57 files; Frontend: 896 tests across 114 files
 - Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService

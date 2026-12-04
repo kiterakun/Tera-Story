@@ -277,4 +277,51 @@ describe('generateImage — prompt building via fetch spy', () => {
       fakeImageConfig(),
     )).rejects.toThrow('Failed to download image: HTTP 404');
   });
+
+  it('nvidia provider: posts to /{model} with width/height/steps and decodes base64', async () => {
+    const pngB64 = Buffer.from('fake-png-bytes').toString('base64');
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ artifacts: [{ base64: pngB64 }] }),
+    });
+
+    await expect(generateImage(
+      { ...baseDetails, name: 'Tu Tien Nam' },
+      'character',
+      '507f1f77bcf86cd79943a011',
+      baseWorld,
+      fakeImageConfig({
+        provider: 'nvidia',
+        model: 'black-forest-labs/flux-3-image-klein',
+        apiKey: 'nvapi-test',
+      }),
+    )).resolves.toBeUndefined();
+
+    const call = mockFetch.mock.calls[0]!;
+    const url = call[0] as string;
+    const opts = call[1] as { headers: Record<string, string>; body: string };
+    expect(url).toBe('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux-3-image-klein');
+    expect(opts.headers.Authorization).toBe('Bearer nvapi-test');
+    const body = JSON.parse(opts.body) as { prompt: string; width: number; height: number; steps: number };
+    expect(body.width).toBe(1024);
+    expect(body.height).toBe(1024);
+    expect(body.steps).toBe(50);
+    expect(body.prompt).toContain('Character portrait');
+  });
+
+  it('nvidia provider: throws on non-ok response', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      text: () => Promise.resolve('unauthorized'),
+    });
+
+    await expect(generateImage(
+      baseDetails,
+      'character',
+      '507f1f77bcf86cd79943a022',
+      baseWorld,
+      fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
+    )).rejects.toThrow(/NVIDIA image error \(401\)/);
+  });
 });

@@ -25,7 +25,7 @@ const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?:
   imageAgent: Image,
 };
 
-const PROVIDERS: AgentConfig['provider'][] = ['openai', 'anthropic', 'google', 'custom'];
+const PROVIDERS: AgentConfig['provider'][] = ['openai', 'anthropic', 'google', 'custom', 'nvidia'];
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },

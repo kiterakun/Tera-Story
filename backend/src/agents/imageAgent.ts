@@ -174,6 +174,97 @@ async function derivePlaythroughId(entityType: EntityType, entityId: string): Pr
   return undefined;
 }
 
+/** Parse an OpenAI-style "WxH" size into numbers (NVIDIA needs width/height). */
+function parseSize(size: string): { width: number; height: number } {
+  const [w, h] = size.split("x").map((n) => parseInt(n, 10));
+  return { width: w || 1024, height: h || 1024 };
+}
+
+/** Pull a base64 image out of the various NVIDIA FLUX response shapes. */
+function extractNvidiaBase64(result: Record<string, unknown>): string | undefined {
+  const artifacts = result.artifacts;
+  if (Array.isArray(artifacts)) {
+    const first = artifacts[0] as { base64?: unknown } | undefined;
+    if (first && typeof first.base64 === "string") return first.base64;
+  }
+  if (typeof result.image === "string" && result.image.includes("base64,")) return result.image;
+  if (typeof result.b64_json === "string") return result.b64_json;
+  return undefined;
+}
+
+/** Pull an image URL out of the various NVIDIA FLUX response shapes. */
+function extractNvidiaUrl(result: Record<string, unknown>): string | undefined {
+  if (typeof result.image === "string" && /^https?:\/\//.test(result.image)) return result.image;
+  if (typeof result.url === "string") return result.url;
+  const artifacts = result.artifacts;
+  if (Array.isArray(artifacts)) {
+    const first = artifacts[0] as { url?: unknown } | undefined;
+    if (first && typeof first.url === "string") return first.url;
+  }
+  return undefined;
+}
+
+/**
+ * Generate an image via an NVIDIA NIM image endpoint (e.g. FLUX.3 Klein).
+ * Endpoint: `${baseUrl}/${model}` (default base https://ai.api.nvidia.com/v1/genai).
+ * Auth: Bearer <apiKey>. Payload: { prompt, width, height, steps }.
+ * Response shapes vary: artifacts[].base64 | image (base64/url) | b64_json | url.
+ */
+async function generateNvidiaImage(
+  imageConfig: IAgentConfig,
+  model: string,
+  prompt: string,
+  size: string,
+  apiKey: string,
+): Promise<Buffer> {
+  const base = (imageConfig.baseUrl || "https://ai.api.nvidia.com/v1/genai").replace(/\/+$/, "");
+  const endpoint = `${base}/${model.replace(/^\/+/, "")}`;
+  const { width, height } = parseSize(size);
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({ prompt, width, height, steps: 50 }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text().catch(() => "");
+    const errorMsg = `NVIDIA image error (${response.status}): ${errBody.slice(0, 200)}`;
+    console.error(`[Image] ${errorMsg}`);
+    throw new Error(errorMsg);
+  }
+
+  const result = (await response.json()) as Record<string, unknown>;
+
+  const b64 = extractNvidiaBase64(result);
+  if (b64) {
+    const base64Data = b64.replace(/^data:image\/\w+;base64,/, "");
+    return Buffer.from(base64Data, "base64");
+  }
+
+  const url = extractNvidiaUrl(result);
+  if (url) {
+    let imageResponse = await fetch(url);
+    if (imageResponse.status === 401) {
+      imageResponse = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+    }
+    if (!imageResponse.ok) {
+      const errorMsg = `Failed to download NVIDIA image: HTTP ${imageResponse.status}`;
+      console.error(`[Image] ${errorMsg}`);
+      throw new Error(errorMsg);
+    }
+    return Buffer.from(await imageResponse.arrayBuffer());
+  }
+
+  const errorMsg = "NVIDIA image response contained no base64 image or URL";
+  console.error(`[Image] ${errorMsg}`);
+  throw new Error(errorMsg);
+}
+
 /**
  * Generate an image via DALL-E compatible API (fire-and-forget).
  * Prompt is built internally from entity details + world context.
@@ -188,80 +279,85 @@ export async function generateImage(
 ): Promise<void> {
   try {
     const apiKey = imageConfig.apiKey ? decrypt(imageConfig.apiKey) : "";
-    const baseUrl = imageConfig.baseUrl || "https://api.openai.com/v1";
-    const endpoint = `${baseUrl.replace(/\/+$/, "")}/images/generations`;
     const model = imageConfig.model || "dall-e-3";
 
     const prompt = buildImagePrompt(entityDetails, entityType, worldContext);
     const size = getImageSize(entityType, model, imageConfig.provider);
 
     console.log(
-      `[Image] Generating entity=${entityType}/${entityId} size=${size} model=${model}`,
+      `[Image] Generating entity=${entityType}/${entityId} size=${size} model=${model} provider=${imageConfig.provider}`,
     );
-
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        prompt,
-        n: 1,
-        size,
-        num_inference_steps: 4, // Mid-level steps for good quality without long wait
-        response_format: "url",
-      }),
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      const errorMsg = `Image API error (${response.status}): ${errorBody.slice(0, 200)}`;
-      console.error(`[Image] ${errorMsg}`);
-      throw new Error(errorMsg);
-    }
-
-    const result = (await response.json()) as {
-      data: Array<{ url?: string; b64_json?: string }>;
-    };
-
-    const providerImageUrl = result.data?.[0]?.url;
-    const b64Json = result.data?.[0]?.b64_json;
 
     let buffer: Buffer;
 
-    if (providerImageUrl) {
-      // Download image bytes with optional auth fallback
-      // Some providers (OpenRouter, Azure) return URLs that require the API token
-      // OpenAI DALL-E returns pre-signed URLs that don't need auth
-      let imageResponse = await fetch(providerImageUrl);
+    if (imageConfig.provider === "nvidia") {
+      buffer = await generateNvidiaImage(imageConfig, model, prompt, size, apiKey);
+    } else {
+      const baseUrl = imageConfig.baseUrl || "https://api.openai.com/v1";
+      const endpoint = `${baseUrl.replace(/\/+$/, "")}/images/generations`;
 
-      // If 401, retry with Bearer token
-      if (imageResponse.status === 401) {
-        console.log(`[Image] URL returned 401, retrying with auth token...`);
-        imageResponse = await fetch(providerImageUrl, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
-        });
-      }
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          prompt,
+          n: 1,
+          size,
+          num_inference_steps: 4, // Mid-level steps for good quality without long wait
+          response_format: "url",
+        }),
+      });
 
-      if (!imageResponse.ok) {
-        const errorMsg = `Failed to download image: HTTP ${imageResponse.status}`;
+      if (!response.ok) {
+        const errorBody = await response.text();
+        const errorMsg = `Image API error (${response.status}): ${errorBody.slice(0, 200)}`;
         console.error(`[Image] ${errorMsg}`);
         throw new Error(errorMsg);
       }
 
-      buffer = Buffer.from(await imageResponse.arrayBuffer());
-    } else if (b64Json) {
-      // Some providers might return a data URI prefix, remove it if present
-      const base64Data = b64Json.replace(/^data:image\/\w+;base64,/, "");
-      buffer = Buffer.from(base64Data, "base64");
-    } else {
-      const errorMsg = "Image generation returned no URL and no b64_json";
-      console.error(`[Image] ${errorMsg}`);
-      throw new Error(errorMsg);
+      const result = (await response.json()) as {
+        data: Array<{ url?: string; b64_json?: string }>;
+      };
+
+      const providerImageUrl = result.data?.[0]?.url;
+      const b64Json = result.data?.[0]?.b64_json;
+
+      if (providerImageUrl) {
+        // Download image bytes with optional auth fallback
+        // Some providers (OpenRouter, Azure) return URLs that require the API token
+        // OpenAI DALL-E returns pre-signed URLs that don't need auth
+        let imageResponse = await fetch(providerImageUrl);
+
+        // If 401, retry with Bearer token
+        if (imageResponse.status === 401) {
+          console.log(`[Image] URL returned 401, retrying with auth token...`);
+          imageResponse = await fetch(providerImageUrl, {
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+            },
+          });
+        }
+
+        if (!imageResponse.ok) {
+          const errorMsg = `Failed to download image: HTTP ${imageResponse.status}`;
+          console.error(`[Image] ${errorMsg}`);
+          throw new Error(errorMsg);
+        }
+
+        buffer = Buffer.from(await imageResponse.arrayBuffer());
+      } else if (b64Json) {
+        // Some providers might return a data URI prefix, remove it if present
+        const base64Data = b64Json.replace(/^data:image\/\w+;base64,/, "");
+        buffer = Buffer.from(base64Data, "base64");
+      } else {
+        const errorMsg = "Image generation returned no URL and no b64_json";
+        console.error(`[Image] ${errorMsg}`);
+        throw new Error(errorMsg);
+      }
     }
 
     let imageUrl: string;

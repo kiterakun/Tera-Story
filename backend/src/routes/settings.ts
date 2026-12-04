@@ -13,7 +13,7 @@ const AGENT_KEYS = ['contextAgent', 'writerAgent', 'supportAgent', 'imageAgent']
 // instead of being persisted (an invalid provider later breaks the registry).
 const VALID_LANGUAGES = ['en', 'vi'];
 const VALID_THEMES = ['dark', 'light', 'cyberpunk', 'sepia', 'abyssal'];
-const VALID_PROVIDERS = ['openai', 'anthropic', 'google', 'custom'];
+const VALID_PROVIDERS = ['openai', 'anthropic', 'google', 'custom', 'nvidia'];
 
 const DEFAULT_AI_SETTINGS: IAISettings = {
   contextAgent: { provider: 'openai', model: 'gpt-4o' },
