@@ -50,7 +50,7 @@ export function makeCreateCharacterTool(
   chapterId?: string
 ) {
   return tool({
-    description: 'Create a new NPC character in the story world. You MUST provide dynamicStats with meaningful values for each resource template stat based on the character role, strength, and story context. For object type stats, provide nested values as flat keys (e.g., "equipment.weapon": "Sword"). Provide background, personality, goals, and appearance for richer characterization.',
+    description: 'Create a new NPC character in the story world. You MUST provide dynamicStats with meaningful values based on the character role, strength, and story context. For object type stats, provide nested values as flat keys (e.g., "equipment.weapon": "Sword"). Provide background, personality, goals, and appearance as CONCISE, factual values (a short phrase or one sentence each) — do NOT write long storytelling prose.',
     inputSchema: z.object({
       name: z.string().describe('The character name'),
       description: z.string().describe('A brief description of the character'),

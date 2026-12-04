@@ -21,7 +21,7 @@ export function makeUpdateCharacterTool(
 ) {
   return tool({
     description:
-      'Update a character profile (protagonist or NPC) as the story develops. Use this for narrative changes — description, background, personality, goals, appearance, role, or status — and to refresh the portrait when their look changes (level-up, new demeanor, a hidden identity revealed). For numeric stats (HP/MP/Strength...) use updateStats instead. Only provided fields are changed.',
+      'Update a character profile (protagonist or NPC) as the story develops. Use this for narrative changes — description, background, personality, goals, appearance, role, or status — and to refresh the portrait when their look changes (level-up, new demeanor, a hidden identity revealed). Keep all values CONCISE and factual (a short phrase or one sentence each), not storytelling prose. For numeric stats (HP/MP/Strength...) use updateStats instead. Only provided fields are changed.',
     inputSchema: z.object({
       characterName: z.string().describe('Current name of the character to update'),
       newName: z.string().optional().describe('Optional new name (e.g. a true identity revealed). Must be unique within the story.'),
