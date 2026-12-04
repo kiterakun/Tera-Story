@@ -23,6 +23,7 @@ import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
 import { extractJson } from '../utils/jsonExtractor';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
+import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
 
 type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
 
@@ -201,15 +202,20 @@ export async function runWriterAgent(
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
   const openingPhase = getOpeningPhase(currentChapterIndex);
   const openingInstruction = buildOpeningWriterInstruction(openingPhase, currentChapterIndex);
-  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'}`);
+  const narrativeStyle = isNarrativeStyle(contextOutput.directorSettings?.narrativeStyle)
+    ? contextOutput.directorSettings.narrativeStyle
+    : 'balanced';
+  const narrativeStyleInstruction = buildNarrativeStyleWriterInstruction(narrativeStyle);
+  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} narrativeStyle=${narrativeStyle}`);
 
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
 
   const writePrompt = `
-${openingInstruction ? `${openingInstruction}\n` : ''}Write the next chapter in ${language}.
+${openingInstruction ? `${openingInstruction}\n` : ''}${narrativeStyleInstruction}
+Write the next chapter in ${language}.
 
 === STORY CONTEXT ===
-${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Danger: ${contextOutput.directorSettings.danger}/100, Romance: ${contextOutput.directorSettings.romance}/100, Comedy: ${contextOutput.directorSettings.comedy}/100, Pacing: ${contextOutput.directorSettings.pacing}\n` : ''}
+${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Pacing: ${contextOutput.directorSettings.pacing}, Narrative Style: ${narrativeStyle}\n` : ''}
 Outline: ${contextOutput.outline}
 
 Scene: ${contextOutput.currentScene}

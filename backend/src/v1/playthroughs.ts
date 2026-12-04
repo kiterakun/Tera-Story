@@ -30,10 +30,8 @@ const playthroughIdParam = z.object({
 const directorUpdateSchema = z
   .object({
     tone: z.enum(['serious', 'balanced', 'whimsical']).optional(),
-    danger: z.number().int().min(0).max(100).optional(),
-    romance: z.number().int().min(0).max(100).optional(),
-    comedy: z.number().int().min(0).max(100).optional(),
     pacing: z.enum(['slow', 'normal', 'fast']).optional(),
+    narrativeStyle: z.enum(['storytelling', 'deep', 'balanced']).optional(),
   })
   .strict();
 

@@ -7,38 +7,10 @@ import {
   fetchDirector,
   putDirector,
   type DirectorSettings,
+  type NarrativeStyle,
   type Pacing,
   type Tone,
 } from './directorModel';
-
-interface SliderProps {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  min?: number;
-  max?: number;
-}
-function Slider({ label, value, onChange, min = 0, max = 100 }: SliderProps) {
-  return (
-    <label className="block">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2/70">
-          {label}
-        </span>
-        <span className="text-xs font-mono text-rar-legendary">{value}</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-rar-legendary"
-        aria-label={label}
-      />
-    </label>
-  );
-}
 
 interface SegmentedProps<T extends string> {
   label: string;
@@ -137,6 +109,11 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
     normal: t.director.pacingNormal,
     fast: t.director.pacingFast,
   };
+  const narrativeStyleLabels: Record<NarrativeStyle, string> = {
+    storytelling: t.director.narrativeStorytelling,
+    deep: t.director.narrativeDeep,
+    balanced: t.director.narrativeBalanced,
+  };
 
   if (loading) {
     return <p className="text-sm text-ink-2">{t.director.loading}</p>;
@@ -167,26 +144,21 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
 
         <div className="space-y-5">
           <Segmented
+            label={t.director.narrativeStyle}
+            value={state.narrativeStyle}
+            options={['storytelling', 'deep', 'balanced'] as const}
+            onChange={(v) => set('narrativeStyle', v)}
+            labels={narrativeStyleLabels}
+          />
+          <p className="text-xs text-ink-2/70 -mt-2">
+            {t.director.narrativeStyleHint}
+          </p>
+          <Segmented
             label={t.director.tone}
             value={state.tone}
             options={['serious', 'balanced', 'whimsical'] as const}
             onChange={(v) => set('tone', v)}
             labels={toneLabels}
-          />
-          <Slider
-            label={t.director.danger}
-            value={state.danger}
-            onChange={(v) => set('danger', v)}
-          />
-          <Slider
-            label={t.director.romance}
-            value={state.romance}
-            onChange={(v) => set('romance', v)}
-          />
-          <Slider
-            label={t.director.comedy}
-            value={state.comedy}
-            onChange={(v) => set('comedy', v)}
           />
           <Segmented
             label={t.director.pacing}

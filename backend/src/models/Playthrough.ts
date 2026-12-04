@@ -29,18 +29,15 @@ interface IChronicleCache {
 
 export interface IDirectorSettings {
   tone: 'serious' | 'balanced' | 'whimsical';
-  danger: number; // 0-100
-  romance: number; // 0-100
-  comedy: number; // 0-100
   pacing: 'slow' | 'normal' | 'fast';
+  /** Overall narrative voice the writer should aim for. */
+  narrativeStyle: 'storytelling' | 'deep' | 'balanced';
 }
 
 export const DEFAULT_DIRECTOR_SETTINGS: IDirectorSettings = {
   tone: 'balanced',
-  danger: 50,
-  romance: 30,
-  comedy: 40,
   pacing: 'normal',
+  narrativeStyle: 'balanced',
 };
 
 export interface IPlaythroughDocument extends Document {
@@ -96,10 +93,8 @@ const PlaythroughSchema = new Schema<IPlaythroughDocument>(
     },
     directorSettings: {
       tone: { type: String, enum: ['serious', 'balanced', 'whimsical'], default: DEFAULT_DIRECTOR_SETTINGS.tone },
-      danger: { type: Number, default: DEFAULT_DIRECTOR_SETTINGS.danger, min: 0, max: 100 },
-      romance: { type: Number, default: DEFAULT_DIRECTOR_SETTINGS.romance, min: 0, max: 100 },
-      comedy: { type: Number, default: DEFAULT_DIRECTOR_SETTINGS.comedy, min: 0, max: 100 },
       pacing: { type: String, enum: ['slow', 'normal', 'fast'], default: DEFAULT_DIRECTOR_SETTINGS.pacing },
+      narrativeStyle: { type: String, enum: ['storytelling', 'deep', 'balanced'], default: DEFAULT_DIRECTOR_SETTINGS.narrativeStyle },
     },
     currentArcIndex: {
       type: Number,
