@@ -2,6 +2,8 @@ import request from 'supertest';
 import { app } from '../../index';
 import { registerAndGetAgent } from '../helpers';
 import { User } from '../../models/User';
+import { UserSettings } from '../../models/UserSettings';
+import { decrypt } from '../../services/encryption';
 
 describe('Settings routes', () => {
   beforeAll(async () => {
@@ -114,6 +116,32 @@ describe('Settings routes', () => {
         });
 
       expect(res.status).toBe(401);
+    });
+
+    it('preserves the stored API key when only the model changes (masked key echoed)', async () => {
+      const email = 'settingskey@test.com';
+      const agent = await registerAndGetAgent({ username: 'settingskey', email });
+
+      // Store a real key.
+      await agent.put('/api/settings/ai').send({
+        writerAgent: { provider: 'openai', model: 'gpt-4o', apiKey: 'sk-real-secret-9999' },
+      });
+
+      const user = await User.findOne({ email });
+      const before = await UserSettings.findOne({ userId: user!._id });
+      expect(decrypt(before!.aiSettings!.writerAgent!.apiKey!)).toBe('sk-real-secret-9999');
+
+      // The UI echoes the masked key back when the user edits only the model.
+      const res = await agent.put('/api/settings/ai').send({
+        writerAgent: { provider: 'openai', model: 'gpt-4o-mini', apiKey: 'sk-****9999' },
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.settings.aiSettings.writerAgent.model).toBe('gpt-4o-mini');
+
+      // The real key must survive (not replaced by the mask).
+      const after = await UserSettings.findOne({ userId: user!._id });
+      expect(decrypt(after!.aiSettings!.writerAgent!.apiKey!)).toBe('sk-real-secret-9999');
     });
   });
 });

@@ -309,7 +309,7 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 
 | Package | Tests | Tooling |
 |---------|-------|---------|
-| Backend | **665** (57 files) | Vitest + MongoDB Memory Server |
+| Backend | **666** (57 files) | Vitest + MongoDB Memory Server |
 | Frontend | **896** (114 files) | Vitest + Testing Library |
 
 Both packages are **TypeScript strict**, **ESLint clean**, and the frontend **production build** succeeds.

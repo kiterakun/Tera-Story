@@ -27,6 +27,16 @@ function maskApiKey(key: string): string {
   return `sk-****${key.slice(-4)}`;
 }
 
+/**
+ * A masked key is the placeholder the API returns to the client (never a real
+ * secret). Clients echo it back unchanged when the user edits only the model /
+ * baseUrl — it must be treated as "no change", never encrypted over the stored
+ * key (that would wipe the real key and force re-entry).
+ */
+function isMaskedApiKey(value: string): boolean {
+  return value === '****' || value.startsWith('sk-****');
+}
+
 function maskSettingsResponse(settings: object): Record<string, unknown> {
   const result: Record<string, unknown> = { ...(settings as Record<string, unknown>) };
   const ai = result.aiSettings as Record<string, Record<string, unknown>> | undefined;
@@ -148,7 +158,7 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
           merged.baseUrl = existing.baseUrl;
         }
 
-        if (incoming.apiKey) {
+        if (incoming.apiKey && !isMaskedApiKey(incoming.apiKey)) {
           merged.apiKey = encrypt(incoming.apiKey);
         } else if (existing?.apiKey) {
           merged.apiKey = existing.apiKey;

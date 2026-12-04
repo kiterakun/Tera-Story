@@ -44,12 +44,19 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       return;
     }
 
-    const payload = {
-      [agent]: {
-        ...currentSettings.aiSettings?.[agent],
-        ...config
-      }
+    // Merge the incoming config over the stored one, then drop the masked
+    // apiKey placeholder (sk-****1234 / ****) so the backend keeps the real
+    // stored key when the user only edits the model / baseUrl.
+    const merged = {
+      ...currentSettings.aiSettings?.[agent],
+      ...config,
     };
+    const apiKey = (merged as { apiKey?: unknown }).apiKey;
+    if (typeof apiKey === 'string' && (apiKey === '****' || apiKey.startsWith('sk-****'))) {
+      delete (merged as { apiKey?: unknown }).apiKey;
+    }
+
+    const payload = { [agent]: merged };
 
     try {
       // Expecting PUT /api/settings/ai with the specific agent payload to be handled correctly on backend
