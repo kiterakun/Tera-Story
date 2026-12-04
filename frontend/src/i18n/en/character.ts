@@ -30,6 +30,8 @@ export default {
     locations: 'Locations',
     connections: 'Connections',
     viewWeb: 'View Web',
+    showMore: 'Show more',
+    showLess: 'Show less',
   },
   characterCard: {
     protagonist: 'Protagonist',

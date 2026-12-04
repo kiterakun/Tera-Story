@@ -30,6 +30,8 @@ export default {
     locations: 'Địa điểm',
     connections: 'Kết nối',
     viewWeb: 'Xem mạng lưới',
+    showMore: 'Xem thêm',
+    showLess: 'Ẩn bớt',
   },
   characterCard: {
     protagonist: 'Nhân vật chính',
