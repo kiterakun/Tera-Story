@@ -163,6 +163,30 @@ export async function runContextAgent(
   }
   const arcChapterCount = recentChapters.length;
 
+  // First chapter of a NEW arc: the current arc has no chapters yet. Pull the
+  // final chapter of the previous (completed) arc so the context agent — and
+  // therefore the writer — has the actual preceding prose for a seamless,
+  // consistent continuation (not just a summary).
+  let bridgeChapter: { content: string; chapterIndex: number } | null = null;
+  if (arcChapterCount === 0) {
+    const prevArc = await Arc.findOne({ playthroughId, status: 'completed' })
+      .sort({ arcIndex: -1 })
+      .select('_id')
+      .lean();
+    if (prevArc) {
+      const lastCh = await Chapter.findOne({ arcId: prevArc._id })
+        .sort({ chapterIndex: -1 })
+        .select('content chapterIndex')
+        .lean();
+      if (lastCh) {
+        bridgeChapter = {
+          content: lastCh.content ?? '',
+          chapterIndex: lastCh.chapterIndex,
+        };
+      }
+    }
+  }
+
   // 4. Fetch previous arcs (summary only)
   const previousArcs = await Arc.find({
     playthroughId,
@@ -173,7 +197,7 @@ export async function runContextAgent(
     .lean();
 
   // 5. Build user prompt with ALL world data
-  const isColdStart = recentChapters.length === 0;
+  const isColdStart = recentChapters.length === 0 && !bridgeChapter;
 
   // World info including resource templates AND special item templates
   const worldInfo = [
@@ -239,11 +263,22 @@ export async function runContextAgent(
           .join('\n')
       : 'No previous arcs.';
 
+  const chapterTextsParts: string[] = [];
+  if (bridgeChapter) {
+    chapterTextsParts.push(
+      `[End of previous arc — Chapter ${bridgeChapter.chapterIndex + 1}]\n${bridgeChapter.content}`
+    );
+  }
+  if (recentChapters.length > 0) {
+    chapterTextsParts.push(
+      recentChapters
+        .map((ch) => `[Chapter ${ch.chapterIndex}]\n${ch.content}`)
+        .join('\n---\n')
+    );
+  }
   const chapterTexts =
-    recentChapters.length > 0
-      ? recentChapters
-          .map((ch) => `[Chapter ${ch.chapterIndex}]\n${ch.content}`)
-          .join('\n---\n')
+    chapterTextsParts.length > 0
+      ? chapterTextsParts.join('\n---\n')
       : 'No chapters yet (beginning of story).';
 
   // --- Relationship info ---
@@ -347,7 +382,7 @@ ${combatInfo ? `=== ACTIVE COMBAT ===\n${combatInfo}\n` : ''}${geographyInfo ? `
 ${arcSummaries}
 
 === RECENT CHAPTERS ===
-${isColdStart ? 'This is the very beginning of the story. No chapters have been written yet.' : chapterTexts}
+${bridgeChapter ? `The current arc just began and has no chapters yet. The FINAL chapter of the previous arc is included first below — read it carefully and continue the story SEAMLESSLY from exactly where it ended (same scene, mood, character positions, and unresolved tension). Do not recap or restart; flow directly on.\n\n` : ''}${isColdStart ? 'This is the very beginning of the story. No chapters have been written yet.' : chapterTexts}
 
 ${openingContextInstruction}
 

@@ -207,6 +207,12 @@ export async function runWriterAgent(
   const openingInstruction = buildOpeningWriterInstruction(openingPhase, currentChapterIndex);
   const arcPhase = getArcPhase(contextOutput.arcChapterCount ?? 0);
   const arcEndInstruction = arcPhase === 'ending' ? buildArcEndWriterInstruction(currentChapterIndex + 1) : '';
+  // First chapter of a NEW arc (global index > 0 but the current arc has no
+  // chapters yet): continue seamlessly from the previous arc's ending.
+  const newArcBridgeInstruction =
+    currentChapterIndex > 0 && (contextOutput.arcChapterCount ?? 0) === 0
+      ? `\n=== NEW ARC — CONTINUE SEAMLESSLY ===\nThis is the first chapter of a new arc. Continue DIRECTLY from the end of the previous arc (its final chapter is reflected in the context above). Keep the same scene flow, character positions, tone, and unresolved tension. Do NOT recap, summarize, or restart — pick up exactly where it left off.\n`
+      : '';
   const narrativeStyle = isNarrativeStyle(contextOutput.directorSettings?.narrativeStyle)
     ? contextOutput.directorSettings.narrativeStyle
     : 'balanced';
@@ -216,7 +222,7 @@ export async function runWriterAgent(
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
 
   const writePrompt = `
-${openingInstruction ? `${openingInstruction}\n` : ''}${arcEndInstruction ? `${arcEndInstruction}\n` : ''}${narrativeStyleInstruction}
+${openingInstruction ? `${openingInstruction}\n` : ''}${arcEndInstruction ? `${arcEndInstruction}\n` : ''}${newArcBridgeInstruction ? `${newArcBridgeInstruction}\n` : ''}${narrativeStyleInstruction}
 Write the next chapter in ${language}.
 
 === STORY CONTEXT ===
@@ -250,7 +256,7 @@ ${consequencesBlock}
 
 ${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
-${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}
+${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}
 ${cleanProseInstruction}`.trim();
 
   let chapterContent: string;
