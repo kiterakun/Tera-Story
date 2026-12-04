@@ -50,9 +50,10 @@ The experience is structured around a **playthrough**: a single journey through 
 
 | Area | Highlights |
 |------|------------|
-| 🌍 **World Building** | 4-level geography (World → Continent → Region → Location), custom resource templates, `displayFormat` stat rendering |
+| 🌍 **World Building** | 4-level geography (World → Continent → Region → Location), custom resource templates, `displayFormat` stat rendering, 20 quick-start world templates |
 | 👤 **Characters** | Extended profiles (background, personality, goals, appearance), dynamic stats (number / text / progress / enum / pool / object) |
-| 📖 **AI Storytelling** | Two-pass writer agent (prose → game-state tools), resumable generation state machine, auto-retry with backoff |
+| 📖 **AI Storytelling** | Two-pass writer agent (prose → game-state tools), resumable generation state machine, auto-retry with backoff, seamless arc-to-arc continuity |
+| 🧠 **Context Budget** | Real `usage.inputTokens` tracking, per-model context window (auto-detected or manual), full-arc reading, no-retry overflow guard |
 | 🎨 **AI Imagery** | In-memory job queue, Cloudinary persistence in production, per-entity generation |
 | 🗺️ **World Map** | AI-generated maps, 3-level zoom, Voronoi territories, d3 SVG, live SSE travel updates |
 | ⏳ **Echoes** | Delayed consequences that resurface chapters later |
@@ -225,6 +226,24 @@ AI provider keys are **per-user**, not server environment variables. Each user c
 | Google | Gemini models |
 | Custom | Any OpenAI-compatible endpoint (requires a base URL) |
 
+> **Context window** — in **Settings → AI**, each agent has a **Check Model** button that pings the model and auto-detects its context window (Gemini / OpenRouter expose it; OpenAI / Anthropic require manual entry). The context agent reads the **whole current arc** and sizes it from the real `usage.inputTokens`. When the budget reaches `0.7 × contextWindow` the reader shows a summarize-arc hint; if a chapter would overflow, generation **pauses without retry** and asks the reader to summarize the arc or switch to a larger-context model. The first chapter of a new arc bridges in the previous arc's final chapter for a seamless continuation.
+
+---
+
+## 🗄️ Database Maintenance
+
+A dependency-free migration runner and an idempotent demo seed ship with the backend:
+
+```bash
+cd backend
+npm run migrate            # apply pending migrations in src/migrations/
+npm run seed               # seed demo data (achievements, cards, friends) — blocked on production unless --force
+```
+
+- **Migrations** (`backend/src/migrations/`) run in filename order and are recorded so re-runs are no-ops.
+- **World templates** (`backend/src/seed/worldTemplates/`) — one file per template, browsable in the gallery and creatable via **Create from template** (creates the world plus its organizations).
+- **Demo seed** (`backend/src/seed/demo/`) uses fixed ObjectIds and is idempotent; it refuses to run when `NODE_ENV=production` unless `--force` is passed.
+
 ---
 
 ## 🔌 API Reference
@@ -249,6 +268,8 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 | | `POST /api/daily/claim` | Claim daily reward |
 | **Social** | `GET/POST /api/friends` | Friends & requests |
 | | `GET /api/leaderboard/:type` | `scenes`/`achievements`/`streak`/`cards` (`scope`, `period`) |
+| **Settings** | `GET/PUT /api/settings` | App + AI config |
+| | `POST /api/settings/check-model` | Ping a model + resolve its context window |
 | **Events** | `GET /api/events/:playthroughId` | SSE stream |
 | **Sharing** | `POST /api/v1/playthroughs/:id/share` | Mint share token |
 | | `GET /api/v1/share/token/:token` | Read shared snapshot |
@@ -268,6 +289,8 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 | `npm start` | Run compiled build |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest |
+| `npm run migrate` | Apply pending DB migrations |
+| `npm run seed` | Seed idempotent demo data |
 
 **Frontend**
 
@@ -285,8 +308,8 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 
 | Package | Tests | Tooling |
 |---------|-------|---------|
-| Backend | **621** (50 files) | Vitest + MongoDB Memory Server |
-| Frontend | **883** (111 files) | Vitest + Testing Library |
+| Backend | **665** (57 files) | Vitest + MongoDB Memory Server |
+| Frontend | **880** (111 files) | Vitest + Testing Library |
 
 Both packages are **TypeScript strict**, **ESLint clean**, and the frontend **production build** succeeds.
 
@@ -309,7 +332,7 @@ A GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push / PR t
 3. `npm test`
 4. `npm run build`
 
-for **both** `backend/` and `frontend/` on Node 22.
+for **both** `backend/` and `frontend/` on Node 22 (two parallel jobs).
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Generated:** 2026-05-16
 **Updated:** 2026-12-04
-**Branch:** fix/comprehensive-audit
+**Branch:** master
 
 ## OVERVIEW
 Tera-Story is an AI-powered interactive storytelling platform. Backend (Express + MongoDB/Mongoose + TypeScript) serves a REST API consumed by the React frontend (Vite + TailwindCSS + Zustand). AI agents (writer, image, context, support, map) generate narrative content via the Vercel AI SDK. The system features a 4-level geographic hierarchy (World > Continent > Region > Location), dynamic stat system with pool type (HP/MP current/max) and object type (nested properties), entity archiving, organization/faction system, and a game-like UI panel.
@@ -22,10 +22,12 @@ Tera-Story/
 │       ├── config/    # Database & app configuration
 │       ├── jobs/      # Scheduled jobs (dailyReset)
 │       ├── middleware/ # Auth, error handling, uploads
+│       ├── migrations/ # Dependency-free migration runner + numbered migrations
 │       ├── models/    # Mongoose schemas (30 models)
 │       ├── providers/ # LLM provider setup (OpenAI, Gemini, Anthropic)
 │       ├── routes/    # API route modules (31)
-│       ├── seed/      # World templates seeder
+│       ├── scripts/   # CLI entrypoints (migrate, seed)
+│       ├── seed/      # World templates (seed/worldTemplates/) + demo seed (seed/demo/)
 │       ├── services/  # Business logic layer
 │       │   ├── story/           # Refactored story helpers (postChapterEffects, chapterPreparation)
 │       ├── tools/     # Vercel AI SDK tools (16 tools)
@@ -114,6 +116,13 @@ Characters have: `name`, `description`, `role`, `status`, `dynamicStats`, `backg
 2. **Pass 2 (TOOLS)**: Analyzes chapter, calls all game-state tools in a single step. 16 tools available. `generateChoices` is part of Pass 2 (not a separate pass). If the model omits choices, a retry runs, then a best-effort LLM call in the target language, then a static en/vi fallback.
 3. **Choices**: 3-4 reader choices with optional `travelTo` for location travel, with retry + fallback if the model omits them.
 
+### Context Window, Arc Continuity & Model Check
+- **Full-arc reading**: `contextAgent` reads the **whole current arc** by default (`recentChapterLimit` only caps it for tests). The context size uses the **real `usage.inputTokens`** from the context-agent response (persisted as `metadata.contextTokens`) — never a raw `words×2.5` / `chars/4` estimate.
+- **Model context window**: `IAgentConfig.contextWindow` (per agent) is stored in `UserSettings`. `POST /api/settings/check-model` (`modelCheckService.checkModel`) pings the model and resolves the context window from the provider (Gemini `inputTokenLimit`, OpenRouter/OpenAI-compatible `context_length`); OpenAI/Anthropic return `null` → the Settings UI forces manual entry. Frontend: Settings → AI → **Check Model** button + **Context Window** input.
+- **Overflow guard (no auto-summarize)**: `statefulOrchestrator` pre-flight reads the last real token count for the arc; if `≥ 0.7 × contextWindow` it pauses as `awaiting_user` code `arc_context_full` (reader must summarize the arc or switch model). A mid-chapter context-overflow error (`agentRetryService.isContextOverflowError`) does **not** retry → `awaiting_user` code `context_exceeded`. `contextWindow` null → no block (banner falls back to 200k).
+- **Arc-end nudge**: `services/story/arcPhase.ts` `getArcPhase` returns `'ending'` at `≥30` chapters; writer + context get an instruction to wrap up the arc within 1–3 chapters. Reader banner shows the summarize hint at `≥0.7×contextWindow` **or** `≥30` chapters.
+- **New-arc bridge**: when the current arc has no chapters yet (`arcChapterCount === 0`), `contextAgent` loads the **final chapter of the most recent completed arc** (labeled `[End of previous arc — Chapter N]`) and `writerAgent` adds a "continue seamlessly" instruction, so the first chapter of a new arc flows directly from the previous arc's ending. `isColdStart` is true only when there is no bridge and no chapter.
+
 ### Resumable Generation State Machine
 Every chapter generation is tracked by a durable `ChapterGenerationState` document (`backend/src/models/ChapterGenerationState.ts`) with phases `context → writing → tools → post_effects → travel → complete`. The stateful orchestrator (`backend/src/services/story/statefulOrchestrator.ts`) drives these phases; `storyOrchestrator.ts` is now a thin re-export shim.
 - **Auto-retry**: `agentRetryService.withAgentRetry()` runs each phase with 1 initial attempt + 3 retries (exponential backoff). Each attempt logs to `EventLog`.
@@ -155,6 +164,11 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 - Canvas/SVG may use `var(--token)` strings directly (modern canvas accepts them).
 - `design-system/colors.ts` is the single source of truth for rarity/status/relationship/fate/node palettes.
 - Local theme (`uiStore`) is source of truth; server theme is seeded once on boot via `useRef` guard in `App.tsx`.
+
+### World Templates, Migrations & Demo Seed
+- **World templates**: `backend/src/seed/worldTemplates/` — one file per template (20 total) plus `index.ts` (`WORLD_TEMPLATE_LIST`, `WORLD_TEMPLATES`) and `types.ts`. `POST /api/worlds/from-template` creates the world **and** its `organizationTemplates` as real organizations. Frontend: gallery (`WorldTemplatesPage`) + detail (`WorldTemplateDetailPage`).
+- **Migration runner**: `backend/src/migrations/` (`runner.ts`, `model.ts`, numbered `NNN-*.ts`). Dependency-free, filename-ordered, recorded so re-runs are no-ops. CLI: `npm run migrate` (`backend/src/scripts/migrate.ts`).
+- **Demo seed**: `backend/src/seed/demo/` — idempotent, fixed ObjectIds (`ids.ts`), covers achievements, story cards, friendships, users, a demo world. CLI: `npm run seed` (`backend/src/scripts/seed.ts`). Refuses to run when `NODE_ENV=production` unless `--force`.
 
 ## CODE MAP
 | Symbol | Type | Location | Role |
@@ -329,12 +343,12 @@ npm test           # Run tests
 ```
 
 ## NOTES
-- No CI/CD pipeline configured — GitHub Actions recommended
+- CI: GitHub Actions (`.github/workflows/ci.yml`) runs lint + test + build for backend and frontend on Node 22
 - No Docker setup — consider for deployment
 - Backend tests use MongoDB Memory Server
 - AI agents resolve per-user provider keys from `UserSettings.aiSettings` (encrypted with `ENCRYPTION_KEY`), not server env vars — see `providers/registry.ts`
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion)
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- Backend: 621 tests across 50 files; Frontend: 883 tests across 111 files
+- Backend: 665 tests across 57 files; Frontend: 880 tests across 111 files
 - Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService
