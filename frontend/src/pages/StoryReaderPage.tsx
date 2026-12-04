@@ -675,6 +675,7 @@ export default function StoryReaderPage() {
           currentChapterIdx={currentChapterIdx}
           totalChapters={totalChapters}
           contextTokens={contextTokens}
+          contextWindow={contextWindow}
           handleSummarizeArc={handleSummarizeArc}
           isSummarizingArc={isSummarizingArc}
           isGenerating={isGeneratingEffective}
@@ -818,6 +819,7 @@ export default function StoryReaderPage() {
         currentChapterIdx={currentChapterIdx}
         totalChapters={totalChapters}
         contextTokens={contextTokens}
+        contextWindow={contextWindow}
         handleSummarizeArc={handleSummarizeArc}
         isSummarizingArc={isSummarizingArc}
         isGenerating={isGeneratingEffective}

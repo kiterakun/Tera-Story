@@ -39,6 +39,8 @@ interface ChapterNavProps {
   currentChapterIdx: number;
   totalChapters: number;
   contextTokens: number | null;
+  /** Model context-window limit (max input tokens), when known. */
+  contextWindow?: number | null;
   handleSummarizeArc: () => void;
   isSummarizingArc: boolean;
   isGenerating: boolean;
@@ -57,6 +59,7 @@ export default function ChapterNav({
   currentChapterIdx,
   totalChapters,
   contextTokens,
+  contextWindow = null,
   handleSummarizeArc,
   isSummarizingArc,
   isGenerating,
@@ -182,6 +185,14 @@ export default function ChapterNav({
           </div>
           <p className="text-sm font-mono text-ink mb-1">
             {formatMetric(contextTokens)}
+            {contextWindow && contextWindow > 0 ? (
+              <>
+                <span className="text-ink-2/60"> / {formatMetric(contextWindow)}</span>
+                <span className="ml-1.5 text-[10px] text-ink-2/60">
+                  ({Math.round((contextTokens / contextWindow) * 100)}%)
+                </span>
+              </>
+            ) : null}
           </p>
           <p className="text-[10px] text-ink-2/40 mb-2.5">{t.storyReader.contextTokensHint}</p>
           <button

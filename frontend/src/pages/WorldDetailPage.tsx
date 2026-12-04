@@ -283,11 +283,13 @@ export default function WorldDetailPage() {
       {/* Hero + lore */}
       <div className="lg:col-span-2 space-y-6">
         <Card variant="panel" className="overflow-hidden">
-          <div className="relative w-full aspect-[7/4] bg-surface-2">
+          <div className="relative w-full bg-surface-2">
             {currentWorld.imageUrl ? (
-              <img src={getImageUrl(currentWorld.imageUrl)} alt={currentWorld.name} className="w-full h-full object-cover" />
+              // Natural aspect ratio (h-auto) so the whole world image is shown
+              // without cropping — the container grows to the image's own size.
+              <img src={getImageUrl(currentWorld.imageUrl)} alt={currentWorld.name} className="block w-full h-auto" />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+              <div className="w-full aspect-[7/4] flex flex-col items-center justify-center gap-2">
                 <ImageIcon size={40} className="text-ink-2" aria-hidden="true" />
                 <RetryImageButton entityType="world" entityId={currentWorld._id} showLabel className="mt-1" />
               </div>

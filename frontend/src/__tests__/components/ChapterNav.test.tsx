@@ -150,6 +150,13 @@ describe('ChapterNav', () => {
       expect(screen.getByText('2,500')).toBeInTheDocument();
     });
 
+    it('shows the context window limit and usage percent when contextWindow is set', () => {
+      renderWithRouter(<ChapterNav {...baseProps} contextTokens={2500} contextWindow={10000} />);
+      expect(screen.getByText('2,500')).toBeInTheDocument();
+      expect(screen.getByText('/ 10,000')).toBeInTheDocument();
+      expect(screen.getByText('(25%)')).toBeInTheDocument();
+    });
+
     it('hides tokens section when contextTokens is null', () => {
       renderWithRouter(<ChapterNav {...baseProps} contextTokens={null} />);
       expect(screen.queryByText(/Token ngữ cảnh/i)).not.toBeInTheDocument();

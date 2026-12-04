@@ -21,6 +21,7 @@ interface ReaderMobileNavProps {
   currentChapterIdx: number;
   totalChapters: number;
   contextTokens: number | null;
+  contextWindow?: number | null;
   handleSummarizeArc: () => void;
   isSummarizingArc: boolean;
   isGenerating: boolean;
@@ -55,6 +56,7 @@ export function ReaderMobileNav({
   currentChapterIdx,
   totalChapters,
   contextTokens,
+  contextWindow,
   handleSummarizeArc,
   isSummarizingArc,
   isGenerating,
@@ -114,6 +116,7 @@ export function ReaderMobileNav({
           currentChapterIdx={currentChapterIdx}
           totalChapters={totalChapters}
           contextTokens={contextTokens}
+          contextWindow={contextWindow}
           handleSummarizeArc={handleSummarizeArc}
           isSummarizingArc={isSummarizingArc}
           isGenerating={isGenerating}
