@@ -30,6 +30,7 @@ const dailyState = {
     currentStreak: 3,
     longestStreak: 5,
     weekProgress: [true, true, false, false, false, false, false],
+    monthCheckIns: [],
     streakFreezesAvailable: 1,
     dailyQuests: [],
     nextResetTime: '',

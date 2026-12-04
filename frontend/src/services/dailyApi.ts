@@ -15,6 +15,8 @@ export interface DailyStatus {
   currentStreak: number;
   longestStreak: number;
   weekProgress: boolean[];
+  /** UTC date strings (YYYY-MM-DD) checked in during the current month. */
+  monthCheckIns: string[];
   streakFreezesAvailable: number;
   dailyQuests: DailyQuest[];
   nextResetTime: string;

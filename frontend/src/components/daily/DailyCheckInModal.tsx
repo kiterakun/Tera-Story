@@ -1,5 +1,5 @@
 import { useState, type FC } from 'react';
-import { Check, Gift, Flame } from 'lucide-react';
+import { Check, Flame } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
 import { Modal, ModalBody } from '../../design-system';
 import type { DailyStatus, ClaimDailyResponse } from '../../services/dailyApi';
@@ -41,13 +41,17 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
     }
   };
 
-  // Monday-first index (0=Mon … 6=Sun) of the current UTC day, matching the
-  // backend's UTC week grid. The old "first unclaimed day" heuristic both
-  // highlighted the wrong column and kept the claim button live after today
-  // was already claimed, which produced a 400 AlreadyClaimedError on click.
-  // Guard: a partial error response can leave the array undefined.
-  const week = status.weekProgress ?? [];
-  const todayDay = (new Date().getUTCDay() + 6) % 7;
+  // Current-month calendar (UTC, matching the backend's UTC date strings).
+  // Guard: a partial error response can leave monthCheckIns undefined.
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth(); // 0-based
+  const todayDate = now.getUTCDate();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay(); // 0=Sun
+  const checkIns = new Set(status.monthCheckIns ?? []);
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const monthLabel = t.daily.monthTitle.replace('{month}', `${month + 1}/${year}`);
 
   return (
     <Modal
@@ -94,35 +98,57 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
               )}
             </div>
 
-            {/* 7-day grid */}
-            <div className="grid grid-cols-7 gap-2 mb-5">
-              {t.daily.dayLabels.map((label, i) => {
-                const isPast = week[i];
-                const isToday = i === todayDay;
+            {/* Current-month calendar */}
+            <div className="mb-5">
+              <p className="text-center text-sm font-semibold text-ink mb-2">{monthLabel}</p>
+              <div className="grid grid-cols-7 gap-1.5">
+                {t.daily.monthWeekdays.map((label, i) => (
+                  <span key={`wd-${i}`} className="text-center text-[10px] text-muted font-medium">
+                    {label}
+                  </span>
+                ))}
+                {Array.from({ length: firstWeekday }).map((_, i) => (
+                  <span key={`blank-${i}`} />
+                ))}
+                {Array.from({ length: daysInMonth }).map((_, i) => {
+                  const day = i + 1;
+                  const dateStr = `${monthPrefix}-${String(day).padStart(2, '0')}`;
+                  const isChecked = checkIns.has(dateStr);
+                  const isToday = day === todayDate;
+                  const isMissed = day < todayDate && !isChecked;
 
-                return (
-                  <div key={i} className="flex flex-col items-center gap-1">
-                    <span className="text-[10px] text-muted font-medium">{label}</span>
+                  const cls = isChecked
+                    ? 'bg-success-soft border border-success text-success'
+                    : isToday
+                      ? 'bg-rar-legendary/20 border-2 border-rar-legendary text-rar-legendary animate-[pulse_2s_ease-in-out_infinite]'
+                      : isMissed
+                        ? 'bg-danger-soft border border-danger text-danger'
+                        : 'bg-surface border border-line text-muted';
+
+                  return (
                     <div
-                      className={`aspect-square w-full rounded-xl flex items-center justify-center text-sm font-bold transition-colors ${
-                        isPast
-                          ? 'bg-success-soft border border-success text-success'
-                          : isToday
-                            ? 'bg-rar-legendary/20 border-2 border-rar-legendary text-rar-legendary animate-[pulse_2s_ease-in-out_infinite]'
-                            : 'bg-surface border border-line text-muted'
-                      }`}
+                      key={dateStr}
+                      className={`aspect-square w-full rounded-lg flex items-center justify-center text-xs font-semibold transition-colors ${cls}`}
                     >
-                      {isPast ? (
-                        <Check className="w-4 h-4" />
-                      ) : isToday ? (
-                        <span className="text-xs">{todayDay + 1}</span>
-                      ) : (
-                        <Gift className="w-4 h-4 opacity-50" />
-                      )}
+                      {day}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+              <div className="flex items-center justify-center gap-4 mt-3 text-[10px] text-ink-2">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-success-soft border border-success" />
+                  {t.daily.monthLegendChecked}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-danger-soft border border-danger" />
+                  {t.daily.monthLegendMissed}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-rar-legendary/20 border border-rar-legendary" />
+                  {t.daily.monthLegendToday}
+                </span>
+              </div>
             </div>
 
             {/* Claim button / claimed state */}
@@ -151,7 +177,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                   {t.daily.checkedInToday}
                 </p>
               </div>
-            ) : todayDay >= 0 ? (
+            ) : true ? (
               <div className="text-center">
                 <button
                   onClick={handleClaim}

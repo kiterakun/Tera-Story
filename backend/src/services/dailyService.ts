@@ -112,6 +112,8 @@ export interface DailyStatus {
   currentStreak: number;
   longestStreak: number;
   weekProgress: boolean[];
+  /** UTC date strings (YYYY-MM-DD) the user has checked in during the current month. */
+  monthCheckIns: string[];
   streakFreezesAvailable: number;
   dailyQuests: Array<{
     _id: string;
@@ -169,8 +171,9 @@ export async function getDailyStatus(
 ): Promise<DailyStatus> {
   const today = getUTCDateString();
   const weekStart = getWeekStartDateString(today);
+  const monthStart = `${today.slice(0, 7)}-01`;
 
-  const [todayLogin, lastLogin, longestAgg, weekLogins, freeze, quests] =
+  const [todayLogin, lastLogin, longestAgg, weekLogins, freeze, quests, monthLogins] =
     await Promise.all([
       DailyLogin.findOne({ userId, date: today }).lean(),
       DailyLogin.findOne({ userId }).sort({ date: -1 }).lean(),
@@ -193,6 +196,12 @@ export async function getDailyStatus(
       }).lean(),
       StreakFreeze.findOne({ userId, weekStart }).lean(),
       DailyQuest.find({ userId, date: today }).lean(),
+      DailyLogin.find({
+        userId,
+        date: { $gte: monthStart, $lte: today },
+      })
+        .select('date')
+        .lean(),
     ]);
 
   const todayClaimed = !!todayLogin;
@@ -243,6 +252,8 @@ export async function getDailyStatus(
     xpReward: q.xpReward,
   }));
 
+  const monthCheckIns = monthLogins.map((l) => l.date);
+
   const nextResetTime = getNextMidnightISO();
 
   return {
@@ -250,6 +261,7 @@ export async function getDailyStatus(
     currentStreak,
     longestStreak,
     weekProgress,
+    monthCheckIns,
     streakFreezesAvailable,
     dailyQuests,
     nextResetTime,
