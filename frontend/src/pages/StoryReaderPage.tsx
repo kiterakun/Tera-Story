@@ -210,12 +210,15 @@ export default function StoryReaderPage() {
   // Single source of truth for the game panel: the URL hash. The ContextBar
   // "Game" tab links to `#section-game`, the floating button writes the hash,
   // and closing clears it — so every entry point and `hashchange` agree.
+  // NOTE: use history.pushState (not `location.hash = ...`) so the browser does
+  // NOT scroll to the `#section-game` anchor — that anchor sits at the top of
+  // the reader and jumped the user out of their reading position. pushState
+  // updates the hash silently; we open the panel directly (no hashchange fires).
   const openGamePanel = () => {
     if (window.location.hash !== '#section-game') {
-      window.location.hash = 'section-game';
-    } else {
-      setGamePanelOpen(true);
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#section-game`);
     }
+    setGamePanelOpen(true);
   };
   const closeGamePanel = () => {
     setGamePanelOpen(false);
@@ -706,9 +709,10 @@ export default function StoryReaderPage() {
           </div>
         )}
         
-        {/* Anchor for the ContextBar's in-page "Game" tab (scroll target,
-            not a route — the game panel is a reader drawer on mobile and a
-            dock entry on desktop). */}
+        {/* Hash anchor for the ContextBar's in-page "Game" tab. The panel is a
+            reader drawer on mobile and a dock entry on desktop; opening it
+            writes `#section-game` via history.pushState (no scroll), so this
+            element is only a shareable/bookmarkable target, never scrolled to. */}
         <div id="section-game" className="scroll-mt-24" aria-hidden="true" />
         
         <ReaderContent

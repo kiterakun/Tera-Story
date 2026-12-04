@@ -102,4 +102,4 @@ Rules for these additions:
 - Reading font is user-customizable (Settings → Typography): `uiStore.readingFont` (persist `tera-story-ui`, local-first) writes `--font-read` on `<html>`; catalog in `design-system/tokens/typography.ts` (`READING_FONTS`: newsreader/lora/georgia/system — all render Vietnamese).
 - Game panel opens via: (1) `#section-game` hash listener in StoryReaderPage (ContextBar/MobileContextNav "Game" tab), (2) the floating action bar (Game / Event log / Echoes / Whispers popup buttons), (3) `setGamePanelOpen(true)` programmatically. The reader uses a floating action bar, not a right-side ContextDock rail.
 - Whispers backend sanitizes non-ObjectId `relatedEntityId` values (LLM sometimes returns slugs) before caching — see `backend/src/routes/whispers.ts`.
-- Tests: 891 across 112 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.
+- Tests: 892 across 113 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.
