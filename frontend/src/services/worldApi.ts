@@ -5,6 +5,18 @@ import type { MapData } from './mapApi';
 export type { World, ResourceTemplate, SpecialItemTemplate, SpecialItemFieldDefinition } from '@/types';
 export type { Continent, Region, MapData } from './mapApi';
 
+/** Card metadata for a quick-start world template (from GET /worlds/templates). */
+export interface WorldTemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  genre: World['genre'];
+  resourceCount: number;
+  locationResourceCount: number;
+  specialItemCount: number;
+  organizationCount: number;
+}
+
 export async function listWorlds(): Promise<World[]> {
   const { data } = await api.get('/worlds');
   return data.worlds;
@@ -32,6 +44,12 @@ export async function deleteWorld(id: string): Promise<void> {
 export async function createFromTemplate(templateId: string, name: string): Promise<{ world: World; specialItemTemplates: SpecialItemTemplate[] }> {
   const { data } = await api.post(`/worlds/from-template/${templateId}`, { name });
   return { world: data.world, specialItemTemplates: data.specialItemTemplates || [] };
+}
+
+/** List quick-start world template summaries for the template gallery. */
+export async function listTemplates(): Promise<WorldTemplateSummary[]> {
+  const { data } = await api.get('/worlds/templates');
+  return data.templates;
 }
 
 // Special Item Template CRUD

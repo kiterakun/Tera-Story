@@ -7,7 +7,7 @@ import { Playthrough } from '../models/Playthrough';
 import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
 import { UserSettings } from '../models/UserSettings';
 import { createUserProviderRegistry } from '../providers/registry';
-import { WORLD_TEMPLATES } from '../seed/worldTemplates';
+import { WORLD_TEMPLATES, WORLD_TEMPLATE_LIST } from '../seed/worldTemplates';
 import playthroughsRouter from './playthroughs';
 import { queueImageGeneration } from '../services/imageService';
 
@@ -123,6 +123,7 @@ router.post('/from-template/:templateId', async (req: AuthRequest, res: Response
       userId,
       resourceTemplates: template.resourceTemplates,
       ...(template.locationResourceTemplates ? { locationResourceTemplates: template.locationResourceTemplates } : {}),
+      ...(template.organizationTemplates ? { organizationTemplates: template.organizationTemplates } : {}),
     });
 
     // Create special item templates as separate documents if template has them
@@ -175,6 +176,21 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     console.error('List worlds error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+// GET /api/worlds/templates — quick-start template gallery metadata (BEFORE /:id)
+router.get('/templates', (_req: AuthRequest, res: Response): void => {
+  const templates = WORLD_TEMPLATE_LIST.map((t) => ({
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    genre: t.genre,
+    resourceCount: t.resourceTemplates.length,
+    locationResourceCount: t.locationResourceTemplates?.length ?? 0,
+    specialItemCount: t.specialItemTemplates?.length ?? 0,
+    organizationCount: t.organizationTemplates?.length ?? 0,
+  }));
+  res.json({ templates });
 });
 
 // GET /api/worlds/:id

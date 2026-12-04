@@ -147,13 +147,20 @@ export default function WorldListPage() {
 
       {/* Quick Start Templates */}
       <div className="mt-16">
-        <h3 className="text-xl font-display text-ink mb-2">{t.worldList.quickStartTitle}</h3>
-        <p className="text-ink-2 text-sm mb-6">{t.worldList.quickStartDesc}</p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
+          <div>
+            <h3 className="text-xl font-display text-ink">{t.worldList.quickStartTitle}</h3>
+            <p className="text-ink-2 text-sm mt-1">{t.worldList.quickStartDesc}</p>
+          </div>
+          <Button href="/worlds/templates" variant="ghost" size="sm">
+            {t.worldList.viewAllTemplates}
+          </Button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
           {([
-            { id: 'fantasy', name: t.worldList.templateFantasy, Icon: Castle, desc: t.worldList.templateFantasyDesc },
-            { id: 'wuxia', name: t.worldList.templateWuxia, Icon: Swords, desc: t.worldList.templateWuxiaDesc },
-            { id: 'sci-fi', name: t.worldList.templateSciFi, Icon: Rocket, desc: t.worldList.templateSciFiDesc },
+            { id: 'high-fantasy', name: t.worldList.templateFantasy, Icon: Castle, desc: t.worldList.templateFantasyDesc },
+            { id: 'xianxia', name: t.worldList.templateWuxia, Icon: Swords, desc: t.worldList.templateWuxiaDesc },
+            { id: 'space-opera', name: t.worldList.templateSciFi, Icon: Rocket, desc: t.worldList.templateSciFiDesc },
           ] as const).map(tpl => (
             <button
               key={tpl.id}
