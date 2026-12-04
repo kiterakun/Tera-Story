@@ -62,9 +62,62 @@ export {
 } from './motion';
 
 // ============================================================
+// Design tokens — themes, typography, radii, motion, contract
+// (Design/DESIGN.md §1.2–§1.4). The CSS variables in index.css are
+// the runtime source of truth; these mirror them for JS consumers.
+// ============================================================
+export {
+  THEME_IDS,
+  THEME_TOKENS,
+  THEME_FALLBACK_LABELS,
+  THEME_ORDER,
+  DARK_THEMES,
+  DEFAULT_THEME,
+  isThemeId,
+  nextTheme,
+  type ThemeId,
+  type ThemeTokens,
+} from './tokens/themes';
+
+export {
+  TOKEN_KEYS,
+  cssVarName,
+  tokenRef,
+  parseHex,
+  relativeLuminance,
+  contrastRatio,
+  inkContrast,
+  ink2Contrast,
+  accentContrast,
+  accentInkContrast,
+} from './tokens/contract';
+
+export {
+  FONT_DISPLAY,
+  FONT_READ,
+  FONT_UI,
+  FONT_SIZE,
+  READING_MAX_CH,
+  UI_MAX_CH,
+  LINE_HEIGHT,
+  type FontSizeToken,
+} from './tokens/typography';
+
+export { RADIUS, LEGACY_RADIUS_ALIAS, type RadiusToken } from './tokens/radii';
+
+export {
+  MOTION_DURATION,
+  MOTION_EASING,
+  HERO_ENTER_MS,
+  INTERACTION_DELTA,
+  type MotionDurationToken,
+  type MotionEasingToken,
+} from './tokens/motion';
+
+// ============================================================
 // Terrain colors (used by world map)
 // ============================================================
-export { TERRAIN_COLORS, getTerrainColor, type TerrainType } from './terrain';
+export { TERRAIN_COLORS, TERRAIN_COLOR_CLASSES, terrainColorClass, getTerrainColor, type TerrainType } from './terrain';
 
 // ============================================================
 // UI primitives

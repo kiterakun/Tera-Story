@@ -87,54 +87,63 @@ export function UserMenu() {
   };
 
   return (
-    <nav aria-label="User menu" className="relative hidden md:block">
+    <nav aria-label={t.layout.userMenu} className="relative hidden md:block">
       <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account menu for ${user.username}`}
+        aria-label={`${t.layout.accountMenu} (${user.username})`}
         className={cn(
           'min-h-[44px] inline-flex items-center gap-2 rounded-lg px-2',
-          'text-ink-200 hover:text-ink-100 hover:bg-ink-800',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
-          'transition-colors duration-base ease-standard',
+          'text-ink-2 hover:text-ink hover:bg-surface-2',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          'transition-colors duration-fast ease-standard',
         )}
       >
-        <span className="w-8 h-8 rounded-full bg-accent-600/20 border border-accent-400/30 flex items-center justify-center text-accent-400 text-xs font-bold">
+        <span className="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center text-accent text-xs font-bold">
           {user.username.charAt(0).toUpperCase()}
         </span>
-        <ChevronDown className={`w-4 h-4 transition-transform duration-base ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 transition-transform duration-fast ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {open && (
         <div
           ref={menuRef}
           role="menu"
-          aria-label="Account menu"
-          className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-ink-800 border border-ink-700 shadow-lg py-2 animate-scale-in z-50"
+          aria-label={t.layout.accountMenu}
+          className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-surface border border-line shadow-lg py-2 animate-scale-in z-50"
         >
-          <div className="px-4 py-2 border-b border-ink-700">
-            <p className="text-sm font-medium text-ink-100 truncate">{user.username}</p>
+          <div className="px-4 py-2 border-b border-line">
+            <p className="text-sm font-medium text-ink truncate">{user.username}</p>
           </div>
           <Link
             to="/settings"
             role="menuitem"
             tabIndex={-1}
             onClick={() => setOpen(false)}
-            className="block px-4 py-2 text-sm text-ink-200 hover:text-ink-100 hover:bg-ink-700 transition-colors duration-base focus:bg-ink-700 focus:outline-none"
+            className="block px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
           >
-            {t.layout?.settings ?? 'Settings'}
+            {t.layout.settings}
+          </Link>
+          <Link
+            to="/drafts"
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
+          >
+            {t.layout.draftsTitle}
           </Link>
           <button
             type="button"
             role="menuitem"
             tabIndex={-1}
             onClick={handleLogout}
-            className="block w-full text-left px-4 py-2 text-sm text-ink-200 hover:text-ink-100 hover:bg-ink-700 transition-colors duration-base focus:bg-ink-700 focus:outline-none"
+            className="block w-full text-left px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
           >
-            {t.layout?.logout ?? 'Logout'}
+            {t.layout.logout}
           </button>
         </div>
       )}

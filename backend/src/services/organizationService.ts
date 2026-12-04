@@ -1,6 +1,7 @@
 import { World } from '../models/World';
 import type { IResourceTemplateDocument } from '../models/World';
 import { IDynamicStat } from '../types/character.types';
+import { DEFAULT_ORGANIZATION_STATS } from '../utils/entityStats';
 
 /**
  * Recursively initialize a single dynamic stat from a resource template.
@@ -60,7 +61,9 @@ export async function initializeOrganizationDynamicStats(
 
   const templates = world.organizationTemplates;
   if (!templates || !Array.isArray(templates) || templates.length === 0) {
-    return [];
+    // No world organization templates — fall back to a complete default stat
+    // block so generated organizations always carry stats.
+    return DEFAULT_ORGANIZATION_STATS.map((s) => ({ ...s }));
   }
 
   // Find matching template by type, or use first
@@ -69,7 +72,7 @@ export async function initializeOrganizationDynamicStats(
     : templates[0];
 
   if (!template || !template.defaultStats) {
-    return [];
+    return DEFAULT_ORGANIZATION_STATS.map((s) => ({ ...s }));
   }
 
   return template.defaultStats.map(initStatFromTemplate);

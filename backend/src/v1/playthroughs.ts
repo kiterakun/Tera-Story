@@ -30,10 +30,8 @@ const playthroughIdParam = z.object({
 const directorUpdateSchema = z
   .object({
     tone: z.enum(['serious', 'balanced', 'whimsical']).optional(),
-    danger: z.number().int().min(0).max(100).optional(),
-    romance: z.number().int().min(0).max(100).optional(),
-    comedy: z.number().int().min(0).max(100).optional(),
     pacing: z.enum(['slow', 'normal', 'fast']).optional(),
+    narrativeStyle: z.enum(['storytelling', 'deep', 'balanced']).optional(),
   })
   .strict();
 
@@ -53,7 +51,7 @@ router.get(
         return;
       }
       const director = pt.directorSettings ?? DEFAULT_DIRECTOR_SETTINGS;
-      res.json({ success: true, data: { director } });
+      res.json({ director });
     } catch (err) {
       logger.error({ err }, 'Get director settings error');
       res.status(500).json({ error: 'Internal server error' });
@@ -86,7 +84,7 @@ router.put(
         res.status(404).json({ error: 'Playthrough not found' });
         return;
       }
-      res.json({ success: true, data: { director: pt.directorSettings } });
+      res.json({ director: pt.directorSettings });
     } catch (err) {
       logger.error({ err }, 'Update director settings error');
       res.status(500).json({ error: 'Internal server error' });
@@ -135,14 +133,11 @@ router.get(
           : Promise.resolve(null),
       ]);
       res.json({
-        success: true,
-        data: {
-          characters,
-          items,
-          specialItems,
-          organizations,
-          currentLocation,
-        },
+        characters,
+        items,
+        specialItems,
+        organizations,
+        currentLocation,
       });
     } catch (err) {
       logger.error({ err }, 'Get memory snapshot error');

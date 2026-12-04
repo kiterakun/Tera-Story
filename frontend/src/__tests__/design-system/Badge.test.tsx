@@ -5,11 +5,11 @@ import { Badge } from '../../design-system/Badge';
 describe('Badge primitive', () => {
   describe('rarity variant', () => {
     const rarities = [
-      { r: 'common', needle: 'text-gray-300' },
-      { r: 'uncommon', needle: 'text-green-400' },
-      { r: 'rare', needle: 'text-blue-400' },
-      { r: 'epic', needle: 'text-purple-400' },
-      { r: 'legendary', needle: 'text-amber-400' },
+      { r: 'common', needle: 'text-rar-common' },
+      { r: 'uncommon', needle: 'text-rar-uncommon' },
+      { r: 'rare', needle: 'text-rar-rare' },
+      { r: 'epic', needle: 'text-rar-epic' },
+      { r: 'legendary', needle: 'text-rar-legendary' },
     ] as const;
 
     for (const { r, needle } of rarities) {
@@ -22,16 +22,16 @@ describe('Badge primitive', () => {
 
     it('falls back to common for unknown rarity', () => {
       render(<Badge variant="rarity" rarity="not-a-rarity" />);
-      expect(screen.getByText('not-a-rarity')).toHaveClass('text-gray-300');
+      expect(screen.getByText('not-a-rarity')).toHaveClass('text-rar-common');
     });
   });
 
   describe('status variant', () => {
     const statuses = [
-      { s: 'active', needle: 'text-green-400' },
-      { s: 'injured', needle: 'text-amber-400' },
-      { s: 'missing', needle: 'text-gray-400' },
-      { s: 'dead', needle: 'text-red-400' },
+      { s: 'active', needle: 'text-success' },
+      { s: 'injured', needle: 'text-warning' },
+      { s: 'missing', needle: 'text-ink-2' },
+      { s: 'dead', needle: 'text-danger' },
     ] as const;
 
     for (const { s, needle } of statuses) {
@@ -44,7 +44,7 @@ describe('Badge primitive', () => {
 
     it('falls back to missing for unknown status', () => {
       render(<Badge variant="status" status="not-a-status" />);
-      expect(screen.getByText('not-a-status')).toHaveClass('text-gray-400');
+      expect(screen.getByText('not-a-status')).toHaveClass('text-ink-2');
     });
   });
 

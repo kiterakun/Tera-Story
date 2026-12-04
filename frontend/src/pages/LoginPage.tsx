@@ -1,10 +1,18 @@
 import { useState } from 'react';
-import { Spinner } from '../design-system/Spinner';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
+import { AlertCircle, LogIn } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
-import logo from '../assets/logo.png';
+import { Button, Input } from '../design-system';
 
+/**
+ * Login — controlled form with an accessible error association.
+ *
+ * The email/password inputs come from the `Input` primitive so the label
+ * association, `aria-invalid`, focus ring and 44px touch target all match
+ * the rest of the app (DESIGN.md §4). The server error message stays a
+ * single `role="alert"` region tied to the form via `aria-describedby`.
+ */
 export default function LoginPage() {
   const t = useTranslation();
   const [email, setEmail] = useState('');
@@ -25,76 +33,68 @@ export default function LoginPage() {
     try {
       await login(email, password);
       navigate('/worlds');
-    } catch (err: unknown) {
-      const message = err && typeof err === 'object' && 'response' in err
-        ? (err as { response?: { data?: { message?: string } } }).response?.data?.message || t.login.failed
-        : err instanceof Error ? err.message : t.login.failed;
-      setError(message);
+    } catch {
+      // One translated form-level alert; per-field copies would be announced
+      // two or three times by screen readers (Input emits role="alert").
+      setError(t.login.failed);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-ink-950 p-4">
-      {/* Decorative background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-accent-600/5 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-accent-400/5 rounded-full blur-3xl" />
-      </div>
-
-      <div className="relative bg-ink-800 border border-ink-700 rounded-2xl p-8 sm:p-10 max-w-md w-full shadow-2xl shadow-black/20 animate-fade-in">
+    <div className="min-h-screen flex items-center justify-center bg-bg p-4">
+      <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 sm:p-8 shadow-[var(--shadow-2)]">
         <div className="text-center mb-8">
-          <img src={logo} alt="Tera-Story" className="w-14 h-14 rounded-2xl mx-auto mb-4 shadow-lg shadow-accent-600/25" />
-          <h1 className="font-display text-3xl sm:text-4xl text-ink-100 mb-2">{t.login.title}</h1>
-          <p className="text-ink-200/60 text-sm">{t.login.subtitle}</p>
+          <h1 className="font-display text-3xl sm:text-4xl text-ink mb-2">{t.login.title}</h1>
+          <p className="text-ink-2 text-sm">{t.login.subtitle}</p>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-xl mb-6 text-sm flex items-center gap-2 animate-fade-in">
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M15 9l-6 6M9 9l6 6" /></svg>
-            {error}
+          <div
+            role="alert"
+            className="mb-6 flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-ink-200/70 mb-1.5">{t.login.email}</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t.login.emailPlaceholder}
-              required
-              className="bg-ink-950 border border-ink-700 text-ink-100 rounded-xl px-4 py-3 w-full focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all placeholder:text-ink-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-ink-200/70 mb-1.5">{t.login.password}</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={t.login.passwordPlaceholder}
-              required
-              className="bg-ink-950 border border-ink-700 text-ink-100 rounded-xl px-4 py-3 w-full focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 outline-none transition-all placeholder:text-ink-500"
-            />
-          </div>
-          <button
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          <Input
+            id="login-email"
+            type="email"
+            label={t.login.email}
+            placeholder={t.login.emailPlaceholder}
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <Input
+            id="login-password"
+            type="password"
+            label={t.login.password}
+            placeholder={t.login.passwordPlaceholder}
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          <Button
             type="submit"
-            disabled={isLoading}
-            className="bg-accent-600 hover:bg-accent-500 text-white font-semibold py-3 px-6 rounded-xl w-full transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm hover:shadow-lg hover:shadow-accent-600/20 mt-2"
+            variant="primary"
+            size="lg"
+            loading={isLoading}
+            className="w-full"
+            leftIcon={<LogIn className="w-4 h-4" aria-hidden="true" />}
           >
-            {isLoading ? (
-              <span className="flex items-center justify-center gap-2">
-                <Spinner size="sm" />
-                {t.login.loggingIn}
-              </span>
-            ) : t.login.loginBtn}
-          </button>
+            {isLoading ? t.login.loggingIn : t.login.loginBtn}
+          </Button>
         </form>
 
-        <p className="text-center text-ink-200/60 mt-6 text-sm">
+        <p className="text-center text-ink-2 mt-6 text-sm">
           {t.login.noAccount}{' '}
-          <Link to="/register" className="text-accent-400 hover:text-accent-500 transition-colors font-medium">
+          <Link to="/register" className="font-medium text-accent hover:text-accent/80 min-h-[44px] inline-flex items-center">
             {t.login.register}
           </Link>
         </p>

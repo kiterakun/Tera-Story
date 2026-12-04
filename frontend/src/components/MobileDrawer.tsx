@@ -17,7 +17,7 @@ export function MobileDrawer({ isOpen, onClose, title, children, side = 'right' 
       title={title}
       side={side}
       width="sm"
-      className="w-80 max-w-[85vw] border-ink-700"
+      className="w-80 max-w-[85vw] border-line"
     >
       <DrawerBody>{children}</DrawerBody>
     </Drawer>

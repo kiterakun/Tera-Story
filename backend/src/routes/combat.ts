@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import mongoose from 'mongoose';
+import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth';
 import { CombatEncounter } from '../models/CombatEncounter';
 import { resolveCombatAction } from '../services/combatService';
@@ -81,8 +82,25 @@ router.post(
         stateChanges: result.stateChanges,
       });
     } catch (err: unknown) {
-      console.error('Combat action error:', err);
+      // Distinguish expected client/conflict conditions from genuine 500s.
       const message = err instanceof Error ? err.message : 'Combat action failed';
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ error: 'Invalid combat output', details: err.issues });
+        return;
+      }
+      if (message === 'Combat not found' || message === 'Playthrough not found') {
+        res.status(404).json({ error: message });
+        return;
+      }
+      if (message === 'Combat is not active' || message === 'Combat has already ended') {
+        res.status(409).json({ error: message });
+        return;
+      }
+      if (message === 'Combat was modified by another action. Please try again.') {
+        res.status(409).json({ error: message });
+        return;
+      }
+      console.error('Combat action error:', err);
       res.status(500).json({ error: message });
     }
   }

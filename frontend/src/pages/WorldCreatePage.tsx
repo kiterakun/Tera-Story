@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { TERRAIN_COLORS } from '../design-system/terrain';
 import {
   CreationOverlay,
   MapSelectionStep,
@@ -21,8 +20,8 @@ export default function WorldCreatePage() {
     return (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
         <header className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-display text-ink-100">{t.worldCreate.selectSpawn}</h1>
-          <p className="text-ink-200/60 mt-2 text-sm">{t.worldCreate.spawnHint}</p>
+          <h1 className="text-3xl sm:text-4xl font-display text-ink">{t.worldCreate.selectSpawn}</h1>
+          <p className="text-ink-2/60 mt-2 text-sm">{t.worldCreate.spawnHint}</p>
         </header>
         <MapSelectionStep
           mapData={actions.mapData}
@@ -39,7 +38,6 @@ export default function WorldCreatePage() {
           onSkip={() => navigate(`/worlds/${actions.createdWorld?._id}`)}
           isCreating={actions.step === 'creating'}
           createdWorld={actions.createdWorld}
-          terrainColors={TERRAIN_COLORS}
         />
       </div>
     );
@@ -49,8 +47,8 @@ export default function WorldCreatePage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
       {actions.isSubmitting && <CreationOverlay label={t.worldCreate.forging} />}
       <header className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-display text-ink-100">{t.worldCreate.title}</h1>
-        <p className="text-ink-200/60 mt-2 text-sm">{t.worldCreate.subtitle}</p>
+        <h1 className="text-3xl sm:text-4xl font-display text-ink">{t.worldCreate.title}</h1>
+        <p className="text-ink-2/60 mt-2 text-sm">{t.worldCreate.subtitle}</p>
       </header>
       <DraftResumeBanner
         hasPersistedDraft={draft.hasPersistedDraft}
@@ -76,19 +74,21 @@ export default function WorldCreatePage() {
           });
         }}
         isGenerating={actions.isEnrichingWorld}
+        aiError={actions.aiError}
+        onClearAiError={actions.clearAiError}
         isSubmitting={actions.isSubmitting}
         onSubmit={async () => {
-          await actions.handleSubmit();
-          if (actions.createdWorld && !actions.mapData) {
-            navigate(`/worlds/${actions.createdWorld._id}`);
+          const result = await actions.handleSubmit();
+          if (result && !result.hasMap) {
+            navigate(`/worlds/${result.world._id}`);
           }
         }}
         onCancel={() => navigate('/worlds')}
         onSaveDraft={() => {
           if (draft.saveDraftToLocal()) {
-            showSuccess(t.toast.draftSaved ?? 'Đã lưu nháp');
+            showSuccess(t.worldCreate.draftSaved);
           } else {
-            showError(t.toast.draftSaveFailed ?? 'Không thể lưu nháp');
+            showError(t.worldCreate.draftSaveFailed);
           }
         }}
       />

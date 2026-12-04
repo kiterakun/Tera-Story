@@ -2,8 +2,9 @@ import { useSettingsStore } from '../stores/settingsStore';
 import en from './en';
 import vi from './vi';
 import type { Translations } from './en';
+import type { LocaleShape } from './types';
 
-const locales: Record<string, Translations> = { en, vi };
+const locales: Record<string, LocaleShape<Translations>> = { en, vi };
 
 /**
  * Returns the full translation object for the current language.
@@ -15,7 +16,7 @@ const locales: Record<string, Translations> = { en, vi };
  */
 export function useTranslation(): Translations {
   const language = useLanguage();
-  return (locales[language] as Translations) || locales.en;
+  return (locales[language] as Translations) || (locales.en as Translations);
 }
 
 /**

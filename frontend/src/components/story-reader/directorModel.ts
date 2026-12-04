@@ -6,27 +6,25 @@
 
 export type Tone = 'serious' | 'balanced' | 'whimsical';
 export type Pacing = 'slow' | 'normal' | 'fast';
+export type NarrativeStyle = 'storytelling' | 'deep' | 'balanced';
 
 export interface DirectorSettings {
   tone: Tone;
-  danger: number;
-  romance: number;
-  comedy: number;
   pacing: Pacing;
+  narrativeStyle: NarrativeStyle;
 }
 
 export const DEFAULT_DIRECTOR: DirectorSettings = {
   tone: 'balanced',
-  danger: 50,
-  romance: 30,
-  comedy: 40,
   pacing: 'normal',
+  narrativeStyle: 'balanced',
 };
 
 export const DIRECTOR_API = '/api/v1/playthroughs';
 
 export async function fetchDirector(playthroughId: string): Promise<DirectorSettings> {
   const res = await fetch(`${DIRECTOR_API}/${playthroughId}/director`, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Failed to load director settings (${res.status})`);
   const body = await res.json();
   if (body?.status === 'success' && body.data?.director) return body.data.director;
   return DEFAULT_DIRECTOR;

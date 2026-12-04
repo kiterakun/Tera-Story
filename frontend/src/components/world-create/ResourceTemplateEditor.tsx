@@ -23,7 +23,7 @@ export function ResourceTemplateEditor({
   addLabel,
   nameLabel,
   namePlaceholder,
-  accentColor = 'bg-accent-400',
+  accentColor = 'bg-accent',
 }: ResourceTemplateEditorProps) {
   const t = useTranslation();
 
@@ -75,21 +75,21 @@ export function ResourceTemplateEditor({
   const validateKey = (key: string) => key.trim().length > 0;
 
   return (
-    <div className="bg-ink-800 border border-ink-700 rounded-2xl p-6">
+    <div className="bg-surface-2 border border-line rounded-2xl p-6">
       <div className="flex justify-between items-center mb-5">
         <div>
-          <h2 className="text-lg font-display text-ink-100 flex items-center gap-2">
+          <h2 className="text-lg font-display text-ink flex items-center gap-2">
             <span className={`w-1.5 h-5 ${accentColor} rounded-full`} aria-hidden="true" />
             {title}
           </h2>
           {hint && (
-            <p className="text-xs text-ink-200/60 mt-1 ml-4">{hint}</p>
+            <p className="text-xs text-ink-2 mt-1 ml-4">{hint}</p>
           )}
         </div>
         <button
           type="button"
           onClick={handleAdd}
-          className="inline-flex items-center gap-1.5 text-accent-400 hover:text-accent-500 font-medium px-3 py-2 bg-ink-950/50 border border-ink-700 rounded-xl transition-all duration-200 text-sm hover:border-accent-400/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          className="inline-flex items-center gap-1.5 text-accent hover:text-accent/80 font-medium px-3 py-2 bg-bg border border-line rounded-xl transition-all duration-200 text-sm hover:border-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 4v16m8-8H4" />
@@ -102,13 +102,13 @@ export function ResourceTemplateEditor({
         {resources.map((res, index) => {
           const Icon = typeIcons[res.type];
           const labelColor = typeLabelColors[res.type];
-          const keyError = !validateKey(res.key) ? t.worldCreate.keyRequired ?? 'Key is required' : undefined;
+          const keyError = !validateKey(res.key) ? t.worldCreate.keyRequired : undefined;
 
           return (
-            <div key={index} className="bg-ink-950/50 border border-ink-700/50 rounded-xl p-4 space-y-3">
+            <div key={index} className="bg-bg border border-line rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {Icon && <Icon size={14} className={labelColor} aria-hidden="true" />}
+                  {Icon && <span aria-hidden="true">{Icon(14)}</span>}
                   <span className={cn('text-xs uppercase tracking-wider', labelColor)}>
                     {res.type}
                   </span>
@@ -116,8 +116,8 @@ export function ResourceTemplateEditor({
                 <button
                   type="button"
                   onClick={() => handleRemove(index)}
-                  aria-label={`${t.worldCreate.remove ?? 'Remove'} ${res.key || index + 1}`}
-                  className="text-ink-200/40 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-400/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+                  aria-label={`${t.worldCreate.remove} ${res.key || index + 1}`}
+                  className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M6 18L18 6M6 6l12 12" />
@@ -133,19 +133,19 @@ export function ResourceTemplateEditor({
                   onChange={(e) => handleChange(index, 'key', e.target.value)}
                   required
                   error={keyError}
-                  inputClassName="bg-ink-800"
+                  className="bg-surface-2"
                 />
 
                 <div>
                   <label
                     htmlFor={`res-type-${index}`}
-                    className="block text-xs font-medium text-ink-200/80 mb-1.5"
+                    className="block text-xs font-medium text-ink mb-1.5"
                   >
-                    {t.worldCreate.type ?? 'Type'}
+                    {t.worldCreate.type}
                   </label>
                   <select
                     id={`res-type-${index}`}
-                    className="w-full min-h-[44px] bg-ink-800 border border-ink-700 rounded-md px-3 py-2 text-sm text-ink-100 focus:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 transition-colors"
+                    className="w-full min-h-[44px] bg-surface-2 border border-line rounded-md px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-colors"
                     value={res.type}
                     onChange={(e) => handleChange(index, 'type', e.target.value)}
                   >
@@ -154,7 +154,7 @@ export function ResourceTemplateEditor({
                     <option value="text">{t.worldCreate.typeText}</option>
                     <option value="enum">{t.worldCreate.typeEnum}</option>
                     <option value="pool">{t.worldCreate.typePool}</option>
-                    <option value="object">{t.worldCreate.typeObject ?? 'Object (nested)'}</option>
+                    <option value="object">{t.worldCreate.typeObject}</option>
                   </select>
                 </div>
 
@@ -165,22 +165,22 @@ export function ResourceTemplateEditor({
                       label={t.worldCreate.defaultVal}
                       value={res.defaultValue ?? ''}
                       onChange={(e) => handleChange(index, 'defaultValue', e.target.value)}
-                      inputClassName="bg-ink-800"
+                      className="bg-surface-2"
                     />
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input
                         type="number"
                         label={t.worldCreate.min}
                         value={res.min ?? ''}
                         onChange={(e) => handleChange(index, 'min', e.target.value)}
-                        inputClassName="bg-ink-800"
+                        className="bg-surface-2"
                       />
                       <Input
                         type="number"
                         label={t.worldCreate.max}
                         value={res.max ?? ''}
                         onChange={(e) => handleChange(index, 'max', e.target.value)}
-                        inputClassName="bg-ink-800"
+                        className="bg-surface-2"
                       />
                     </div>
                   </div>
@@ -190,16 +190,17 @@ export function ResourceTemplateEditor({
                       label={t.worldCreate.defaultVal}
                       value={(res.defaultValue as string) ?? ''}
                       onChange={(e) => handleChange(index, 'defaultValue', e.target.value)}
-                      inputClassName="bg-ink-800"
+                      className="bg-surface-2"
                     />
                     <fieldset>
-                      <legend className="text-xs font-medium text-ink-200/80 mb-1.5">
+                      <legend className="text-xs font-medium text-ink mb-1.5">
                         {t.worldCreate.options}
                       </legend>
                       <div className="space-y-2">
                         {(res.options ?? []).map((opt, optIdx) => (
                           <div key={optIdx} className="flex gap-2 items-center">
                             <Input
+                              label={`${t.worldCreate.options} ${optIdx + 1}`}
                               placeholder={t.worldCreate.optionsPlaceholder}
                               value={opt}
                               onChange={(e) => {
@@ -207,8 +208,7 @@ export function ResourceTemplateEditor({
                                 newOptions[optIdx] = e.target.value;
                                 handleChange(index, 'options', newOptions);
                               }}
-                              inputClassName="bg-ink-800"
-                              containerClassName="flex-1"
+                              wrapperClassName="flex-1"
                             />
                             <button
                               type="button"
@@ -216,8 +216,8 @@ export function ResourceTemplateEditor({
                                 const newOptions = (res.options ?? []).filter((_, i) => i !== optIdx);
                                 handleChange(index, 'options', newOptions);
                               }}
-                              aria-label={`${t.worldCreate.remove ?? 'Remove'} option ${optIdx + 1}`}
-                              className="text-ink-200/40 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-400/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+                              aria-label={`${t.worldCreate.remove} option ${optIdx + 1}`}
+                              className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                             >
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 18L18 6M6 6l12 12" />
@@ -231,7 +231,7 @@ export function ResourceTemplateEditor({
                             const newOptions = [...(res.options ?? []), ''];
                             handleChange(index, 'options', newOptions);
                           }}
-                          className="text-sm text-accent-400 hover:text-accent-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md px-2 py-1"
+                          className="text-sm text-accent hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
                         >
                           + {t.worldCreate.addOption}
                         </button>
@@ -249,7 +249,7 @@ export function ResourceTemplateEditor({
                     label={t.worldCreate.defaultVal}
                     value={(res.defaultValue as string) ?? ''}
                     onChange={(e) => handleChange(index, 'defaultValue', e.target.value)}
-                    inputClassName="bg-ink-800"
+                    className="bg-surface-2"
                   />
                 )}
 
@@ -258,7 +258,7 @@ export function ResourceTemplateEditor({
                   placeholder={t.worldCreate.displayFormatPlaceholder}
                   value={res.displayFormat ?? ''}
                   onChange={(e) => handleChange(index, 'displayFormat', e.target.value)}
-                  inputClassName="bg-ink-800"
+                  className="bg-surface-2"
                 />
               </div>
             </div>
@@ -313,32 +313,33 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
 
   return (
     <div>
-      <label className="block text-xs font-medium text-ink-200/80 mb-1.5">
-        {t.worldCreate.subProperties ?? 'Sub-Properties'}
+      <label className="block text-xs font-medium text-ink mb-1.5">
+        {t.worldCreate.subProperties}
       </label>
-      <div className={`space-y-2 ${depth > 0 ? 'ml-2' : 'ml-3'} border-l-2 border-ink-700 pl-3`}>
+      <div className={`space-y-2 ${depth > 0 ? 'ml-2' : 'ml-3'} border-l-2 border-line pl-3`}>
         {children.map((child, childIdx) => (
-          <div key={childIdx} className="bg-ink-800/50 rounded-lg p-3 space-y-2">
+          <div key={childIdx} className="bg-surface-2/50 rounded-lg p-3 space-y-2">
             <div className="flex gap-2">
               <div className="flex-1 space-y-2">
                 <Input
-                  placeholder={t.worldCreate.statKey ?? 'Key'}
+                  label={`${t.worldCreate.statKey} ${childIdx + 1}`}
+                  placeholder={t.worldCreate.statKey}
                   value={child.key}
                   onChange={(e) => handleChange(childIdx, 'key', e.target.value)}
-                  inputClassName={depth > 0 ? 'bg-ink-800 text-xs' : 'bg-ink-800 text-sm'}
                 />
                 <select
-                  className="w-full min-h-[44px] bg-ink-800 border border-ink-700 rounded-md px-3 py-2 text-sm text-ink-100 focus:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 transition-colors"
+                  aria-label={t.worldCreate.type}
+                  className="w-full min-h-[44px] bg-surface-2 border border-line rounded-md px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-colors"
                   value={child.type}
                   onChange={(e) => handleChange(childIdx, 'type', e.target.value)}
                   disabled={depth >= maxDepth && child.type !== 'object'}
                 >
-                  <option value="number">number</option>
-                  <option value="progress">progress</option>
-                  <option value="text">text</option>
-                  <option value="enum">enum</option>
-                  <option value="pool">pool</option>
-                  {depth < maxDepth && <option value="object">object</option>}
+                  <option value="number">{t.worldCreate.typeNumber}</option>
+                  <option value="progress">{t.worldCreate.typeProgress}</option>
+                  <option value="text">{t.worldCreate.typeText}</option>
+                  <option value="enum">{t.worldCreate.typeEnum}</option>
+                  <option value="pool">{t.worldCreate.typePool}</option>
+                  {depth < maxDepth && <option value="object">{t.worldCreate.typeObject}</option>}
                 </select>
                 {child.type === 'object' && depth < maxDepth && (
                   <ObjectChildrenEditor
@@ -351,8 +352,8 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
               <button
                 type="button"
                 onClick={() => handleRemove(childIdx)}
-                aria-label={`${t.worldCreate.remove ?? 'Remove'} ${child.key || childIdx + 1}`}
-                className="text-ink-200/40 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-400/10 transition-all shrink-0 self-start focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+                aria-label={`${t.worldCreate.remove} ${child.key || childIdx + 1}`}
+                className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 self-start focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M6 18L18 6M6 6l12 12" />
@@ -364,9 +365,9 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
         <button
           type="button"
           onClick={handleAdd}
-          className="text-sm text-accent-400 hover:text-accent-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-md px-2 py-1"
+          className="text-sm text-accent hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
         >
-          + {t.worldCreate.addSubProperty ?? 'Add sub-property'}
+          + {t.worldCreate.addSubProperty}
         </button>
       </div>
     </div>

@@ -6,10 +6,13 @@ import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
 import { Organization } from '../../models/Organization';
 import { Location } from '../../models/Location';
+import { ConsequenceSeed } from '../../models/ConsequenceSeed';
+import { CombatEncounter } from '../../models/CombatEncounter';
 import { UserSettings } from '../../models/UserSettings';
 import { World } from '../../models/World';
 import { addLocation } from '../../agents/mapAgent';
 import { createUserProviderRegistry } from '../../providers/registry';
+import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
@@ -81,6 +84,23 @@ function getNextPhase(phase: GenerationPhase): GenerationPhase | null {
   return idx >= 0 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1]! : null;
 }
 
+/**
+ * The most recent ACTUAL context size (input tokens) recorded for any chapter
+ * in this arc — i.e. the real size the context agent produced last time, NOT an
+ * estimate. Returns null when no chapter in the arc has a recorded size yet.
+ */
+async function getLastArcContextTokens(arcId: string): Promise<number | null> {
+  const last = await Chapter.findOne({
+    arcId,
+    'metadata.contextTokens': { $exists: true, $ne: null },
+  })
+    .sort({ chapterIndex: -1 })
+    .select('metadata.contextTokens')
+    .lean();
+  const tokens = last?.metadata?.contextTokens;
+  return typeof tokens === 'number' ? tokens : null;
+}
+
 async function log(
   playthroughId: string,
   userId: string,
@@ -111,6 +131,14 @@ async function runContextPhase(
 ): Promise<import('../../types/agent.types').IContextOutput> {
   if (state.contextOutput) {
     return state.contextOutput;
+  }
+
+  // Ensure map exists before context agent runs — the geography context
+  // depends on continents/regions being present. This covers both the
+  // streaming and non-streaming generation paths.
+  const playthrough = await Playthrough.findById(state.playthroughId);
+  if (playthrough) {
+    await ensureMapExists(playthrough, registry);
   }
 
   const result = await withAgentRetry(
@@ -221,13 +249,21 @@ async function runToolsPhase(
   callbacks: GenerationCallbacks,
   playthroughWorldId: string
 ): Promise<void> {
-  // Idempotency: clean entities created in this chapter and clear old choices
+  // Idempotency: clean entities created in this chapter and clear old choices.
+  // Covers ALL tool-created entity types so retries/resumes don't accumulate duplicates.
+  // Location is NOT included here (no createdInChapterId field) — the discoverLocation
+  // tool has its own findOne idempotency check, so a time-window delete would risk
+  // wiping legitimate locations created by concurrent chapters or the user.
   const chapterId = chapter._id.toString();
   await Promise.all([
     Character.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
     Item.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
     SpecialItem.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
     Organization.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
+    // ConsequenceSeed: delete seeds triggered by this chapter (re-created on retry)
+    ConsequenceSeed.deleteMany({ playthroughId: state.playthroughId, triggerChapterId: chapterId }),
+    // CombatEncounter: delete encounters for this chapter (re-created on retry)
+    CombatEncounter.deleteMany({ playthroughId: state.playthroughId, chapterId }),
   ]);
   await Chapter.findByIdAndUpdate(chapter._id, {
     choices: [],
@@ -293,7 +329,8 @@ async function runPostEffectsPhase(
   state: IChapterGenerationStateDocument,
   chapter: IChapterDocument,
   content: string,
-  playthroughWorldId: string
+  playthroughWorldId: string,
+  settings: { language: string }
 ): Promise<void> {
   await withAgentRetry(
     async () => {
@@ -306,7 +343,7 @@ async function runPostEffectsPhase(
         playerChoice: state.playerChoice,
         content,
         stateId: state._id.toString(),
-        language: 'en',
+        language: settings.language,
       });
     },
     {
@@ -315,21 +352,25 @@ async function runPostEffectsPhase(
       playthroughId: state.playthroughId.toString(),
       chapterId: chapter._id.toString(),
       userId: state.userId.toString(),
-      language: 'en',
+      language: settings.language,
     }
   );
 }
 
 async function runTravelPhase(
   state: IChapterGenerationStateDocument,
-  chapter: IChapterDocument
+  chapter: IChapterDocument,
+  settings: { language: string }
 ): Promise<void> {
   await withAgentRetry(
     async () => {
       const playthrough = await Playthrough.findById(state.playthroughId);
       if (!playthrough) throw new Error('Playthrough not found');
 
-      const selectedChoice = chapter.choices.find((c: { text: string; travelTo?: string }) => c.text === state.playerChoice);
+      // Re-fetch chapter to get fresh choices — the tools phase (generateChoices)
+      // writes choices to the DB after the chapter was originally loaded.
+      const freshChapter = await Chapter.findById(chapter._id).lean();
+      const selectedChoice = freshChapter?.choices?.find((c: { text: string; travelTo?: string }) => c.text === state.playerChoice);
       const travelTo = selectedChoice?.travelTo;
       if (!travelTo) return;
 
@@ -369,7 +410,7 @@ async function runTravelPhase(
       playthroughId: state.playthroughId.toString(),
       chapterId: chapter._id.toString(),
       userId: state.userId.toString(),
-      language: 'en',
+      language: settings.language,
     }
   );
 }
@@ -408,6 +449,31 @@ async function runGenerationFromState(
 
   // Start from current phase if resuming, otherwise context
   let phase: GenerationPhase = state.currentPhase;
+
+  // Pre-flight: if the arc's last recorded (ACTUAL) context size already meets
+  // the safe ceiling (70% of the model window), do NOT start another chapter —
+  // force the user to summarize the arc or switch to a bigger-context model.
+  // We never auto-summarize (it can drop context and hurt output quality).
+  const contextWindow = resolveContextWindow(state.modelSnapshot.contextAgent);
+  const needsContext = phase === 'context' || (state.currentPhase === 'context' && !stateService.isPhaseCompleted(state, 'context'));
+  if (contextWindow && needsContext) {
+    const cap = Math.floor(contextWindow * 0.7);
+    const lastTokens = await getLastArcContextTokens(state.arcId.toString());
+    if (lastTokens !== null && lastTokens >= cap) {
+      const message =
+        settings.language === 'vi'
+          ? `Ngữ cảnh hiện tại (${lastTokens} token) đã đạt trần an toàn ${cap} token của model. Hãy tự tóm tắt Arc hoặc chuyển sang model có cửa sổ ngữ cảnh lớn hơn.`
+          : `Current context (${lastTokens} tokens) has reached the safe ceiling (${cap}) for this model. Summarize the arc yourself or switch to a larger-context model.`;
+      await stateService.failPhase(state._id.toString(), 'context', {
+        message,
+        code: 'arc_context_full',
+        provider: state.modelSnapshot.contextAgent.provider,
+        model: state.modelSnapshot.contextAgent.model,
+      });
+      throw new Error(message);
+    }
+  }
+
   while (phase) {
     if (stateService.isPhaseCompleted(state, phase) && phase !== 'complete') {
       if (phase === 'context' && state.contextOutput) contextOutput = state.contextOutput;
@@ -426,9 +492,9 @@ async function runGenerationFromState(
     } else if (phase === 'post_effects') {
       const content = writerResult?.text ?? chapter.content;
       if (!content) throw new Error('Missing chapter content before post effects');
-      await runPostEffectsPhase(state, chapter, content, playthrough.worldId.toString());
+      await runPostEffectsPhase(state, chapter, content, playthrough.worldId.toString(), { language: settings.language });
     } else if (phase === 'travel') {
-      await runTravelPhase(state, chapter);
+      await runTravelPhase(state, chapter, { language: settings.language });
     } else if (phase === 'complete') {
       break;
     }
@@ -476,7 +542,7 @@ export async function generateChapter(
   userId: string
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId);
-  await ensureMapExists(prep.playthrough, prep.registry);
+  // ensureMapExists is now called inside runContextPhase (covers both stream + non-stream)
 
   const state = await stateService.createGenerationState({
     playthroughId,

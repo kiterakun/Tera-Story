@@ -1,37 +1,13 @@
 /**
  * `cn()` — class name composer.
  *
- * Joins truthy class strings and dedupes Tailwind conflicts via `clsx` +
- * `tailwind-merge`. The latter is optional — if not installed we fall
- * back to a simple join so the design-system primitives still work.
+ * Joins truthy class strings into a single className. This is a
+ * dependency-free implementation (no `clsx` / `tailwind-merge`) so the
+ * design-system primitives work in the browser without Node built-ins.
  *
- * Tailwind-merge gives us proper precedence: `cn('p-2', 'p-4')` returns
- * `'p-4'`, not `'p-2 p-4'`.
+ * It accepts the same `ClassValue` shapes as `clsx` (strings, numbers,
+ * arrays, and `{ class: boolean }` maps) and flattens them in order.
  */
-
-// Try to import optional deps; fall back gracefully.
-let clsxFn: (...inputs: unknown[]) => string;
-let twMergeFn: (input: string) => string;
-
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  clsxFn = require('clsx');
-} catch {
-  clsxFn = (...inputs: unknown[]) =>
-    inputs
-      .flat(Infinity)
-      .filter(Boolean)
-      .map(String)
-      .join(' ')
-      .trim();
-}
-
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  twMergeFn = require('tailwind-merge').twMerge;
-} catch {
-  twMergeFn = (s: string) => s;
-}
 
 export type ClassValue =
   | string
@@ -42,6 +18,23 @@ export type ClassValue =
   | ClassValue[]
   | { [key: string]: boolean | null | undefined };
 
+function flatten(value: ClassValue, out: string[]): void {
+  if (!value && value !== 0) return;
+  if (Array.isArray(value)) {
+    for (const item of value) flatten(item, out);
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [key, enabled] of Object.entries(value)) {
+      if (enabled) out.push(key);
+    }
+    return;
+  }
+  out.push(String(value));
+}
+
 export function cn(...inputs: ClassValue[]): string {
-  return twMergeFn(clsxFn(inputs));
+  const out: string[] = [];
+  for (const input of inputs) flatten(input, out);
+  return out.join(' ').trim();
 }

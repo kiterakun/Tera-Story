@@ -3,10 +3,8 @@ import { api } from './api';
 export interface DailyQuest {
   _id: string;
   questType: 'read_scenes' | 'make_choices' | 'win_combat' | 'unlock_achievement' | 'collect_card';
-  title: string;
-  description: string;
-  currentProgress: number;
-  targetProgress: number;
+  target: number;
+  progress: number;
   completed: boolean;
   claimed: boolean;
   xpReward: number;
@@ -17,6 +15,8 @@ export interface DailyStatus {
   currentStreak: number;
   longestStreak: number;
   weekProgress: boolean[];
+  /** UTC date strings (YYYY-MM-DD) checked in during the current month. */
+  monthCheckIns: string[];
   streakFreezesAvailable: number;
   dailyQuests: DailyQuest[];
   nextResetTime: string;
@@ -50,15 +50,7 @@ export async function claimDaily() {
 
 export async function claimQuest(questId: string) {
   const res = await api.post<{ status: string; data: ClaimQuestResponse }>(
-    `/daily/quests/${questId}/claim`
-  );
-  return res.data;
-}
-
-export async function updateQuestProgress(questType: string, increment: number) {
-  const res = await api.post<{ status: string; data: UpdateQuestProgressResponse }>(
-    '/daily/quests/progress',
-    { questType, increment }
+    `/daily/quest/${questId}/claim`
   );
   return res.data;
 }

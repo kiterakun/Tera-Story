@@ -21,6 +21,7 @@ const AgentConfigSchema = new Schema(
     model: { type: String, required: true },
     baseUrl: { type: String },
     apiKey: { type: String }, // stored encrypted
+    contextWindow: { type: Number, min: 1 },
   },
   { _id: false }
 );

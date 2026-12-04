@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import * as friendsApi from '../services/friendsApi';
 import type { FriendUser, FriendRequest } from '../services/friendsApi';
 
@@ -13,6 +13,9 @@ export function useFriends() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Guards against a slower earlier search resolving last and overwriting
+  // newer results with stale matches.
+  const searchReqRef = useRef(0);
 
   const fetchFriends = useCallback(async () => {
     setIsLoading(true);
@@ -27,7 +30,7 @@ export function useFriends() {
       setRequests(requestsRes.data);
       setBlockedUsers(blockedRes.data.blocked);
     } catch {
-      setError('Không thể tải danh sách bạn bè');
+      setError('loadFailed');
     } finally {
       setIsLoading(false);
     }
@@ -93,17 +96,21 @@ export function useFriends() {
 
   const searchUsers = useCallback(async (query: string) => {
     if (query.trim().length < 3) {
+      searchReqRef.current += 1;
       setSearchResults([]);
+      setIsSearching(false);
       return;
     }
+    const reqId = (searchReqRef.current += 1);
     setIsSearching(true);
     try {
       const res = await friendsApi.searchUsers(query);
+      if (reqId !== searchReqRef.current) return; // a newer search superseded this one
       setSearchResults(res.data.users);
     } catch {
-      setSearchResults([]);
+      if (reqId === searchReqRef.current) setSearchResults([]);
     } finally {
-      setIsSearching(false);
+      if (reqId === searchReqRef.current) setIsSearching(false);
     }
   }, []);
 

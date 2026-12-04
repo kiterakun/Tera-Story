@@ -32,13 +32,23 @@ describe('NavLink', () => {
 
   it('applies active style class when active', () => {
     renderAt('/worlds', <NavLink to="/worlds">Worlds</NavLink>);
-    expect(screen.getByText(/worlds/i)).toHaveClass('bg-accent-600/10');
+    expect(screen.getByText(/worlds/i)).toHaveClass('bg-accent/10');
   });
 
   it('applies inactive style class when inactive', () => {
     renderAt('/gallery', <NavLink to="/worlds">Worlds</NavLink>);
-    expect(screen.getByText(/worlds/i)).toHaveClass('text-ink-200');
-    expect(screen.getByText(/worlds/i)).not.toHaveClass('bg-accent-600/10');
+    expect(screen.getByText(/worlds/i)).toHaveClass('text-ink-2');
+    expect(screen.getByText(/worlds/i)).not.toHaveClass('bg-accent/10');
+  });
+
+  it('matches dynamic route segments (FE-01)', () => {
+    renderAt('/chronicle/abc123', <NavLink to="/chronicle/:playthroughId">Chronicle</NavLink>);
+    expect(screen.getByText(/chronicle/i)).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('stays inactive on a sibling dynamic route', () => {
+    renderAt('/chronicle/abc123', <NavLink to="/play/:playthroughId/threads">Threads</NavLink>);
+    expect(screen.getByText(/threads/i)).not.toHaveAttribute('aria-current');
   });
 
   it('has min-h-[44px] for touch target', () => {

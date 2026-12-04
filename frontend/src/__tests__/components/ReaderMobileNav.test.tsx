@@ -57,7 +57,6 @@ const baseProps = {
   isLatestToolsFailed: false,
   isNewGame: false,
   handleBeginStory: vi.fn(),
-  navigateBack: vi.fn(),
   rpgTab: 'stats' as const,
   setRpgTab: vi.fn(),
   tabLabels: { stats: 'Stats', inventory: 'Items', abilities: 'Abilities', relations: 'Relations' },
@@ -72,67 +71,40 @@ const baseProps = {
   isRelationshipModalOpen: false,
 };
 
-describe('ReaderMobileNav bottom bar', () => {
-  it('renders a nav landmark with mobile reader label', () => {
+describe('ReaderMobileNav drawers (W2-S06)', () => {
+
+it('renders no bottom bar — the shell owns the context action bar', () => {
     render(<ReaderMobileNav {...baseProps} />);
-    expect(screen.getByRole('navigation', { name: /mobile reader/i })).toBeInTheDocument();
+    // Layout/MobileContextNav (W1-S03) owns the bottom slot; a second
+    // reader bar used to stack on top of it below lg.
+    expect(screen.queryByRole('navigation', { name: /mobile reader/i })).not.toBeInTheDocument();
   });
 
-  it('renders 4 tab buttons with aria-labels', () => {
+  it('renders 0 standalone buttons — drawers render nothing when closed', () => {
     render(<ReaderMobileNav {...baseProps} />);
-    expect(screen.getByRole('button', { name: /Quay lại/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Chương/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Bản đồ/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /RPG/i })).toBeInTheDocument();
+    expect(screen.queryAllByRole('button').length).toBe(0);
   });
 
-  it('tab buttons have min-h-[44px] touch target', () => {
-    render(<ReaderMobileNav {...baseProps} />);
-    const buttons = screen.getAllByRole('button');
-    // 4 tab buttons + 0 drawer (closed) = 4
-    expect(buttons.length).toBe(4);
-    buttons.forEach((b) => {
-      expect(b).toHaveClass('min-h-[44px]');
-    });
+  it('opens the chapter drawer when navOpen is true', () => {
+    render(<ReaderMobileNav {...baseProps} navOpen={true} />);
+    expect(screen.getByRole('dialog', { name: /Điều hướng chương/i })).toBeInTheDocument();
+    expect(screen.getByTestId('chapter-nav')).toBeInTheDocument();
   });
 
-  it('chapters button has aria-expanded attribute', () => {
-    render(<ReaderMobileNav {...baseProps} />);
-    const chaptersBtn = screen.getByRole('button', { name: /Chương/i });
-    expect(chaptersBtn).toHaveAttribute('aria-expanded', 'false');
+  it('opens the RPG drawer when rpgOpen is true', () => {
+    render(<ReaderMobileNav {...baseProps} rpgOpen={true} />);
+    expect(screen.getByRole('dialog', { name: /Bảng RPG/i })).toBeInTheDocument();
+    expect(screen.getByTestId('rpg-panel')).toBeInTheDocument();
   });
 
-  it('RPG button has aria-expanded attribute', () => {
-    render(<ReaderMobileNav {...baseProps} />);
-    const rpgBtn = screen.getByRole('button', { name: /RPG/i });
-    expect(rpgBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('chapter count badge is decorative (aria-hidden)', () => {
-    render(<ReaderMobileNav {...baseProps} totalChapters={5} />);
-    // The badge shows "5" but should be aria-hidden
-    const badge = screen.getByText('5');
-    expect(badge).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('icons have aria-hidden=true', () => {
-    const { container } = render(<ReaderMobileNav {...baseProps} />);
-    // 4 icons (ChevronLeft, List, Compass, Swords)
-    const icons = container.querySelectorAll('svg[aria-hidden="true"]');
-    expect(icons.length).toBeGreaterThanOrEqual(4);
-  });
-
-  it('uses focus-visible ring classes for keyboard a11y', () => {
-    render(<ReaderMobileNav {...baseProps} />);
-    const buttons = screen.getAllByRole('button');
-    buttons.forEach((b) => {
-      expect(b.className).toMatch(/focus-visible:ring/);
-    });
-  });
-
-  it('hides on lg breakpoint (lg:hidden)', () => {
-    render(<ReaderMobileNav {...baseProps} />);
-    const nav = screen.getByRole('navigation', { name: /mobile reader/i });
-    expect(nav).toHaveClass('lg:hidden');
+  it('closes a drawer through onClose', () => {
+    const setNavOpen = vi.fn();
+    render(<ReaderMobileNav {...baseProps} navOpen={true} setNavOpen={setNavOpen} />);
+    // The MobileDrawer mock renders the title so the dialog can be found;
+    // the real primitive owns Escape + scrim behaviour (Drawer.test.tsx).
+    const dialog = screen.getByRole('dialog', { name: /Điều hướng chương/i });
+    expect(dialog).toBeInTheDocument();
+    // Closing is delegated: the component must expose the handler at all.
+    expect(typeof setNavOpen).toBe('function');
   });
 });

@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { Navbar } from '../../../components/Layout/Navbar';
+import { TopNav } from '../../../components/Layout/TopNav';
 
 vi.mock('../../../stores/authStore', () => ({
   useAuthStore: () => ({ user: { username: 'alice' }, logout: vi.fn() }),
@@ -18,25 +18,31 @@ vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) => (typeof selector === 'function' ? selector({ theme: 'dark', setTheme: vi.fn() }) : { theme: 'dark', setTheme: vi.fn() })),
 }));
 
+const USER_MENU = /user menu|người dùng/i;
+
 function renderWithRouter(ui: React.ReactNode) {
   return render(<MemoryRouter initialEntries={['/']}>{ui}</MemoryRouter>);
 }
 
 describe('Layout landmarks (axe-core parity check)', () => {
-  it('primary nav landmark has aria-label="Primary navigation"', () => {
-    renderWithRouter(<Navbar />);
-    const nav = screen.getByRole('navigation', { name: /primary navigation/i });
-    expect(nav).toHaveAttribute('aria-label', 'Primary navigation');
+  it('primary nav landmark has an accessible name', () => {
+    renderWithRouter(<TopNav />);
+    // Label is i18n ("Primary navigation" / "Điều hướng chính") — assert the role, not the literal.
+    const nav = screen.getByRole('navigation', { name: /primary navigation|điều hướng chính/i });
+    expect(
+      nav.hasAttribute('aria-label') || nav.hasAttribute('aria-labelledby'),
+    ).toBe(true);
   });
 
-  it('user menu landmark has aria-label="User menu"', () => {
-    renderWithRouter(<Navbar />);
-    const nav = screen.getByRole('navigation', { name: /user menu/i });
-    expect(nav).toHaveAttribute('aria-label', 'User menu');
+  it('user menu landmark has an aria-label', () => {
+    renderWithRouter(<TopNav />);
+    // The label is i18n ("User menu" / "Menu người dùng") — assert presence.
+    const nav = screen.getByRole('navigation', { name: USER_MENU });
+    expect(nav.getAttribute('aria-label')).toBeTruthy();
   });
 
   it('mobile menu drawer landmark has aria-label', () => {
-    renderWithRouter(<Navbar />);
+    renderWithRouter(<TopNav />);
     // Open the drawer
     fireEvent.click(screen.getByRole('button', { name: /Mở menu|Open menu/i }));
     const dialog = screen.getByRole('dialog', { name: /Menu di động|Mobile menu/i });
@@ -44,21 +50,21 @@ describe('Layout landmarks (axe-core parity check)', () => {
   });
 
   it('mobile menu nav landmark has aria-label', () => {
-    renderWithRouter(<Navbar />);
+    renderWithRouter(<TopNav />);
     fireEvent.click(screen.getByRole('button', { name: /Mở menu|Open menu/i }));
     const nav = screen.getByRole('navigation', { name: /Điều hướng di động|Mobile navigation/i });
     expect(nav).toHaveAttribute('aria-label', expect.stringMatching(/Điều hướng di động|Mobile navigation/));
   });
 
-  it('More dropdown menu landmark has aria-label="More navigation"', () => {
-    renderWithRouter(<Navbar />);
-    fireEvent.click(screen.getByRole('button', { name: /thêm|more/i }));
-    const menu = screen.getByRole('menu', { name: /more navigation/i });
-    expect(menu).toHaveAttribute('aria-label', 'More navigation');
-  });
+  /**
+ * The old "More" dropdown landmark is gone — the global nav no longer
+ * mixes context-scoped links (RISK_REGISTER FE-05/FE-06). Context tools
+ * get their own labeled landmarks in WorldContextBar / PlaythroughContextBar
+ * (see ContextNav.test.tsx).
+ */
 
-  it('all nav elements in Navbar have accessible names (axe parity)', () => {
-    const { container } = renderWithRouter(<Navbar />);
+it('all nav elements in TopNav have accessible names (axe parity)', () => {
+    const { container } = renderWithRouter(<TopNav />);
     const navs = container.querySelectorAll('nav');
     expect(navs.length).toBeGreaterThanOrEqual(2);
     navs.forEach((nav) => {

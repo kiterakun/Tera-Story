@@ -31,6 +31,7 @@ export function useMap() {
         setCurrentContext(null);
       }
     } catch {
+      setCurrentContext(null);
       setError('Failed to load current location');
     } finally {
       setIsLoading(false);
@@ -44,6 +45,7 @@ export function useMap() {
       const data = await mapApi.getPlaythroughLocations(playthroughId);
       setPlaythroughLocations(data.locations);
     } catch {
+      setPlaythroughLocations([]);
       setError('Failed to load locations');
     } finally {
       setIsLoading(false);

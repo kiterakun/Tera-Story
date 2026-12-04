@@ -1,0 +1,117 @@
+/**
+ * WorldContextBar — world-scoped toolbar.
+ *
+ * Renders ONLY when a valid `worldId` is present in the URL
+ * (`useParams`). Never falls back to a store: an unverified id must not
+ * unlock world tools (RISK_REGISTER FE-05/FE-06).
+ *
+ * Tools: Overview · World map · Playthroughs. Characters and organizations
+ * are playthrough-scoped and are not exposed here.
+ */
+
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ArrowLeft, Globe, Map, BookOpen } from 'lucide-react';
+import { useTranslation } from '../../i18n';
+import { Badge, cn } from '../../design-system';
+
+interface ContextTab {
+  to: string;
+  labelKey: string;
+  icon: React.ReactNode;
+  /** Ends matching (no nested routes). */
+  end?: boolean;
+}
+
+export interface WorldContextBarProps {
+  /** World name — resolved by the page, not by the shell. */
+  worldName?: string | null;
+}
+
+export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
+  const { worldId } = useParams<{ worldId: string }>();
+  const t = useTranslation();
+  const location = useLocation();
+
+  if (!worldId) return null;
+
+  const tabs: ContextTab[] = [
+    {
+      to: `/worlds/${worldId}#section-overview`,
+      labelKey: 'overview',
+      icon: <Globe className="w-4 h-4" aria-hidden="true" />,
+    },
+    {
+      to: `/worlds/${worldId}/map`,
+      labelKey: 'worldMap',
+      icon: <Map className="w-4 h-4" aria-hidden="true" />,
+    },
+    {
+      to: `/worlds/${worldId}#section-playthroughs`,
+      labelKey: 'playthroughs',
+      icon: <BookOpen className="w-4 h-4" aria-hidden="true" />,
+    },
+  ];
+
+  // The active tab comes from the URL hash, the same source WorldDetailPage
+  // reads. Before W3-S03 the bar scrolled to a `#section-*` anchor that the
+  // page never rendered, so three of these five tabs did nothing.
+  const currentTab = tabs.find((tab) => location.hash === `#section-${tab.labelKey}`)?.labelKey ?? 'overview';
+
+  const worldsLabel = t.layout.worlds;
+
+  return (
+    <div
+      role="region"
+      aria-label={t.context.worldRegion}
+      className="border-b border-line bg-surface-2/60"
+      data-testid="world-context-bar"
+    >
+      <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Badge variant="status" status="active" size="sm" className="shrink-0">
+            {t.context.inWorld}
+          </Badge>
+          <Link
+            to="/worlds"
+            aria-label={`${worldsLabel} (${t.context.backToWorld})`}
+            className="min-h-[44px] inline-flex items-center gap-1 rounded-lg px-2 text-sm text-ink-2 hover:text-ink hover:bg-surface transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{worldsLabel}</span>
+          </Link>
+          <nav aria-label={t.context.breadcrumb} className="min-w-0">
+            <span className="text-sm text-ink-2 truncate" aria-current="page">
+              {worldName ?? t.context.worldFallback}
+            </span>
+          </nav>
+        </div>
+
+        <nav aria-label={t.context.worldTools} className="flex items-center gap-1 overflow-x-auto">
+          {tabs.map((tab) => {
+            const isActive =
+              tab.labelKey === 'worldMap'
+                ? location.pathname === tab.to
+                : currentTab === tab.labelKey && location.pathname !== '/worlds/create';
+            return (
+              <Link
+                key={tab.labelKey}
+                to={tab.to}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg text-sm font-medium whitespace-nowrap',
+                  'transition-colors duration-fast ease-standard',
+                  isActive
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-ink-2 hover:text-ink hover:bg-surface',
+                )}
+              >
+                {tab.icon}
+                <span>{t.context?.[tab.labelKey as keyof typeof t.context] ?? tab.labelKey}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}

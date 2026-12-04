@@ -1,184 +1,180 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Calendar, MapPin, BookOpen, Sparkles } from 'lucide-react';
-import { Button, Card, CardBody } from '../design-system';
+import { BookOpen, MapPin, Clock } from 'lucide-react';
+import { Button, Card, Spinner } from '../design-system';
+import { fetchSharedSnapshot, type SharedSnapshot } from '../services/shareApi';
+import { useLanguage, useTranslation } from '../i18n';
 
-/**
- * /share/:token — public read-only page showing a playthrough snapshot.
- * No auth required. Cinematic dark + gold layout matching the landing
- * page. Loaded via /api/v1/share/:token (envelope shape).
- */
-
-interface Chapter {
-  index: number;
-  title: string;
-  content: string;
+interface FrameProps {
+  children: ReactNode;
+  action?: ReactNode;
+  skipLabel: string;
 }
 
-interface Snapshot {
-  name: string;
-  worldName: string;
-  worldId: string;
-  status: 'active' | 'paused' | 'completed';
-  completedAt: string | null;
-  chapters: Chapter[];
-  owner: { username: string; displayName?: string };
-  sharedAt: string;
-  expiresAt: string;
+function PublicFrame({ children, action, skipLabel }: FrameProps) {
+  return (
+    <div className="min-h-screen bg-bg text-ink">
+      <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">{skipLabel}</a>
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <Link to="/" className="font-display text-xl font-semibold text-ink">Tera·Story</Link>
+          {action}
+        </div>
+      </header>
+      {children}
+    </div>
+  );
 }
 
-const API = '/api/v1/share/token';
-
+/** Public /share/:token snapshot. No auth shell, no editable story controls. */
 export default function SharePage() {
   const { token } = useParams<{ token: string }>();
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const t = useTranslation();
+  const language = useLanguage();
+  const [snapshot, setSnapshot] = useState<SharedSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'load' | 'invalid' | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    if (!token) return;
-    let cancelled = false;
-    // Defer setState out of the effect body to avoid cascading renders.
-    const timer = setTimeout(() => {
-      if (cancelled) return;
-      setLoading(true);
-      setError(null);
-      fetch(`${API}/${token}`)
-        .then((r) => r.json())
-        .then((body) => {
-          if (cancelled) return;
-          if (body?.status === 'success' && body.data) {
-            setSnapshot(body.data as Snapshot);
-          } else {
-            setError(body?.error ?? 'Share link not found or expired');
-          }
+    document.title = `${t.sharePage.badge} — Tera-Story`;
+    if (!token) {
+      setLoading(false);
+      setError('invalid');
+      return;
+    }
+    // Set loading state synchronously to avoid error flash before spinner
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+    const loadTimer = setTimeout(() => {
+      if (controller.signal.aborted) return;
+      fetchSharedSnapshot(token, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setSnapshot(data);
+          setLoading(false);
         })
         .catch(() => {
-          if (!cancelled) setError('Failed to load shared story');
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (controller.signal.aborted) return;
+          setLoading(false);
+          setError('load');
         });
     }, 0);
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(loadTimer);
+      controller.abort();
     };
-  }, [token]);
+  }, [token, attempt, t.sharePage.badge]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const dateLocale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const formatDate = (iso: string) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString(dateLocale);
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-ink-950 text-ink-200">
-        <p className="text-ink-200/60">Loading shared story…</p>
-      </div>
+      <PublicFrame skipLabel={t.sharePage.skip}>
+        <main id="content" className="mx-auto flex min-h-[70vh] max-w-5xl items-center justify-center p-6">
+          <div className="text-center" role="status" aria-live="polite">
+            <Spinner size="lg" className="mx-auto text-accent" label="" />
+            <p className="mt-4 text-sm text-ink-2">{t.sharePage.loading}</p>
+          </div>
+        </main>
+      </PublicFrame>
     );
   }
 
   if (error || !snapshot) {
+    const title = error === 'invalid' ? t.sharePage.invalidLink : t.sharePage.unavailableTitle;
     return (
-      <div className="min-h-screen flex items-center justify-center bg-ink-950 text-ink-200 p-6">
-        <Card variant="elevated" className="max-w-md w-full">
-          <CardBody>
-            <h1 className="font-display text-xl text-ink-100 mb-2">Link unavailable</h1>
-            <p className="text-ink-200/70 text-sm">
-              {error ?? 'This share link may have expired or been removed.'}
-            </p>
-            <Link
-              to="/"
-              className="mt-4 inline-block text-sm text-gold-400 hover:text-gold-500"
-            >
-              ← Back to Tera-Story
-            </Link>
-          </CardBody>
-        </Card>
-      </div>
+      <PublicFrame skipLabel={t.sharePage.skip}>
+        <main id="content" className="mx-auto flex min-h-[70vh] max-w-5xl items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-xl border border-line bg-surface p-8 text-center shadow-sm">
+            <h1 className="font-display text-2xl font-semibold text-ink">{title}</h1>
+            <p role="alert" className="mt-2 text-sm text-ink-2">{error === 'invalid' ? t.sharePage.invalidLink : t.sharePage.expiredHint}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              {token && error !== 'invalid' && (
+                <button type="button" onClick={() => setAttempt((value) => value + 1)} className="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-ink hover:bg-accent/90">{t.sharePage.retry}</button>
+              )}
+              <Link to="/" className="inline-flex min-h-[44px] items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-2">{t.sharePage.backHome}</Link>
+            </div>
+          </div>
+        </main>
+      </PublicFrame>
     );
   }
 
-  const ownerName = snapshot.owner.displayName ?? snapshot.owner.username;
+  const chapters = snapshot.chapters ?? [];
+  const ownerName = snapshot.owner?.displayName;
+  const statusLabel = t.sharePage.status[snapshot.status] ?? snapshot.status;
 
   return (
-    <div className="min-h-screen overflow-hidden bg-ink-950 text-ink-200">
-      <div className="fixed inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(245,158,11,0.16),transparent_34%),radial-gradient(circle_at_80%_20%,rgba(79,70,229,0.16),transparent_30%),linear-gradient(180deg,rgba(15,23,42,0.94),rgba(2,6,23,1)_48%,rgba(0,0,0,1))]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(252,211,77,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(252,211,77,0.035)_1px,transparent_1px)] bg-[size:72px_72px] opacity-40" />
-      </div>
-
-      <header className="relative z-10 border-b border-ink-700/50 bg-ink-950/55 backdrop-blur-xl">
-        <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between">
-          <Link to="/" className="font-display text-lg text-gold-400">Tera-Story</Link>
-          <Link to="/">
-            <Button variant="ghost" size="sm" className="text-ink-200">
-              Create your own →
-            </Button>
-          </Link>
+    <PublicFrame skipLabel={t.sharePage.skip} action={<Button variant="secondary" size="sm" href="/worlds/create">{t.sharePage.createWorld}</Button>}>
+      <main id="content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mb-8 rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">{t.sharePage.badge}</span>
+            <span className="text-xs text-ink-2">{t.sharePage.readOnly}</span>
+          </div>
+          <p className="mt-3 text-sm text-ink-2">{t.sharePage.publicFor}</p>
+          <p className="mt-1 text-xs text-ink-2">{t.sharePage.privacyNote}</p>
         </div>
-      </header>
 
-      <main className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-16">
-        <article className="rounded-3xl border border-gold-400/20 bg-ink-900/80 backdrop-blur-md shadow-2xl shadow-black/40 p-6 sm:p-10 animate-fade-in">
-          <header className="mb-8 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-gold-400 mb-3">
-              Shared story
-            </p>
-            <h1 className="font-display text-4xl sm:text-5xl text-ink-100 leading-tight">
-              {snapshot.name}
-            </h1>
-            <p className="mt-3 text-ink-200/70">
-              A {snapshot.status} tale from {snapshot.worldName}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-700/60 bg-ink-950/40 px-3 py-1 text-ink-200/70">
-                <BookOpen className="h-3 w-3" aria-hidden="true" /> {snapshot.chapters.length} chapters
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-700/60 bg-ink-950/40 px-3 py-1 text-ink-200/70">
-                <MapPin className="h-3 w-3" aria-hidden="true" /> {snapshot.worldName}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-700/60 bg-ink-950/40 px-3 py-1 text-ink-200/70">
-                <Sparkles className="h-3 w-3" aria-hidden="true" /> by {ownerName}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-700/60 bg-ink-950/40 px-3 py-1 text-ink-200/70">
-                <Calendar className="h-3 w-3" aria-hidden="true" /> expires {new Date(snapshot.expiresAt).toLocaleDateString()}
-              </span>
-            </div>
-          </header>
+        <header className="mb-8">
+          <p className="text-sm text-ink-2">{snapshot.worldName} · {statusLabel}</p>
+          <h1 className="mt-2 break-words font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{snapshot.name}</h1>
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-2">
+            <span className="inline-flex items-center gap-1.5"><BookOpen className="h-4 w-4 text-accent" aria-hidden="true" />{t.sharePage.chapterCount.replace('{count}', String(chapters.length))}</span>
+            <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-accent" aria-hidden="true" />{t.sharePage.world}: {snapshot.worldName}</span>
+            <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-accent" aria-hidden="true" />{t.sharePage.expiresOn.replace('{date}', formatDate(snapshot.expiresAt))}</span>
+            {ownerName && <span>{ownerName}</span>}
+          </div>
+        </header>
 
-          {snapshot.chapters.length > 0 && (
-            <section className="mb-8 rounded-2xl border border-ink-700/40 bg-ink-950/40 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-400 mb-2">
-                Table of contents
-              </p>
-              <ol className="list-decimal list-inside space-y-1 text-sm text-ink-200/80">
-                {snapshot.chapters.map((c) => (
-                  <li key={c.index}>
-                    <a
-                      href={`#chapter-${c.index}`}
-                      className="hover:text-gold-400 transition-colors"
-                    >
-                      {c.title}
+        {chapters.length === 0 ? (
+          <Card variant="panel" className="py-16 text-center">
+            <BookOpen className="mx-auto h-10 w-10 text-ink-2" aria-hidden="true" />
+            <h2 className="mt-4 font-display text-xl text-ink">{t.sharePage.emptyTitle}</h2>
+            <p className="mt-2 text-sm text-ink-2">{t.sharePage.emptyHint}</p>
+          </Card>
+        ) : (
+          <>
+            <nav aria-label={t.sharePage.contents} className="mb-8 rounded-xl border border-line bg-surface p-5">
+              <h2 className="mb-3 font-display text-lg text-ink">{t.sharePage.contents}</h2>
+              <ol className="grid gap-2 sm:grid-cols-2">
+                {chapters.map((chapter) => (
+                  <li key={chapter.index}>
+                    <a href={`#chapter-${chapter.index}`} className="inline-flex min-h-[44px] items-center text-sm text-accent hover:underline">
+                      {chapter.title || t.sharePage.chapter.replace('{count}', String(chapter.index + 1))}
                     </a>
                   </li>
                 ))}
               </ol>
-            </section>
-          )}
+            </nav>
 
-          <div className="space-y-6">
-            {snapshot.chapters.map((c) => (
-              <section
-                key={c.index}
-                id={`chapter-${c.index}`}
-                className="rounded-2xl border border-ink-700/40 bg-ink-950/30 p-5 sm:p-6"
-              >
-                <h2 className="font-display text-2xl text-gold-400 mb-3">{c.title}</h2>
-                <p className="whitespace-pre-wrap font-serif text-base leading-8 text-ink-100/90">
-                  {c.content}
-                </p>
-              </section>
-            ))}
+            <div className="space-y-6">
+              {chapters.map((chapter) => (
+                <article key={chapter.index} id={`chapter-${chapter.index}`} tabIndex={-1} className="scroll-mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-8">
+                  <h2 className="mb-4 font-display text-2xl text-ink">{chapter.title || t.sharePage.chapter.replace('{count}', String(chapter.index + 1))}</h2>
+                  <div className="prose-read max-w-[68ch] whitespace-pre-wrap break-words text-narration">{chapter.content}</div>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+
+        <section className="mt-10 flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-xl text-ink">{t.sharePage.createTitle}</h2>
+            <p className="mt-1 text-sm text-ink-2">{t.sharePage.createHint}</p>
           </div>
-        </article>
+          <Button variant="primary" size="md" href="/worlds/create">{t.sharePage.createWorld}</Button>
+        </section>
       </main>
-    </div>
+    </PublicFrame>
   );
 }

@@ -4,6 +4,8 @@ import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { Echo } from '../models/Echo';
 import { Playthrough } from '../models/Playthrough';
+import { Chapter } from '../models/Chapter';
+import { User } from '../models/User';
 import type { EchoStatus } from '../models/Echo';
 
 const router = Router({ mergeParams: true });
@@ -110,14 +112,19 @@ router.get('/upcoming', async (req: AuthRequest, res: Response): Promise<void> =
 
     if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
-    const playthrough = await Playthrough.findById(playthroughId).lean();
-    const currentChapterIndex = playthrough!.currentArcIndex;
+    // Compute the real current chapter index from the latest chapter,
+    // not from playthrough.currentArcIndex (which is an arc index and may be stale).
+    const lastChapter = await Chapter.findOne({ playthroughId })
+      .sort({ chapterIndex: -1 })
+      .select('chapterIndex')
+      .lean();
+    const currentChapterIndex = (lastChapter?.chapterIndex ?? -1) + 1;
     const targetIndex = currentChapterIndex + ahead;
 
     const echoes = await Echo.find({
       playthroughId,
       status: { $ne: 'resolved' },
-      targetChapterIndex: { $lte: targetIndex },
+      targetChapterIndex: { $lte: targetIndex, $gt: currentChapterIndex },
     })
       .select('type description triggerChapterIndex targetChapterIndex status')
       .sort({ targetChapterIndex: 1 })
@@ -167,7 +174,7 @@ router.post(
       if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
       const echo = await Echo.findOneAndUpdate(
-        { _id: echoId, playthroughId },
+        { _id: echoId, playthroughId, status: { $ne: 'resolved' as EchoStatus } },
         {
           $set: {
             status: 'resolved' as EchoStatus,
@@ -179,6 +186,13 @@ router.post(
       );
 
       if (!echo) {
+        // Not found, or already resolved (idempotent re-resolve) — return the
+        // existing echo WITHOUT bumping the counter again.
+        const existing = await Echo.findOne({ _id: echoId, playthroughId }).lean();
+        if (existing) {
+          res.json({ status: 'success', data: { echo: existing } });
+          return;
+        }
         res.status(404).json({ status: 'error', message: 'Echo not found' });
         return;
       }
@@ -186,6 +200,12 @@ router.post(
       await Playthrough.findByIdAndUpdate(playthroughId, {
         $inc: { echoesResolvedCount: 1 },
       });
+      // Advance the lifetime echo counter (drives echo_master).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalEchoesResolved: 1 } });
+      } catch (uErr) {
+        console.error('Failed to increment totalEchoesResolved:', uErr);
+      }
 
       res.json({
         status: 'success',
@@ -210,7 +230,7 @@ router.patch(
       if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
       const echo = await Echo.findOneAndUpdate(
-        { _id: echoId, playthroughId },
+        { _id: echoId, playthroughId, status: { $ne: 'resolved' as EchoStatus } },
         {
           $set: {
             status: 'resolved' as EchoStatus,
@@ -222,6 +242,13 @@ router.patch(
       );
 
       if (!echo) {
+        // Not found, or already resolved (idempotent re-resolve) — return the
+        // existing echo WITHOUT bumping the counter again.
+        const existing = await Echo.findOne({ _id: echoId, playthroughId }).lean();
+        if (existing) {
+          res.json({ status: 'success', data: { echo: existing } });
+          return;
+        }
         res.status(404).json({ status: 'error', message: 'Echo not found' });
         return;
       }
@@ -230,6 +257,12 @@ router.patch(
       await Playthrough.findByIdAndUpdate(playthroughId, {
         $inc: { echoesResolvedCount: 1 },
       });
+      // Advance the lifetime echo counter (drives echo_master).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalEchoesResolved: 1 } });
+      } catch (uErr) {
+        console.error('Failed to increment totalEchoesResolved:', uErr);
+      }
 
       res.json({
         status: 'success',

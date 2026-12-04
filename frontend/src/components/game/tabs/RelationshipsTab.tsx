@@ -19,7 +19,7 @@ export function RelationshipsTab({
 }: RelationshipsTabProps) {
   if (relationships.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-200/40">
+      <div className="flex items-center justify-center h-48 text-ink-2/40">
         <p className="text-sm font-sans">{t.storyReader.noRelationships}</p>
       </div>
     );
@@ -29,7 +29,7 @@ export function RelationshipsTab({
     <div className="space-y-3 animate-fade-in">
       <button
         onClick={() => setIsRelationshipModalOpen(true)}
-        className="w-full bg-ink-950/50 border border-ink-700/50 rounded-xl p-3 text-sm text-accent-400 hover:text-accent-300 hover:border-accent-600/30 transition-colors flex items-center justify-center gap-2"
+        className="w-full bg-bg/50 border border-line/50 rounded-xl p-3 text-sm text-accent hover:text-accent hover:border-accent/30 transition-colors flex items-center justify-center gap-2"
       >
         <Network size={16} aria-hidden="true" />
         {t.characterPanel.viewRelationshipWeb}
@@ -45,27 +45,27 @@ export function RelationshipsTab({
             ? ROLE.success.text
             : rel.intensity < -50
               ? ROLE.danger.text
-              : 'text-ink-200/70';
+              : 'text-ink-2/70';
 
         return (
           <div
             key={`${rel.characterA._id}-${rel.characterB._id}`}
-            className="bg-ink-950/50 rounded-xl border border-ink-700/50 p-3"
+            className="bg-bg/50 rounded-xl border border-line/50 p-3"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm">
-                <span className="text-ink-100">{charA.name}</span>
-                <span className="text-ink-200/40">&</span>
-                <span className="text-ink-100">{charB.name}</span>
+                <span className="text-ink">{charA.name}</span>
+                <span className="text-ink-2/40">&</span>
+                <span className="text-ink">{charB.name}</span>
               </div>
               <span className={`text-xs font-mono ${intensityColor}`} aria-label={`Intensity ${rel.intensity}`}>
                 {rel.intensity}
               </span>
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-ink-200/50 capitalize">{rel.type}</span>
+              <span className="text-xs text-ink-2/50 capitalize">{rel.type}</span>
               <div
-                className="flex-1 h-1 bg-ink-700 rounded-full overflow-hidden"
+                className="flex-1 h-1 bg-surface-2 rounded-full overflow-hidden"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -73,7 +73,7 @@ export function RelationshipsTab({
                 aria-label={`Relationship strength ${rel.intensity}`}
               >
                 <div
-                  className={`h-full rounded-full ${rel.intensity > 0 ? 'bg-green-500' : 'bg-red-500'}`}
+                  className={`h-full rounded-full ${rel.intensity > 0 ? 'bg-success-soft' : 'bg-danger-soft'}`}
                   style={{ width: `${Math.abs(rel.intensity)}%` }}
                 />
               </div>

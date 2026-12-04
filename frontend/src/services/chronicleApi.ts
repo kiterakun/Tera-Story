@@ -13,10 +13,10 @@ export interface ArcSummary {
 }
 
 export interface ChronicleStats {
-  totalScenes: number;
-  totalChoices: number;
-  totalCombats: number;
-  totalPlayTimeMinutes: number;
+  totalScenes?: number;
+  totalChoices?: number;
+  totalCombats?: number;
+  totalPlayTimeMinutes?: number;
   completionPercent?: number;
 }
 
@@ -36,27 +36,6 @@ export async function fetchChronicle(playthroughId: string, forceRegenerate?: bo
   const res = await api.get<{ status: string; data: ChronicleData }>(
     `/playthroughs/${playthroughId}/chronicle`,
     { params: forceRegenerate ? { forceRegenerate: 'true' } : undefined }
-  );
-  return res.data;
-}
-
-export async function regenerateChronicle(playthroughId: string) {
-  const res = await api.post<{ status: string; data: { chronicle: ChronicleData['chronicle'] } }>(
-    `/playthroughs/${playthroughId}/chronicle/regenerate`
-  );
-  return res.data;
-}
-
-export async function shareChronicle(playthroughId: string) {
-  const res = await api.post<{ status: string; data: { shareUrl: string } }>(
-    `/playthroughs/${playthroughId}/chronicle/share`
-  );
-  return res.data;
-}
-
-export async function fetchChronicleStats(playthroughId: string) {
-  const res = await api.get<{ status: string; data: ChronicleStats }>(
-    `/playthroughs/${playthroughId}/chronicle/stats`
   );
   return res.data;
 }

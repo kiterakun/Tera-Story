@@ -5,7 +5,7 @@ import { RetryImageButton } from '../RetryImageButton';
 interface HeroImageProps {
   imageUrl?: string;
   alt: string;
-  entityType: 'character' | 'item' | 'special-item';
+  entityType: 'character' | 'item' | 'special-item' | 'organization';
   entityId: string;
   fallbackIcon: ReactNode;
   borderClass?: string;
@@ -17,7 +17,7 @@ export function HeroImage({
   entityType,
   entityId,
   fallbackIcon,
-  borderClass = 'border-ink-700',
+  borderClass = 'border-line',
 }: HeroImageProps) {
   const isCharacter = entityType === 'character';
   const size = isCharacter ? 'w-64 h-64' : 'w-48 h-48';
@@ -28,15 +28,14 @@ export function HeroImage({
         <img
           src={getImageUrl(imageUrl)}
           alt={alt}
-          className={`${size} rounded-2xl object-cover border-2 ${borderClass}`}
-          style={{ imageRendering: 'auto' }}
+          className={`${size} rounded-2xl object-cover border-2 image-rendering-auto ${borderClass}`}
         />
       </div>
     );
   }
   return (
     <div className="flex justify-center mb-5">
-      <div className={`${placeholderSize} rounded-2xl bg-ink-800/60 border ${borderClass} flex flex-col items-center justify-center gap-2`}>
+      <div className={`${placeholderSize} rounded-2xl bg-surface/60 border ${borderClass} flex flex-col items-center justify-center gap-2`}>
         {fallbackIcon}
         <RetryImageButton entityType={entityType} entityId={entityId} showLabel />
       </div>

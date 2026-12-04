@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { StoryContent } from '../../components/StoryContent';
+import { LINE_HEIGHT, READING_MAX_CH } from '../../design-system/tokens/typography';
 
 vi.mock('../../i18n', () => ({
   useTranslation: () => ({
     entityTypes: {
-      character: 'Nhân vật',
+      character: 'Tỗ',
       item: 'Vật phẩm',
       specialItem: 'Vật phẩm đặc biệt',
     },
@@ -14,39 +15,49 @@ vi.mock('../../i18n', () => ({
 
 describe('StoryContent typography', () => {
   describe('Typography contract', () => {
-    it('uses font-serif for body text', () => {
+    it('uses prose-read for body text', () => {
       const { container } = render(<StoryContent text="Hello world." />);
       const root = container.firstChild as HTMLElement;
-      expect(root).toHaveClass('font-serif');
+      expect(root).toHaveClass('prose-read');
     });
 
-    it('applies the prose text size (17px)', () => {
+    it('applies the prose line height (1.75, LINE_HEIGHT.read)', () => {
       const { container } = render(<StoryContent text="Hello world." />);
       const root = container.firstChild as HTMLElement;
-      expect(root).toHaveClass('text-[1.0625rem]');
+      // `.prose-read` (index.css) sets font-size/line-height from the read
+      // tokens; assert the utility is applied, and the token value matches.
+      expect(root).toHaveClass('prose-read');
+      expect(LINE_HEIGHT.read).toBe(1.75);
+      expect(READING_MAX_CH).toBe(68);
     });
 
-    it('applies the prose line height (1.7)', () => {
+    it('caps the reading measure at 68ch (READING_MAX_CH)', () => {
       const { container } = render(<StoryContent text="Hello world." />);
       const root = container.firstChild as HTMLElement;
-      expect(root).toHaveClass('leading-[1.7]');
+      expect(root).toHaveClass('max-w-[68ch]');
     });
 
-    it('applies theme-aware text color (text-ink-100)', () => {
+    it('keeps prose selectable (brief: text selectable)', () => {
       const { container } = render(<StoryContent text="Hello world." />);
       const root = container.firstChild as HTMLElement;
-      expect(root).toHaveClass('text-ink-100');
+      expect(root).toHaveClass('select-text');
+    });
+
+    it('applies theme-aware text color (text-ink token)', () => {
+      const { container } = render(<StoryContent text="Hello world." />);
+      const root = container.firstChild as HTMLElement;
+      expect(root).toHaveClass('text-ink');
     });
   });
 
   describe('Heading hierarchy (prose)', () => {
-    it('styles h1 with font-display + gold', () => {
+    it('styles h1 with font-display + prose ink', () => {
       const { container } = render(<StoryContent text="<h1>Title</h1>" />);
       // dangerouslySetInnerHTML? actually it parses paragraph by paragraph.
       // The class is on the wrapper. Verify it's there.
       const root = container.firstChild as HTMLElement;
       expect(root.className).toMatch(/\[&_h1\]:font-display/);
-      expect(root.className).toMatch(/\[&_h1\]:text-gold-500/);
+      expect(root.className).toMatch(/\[&_h1\]:text-ink/);
     });
   });
 
@@ -74,7 +85,7 @@ describe('StoryContent typography', () => {
       const quote = container.querySelector('blockquote');
       expect(quote).toBeInTheDocument();
       expect(quote).toHaveClass('border-l-4');
-      expect(quote).toHaveClass('border-gold-400');
+      expect(quote).toHaveClass('border-accent');
       expect(quote).toHaveClass('font-display');
       expect(quote).toHaveClass('italic');
       expect(quote?.textContent).toBe('A memorable quote.');
@@ -93,7 +104,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[char:Alice]] went home.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-accent-400');
+      expect(btn).toHaveClass('text-accent');
     });
 
     it('legendary item markup uses gold color', () => {
@@ -101,7 +112,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[item:Excalibur:legendary]] gleamed.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-amber-400');
+      expect(btn).toHaveClass('text-rar-legendary');
     });
 
     it('rare item markup uses blue color', () => {
@@ -109,7 +120,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[item:Ring of Power:rare]] glowed.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-blue-400');
+      expect(btn).toHaveClass('text-rar-rare');
     });
 
     it('common item markup uses gray color', () => {
@@ -117,7 +128,7 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[item:Rock:common]] fell.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-gray-300');
+      expect(btn).toHaveClass('text-rar-common');
     });
 
     it('special item with default rarity uses common fallback', () => {
@@ -125,10 +136,18 @@ describe('StoryContent typography', () => {
         <StoryContent text={'[[special:Shadow Cloak]] whispered.'} />,
       );
       const btn = container.querySelector('button');
-      expect(btn).toHaveClass('text-gray-300'); // common fallback
+      expect(btn).toHaveClass('text-rar-common'); // common fallback
     });
 
-    it('calls onEntityClick when entity button is clicked', () => {
+    it('parses organization markup (writer agent emits [[org:Name]])', () => {
+    render(<StoryContent text={'[[org:Crimson Order]] mobilised.'} />);
+    // i18n label is Vietnamese by default in tests — match on the org name only.
+    const btn = screen.getByRole('button', { name: /Crimson Order/i });
+    expect(btn).toHaveClass('text-ink');
+    expect(btn.getAttribute('aria-label')).toMatch(/Crimson Order/);
+  });
+
+  it('calls onEntityClick when entity button is clicked', () => {
       const onClick = vi.fn();
       render(
         <StoryContent

@@ -7,9 +7,9 @@ describe('Card primitive', () => {
     render(<Card>Body</Card>);
     const card = screen.getByText(/body/i).closest('div');
     expect(card?.tagName).toBe('DIV');
-    expect(card).toHaveClass('bg-ink-800');
-    expect(card).toHaveClass('border-ink-700');
-    expect(card).toHaveClass('rounded-2xl');
+    expect(card).toHaveClass('bg-surface');
+    expect(card).toHaveClass('border-line');
+    expect(card).toHaveClass('rounded-xl');
   });
 
   it('renders elevated variant with shadow-lg', () => {
@@ -22,7 +22,7 @@ describe('Card primitive', () => {
     render(<Card variant="interactive">Body</Card>);
     const card = screen.getByText(/body/i).closest('div');
     expect(card).toHaveClass('cursor-pointer');
-    expect(card).toHaveClass('hover:border-ink-600');
+    expect(card).toHaveClass('hover:border-ink-2');
     expect(card).toHaveClass('hover:shadow-md');
   });
 
@@ -72,7 +72,7 @@ describe('Card primitive', () => {
     const { container } = render(<CardHeader>Header</CardHeader>);
     const header = container.firstChild as HTMLElement;
     expect(header).toHaveClass('border-b');
-    expect(header).toHaveClass('border-ink-700');
+    expect(header).toHaveClass('border-line');
   });
 
   it('CardBody renders content with default padding', () => {
@@ -86,7 +86,7 @@ describe('Card primitive', () => {
     const { container } = render(<CardFooter>Footer</CardFooter>);
     const footer = container.firstChild as HTMLElement;
     expect(footer).toHaveClass('border-t');
-    expect(footer).toHaveClass('border-ink-700');
+    expect(footer).toHaveClass('border-line');
   });
 
   it('accepts className override', () => {

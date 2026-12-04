@@ -48,8 +48,9 @@ const WIDTH_CLASS: Record<DrawerWidth, string> = {
   xl: 'w-[36rem] max-w-[95vw]',
 };
 
-// Top/bottom drawers get a height-based width instead
-const DIMENSION_OVERRIDE: Record<DrawerSide, Record<DrawerWidth, string>> = {
+// Top/bottom drawers get a height-based width instead. Left/right keep the
+// width-based classes (empty override → falls back to WIDTH_CLASS).
+const DIMENSION_OVERRIDE: Record<DrawerSide, Partial<Record<DrawerWidth, string>>> = {
   top: {
     sm: 'h-72 max-h-[60vh] w-full max-w-screen',
     md: 'h-96 max-h-[70vh] w-full max-w-screen',

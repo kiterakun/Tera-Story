@@ -40,7 +40,7 @@ export async function generateChronicleCache(playthroughId: string): Promise<IPl
     arcs.map(async (arc) => {
       const chapters = await Chapter.find({
         playthroughId,
-        arcIndex: arc.arcIndex,
+        arcId: arc._id,
       })
         .sort({ chapterIndex: 1 })
         .lean();

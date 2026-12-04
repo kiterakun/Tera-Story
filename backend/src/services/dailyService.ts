@@ -1,4 +1,6 @@
+import mongoose from 'mongoose';
 import { DailyLogin } from '../models/DailyLogin';
+import { User } from '../models/User';
 import { DailyQuest } from '../models/DailyQuest';
 import type { IDailyQuestDocument, QuestType } from '../models/DailyQuest';
 import { StreakFreeze } from '../models/StreakFreeze';
@@ -110,6 +112,8 @@ export interface DailyStatus {
   currentStreak: number;
   longestStreak: number;
   weekProgress: boolean[];
+  /** UTC date strings (YYYY-MM-DD) the user has checked in during the current month. */
+  monthCheckIns: string[];
   streakFreezesAvailable: number;
   dailyQuests: Array<{
     _id: string;
@@ -167,13 +171,23 @@ export async function getDailyStatus(
 ): Promise<DailyStatus> {
   const today = getUTCDateString();
   const weekStart = getWeekStartDateString(today);
+  const monthStart = `${today.slice(0, 7)}-01`;
 
-  const [todayLogin, lastLogin, longestAgg, weekLogins, freeze, quests] =
+  const [todayLogin, lastLogin, longestAgg, weekLogins, freeze, quests, monthLogins] =
     await Promise.all([
       DailyLogin.findOne({ userId, date: today }).lean(),
       DailyLogin.findOne({ userId }).sort({ date: -1 }).lean(),
       DailyLogin.aggregate([
-        { $match: { userId } },
+        // `$match` does NOT auto-cast a string userId to ObjectId the way
+        // findOne() does, so cast explicitly — otherwise the aggregation
+        // matches nothing and longestStreak is always 0.
+        {
+          $match: {
+            userId: mongoose.Types.ObjectId.isValid(userId)
+              ? new mongoose.Types.ObjectId(userId)
+              : userId,
+          },
+        },
         { $group: { _id: null, maxStreak: { $max: '$streak' } } },
       ]),
       DailyLogin.find({
@@ -182,10 +196,36 @@ export async function getDailyStatus(
       }).lean(),
       StreakFreeze.findOne({ userId, weekStart }).lean(),
       DailyQuest.find({ userId, date: today }).lean(),
+      DailyLogin.find({
+        userId,
+        date: { $gte: monthStart, $lte: today },
+      })
+        .select('date')
+        .lean(),
     ]);
 
   const todayClaimed = !!todayLogin;
-  const currentStreak = lastLogin?.streak ?? 0;
+  let currentStreak = lastLogin?.streak ?? 0;
+  // `lastLogin` is simply the most recent row regardless of age. A streak is
+  // only "current" if the last login was today or yesterday — otherwise it is
+  // already broken and must read 0 (a streak freeze can bridge a single missed
+  // day, so keep the value in that case).
+  if (lastLogin) {
+    const yesterday = getYesterdayDateString();
+    const dayBeforeYesterday = getDayBeforeYesterdayDateString();
+    if (lastLogin.date !== today && lastLogin.date !== yesterday) {
+      let bridged = false;
+      if (lastLogin.date === dayBeforeYesterday) {
+        const freeze = await StreakFreeze.findOne({
+          userId,
+          weekStart,
+          available: { $gt: 0 },
+        }).lean();
+        bridged = !!freeze;
+      }
+      if (!bridged) currentStreak = 0;
+    }
+  }
   const longestStreak =
     longestAgg.length > 0 ? (longestAgg[0]?.maxStreak ?? 0) : 0;
 
@@ -212,6 +252,8 @@ export async function getDailyStatus(
     xpReward: q.xpReward,
   }));
 
+  const monthCheckIns = monthLogins.map((l) => l.date);
+
   const nextResetTime = getNextMidnightISO();
 
   return {
@@ -219,6 +261,7 @@ export async function getDailyStatus(
     currentStreak,
     longestStreak,
     weekProgress,
+    monthCheckIns,
     streakFreezesAvailable,
     dailyQuests,
     nextResetTime,
@@ -290,17 +333,33 @@ export async function claimDaily(
     milestoneTitle = milestone.title;
   }
 
-  // Create DailyLogin record
-  await DailyLogin.create({
-    userId,
-    date: today,
-    streak,
-    reward: {
-      xp: reward.xp,
-      bonus: reward.bonus,
-      bonusClaimed: false,
-    },
-  });
+  // Create DailyLogin record. The unique {userId,date} index is the real
+  // concurrency guard: if a parallel request already inserted today's row,
+  // surface a clean AlreadyClaimedError instead of a raw E11000 → 500.
+  try {
+    await DailyLogin.create({
+      userId,
+      date: today,
+      streak,
+      reward: {
+        xp: reward.xp,
+        bonus: reward.bonus,
+        bonusClaimed: false,
+      },
+    });
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) {
+      throw new AlreadyClaimedError();
+    }
+    throw err;
+  }
+
+  // Mirror the current login streak onto the user (drives streak achievements).
+  try {
+    await User.findByIdAndUpdate(userId, { $set: { loginStreak: streak } });
+  } catch (uErr) {
+    console.error('Failed to set loginStreak:', uErr);
+  }
 
   // Award base XP
   const baseXpResult = await addXp(userId, reward.xp, 'daily_login');
@@ -386,14 +445,27 @@ export async function claimQuest(
     throw new QuestAlreadyClaimedError();
   }
 
-  quest.claimed = true;
-  await quest.save();
+  // Atomic claim: only the first caller transitions claimed:false → true.
+  // A read-modify-save() here let two concurrent claims both pass the guard
+  // above and both award XP (TOCTOU double-reward).
+  const claimed = await DailyQuest.findOneAndUpdate(
+    { _id: questId, completed: true, claimed: false },
+    { $set: { claimed: true } },
+    { returnDocument: 'after' }
+  );
 
-  const xpResult = await addXp(userId, quest.xpReward, 'daily_login');
+  if (!claimed) {
+    // Lost the race — surface the accurate error.
+    const fresh = await DailyQuest.findById(questId).lean();
+    if (fresh?.claimed) throw new QuestAlreadyClaimedError();
+    throw new QuestNotCompletedError();
+  }
+
+  const xpResult = await addXp(userId, claimed.xpReward, 'daily_login');
 
   return {
-    questId: quest._id.toString(),
-    xpEarned: quest.xpReward,
+    questId: claimed._id.toString(),
+    xpEarned: claimed.xpReward,
     leveledUp: xpResult.leveledUp,
     newLevel: xpResult.newLevel,
   };
@@ -419,21 +491,38 @@ export async function updateQuestProgress(
   const updated: UpdateQuestProgressResult['updated'] = [];
 
   for (const quest of quests) {
-    quest.progress = Math.min(quest.progress + increment, quest.target);
+    // Atomic, capped increment. A read-modify-save() lost increments when
+    // several sources advanced the same quest concurrently (e.g. a chapter
+    // finishing while combat resolves). $min caps progress at the target and
+    // the completed flag is derived from the post-increment value.
+    const doc = await DailyQuest.findOneAndUpdate(
+      { _id: quest._id, completed: false },
+      [
+        {
+          $set: {
+            progress: {
+              $min: [{ $add: ['$progress', increment] }, '$target'],
+            },
+          },
+        },
+        {
+          $set: {
+            completed: { $gte: ['$progress', '$target'] },
+          },
+        },
+      ],
+      { returnDocument: 'after', updatePipeline: true }
+    );
 
-    if (quest.progress >= quest.target) {
-      quest.completed = true;
-    }
-
-    await quest.save();
+    if (!doc) continue;
 
     updated.push({
-      _id: quest._id.toString(),
-      questType: quest.questType,
-      target: quest.target,
-      progress: quest.progress,
-      completed: quest.completed,
-      claimed: quest.claimed,
+      _id: doc._id.toString(),
+      questType: doc.questType,
+      target: doc.target,
+      progress: doc.progress,
+      completed: doc.completed,
+      claimed: doc.claimed,
     });
   }
 

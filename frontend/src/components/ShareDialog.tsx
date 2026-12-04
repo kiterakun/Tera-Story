@@ -1,19 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Copy, Check, Link2, ExternalLink, Eye, Calendar } from 'lucide-react';
-import { Button, Card, CardBody, cn } from '../design-system';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Copy, Check, Link2, ExternalLink, EyeOff } from 'lucide-react';
+import { Button, Modal, ModalBody, ModalFooter } from '../design-system';
 import { showSuccess, showError } from '../lib/toast';
-
-/**
- * ShareDialog — mints a share token for a playthrough, shows the public
- * URL, copy button, view count, and expiry date. Self-contained modal.
- */
-
-const API = '/api/v1/playthroughs';
-
-interface ShareInfo {
-  token: string;
-  expiresAt: string;
-}
+import { createShareToken, type ShareInfo } from '../services/shareApi';
+import { isShareToken, shareUrlFor } from './share/share.contract';
+import { useTranslation } from '../i18n';
 
 interface ShareDialogProps {
   playthroughId: string;
@@ -21,164 +12,113 @@ interface ShareDialogProps {
   onClose: () => void;
 }
 
+/** Mints a v1 token for a playthrough and presents its public, expiring URL. */
 export function ShareDialog({ playthroughId, open, onClose }: ShareDialogProps) {
+  const t = useTranslation();
   const [info, setInfo] = useState<ShareInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!open) {
-      // Defer resets out of the effect body to avoid cascading renders.
-      const resetTimer = setTimeout(() => {
-        setInfo(null);
-        setCopied(false);
-      }, 0);
-      return () => clearTimeout(resetTimer);
-    }
-    let cancelled = false;
+    if (!open) return;
+    const controller = new AbortController();
     const loadTimer = setTimeout(() => {
-      if (cancelled) return;
+      if (controller.signal.aborted) return;
       setLoading(true);
-      fetch(`${API}/${playthroughId}/share`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-        .then((r) => r.json())
-        .then((body) => {
-          if (cancelled) return;
-          if (body?.status === 'success' && body.data?.token) {
-            setInfo({
-              token: body.data.token,
-              expiresAt: body.data.expiresAt,
-            });
-          } else {
-            showError('Could not create share link');
-            onClose();
-          }
+      setFailed(false);
+      createShareToken(playthroughId, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setInfo(result);
+          setLoading(false);
         })
         .catch(() => {
-          if (!cancelled) {
-            showError('Could not create share link');
-            onClose();
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (controller.signal.aborted) return;
+          setLoading(false);
+          setFailed(true);
+          showError(t.share.createFailed);
         });
     }, 0);
     return () => {
-      cancelled = true;
       clearTimeout(loadTimer);
+      controller.abort();
     };
-  }, [open, playthroughId, onClose]);
+  }, [open, playthroughId, t.share.createFailed]);
 
-  if (!open) return null;
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
 
-  const shareUrl = info
-    ? `${typeof window !== 'undefined' ? window.location.origin : ''}/share/${info.token}`
-    : '';
+  const shareUrl = info && isShareToken(info.token) ? shareUrlFor(info.token, window.location.origin) : '';
 
-  const handleCopy = async () => {
+  const handleCopy = useCallback(async () => {
     if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      showSuccess('Share link copied');
-      setTimeout(() => setCopied(false), 2000);
+      showSuccess(t.share.dialogCopied);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      showError('Failed to copy link');
+      showError(t.share.copyFailed);
     }
-  };
+  }, [shareUrl, t.share.dialogCopied, t.share.copyFailed]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Share playthrough"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t.share.dialogTitle}
+      description={t.share.privacyNote}
+      size="md"
     >
-      <Card
-        variant="elevated"
-        className={cn('w-full max-w-md animate-fade-in')}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <CardBody>
-          <header className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-lg text-ink-100">Share playthrough</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="min-h-[44px] min-w-[44px] rounded-lg text-ink-200 hover:text-ink-100 hover:bg-ink-800 flex items-center justify-center"
-            >
-              ×
-            </button>
-          </header>
-
-          {loading && (
-            <p className="text-sm text-ink-200/60">Generating share link…</p>
-          )}
-
-          {info && !loading && (
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs uppercase tracking-[0.18em] text-ink-200/60 mb-1 block">
-                  Public URL
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={shareUrl}
-                    aria-label="Share URL"
-                    onFocus={(e) => e.target.select()}
-                    className="flex-1 min-w-0 bg-ink-950 border border-ink-700 rounded-lg px-3 py-2 text-xs font-mono text-ink-200"
-                  />
-                  <Button variant="gold" size="sm" onClick={handleCopy}>
-                    {copied ? (
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
-                  </Button>
-                </div>
+      <ModalBody className="space-y-5">
+        <p className="text-sm text-ink-2">{t.share.privacyNote}</p>
+        {loading && <p role="status" className="text-sm text-ink-2">{t.share.creating}</p>}
+        {failed && !loading && (
+          <div role="alert" className="space-y-3">
+            <p className="text-sm text-danger">{t.share.createFailed}</p>
+            <Button variant="secondary" size="sm" onClick={onClose}>{t.share.close}</Button>
+          </div>
+        )}
+        {info && !loading && (
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="share-url" className="mb-1 block text-xs font-medium text-ink-2">
+                {t.share.previewLabel}
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="share-url"
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  aria-label={t.share.urlLabel}
+                  onFocus={(event) => event.target.select()}
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink"
+                />
+                <Button variant="primary" size="sm" onClick={handleCopy} disabled={!shareUrl} leftIcon={copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}>
+                  {copied ? t.share.dialogCopied : t.share.dialogCopy}
+                </Button>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border border-ink-700/60 bg-ink-950/40 p-3 flex items-start gap-2">
-                  <Calendar className="h-4 w-4 text-gold-400 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <p className="text-ink-200/60">Expires</p>
-                    <p className="text-ink-100">
-                      {new Date(info.expiresAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-ink-700/60 bg-ink-950/40 p-3 flex items-start gap-2">
-                  <Eye className="h-4 w-4 text-gold-400 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <p className="text-ink-200/60">View count</p>
-                    <p className="text-ink-100">tracked on share page</p>
-                  </div>
-                </div>
-              </div>
-
-              <a
-                href={shareUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-xs text-gold-400 hover:text-gold-500"
-              >
-                <Link2 className="h-4 w-4" aria-hidden="true" />
-                Open in new tab
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
             </div>
-          )}
-        </CardBody>
-      </Card>
-    </div>
+            <div className="flex items-start gap-2 rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink-2">
+              <EyeOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>{t.share.visibilityNote}</p>
+            </div>
+            <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-accent hover:underline">
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+              {t.share.openNew}
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          </div>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" size="sm" onClick={onClose}>{t.share.close}</Button>
+      </ModalFooter>
+    </Modal>
   );
 }

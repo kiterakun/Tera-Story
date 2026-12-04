@@ -2,7 +2,9 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { addLocation } from '../agents/mapAgent';
 import { initializeLocationDynamicStats } from '../services/characterService';
+import { Location } from '../models/Location';
 import { validateToolOutput } from './schemas';
+import { validateEntityStats } from '../utils/entityStats';
 import type { IDynamicStat } from '../types/character.types';
 
 /**
@@ -67,6 +69,16 @@ export function makeDiscoverLocationTool(params: DiscoverLocationToolParams) {
       ),
     }),
     execute: async ({ name, description, type, connectedTo, dynamicStats: aiStats }) => {
+      // Idempotency: return existing location if one with the same name already exists
+      const existing = await Location.findOne({ playthroughId, regionId, name, archivedAt: null }).lean();
+      if (existing) {
+        return validateToolOutput({
+          locationId: existing._id.toString(),
+          name: existing.name,
+          type: existing.type,
+        }, discoverLocationOutput, 'discoverLocation');
+      }
+
       // Get default stats from world location templates
       const defaultStats = await initializeLocationDynamicStats(worldId);
 
@@ -74,6 +86,7 @@ export function makeDiscoverLocationTool(params: DiscoverLocationToolParams) {
       if (aiStats && Object.keys(aiStats).length > 0) {
         mergeAiStats(defaultStats, aiStats);
       }
+      validateEntityStats(defaultStats, 'location', name);
 
       const location = await addLocation({
         regionId,

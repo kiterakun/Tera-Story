@@ -46,6 +46,8 @@ export interface Playthrough {
   status: 'active' | 'paused' | 'completed';
   premise?: string;
   currentArcIndex: number;
+  /** Updated on every chapter generation; gates the whispers modal. */
+  lastActiveAt?: string;
   createdAt: string;
 }
 
@@ -63,6 +65,7 @@ export interface Organization {
   memberIds: string[] | Character[];
   playthroughId: string;
   worldId: string;
+  imageUrl?: string;
   archivedAt?: string | null;
   createdAt: string;
 }

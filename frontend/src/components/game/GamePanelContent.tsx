@@ -16,6 +16,7 @@ import { DirectorTabContent } from './DirectorTabContent';
 
 interface GamePanelContentProps {
   activeTab: GameTab;
+  worldId: string;
   playthroughId: string;
   protagonist: Character | null;
   sortedNpcs: Character[];
@@ -25,6 +26,8 @@ interface GamePanelContentProps {
   relationships: Relationship[];
   archived: ArchivedEntities | null;
   archiveLoading: boolean;
+  archiveError: string | null;
+  fetchArchived: () => Promise<void>;
   restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => void;
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   setIsRelationshipModalOpen: Dispatch<SetStateAction<boolean>>;
@@ -33,6 +36,7 @@ interface GamePanelContentProps {
 
 export function GamePanelContent({
   activeTab,
+  worldId,
   playthroughId,
   protagonist,
   sortedNpcs,
@@ -42,6 +46,8 @@ export function GamePanelContent({
   relationships,
   archived,
   archiveLoading,
+  archiveError,
+  fetchArchived,
   restoreEntity,
   setDetailEntity,
   setIsRelationshipModalOpen,
@@ -61,9 +67,9 @@ export function GamePanelContent({
     case 'abilities':
       return <AbilitiesTab sortedSpecialItems={sortedSpecialItems} setDetailEntity={setDetailEntity} t={t} />;
     case 'organizations':
-      return <OrganizationsTab setDetailEntity={setDetailEntity} t={t} />;
+      return <OrganizationsTab worldId={worldId} playthroughId={playthroughId} setDetailEntity={setDetailEntity} t={t} />;
     case 'archive':
-      return <ArchiveTab archived={archived} isLoading={archiveLoading} restoreEntity={restoreEntity} t={t} />;
+      return <ArchiveTab archived={archived} isLoading={archiveLoading} archiveError={archiveError} onRetry={fetchArchived} restoreEntity={restoreEntity} setDetailEntity={setDetailEntity} t={t} />;
     case 'director':
       return <DirectorTabContent playthroughId={playthroughId} />;
     default:

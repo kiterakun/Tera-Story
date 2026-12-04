@@ -86,7 +86,7 @@ export function useWorldDraft() {
       specialItemTemplates: state.specialItemTemplates,
       organizationTemplates: state.organizationTemplates,
       aiPrompt: state.aiPrompt,
-    } as WorldDraft);
+    } satisfies WorldDraft);
     return true;
   }, [state, setWorldDraft]);
 

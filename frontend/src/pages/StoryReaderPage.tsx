@@ -3,21 +3,23 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useChapterGeneration } from '../hooks/useChapterGeneration';
 import { useSSE } from '../hooks/useSSE';
 import { Spinner } from '../design-system/Spinner';
+import { Button, Modal, ModalBody, ModalFooter } from '../design-system';
 import * as storyApi from '../services/storyApi';
 import * as playthroughApi from '../services/playthroughApi';
 import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
-import { Swords, Gamepad2, Compass, ScrollText } from 'lucide-react';
+import { Swords, Compass, ScrollText, Sparkles, Layers } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
 import { ConsequenceFlashback } from '../components/ConsequenceFlashback';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { LevelUpModal } from '../components/progression/LevelUpModal';
-import RPGPanel from '../components/RPGPanel';
 import { EventLogPanel } from '../components/EventLogPanel';
 import { useProgression } from '../hooks/useProgression';
+import { useWhispers } from '../hooks/useWhispers';
 import type { Chapter, Choice } from '../types';
 import type { EventLogEntry } from '../services/storyApi';
 
@@ -25,8 +27,10 @@ import type { EventLogEntry } from '../services/storyApi';
 const EntityDetailModal = lazy(() =>
   import('../components/EntityDetailModal').then((m) => ({ default: m.EntityDetailModal })),
 );
-type EntityData = (typeof import('../components/EntityDetailModal'))['EntityData'];
+type EntityData = import('../components/EntityDetailModal').EntityData;
 const GamePanel = lazy(() => import('../components/game/GamePanel'));
+const EchoList = lazy(() => import('../components/echoes/EchoList').then((m) => ({ default: m.EchoList })));
+const WhispersModal = lazy(() => import('../components/whispers/WhispersModal').then((m) => ({ default: m.WhispersModal })));
 const RelationshipWebModal = lazy(() =>
   import('../components/RelationshipWebModal').then((m) => ({ default: m.RelationshipWebModal })),
 );
@@ -37,6 +41,7 @@ import {
   ReaderContent, 
   ReaderMobileNav 
 } from '../components/story-reader';
+
 
 interface ImageCompletedEvent {
   entityType?: string;
@@ -102,6 +107,12 @@ export default function StoryReaderPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [isLoadingState, setIsLoadingState] = useState(true);
+  // Whether the backend is actively generating (from GET /story/:id/state,
+  // backed by the server's in-memory activeGenerations set). This survives a
+  // page refresh / network drop: the backend keeps generating even after the
+  // SSE client disconnects, so on F5 we can still detect and show the
+  // "generating" state instead of losing the flow.
+  const [backendGenerating, setBackendGenerating] = useState(false);
   const [isNewGame, setIsNewGame] = useState(false);
   const [currentChapterIdx, setCurrentChapterIdx] = useState(-1); // -1 = latest
   const [rpgTab, setRpgTab] = useState<'stats' | 'inventory' | 'abilities' | 'relations'>('stats');
@@ -113,12 +124,18 @@ export default function StoryReaderPage() {
   const [activeCombat, setActiveCombat] = useState<CombatEncounter | null>(null);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [consequences, setConsequences] = useState<ConsequenceSeed[]>([]);
+  const consequencesRef = useRef<ConsequenceSeed[]>([]);
+  useEffect(() => { consequencesRef.current = consequences; }, [consequences]);
   const [flashbackQueue, setFlashbackQueue] = useState<ConsequenceSeed[]>([]);
   const [isRelationshipModalOpen, setIsRelationshipModalOpen] = useState(false);
   const [gamePanelOpen, setGamePanelOpen] = useState(false);
+  const [echoesOpen, setEchoesOpen] = useState(false);
+  const [whispersOpen, setWhispersOpen] = useState(false);
+
   const [eventLogOpen, setEventLogOpen] = useState(false);
+  const [confirmSummarizeOpen, setConfirmSummarizeOpen] = useState(false);
   const [recentEvents, setRecentEvents] = useState<EventLogEntry[]>([]);
-  const [prevLevel, setPrevLevel] = useState<number | null>(null);
+  const prevLevelRef = useRef<number | null>(null);
   const [levelUpModal, setLevelUpModal] = useState<{ show: boolean; newLevel: number; levelTitle?: string; xpToNext: number }>({
     show: false,
     newLevel: 0,
@@ -126,20 +143,34 @@ export default function StoryReaderPage() {
   });
   
   const { isGenerating, isRetryingTools, isStreaming, streamingText, streamPhase, error, generationState, isAwaitingUser, generateChapterStream, retryChapter, retryTools, resumeChapter, setGenerationState, clearError } = useChapterGeneration();
+
+  // Effective generating state: a local stream may be running (isGenerating)
+  // OR the backend may still be generating after a refresh / dropped stream
+  // (backendGenerating). Either way the reader must show the generating
+  // overlay and keep polling until the chapter is persisted.
+  const isGeneratingEffective = isGenerating || backendGenerating;
+  // Prefer the live stream phase; fall back to the persisted phase so a
+  // reconnected reader still shows a meaningful phase label.
+  const effectiveStreamPhase = streamPhase || generationState?.currentPhase || 'writing';
   
   const characters = useStoryStore(s => s.characters);
   const items = useStoryStore(s => s.items);
   const specialItems = useStoryStore(s => s.specialItems);
+  const organizations = useStoryStore(s => s.organizations);
   const fetchCharacters = useStoryStore(s => s.fetchCharacters);
   const fetchItems = useStoryStore(s => s.fetchItems);
   const fetchSpecialItems = useStoryStore(s => s.fetchSpecialItems);
+  const fetchOrganizations = useStoryStore(s => s.fetchOrganizations);
   const fetchPlaythrough = useStoryStore(s => s.fetchPlaythrough);
   const playthrough = useStoryStore(s => s.currentPlaythrough);
   const invalidateCharacters = useStoryStore(s => s.invalidateCharacters);
   const invalidateItems = useStoryStore(s => s.invalidateItems);
   const invalidateSpecialItems = useStoryStore(s => s.invalidateSpecialItems);
   const token = useAuthStore(s => s.token ?? undefined);
+  const contextWindow = useSettingsStore(s => s.settings?.aiSettings?.contextAgent?.contextWindow);
   const { progress, refetch: refetchProgress } = useProgression();
+
+  const { data: whispersData, isLoading: whispersLoading, error: whispersError, markViewed: markWhispersViewed } = useWhispers(playthroughId);
   
   const protagonist = characters.find(c => c.role === 'protagonist') || null;
   const npcs = characters.filter(c => c.role === 'npc');
@@ -153,13 +184,54 @@ export default function StoryReaderPage() {
     abilities: t.storyReader.abilitiesTab,
     relations: t.storyReader.relationshipsTab,
   };
+
+  // The owning world id for links. `useParams` only carries a
+  // `playthroughId` on `/play/:id`, so the world segment is resolved
+  // from the fetched playthrough (display + exit target only — the
+  // context bars themselves decide visibility from the URL).
+  const resolvedWorldId =
+    worldId ||
+    (playthrough?.worldId && typeof playthrough.worldId === 'object'
+      ? (playthrough.worldId as { _id: string })._id
+      : playthrough?.worldId) ||
+    '';
   
   const bottomRef = useRef<HTMLDivElement>(null);
   const isGeneratingRef = useRef(false);
+  // Monotonic id bumped on every playthrough switch. Async loaders capture it
+  // and drop stale responses so a slow request for the previous playthrough
+  // cannot overwrite the new playthrough's state (switch race).
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
-    isGeneratingRef.current = isGenerating;
-  }, [isGenerating]);
+    isGeneratingRef.current = isGeneratingEffective;
+  }, [isGeneratingEffective]);
+
+  // Single source of truth for the game panel: the URL hash. The ContextBar
+  // "Game" tab links to `#section-game`, the floating button writes the hash,
+  // and closing clears it — so every entry point and `hashchange` agree.
+  const openGamePanel = () => {
+    if (window.location.hash !== '#section-game') {
+      window.location.hash = 'section-game';
+    } else {
+      setGamePanelOpen(true);
+    }
+  };
+  const closeGamePanel = () => {
+    setGamePanelOpen(false);
+    if (window.location.hash === '#section-game') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
+  useEffect(() => {
+    const syncGamePanelFromHash = () => {
+      setGamePanelOpen(window.location.hash === '#section-game');
+    };
+    syncGamePanelFromHash();
+    window.addEventListener('hashchange', syncGamePanelFromHash);
+    return () => window.removeEventListener('hashchange', syncGamePanelFromHash);
+  }, []);
 
   const totalChapters = chapters.length;
   const isOnLatest = currentChapterIdx === -1 || currentChapterIdx >= totalChapters - 1;
@@ -168,7 +240,7 @@ export default function StoryReaderPage() {
   const isLatestFailed = latestChapter?.status === 'failed';
   const isLatestToolsFailed = latestChapter?.status === 'completed' && latestChapter?.toolsStatus === 'failed';
   const isToolsRunning = latestChapter?.toolsStatus === 'running' || latestChapter?.toolsStatus === 'pending';
-  const showChoices = isOnLatest && !isGenerating && !isLatestFailed && !isLatestToolsFailed && choices.length > 0;
+  const showChoices = isOnLatest && !isGeneratingEffective && !isLatestFailed && !isLatestToolsFailed && choices.length > 0;
 
   const goToChapter = useCallback((idx: number) => {
     if (idx >= 0 && idx < totalChapters) {
@@ -181,28 +253,41 @@ export default function StoryReaderPage() {
   }, []);
 
   useEffect(() => {
-    if (isGenerating) {
+    if (isGeneratingEffective) {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [isGenerating]);
+  }, [isGeneratingEffective]);
 
   useEffect(() => {
     if (playthroughId) {
-      loadStoryState();
-      refreshGenerationState();
+      const requestId = ++requestIdRef.current;
+      loadStoryState(requestId);
+      refreshGenerationState(requestId);
       fetchPlaythrough(playthroughId).catch(console.error);
       fetchCharacters(playthroughId).catch(console.error);
       fetchItems(playthroughId).catch(console.error);
       fetchSpecialItems(playthroughId).catch(console.error);
-      loadRelationships();
-      loadActiveCombat();
-      loadConsequences();
+      loadRelationships(requestId);
+      loadActiveCombat(requestId);
+      loadConsequences(false, requestId);
+      // Ping whispers activity so lastActiveAt is current for "days away" calculation
+      import('../services/api').then(({ api }) =>
+        api.post(`/playthroughs/${playthroughId}/whispers/activity`).catch(() => {})
+      );
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playthroughId]);
 
+  // Load organizations once the owning world id is known, so clicking an
+  // [[org:Name]] highlight in the prose can open its detail modal.
   useEffect(() => {
-    if (!isGenerating || !playthroughId) return;
+    if (resolvedWorldId && playthroughId) {
+      fetchOrganizations(resolvedWorldId, playthroughId).catch(console.error);
+    }
+  }, [resolvedWorldId, playthroughId, fetchOrganizations]);
+
+  useEffect(() => {
+    if (!isGeneratingEffective || !playthroughId) return;
 
     const pollInterval = setInterval(async () => {
       if (!isGeneratingRef.current) return;
@@ -211,7 +296,22 @@ export default function StoryReaderPage() {
         const state = await storyApi.getStoryState(playthroughId);
         if (!isGeneratingRef.current) return;
 
+        const backendBusy = Boolean(state.isGenerating);
+        setBackendGenerating(backendBusy);
+
         const stateChapters: Chapter[] = state.chapters || (state.latestChapter ? [state.latestChapter] : []);
+
+        if (!backendBusy) {
+          // Backend is no longer generating — the chapter is persisted (or the
+          // generation ended). Reload everything to show the result / final
+          // status (completed, failed, or awaiting-user).
+          clearError();
+          await reloadAfterGeneration();
+          return;
+        }
+
+        // Still generating: surface any partial content that has been written
+        // and refresh the persisted phase/status for the overlay label.
         if (stateChapters.length > 0) {
           const latest = stateChapters[stateChapters.length - 1];
           if (latest?.content) {
@@ -219,16 +319,21 @@ export default function StoryReaderPage() {
             setChoices(state.choices || []);
           }
         }
+        await refreshGenerationState();
       } catch { /* polling error is non-critical */ }
     }, 3000);
 
     return () => clearInterval(pollInterval);
-  }, [isGenerating, playthroughId]);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed
+       only on isGeneratingEffective/playthroughId; the callbacks are read via
+       refs / stable setters so the interval is not torn down every render. */
+  }, [isGeneratingEffective, playthroughId]);
 
-  const loadStoryState = async () => {
+  const loadStoryState = async (requestId?: number) => {
     try {
       setIsLoadingState(true);
       const state = await storyApi.getStoryState(playthroughId!);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       
       if (state.chapters && state.chapters.length > 0) {
         setChapters(state.chapters);
@@ -247,10 +352,18 @@ export default function StoryReaderPage() {
       
       setChoices(state.choices || []);
       setIsNewGame(state.isNewGame || false);
+      setBackendGenerating(Boolean(state.isGenerating));
     } catch (error) {
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       console.error('Failed to load story state:', error);
+      // Clear stale data to prevent cross-playthrough leak
+      setChapters([]);
+      setChoices([]);
+      setContextTokens(null);
     } finally {
-      setIsLoadingState(false);
+      if (requestId === undefined || requestId === requestIdRef.current) {
+        setIsLoadingState(false);
+      }
     }
   };
 
@@ -271,7 +384,7 @@ export default function StoryReaderPage() {
   };
 
   useEffect(() => {
-    if (progress && prevLevel !== null && progress.level > prevLevel) {
+    if (progress && prevLevelRef.current !== null && progress.level > prevLevelRef.current) {
       setLevelUpModal({
         show: true,
         newLevel: progress.level,
@@ -280,26 +393,28 @@ export default function StoryReaderPage() {
       });
     }
     if (progress) {
-      setPrevLevel(progress.level);
+      prevLevelRef.current = progress.level;
     }
-  }, [progress, prevLevel]);
+  }, [progress]);
 
-  const loadRelationships = async () => {
+  const loadRelationships = async (requestId?: number) => {
     if (!playthroughId) return;
     try {
       const rels = await playthroughApi.listRelationships(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       setRelationships(rels);
     } catch { /* non-critical */ }
   };
 
-  const loadConsequences = async (isReload = false) => {
+  const loadConsequences = async (isReload = false, requestId?: number) => {
     if (!playthroughId) return;
     try {
       const freshConsequences = await playthroughApi.listConsequences(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       
-      if (isReload && consequences.length > 0) {
+      if (isReload && consequencesRef.current.length > 0) {
         const newlyActivated = freshConsequences.filter(fresh => 
-          fresh.activated && !consequences.find(old => old._id === fresh._id && old.activated)
+          fresh.activated && !consequencesRef.current.find(old => old._id === fresh._id && old.activated)
         );
         if (newlyActivated.length > 0) {
           setFlashbackQueue(newlyActivated);
@@ -309,10 +424,11 @@ export default function StoryReaderPage() {
     } catch { /* non-critical */ }
   };
 
-  const loadActiveCombat = async () => {
+  const loadActiveCombat = async (requestId?: number) => {
     if (!playthroughId) return;
     try {
       const combat = await playthroughApi.getActiveCombat(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       setActiveCombat(combat);
     } catch { /* non-critical */ }
   };
@@ -354,6 +470,39 @@ export default function StoryReaderPage() {
       );
       await Promise.all([invalidateCharacters(), invalidateItems(), invalidateSpecialItems()]);
     },
+    // Both handlers were declared by useSSE but never passed by the
+    // reader (W2-S05). The LevelUpModal already exists — it just never
+    // opened, because the only trigger was a poll that ran once on mount.
+    onAchievementUnlock: async (payload) => {
+      const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+      const name =
+        typeof record.achievementName === 'string'
+          ? record.achievementName
+          : typeof record.title === 'string'
+            ? record.title
+            : null;
+      showSuccess(
+        t.storyReader.toast.achievementUnlocked,
+        t.storyReader.toast.achievementUnlockedDesc.replace('{name}', name ?? '—'),
+      );
+      await refetchProgress();
+    },
+    onLevelUp: async (payload) => {
+      const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+      const level = typeof record.newLevel === 'number' ? record.newLevel : null;
+      const title = typeof record.levelTitle === 'string' ? record.levelTitle : undefined;
+      const xpToNext = typeof record.xpToNextLevel === 'number' ? record.xpToNextLevel : 0;
+      showSuccess(
+        t.storyReader.toast.levelUp,
+        t.storyReader.toast.levelUpDesc.replace('{level}', String(level ?? '?')),
+      );
+      if (level !== null) {
+        // Open the modal immediately instead of waiting for the progress
+        // poll; the effect below keeps it in sync for the non-SSE path.
+        setLevelUpModal({ show: true, newLevel: level, levelTitle: title, xpToNext });
+      }
+      await refetchProgress();
+    },
   });
 
   const handleChoiceSelect = async (choiceText: string) => {
@@ -373,12 +522,16 @@ export default function StoryReaderPage() {
       }
     }
     const result = await generateChapterStream(playthroughId, choiceText);
-    // Clear the saved choice once generation starts.
-    try {
-      const { useDraftStore } = await import('../stores/draftStore');
-      useDraftStore.getState().clearChoice(playthroughId);
-    } catch {
-      /* non-critical */
+    // Clear the saved choice only on success. A failed generation resolves
+    // `null` (it does not throw) — keep the draft so the user can retry
+    // without retyping their choice.
+    if (result !== null) {
+      try {
+        const { useDraftStore } = await import('../stores/draftStore');
+        useDraftStore.getState().clearChoice(playthroughId);
+      } catch {
+        /* non-critical */
+      }
     }
     // Optimistically apply choices from the stream completion before reloading state.
     if (result?.chapter?.choices && result.chapter.choices.length > 0) {
@@ -415,10 +568,11 @@ export default function StoryReaderPage() {
     await reloadAfterGeneration();
   };
 
-  const refreshGenerationState = async () => {
+  const refreshGenerationState = async (requestId?: number) => {
     if (!playthroughId) return;
     try {
       const res = await storyApi.getGenerationState(playthroughId);
+      if (requestId !== undefined && requestId !== requestIdRef.current) return;
       setGenerationState(res.state);
       setRecentEvents(res.recentEvents || []);
     } catch { /* non-critical */ }
@@ -443,9 +597,13 @@ export default function StoryReaderPage() {
     navigate('/settings');
   };
 
-  const handleSummarizeArc = async () => {
+  const handleSummarizeArc = () => {
+    setConfirmSummarizeOpen(true);
+  };
+
+  const confirmSummarizeArc = async () => {
+    setConfirmSummarizeOpen(false);
     if (!playthroughId || isSummarizingArc) return;
-    if (!confirm(t.storyReader.confirmSummarize)) return;
     setIsSummarizingArc(true);
     try {
       await storyApi.summarizeArc(playthroughId);
@@ -471,15 +629,17 @@ export default function StoryReaderPage() {
     } else if (entity.type === 'special') {
       const si = specialItems.find(s => s.name === entity.name);
       if (si) setDetailEntity({ type: 'special', data: si });
+    } else if (entity.type === 'org') {
+      const org = organizations.find(o => o.name === entity.name);
+      if (org) setDetailEntity({ type: 'organization', data: org });
     }
-  }, [characters, items, specialItems]);
+  }, [characters, items, specialItems, organizations]);
 
   if (isLoadingState && chapters.length === 0) {
     return <div className="max-w-7xl mx-auto p-8"><LoadingSkeleton variant="story" /></div>;
   }
 
   if (!isLoadingState && !protagonist) {
-    const resolvedWorldId = worldId || (playthrough?.worldId && (typeof playthrough.worldId === 'object' ? (playthrough.worldId as { _id: string })._id : playthrough.worldId)) || '';
     return (
       <ProtagonistGuard 
         worldId={resolvedWorldId} 
@@ -490,18 +650,19 @@ export default function StoryReaderPage() {
   }
 
   return (
-    <div className="flex bg-ink-950 min-h-[calc(100vh-4rem)] relative">
-      {/* Desktop Left sidebar — Chapter Navigation */}
-      <div className="hidden lg:flex flex-col w-64 border-r border-ink-700 bg-ink-900/50 p-5 shrink-0">
-        <h3 className="font-display text-sm text-ink-100 mb-4 border-b border-ink-700 pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
+    <div className="flex bg-bg min-h-[calc(100vh-4rem)] relative">
+      {/* Desktop Left rail — Chapter Navigation (200px at 1440, DESIGN.md §3.1).
+          Sticky + height-capped so long generated prose scrolls in the center
+          only and never drags the rail down with it. */}
+      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0 sticky top-16 h-[calc(100vh-4rem)] self-start overflow-y-auto">
+        <h3 className="font-display text-sm text-ink mb-4 border-b border-line pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
         
-        {/* Detailed World Map Button */}
         <button
           onClick={() => navigate(`/playthroughs/${playthroughId}/map`)}
-          className="mb-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent-600/10 hover:bg-accent-600/20 border border-accent-600/30 text-accent-400 hover:text-accent-300 font-semibold text-sm transition-all duration-200 shadow-md shadow-accent-600/5 cursor-pointer shrink-0"
+          className="mb-4 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent hover:text-accent font-semibold text-sm transition-colors duration-fast ease-standard min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Compass size={16} />
-          {t.map?.title || 'Xem Bản Đồ'}
+          <Compass size={16} aria-hidden="true" />
+          {t.map.title}
         </button>
 
         <ChapterNav
@@ -513,7 +674,7 @@ export default function StoryReaderPage() {
           contextTokens={contextTokens}
           handleSummarizeArc={handleSummarizeArc}
           isSummarizingArc={isSummarizingArc}
-          isGenerating={isGenerating}
+          isGenerating={isGeneratingEffective}
           t={t}
           activeChapter={activeChapter}
           isLatestFailed={isLatestFailed}
@@ -533,19 +694,32 @@ export default function StoryReaderPage() {
               isOnLatest={isOnLatest}
               onGoToChapter={goToChapter}
               onGoToLatest={goToLatest}
+              chapterTitle={activeChapter ? t.storyNav.chapter + ' ' + (activeChapter.chapterIndex + 1) : undefined}
+              onOpenNav={() => setNavOpen(true)}
+              showSummaryHint={
+                (contextTokens ?? 0) >= 0.7 * (contextWindow ?? 200_000) ||
+                totalChapters >= 30
+              }
+              onSummarizeArc={handleSummarizeArc}
+              isSummarizingArc={isSummarizingArc}
             />
           </div>
         )}
+        
+        {/* Anchor for the ContextBar's in-page "Game" tab (scroll target,
+            not a route — the game panel is a reader drawer on mobile and a
+            dock entry on desktop). */}
+        <div id="section-game" className="scroll-mt-24" aria-hidden="true" />
         
         <ReaderContent
           isNewGame={isNewGame}
           chapters={chapters}
           activeChapter={activeChapter ?? null}
           latestChapter={latestChapter ?? null}
-          isGenerating={isGenerating}
+          isGenerating={isGeneratingEffective}
           isStreaming={isStreaming}
           streamingText={streamingText}
-          streamPhase={streamPhase}
+          streamPhase={effectiveStreamPhase}
           isOnLatest={isOnLatest}
           isLatestFailed={isLatestFailed}
           isLatestToolsFailed={isLatestToolsFailed}
@@ -573,34 +747,60 @@ export default function StoryReaderPage() {
         />
       </div>
 
-      {/* Desktop Right sidebar — RPG Panel */}
-      <div className="hidden xl:flex flex-col w-72 border-l border-ink-700 bg-ink-900/40 p-5 shrink-0 max-h-[calc(100vh-4rem)]">
-        <h3 className="font-display text-sm text-ink-100 mb-4 border-b border-ink-700 pb-3 uppercase tracking-wider shrink-0">{t.storyReader.rpgPanel}</h3>
-        <RPGPanel
-          rpgTab={rpgTab}
-          setRpgTab={setRpgTab}
-          tabLabels={tabLabels}
-          protagonist={protagonist}
-          sortedNpcs={sortedNpcs}
-          sortedItems={sortedItems}
-          sortedSpecialItems={sortedSpecialItems}
-          characters={characters}
-          relationships={relationships}
-          setDetailEntity={setDetailEntity}
-          setIsRelationshipModalOpen={setIsRelationshipModalOpen}
-          isRelationshipModalOpen={isRelationshipModalOpen}
-          t={t}
-        />
-      </div>
-
-      {/* Floating RPG toggle — Tablet view */}
-      <button
-        onClick={() => { setRpgOpen(v => !v); setNavOpen(false); }}
-        className="hidden lg:block xl:hidden fixed right-4 top-1/2 -translate-y-1/2 z-30 bg-ink-800 border border-ink-700 rounded-l-xl p-3 hover:border-accent-400/50 transition-all duration-200 shadow-lg"
-        title={t.storyReader.rpgPanel}
+      {/* Compact floating action dock — the four reader tools stay reachable
+          by accessible name, but occupy one small token-based cluster instead
+          of four wide stacked bars (21st Dock structure, no new deps). */}
+      <div
+        className="fixed bottom-4 right-4 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm"
+        role="toolbar"
+        aria-label={t.context.playthroughTools}
       >
-        <Swords size={18} className="text-ink-100" />
-      </button>
+        <button
+          type="button"
+          onClick={openGamePanel}
+          aria-haspopup="dialog"
+          aria-label={t.storyReader.rpgPanel}
+          title={t.storyReader.rpgPanel}
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Swords size={18} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setEventLogOpen(true)}
+          aria-haspopup="dialog"
+          aria-label={t.eventLog.title}
+          title={t.eventLog.title}
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ScrollText size={18} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setEchoesOpen(true)}
+          aria-haspopup="dialog"
+          aria-label={t.echoes.indicatorTitle}
+          title={t.echoes.indicatorTitle}
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Layers size={18} aria-hidden="true" />
+        </button>
+
+        {Boolean(playthrough?.lastActiveAt) && (
+          <button
+            type="button"
+            onClick={() => setWhispersOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={t.whispers.title}
+            title={t.whispers.title}
+            className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Sparkles size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
       {/* Mobile navigation and drawers */}
       <ReaderMobileNav
@@ -616,13 +816,12 @@ export default function StoryReaderPage() {
         contextTokens={contextTokens}
         handleSummarizeArc={handleSummarizeArc}
         isSummarizingArc={isSummarizingArc}
-        isGenerating={isGenerating}
+        isGenerating={isGeneratingEffective}
         activeChapter={activeChapter}
         isLatestFailed={isLatestFailed}
         isLatestToolsFailed={isLatestToolsFailed}
         isNewGame={isNewGame}
         handleBeginStory={handleBeginStory}
-        navigateBack={() => navigate(-1)}
         rpgTab={rpgTab}
         setRpgTab={setRpgTab}
         tabLabels={tabLabels}
@@ -637,37 +836,15 @@ export default function StoryReaderPage() {
         isRelationshipModalOpen={isRelationshipModalOpen}
       />
 
-      {/* Global Modals and Buttons */}
-      {/* Floating Map Button */}
-      <button
-        onClick={() => navigate(`/playthroughs/${playthroughId}/map`)}
-        className="fixed bottom-36 lg:bottom-22 right-4 z-30 bg-ink-800 border border-ink-700 hover:border-accent-400/50 text-accent-400 hover:text-accent-300 rounded-full p-3.5 shadow-lg hover:shadow-accent-600/10 transition-all duration-200 flex items-center justify-center cursor-pointer"
-        title={t.map?.title || 'Xem Bản Đồ'}
-      >
-        <Compass size={22} />
-      </button>
-
-      {/* Floating Event Log Button */}
-      <button
-        onClick={() => setEventLogOpen(true)}
-        className="fixed bottom-52 lg:bottom-38 right-4 z-30 bg-ink-800 border border-ink-700 hover:border-accent-400/50 text-ink-200/70 hover:text-accent-300 rounded-full p-3.5 shadow-lg transition-all duration-200 flex items-center justify-center cursor-pointer"
-        title={t.eventLog?.title || 'Event Log'}
-      >
-        <ScrollText size={20} />
-      </button>
-
-      <button
-        onClick={() => setGamePanelOpen(true)}
-        className="fixed bottom-20 lg:bottom-6 right-4 z-30 bg-accent-600 hover:bg-accent-500 text-white rounded-full p-3.5 shadow-lg hover:shadow-accent-600/30 transition-all duration-200"
-        title={t.playthrough.gameMenu}
-      >
-        <Gamepad2 size={22} />
-      </button>
-
-      <Suspense fallback={<div className="fixed inset-0 z-40 flex items-center justify-center bg-ink-950/60"><Spinner size="lg" /></div>}>
+      {/* Panels + modals. The playthrough map / event log / game panel are
+          opened from the PlaythroughContextBar (W1-S03) and the mobile
+          context action bar — the three old floating buttons duplicated
+          those entries and stacked on top of each other at ≤390px. */}
+      <Suspense fallback={<div className="fixed inset-0 z-40 flex items-center justify-center bg-bg/60"><Spinner size="lg" /></div>}>
         <GamePanel
           isOpen={gamePanelOpen}
-          onClose={() => setGamePanelOpen(false)}
+          onClose={closeGamePanel}
+          worldId={resolvedWorldId}
           playthroughId={playthroughId!}
           protagonist={protagonist}
           sortedNpcs={sortedNpcs}
@@ -692,6 +869,29 @@ export default function StoryReaderPage() {
 
       <ConsequenceFlashback consequences={flashbackQueue} />
 
+      {/* Echo detail — opened from the ContextDock chip (W2-S06 mounts the
+          full list here; the chip entry is already wired in W2-S01). */}
+      <Suspense fallback={<Spinner size="md" />}>
+        <EchoList
+          isOpen={echoesOpen}
+          onClose={() => setEchoesOpen(false)}
+          playthroughId={playthroughId!}
+          currentChapterIndex={totalChapters}
+        />
+        <WhispersModal
+          isOpen={whispersOpen}
+          whispers={whispersData?.whispers ?? []}
+          daysAway={whispersData?.daysAway ?? 0}
+          isLoading={whispersLoading}
+          error={whispersError}
+          onClose={() => setWhispersOpen(false)}
+          onContinue={() => {
+            setWhispersOpen(false);
+            markWhispersViewed();
+          }}
+        />
+      </Suspense>
+
       <EventLogPanel
         playthroughId={playthroughId!}
         isOpen={eventLogOpen}
@@ -705,6 +905,25 @@ export default function StoryReaderPage() {
         xpRequiredForNext={levelUpModal.xpToNext}
         onClose={() => setLevelUpModal(prev => ({ ...prev, show: false }))}
       />
+
+      <Modal
+        open={confirmSummarizeOpen}
+        onClose={() => setConfirmSummarizeOpen(false)}
+        title={t.storyReader.summarizeArc}
+        description={t.storyReader.summarizeArcDesc}
+      >
+        <ModalBody>
+          <p className="text-sm text-ink-2">{t.storyReader.confirmSummarize}</p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmSummarizeOpen(false)}>
+            {t.eventLog.cancel}
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => void confirmSummarizeArc()}>
+            {t.storyReader.summarizeArc}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

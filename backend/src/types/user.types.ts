@@ -3,6 +3,9 @@ export interface IAgentConfig {
   model: string;
   baseUrl?: string;
   apiKey?: string; // stored encrypted in DB, masked in API responses
+  /** Context window (max input tokens) for this model. Auto-detected via
+   *  check-model when the provider exposes it; otherwise user-entered. */
+  contextWindow?: number;
 }
 
 export interface IAISettings {

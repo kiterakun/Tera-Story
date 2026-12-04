@@ -10,6 +10,7 @@ import { GamePanelContent } from './GamePanelContent';
 interface GamePanelProps {
   isOpen: boolean;
   onClose: () => void;
+  worldId: string;
   playthroughId: string;
   protagonist: Character | null;
   sortedNpcs: Character[];
@@ -22,13 +23,20 @@ interface GamePanelProps {
   t: ReturnType<typeof useTranslation>;
 }
 
-export default function GamePanel({ isOpen, onClose, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t }: GamePanelProps) {
+export default function GamePanel({ isOpen, onClose, worldId, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t }: GamePanelProps) {
   const [activeTab, setActiveTab] = useState<GameTab>('character');
-  const { archived, isLoading: archiveLoading, fetchArchived, restoreEntity } = useArchive(playthroughId);
+  const { archived, isLoading: archiveLoading, error: archiveError, fetchArchived, restoreEntity } = useArchive(playthroughId);
+
+  // Reset to character tab when playthrough changes
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setActiveTab('character');
+  }, [playthroughId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (isOpen && activeTab === 'archive') fetchArchived();
-  }, [isOpen, activeTab, fetchArchived]);
+  }, [isOpen, activeTab, fetchArchived, playthroughId]);
 
   if (!isOpen) return null;
 
@@ -36,6 +44,7 @@ export default function GamePanel({ isOpen, onClose, playthroughId, protagonist,
     <GameShell activeTab={activeTab} onTabChange={setActiveTab} onClose={onClose} t={t}>
       <GamePanelContent
         activeTab={activeTab}
+        worldId={worldId}
         playthroughId={playthroughId}
         protagonist={protagonist}
         sortedNpcs={sortedNpcs}
@@ -45,6 +54,8 @@ export default function GamePanel({ isOpen, onClose, playthroughId, protagonist,
         relationships={relationships}
         archived={archived}
         archiveLoading={archiveLoading}
+        archiveError={archiveError}
+        fetchArchived={fetchArchived}
         restoreEntity={restoreEntity}
         setDetailEntity={setDetailEntity}
         setIsRelationshipModalOpen={setIsRelationshipModalOpen}

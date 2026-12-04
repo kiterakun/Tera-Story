@@ -4,6 +4,8 @@ import { api } from '../../services/api';
 import { showSuccess, showError } from '../../lib/toast';
 import { Lock, Globe, Users, Eye, BookOpen, Award, UserPlus, Trophy } from 'lucide-react';
 import { useTranslation } from '../../i18n';
+import { Button, Card } from '../../design-system';
+import { cn } from '../../design-system';
 
 export type Visibility = 'private' | 'friends' | 'public';
 
@@ -36,19 +38,22 @@ function VisibilitySelect({
   ];
 
   return (
-    <div className="flex gap-1 rounded-xl bg-ink-950 ring-1 ring-inset ring-ink-700/50 p-1">
+    <div className="flex gap-1 rounded-xl bg-surface-2 ring-1 ring-inset ring-line p-1">
       {VISIBILITY_OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const isActive = value === opt.value;
         return (
           <button
             key={opt.value}
+            type="button"
+            aria-pressed={isActive}
             onClick={() => onChange(opt.value)}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
+            className={cn(
+              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
               isActive
-                ? 'bg-accent-600 text-white shadow-sm'
-                : 'text-ink-200/70 hover:text-ink-100 hover:bg-ink-800'
-            }`}
+                ? 'bg-accent text-accent-ink shadow-sm'
+                : 'text-ink-2 hover:text-ink hover:bg-surface',
+            )}
           >
             <Icon size={14} />
             {opt.label}
@@ -75,14 +80,17 @@ function ToggleSwitch({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
-        checked ? 'bg-accent-500' : 'bg-ink-600/50'
-      } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+      className={cn(
+        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+        checked ? 'bg-accent' : 'bg-line',
+        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+      )}
     >
       <span
-        className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-200 ${
-          checked ? 'translate-x-6' : 'translate-x-1'
-        }`}
+        className={cn(
+          'inline-block h-4 w-4 rounded-full bg-accent-ink transition-transform duration-200',
+          checked ? 'translate-x-6' : 'translate-x-1',
+        )}
       />
     </button>
   );
@@ -97,14 +105,14 @@ interface SettingRowProps {
 
 function SettingRow({ icon: Icon, label, description, children }: SettingRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 py-4 border-b border-ink-700/50 last:border-b-0">
+    <div className="flex items-center justify-between gap-4 py-4 border-b border-line last:border-b-0">
       <div className="flex items-center gap-3 min-w-0">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-600/10 text-accent-400">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
           <Icon size={18} />
         </span>
         <div>
-          <p className="text-sm font-medium text-ink-100">{label}</p>
-          <p className="text-xs text-ink-200/70 mt-0.5">{description}</p>
+          <p className="text-sm font-medium text-ink">{label}</p>
+          <p className="text-xs text-ink-2 mt-0.5">{description}</p>
         </div>
       </div>
       <div className="shrink-0">{children}</div>
@@ -142,8 +150,8 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
   };
 
   return (
-    <div className="bg-ink-800 border border-ink-700 rounded-2xl p-6">
-      <div className="divide-y divide-ink-700/50">
+    <Card variant="panel" className="p-6">
+      <div className="divide-y divide-line">
         <SettingRow
           icon={Eye}
           label={t.privacySettings.profileVisibility}
@@ -201,14 +209,10 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
       </div>
 
       <div className="pt-6 flex justify-end">
-        <button
-          onClick={handleSave}
-          disabled={isSaving || loading}
-          className="px-5 py-2.5 bg-accent-600 hover:bg-accent-500 text-white text-sm rounded-xl transition-all duration-200 disabled:opacity-50 font-medium shadow-sm hover:shadow-md"
-        >
+        <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving || loading}>
           {isSaving ? t.privacySettings.saving : t.privacySettings.saveChanges}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 };

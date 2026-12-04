@@ -7,6 +7,7 @@ vi.mock('../../i18n', () => ({
     storyReader: {
       prevChapter: 'Chương trước',
       nextChapter: 'Chương tiếp',
+      chapterOf: 'Chương {current} / {total}',
     },
     storyNav: {
       chapter: 'Chương',

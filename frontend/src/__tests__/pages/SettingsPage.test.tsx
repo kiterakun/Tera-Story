@@ -1,94 +1,168 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
 import SettingsPage from '../../pages/SettingsPage';
-import { renderWithRouter, screen } from '../test-utils';
 
-vi.mock('../../lib/toast', () => ({
+const mocks = vi.hoisted(() => ({
+  updateSettings: vi.fn().mockResolvedValue(undefined),
+  updateAIConfig: vi.fn().mockResolvedValue(undefined),
+  setTheme: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn(),
 }));
 
-vi.mock('../../stores/settingsStore', () => {
-  const state = {
-    settings: {
-      language: 'en',
-      theme: 'dark',
-      aiSettings: {
-        contextAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
-        writerAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
-        supportAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
-        imageAgent: { provider: 'openai', model: 'dall-e-3', baseUrl: '', apiKey: '' },
-      },
-    },
-    isLoading: false,
-    fetchSettings: vi.fn().mockResolvedValue(undefined),
-    updateSettings: vi.fn(),
-    updateAIConfig: vi.fn(),
-  };
+vi.mock('../../lib/toast', () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }));
 
-  return {
-    useSettingsStore: vi.fn((selector) => {
-      if (typeof selector === 'function') return selector(state);
-      return state;
-    }),
-  };
-});
+const storeState = vi.hoisted(() => ({
+  settings: {
+    language: 'en',
+    theme: 'abyssal', // legacy wire value → clamps to 'moon'
+    aiSettings: {
+      contextAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
+      writerAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
+      supportAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
+      imageAgent: { provider: 'openai', model: 'dall-e-3', baseUrl: '', apiKey: '' },
+    },
+  } as unknown,
+  isLoading: false,
+  fetchSettings: vi.fn().mockResolvedValue(undefined),
+  updateSettings: mocks.updateSettings,
+  updateAIConfig: mocks.updateAIConfig,
+}));
+
+vi.mock('../../stores/settingsStore', () => ({
+  useSettingsStore: (selector?: (s: typeof storeState) => unknown) =>
+    typeof selector === 'function' ? selector(storeState) : storeState,
+}));
 
 vi.mock('../../stores/uiStore', () => {
-  const state = {
-    theme: 'dark',
-    sidebarOpen: false,
-    setTheme: vi.fn(),
-    toggleTheme: vi.fn(),
-    toggleSidebar: vi.fn(),
-    setSidebarOpen: vi.fn(),
-  };
-
+  const state = { theme: 'moon', setTheme: mocks.setTheme };
   return {
-    useUIStore: vi.fn((selector) => {
-      if (typeof selector === 'function') return selector(state);
-      return state;
-    }),
-    AppTheme: {},
+    useUIStore: (selector?: (s: typeof state) => unknown) =>
+      typeof selector === 'function' ? selector(state) : state,
   };
 });
+
+vi.mock('../../hooks/usePrivacySettings', () => ({
+  usePrivacySettings: () => ({
+    settings: {
+      profileVisibility: 'friends',
+      storyVisibility: 'friends',
+      achievementVisibility: 'friends',
+      allowFriendRequests: true,
+      showOnLeaderboard: true,
+    },
+    isLoading: false,
+    error: null,
+    setSettings: vi.fn(),
+    refetch: vi.fn(),
+  }),
+}));
+
+vi.mock('../../components/social/PrivacySettings', () => ({
+  PrivacySettings: () => <div data-testid="privacy-settings">privacy</div>,
+}));
 
 vi.mock('../../i18n', () => ({
   useTranslation: () => ({
     settings: {
       title: 'Settings',
+      pageDesc: 'Appearance, language, AI and privacy.',
       general: 'General',
+      privacy: 'Privacy',
       language: 'Language',
-      themeLabel: 'Theme',
-      themeDark: 'Dark',
-      themeLight: 'Light',
-      themeCyberpunk: 'Cyberpunk',
-      themeSepia: 'Sepia',
-      themeAbyssal: 'Abyssal',
+      languageHint: 'AI generates in your language.',
+      theme: 'Theme',
+      themeHint: 'Pick a theme.',
+      themeLabels: { mist: 'Mist', dusk: 'Dusk', library: 'Library', moon: 'Moon' },
       saveGeneral: 'Save',
       saving: 'Saving...',
+      loading: 'Loading settings...',
       aiConfig: 'AI Configuration',
-      aiConfigDesc: 'Configure AI providers',
+      aiConfigDesc: 'Configure AI models per agent.',
       provider: 'Provider',
-      model: 'Model',
-      baseUrl: 'Base URL',
+      modelName: 'Model Name',
+      apiUrl: 'API Base URL',
+      apiUrlHint: 'Override endpoint',
       apiKey: 'API Key',
-      save: 'Save',
-      saved: 'Saved',
-      maskedKey: '****',
+      apiKeyHint: 'Leave masked to keep.',
+      applyDetails: 'Apply',
+      checkModel: 'Check Model',
+      checkingModel: 'Checking...',
+      modelCheckOk: 'Model reachable',
+      modelCheckFail: 'Check failed',
+      modelCheckUnknown: 'Context window unknown',
+      autoDetected: 'auto-detected',
+      contextWindow: 'Context Window (tokens)',
+      contextWindowHint: 'Max input tokens.',
+      saved: 'Saved!',
+      privacyHint: 'Story visibility only hides identity.',
+      contextAgent: 'Context Agent',
+      contextAgentDesc: 'Consistency.',
+      writerAgent: 'Writer Agent',
+      writerAgentDesc: 'Prose.',
+      supportAgent: 'Support Agent',
+      supportAgentDesc: 'Ideas.',
+      imageAgent: 'Image Agent',
+      imageAgentDesc: 'Art.',
     },
+    privacySettings: { loadFailed: 'Load failed' },
+    gallery: { retry: 'Retry' },
     toast: {
       settingsSaved: 'Settings saved',
-      aiConfigSaved: 'AI config saved',
       settingsSaveFailed: 'Save failed',
+      aiConfigSaved: 'AI saved',
+      aiConfigSaveFailed: 'AI save failed',
     },
   }),
   persistLanguage: vi.fn(),
 }));
 
-describe('SettingsPage smoke test', () => {
-  it('renders without crashing', () => {
-    renderWithRouter(<SettingsPage />);
+describe('SettingsPage (W5-S02)', () => {
+  beforeEach(() => {
+    mocks.updateSettings.mockClear();
+    mocks.setTheme.mockClear();
+    mocks.showSuccess.mockClear();
+    mocks.showError.mockClear();
+  });
 
-    expect(screen.getByText('Settings')).toBeInTheDocument();
+  it('renders the four theme choices with the local theme selected', () => {
+    render(<SettingsPage />);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    const pressed = screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    // The active theme (moon) is pressed among the theme swatches.
+    expect(pressed.some((txt) => txt?.includes('Moon'))).toBe(true);
+  });
+
+  it('applies a theme locally without sending the new id to the server', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    await user.click(screen.getByRole('button', { name: /Dusk/ }));
+    expect(mocks.setTheme).toHaveBeenCalledWith('dusk');
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
+    // Payload theme must be a legacy wire value, never 'dusk'/'moon'/etc.
+    const payload = mocks.updateSettings.mock.calls[0]![0] as { theme: string };
+    expect(['light', 'dark', 'cyberpunk', 'sepia', 'abyssal']).toContain(payload.theme);
+  });
+
+  it('renders all four AI agent cards', () => {
+    render(<SettingsPage />);
+    expect(screen.getByText('Context Agent')).toBeInTheDocument();
+    expect(screen.getByText('Writer Agent')).toBeInTheDocument();
+    expect(screen.getByText('Support Agent')).toBeInTheDocument();
+    expect(screen.getByText('Image Agent')).toBeInTheDocument();
+  });
+
+  it('mounts the privacy section', () => {
+    render(<SettingsPage />);
+    expect(screen.getByTestId('privacy-settings')).toBeInTheDocument();
+  });
+
+  it('has no axe violations', async () => {
+    const { container } = render(<SettingsPage />);
+    expect((await axe(container)).violations).toEqual([]);
   });
 });

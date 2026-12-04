@@ -11,6 +11,7 @@ import {
   xpRequiredForLevel,
 } from '../services/progressionService';
 import type { XpSource } from '../models/User';
+import { env } from '../config/env';
 
 const router = Router();
 
@@ -57,8 +58,20 @@ router.get('/progress', async (req: AuthRequest, res: Response): Promise<void> =
 });
 
 // POST /api/user/xp
+// SECURITY: progression is server-driven (awarded internally by story/combat/
+// achievement services). Letting clients POST an arbitrary `amount`/`source`
+// would allow self-granting unlimited XP and inflating leaderboards, so this
+// endpoint is disabled in production. It remains available in development and
+// test for manual testing.
 router.post(
   '/xp',
+  (req, res, next) => {
+    if (env.NODE_ENV === 'production') {
+      res.status(403).json({ status: 'error', message: 'XP is awarded server-side only' });
+      return;
+    }
+    next();
+  },
   validate(addXpSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {

@@ -13,6 +13,7 @@ export default {
     failed: 'Failed to login',
   },
   register: {
+    title: 'Register',
     subtitle: 'Create your storyteller account',
     username: 'Username',
     usernamePlaceholder: 'Your display name',

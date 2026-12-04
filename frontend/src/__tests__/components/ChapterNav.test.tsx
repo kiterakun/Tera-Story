@@ -75,21 +75,21 @@ describe('ChapterNav', () => {
   });
 
   describe('Chapter indicators', () => {
-    it('completed chapters show green checkmark', () => {
+    it('completed chapters show success checkmark', () => {
       const { container } = renderWithRouter(<ChapterNav {...baseProps} />);
-      const checks = container.querySelectorAll('.text-emerald-400');
+      const checks = container.querySelectorAll('.text-success');
       expect(checks.length).toBe(2); // c1 and c2
     });
 
-    it('failed chapters show red AlertTriangle', () => {
+    it('failed chapters show danger AlertTriangle', () => {
       const { container } = renderWithRouter(<ChapterNav {...baseProps} />);
-      const alerts = container.querySelectorAll('.text-red-400');
+      const alerts = container.querySelectorAll('.text-danger');
       expect(alerts.length).toBe(1); // c4
     });
 
     it('active chapter shows accent background', () => {
       const { container } = renderWithRouter(<ChapterNav {...baseProps} />);
-      const active = container.querySelector('.bg-accent-600\\/20');
+      const active = container.querySelector('.bg-accent\\/20');
       expect(active).toBeInTheDocument();
     });
 
@@ -103,32 +103,32 @@ describe('ChapterNav', () => {
     it('ArrowDown moves focus to next option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[2].focus();
-      fireEvent.keyDown(options[2], { key: 'ArrowDown' });
+      options[2]!.focus();
+      fireEvent.keyDown(options[2]!, { key: 'ArrowDown' });
       expect(options[3]).toHaveFocus();
     });
 
     it('ArrowUp moves focus to previous option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[2].focus();
-      fireEvent.keyDown(options[2], { key: 'ArrowUp' });
+      options[2]!.focus();
+      fireEvent.keyDown(options[2]!, { key: 'ArrowUp' });
       expect(options[1]).toHaveFocus();
     });
 
     it('Home jumps to first option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[2].focus();
-      fireEvent.keyDown(options[2], { key: 'Home' });
+      options[2]!.focus();
+      fireEvent.keyDown(options[2]!, { key: 'Home' });
       expect(options[0]).toHaveFocus();
     });
 
     it('End jumps to last option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[0].focus();
-      fireEvent.keyDown(options[0], { key: 'End' });
+      options[0]!.focus();
+      fireEvent.keyDown(options[0]!, { key: 'End' });
       expect(options[3]).toHaveFocus();
     });
   });
@@ -138,7 +138,7 @@ describe('ChapterNav', () => {
       const onSelect = vi.fn();
       renderWithRouter(<ChapterNav {...baseProps} goToChapter={onSelect} />);
       const options = screen.getAllByRole('option');
-      fireEvent.click(options[1]);
+      fireEvent.click(options[1]!);
       expect(onSelect).toHaveBeenCalledWith(1);
     });
   });
@@ -146,8 +146,8 @@ describe('ChapterNav', () => {
   describe('Context tokens', () => {
     it('renders token count when contextTokens is not null', () => {
       renderWithRouter(<ChapterNav {...baseProps} contextTokens={2500} />);
-      // Vietnamese locale uses dot as thousands separator (2.500)
-      expect(screen.getByText('2.500')).toBeInTheDocument();
+      // Machine-facing metric: separator is always a comma, never locale-dependent.
+      expect(screen.getByText('2,500')).toBeInTheDocument();
     });
 
     it('hides tokens section when contextTokens is null', () => {

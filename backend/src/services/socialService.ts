@@ -200,6 +200,13 @@ export async function blockUser(userId: string, targetUserId: string) {
   const target = await User.findById(targetUserId).select('_id').lean();
   if (!target) throw new Error('User not found');
 
+  // Remove any existing friendship in EITHER direction first. An accepted
+  // friendship may be stored with the target as the requester
+  // ({ userId: target, friendId: user }); blocking only upserted the
+  // { userId, friendId: target } direction, leaving the reverse accepted
+  // friendship alive so the blocked user still appeared in friends lists.
+  await Friendship.deleteMany({ ...friendshipPairQuery(userId, targetUserId), status: { $in: ['accepted', 'pending'] } });
+
   return Friendship.findOneAndUpdate(
     { userId, friendId: targetUserId },
     { $set: { status: 'blocked' }, $unset: { acceptedAt: '' } },

@@ -4,6 +4,7 @@ import { Character } from '../models/Character';
 import { initializeDynamicStats } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
 import { createCharacterOutput, validateToolOutput } from './schemas';
+import { validateEntityStats } from '../utils/entityStats';
 import type { IDynamicStat } from '../types/character.types';
 
 /**
@@ -49,7 +50,7 @@ export function makeCreateCharacterTool(
   chapterId?: string
 ) {
   return tool({
-    description: 'Create a new NPC character in the story world. You MUST provide dynamicStats with meaningful values for each resource template stat based on the character role, strength, and story context. For object type stats, provide nested values as flat keys (e.g., "equipment.weapon": "Sword"). Provide background, personality, goals, and appearance for richer characterization.',
+    description: 'Create a new NPC character in the story world. You MUST provide dynamicStats with meaningful values based on the character role, strength, and story context. For object type stats, provide nested values as flat keys (e.g., "equipment.weapon": "Sword"). Provide background, personality, goals, and appearance as CONCISE, factual values (a short phrase or one sentence each) — do NOT write long storytelling prose.',
     inputSchema: z.object({
       name: z.string().describe('The character name'),
       description: z.string().describe('A brief description of the character'),
@@ -67,6 +68,7 @@ export function makeCreateCharacterTool(
         playthroughId,
         name,
         status: 'active',
+        archivedAt: null,
       }).lean();
       if (existingCharacter) {
         return validateToolOutput({
@@ -82,6 +84,7 @@ export function makeCreateCharacterTool(
       if (aiStats && Object.keys(aiStats).length > 0) {
         mergeAiStats(defaultStats, aiStats);
       }
+      validateEntityStats(defaultStats, 'character', name);
 
       const character = await Character.create({
         name,

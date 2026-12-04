@@ -13,29 +13,31 @@
 
 import { cn } from './cn';
 
-/** Duration tokens — mirror --duration-* CSS variables. */
+/** Duration tokens — mirror --duration-* CSS variables (DESIGN.md §1.4). */
 export const DURATION = {
-  fast:   120,
+  fast:   160,
   base:   200,
-  slow:   320,
-  slower: 500,
+  slow:   240,
+  panel:  240,
+  slower: 240,
   /** Special-purpose: page transitions */
-  pageTransition: 320,
+  pageTransition: 240,
   /** Special-purpose: daily check-in fly-up */
-  flyUp: 1500,
+  flyUp: 240,
   /** Special-purpose: pulse-glow */
-  pulse: 2000,
+  pulse: 240,
 } as const;
 
 export type DurationToken = keyof typeof DURATION;
 
-/** Easing tokens — mirror --ease-* CSS variables. */
+/** Easing tokens — mirror --ease-* CSS variables (DESIGN.md §1.4: ease-out). */
 export const EASING = {
   linear:      'linear',
-  standard:    'cubic-bezier(0.2, 0, 0, 1)',
-  decelerate:  'cubic-bezier(0, 0, 0, 1)',
-  accelerate:  'cubic-bezier(0.3, 0, 1, 1)',
-  spring:      'cubic-bezier(0.34, 1.56, 0.64, 1)',
+  standard:    'cubic-bezier(.22,.61,.36,1)',
+  out:         'cubic-bezier(.22,.61,.36,1)',
+  decelerate:  'cubic-bezier(.22,.61,.36,1)',
+  accelerate:  'cubic-bezier(.22,.61,.36,1)',
+  spring:      'cubic-bezier(.22,.61,.36,1)',
 } as const;
 
 export type EasingToken = keyof typeof EASING;
@@ -46,8 +48,8 @@ export type MotionVariant =
   | 'fade-out'
   | 'scale-in'
   | 'slide-in-right'
-  | 'fly-up'
-  | 'pulse-glow';
+  | 'unfold'
+  | 'enter';
 
 /**
  * Returns Tailwind animation class for a given motion variant.
@@ -64,9 +66,9 @@ export function motionClass(variant: MotionVariant): string {
  * motion is requested.
  *
  * @example
- *   <div className={cn('bg-ink-800', motionProps('fade-in'))} />
+ *   <div className={cn('bg-surface', motionProps('fade-in'))} />
  */
-export function motionProps(variant: MotionVariant | MotionVariant[] | undefined): string {
+export function motionProps(variant: MotionVariant | MotionVariant[] | undefined = undefined): string {
   if (!variant) return '';
   if (Array.isArray(variant)) return cn(...variant.map(motionClass));
   return motionClass(variant);

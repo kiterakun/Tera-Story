@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { MapPin, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { DynamicStatList } from '../DynamicStatDisplay';
 import type { Location } from '../../services/mapApi';
 import type { ResourceTemplate } from '@/types/entities';
 import {
-  LOCATION_TYPE_ICONS,
-  LOCATION_TYPE_COLORS,
-  LOCATION_TYPE_BG,
-  LOCATION_STATUS_BADGES,
-} from './location-constants';
+  getLocationTypeStyle,
+  getLocationStatusStyle,
+} from './locationStyles';
 
 interface LocationCardProps {
   location: Location;
@@ -19,12 +17,18 @@ interface LocationCardProps {
   templates?: ResourceTemplate[];
 }
 
+/**
+ * LocationCard — one discovered location in the playthrough map.
+ *
+ * W4-S01: restyled onto the soft-material tokens (surface / line / ink /
+ * accent). The card is only used by the **playthrough** map; the world map
+ * lists regions, not locations (DESIGN.md §3).
+ */
 export function LocationCard({ location, isCurrent, isExpanded, onToggle, templates }: LocationCardProps) {
   const t = useTranslation();
-  const Icon = LOCATION_TYPE_ICONS[location.type] || MapPin;
-  const colorClass = LOCATION_TYPE_COLORS[location.type] || 'text-stone-400';
-  const bgClass = LOCATION_TYPE_BG[location.type] || 'bg-stone-800/50 border-stone-600/50';
-  const statusInfo = LOCATION_STATUS_BADGES[location.status] || LOCATION_STATUS_BADGES.undiscovered!;
+  const typeStyle = getLocationTypeStyle(location.type);
+  const Icon = typeStyle.icon;
+  const statusInfo = getLocationStatusStyle(location.status);
   const statusLabel = t.map.status[statusInfo.labelKey as keyof typeof t.map.status];
   const [internalExpanded, setInternalExpanded] = useState(false);
   const expanded = isExpanded ?? internalExpanded;
@@ -44,40 +48,42 @@ export function LocationCard({ location, isCurrent, isExpanded, onToggle, templa
           handleClick();
         }
       }}
-      className={`rounded-xl border p-4 transition-all duration-200 ${
+      className={`rounded-xl border p-4 transition-colors duration-fast ease-standard ${
         isCurrent
-          ? 'border-accent-500/60 bg-accent-900/20 shadow-lg shadow-accent-900/20'
-          : bgClass
-      } ${onToggle || !isExpanded ? 'cursor-pointer hover:border-ink-600' : ''}`}
+          ? 'border-accent/60 bg-accent-soft shadow-sm'
+          : 'border-line bg-surface hover:border-ink-2'
+      } ${onToggle || !isExpanded ? 'cursor-pointer hover:border-ink-2' : ''}`}
     >
       <div className="flex items-start gap-3">
-        <div className={`mt-0.5 ${colorClass}`}>
+        <div className={`mt-0.5 shrink-0 ${typeStyle.text}`}>
           <Icon size={20} aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-display text-ink-100 text-base">{location.name}</h3>
+            <h3 className="font-display text-ink text-base">{location.name}</h3>
             {isCurrent && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent-600/30 text-accent-300 border border-accent-500/40">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent text-accent-ink">
                 {t.map.currentBadge}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 mt-1">
-            <span className={`text-xs ${colorClass}`}>
+          <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <span className={`inline-flex items-center gap-1 text-xs ${typeStyle.text}`}>
               {t.map.types[location.type as keyof typeof t.map.types] || location.type}
             </span>
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${statusInfo.className}`}>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${statusInfo.bg} ${statusInfo.text}`}
+            >
               {statusLabel}
             </span>
           </div>
           {expanded && (
             <div className="mt-2 space-y-2">
-              <p className="text-sm text-ink-200/80 leading-relaxed break-words">{location.description}</p>
+              <p className="text-sm text-ink-2 leading-relaxed break-words">{location.description}</p>
               {location.dynamicStats && location.dynamicStats.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {location.dynamicStats.map((stat, idx) => (
-                    <div key={idx} className="bg-ink-950/50 rounded-lg px-2 py-1">
+                    <div key={idx} className="bg-surface-2 rounded-lg px-2 py-1">
                       <DynamicStatList stats={[stat]} templates={templates} compact />
                     </div>
                   ))}
@@ -86,10 +92,12 @@ export function LocationCard({ location, isCurrent, isExpanded, onToggle, templa
             </div>
           )}
           {!expanded && location.description && (
-            <p className="text-sm text-ink-200/60 mt-1 line-clamp-2 sm:line-clamp-3 break-words">{location.description}</p>
+            <p className="text-sm text-ink-2 mt-1 line-clamp-2 sm:line-clamp-3 break-words">
+              {location.description}
+            </p>
           )}
         </div>
-        <div className="text-ink-400 shrink-0">
+        <div className="text-ink-2 shrink-0">
           {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
         </div>
       </div>

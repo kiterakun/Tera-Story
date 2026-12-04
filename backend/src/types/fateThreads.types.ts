@@ -30,7 +30,6 @@ export interface FateThreadsGraph {
     totalArcs: number;
     currentChapterId: string;
     totalGhostBranches: number;
-    totalPeekedGhosts: number;
   };
 }
 
@@ -45,11 +44,4 @@ export interface PeekResponse {
   alternateDescription: string;
   choiceText: string;
   newDepth: number;
-}
-
-export interface UserPeekHistory {
-  playthroughId: string;
-  chapterId: string;
-  choiceIndex: number;
-  peekedAt: Date;
 }

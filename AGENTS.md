@@ -1,7 +1,7 @@
 # PROJECT KNOWLEDGE BASE
 
 **Generated:** 2026-05-16
-**Updated:** 2026-05-17
+**Updated:** 2026-12-04
 **Branch:** master
 
 ## OVERVIEW
@@ -22,37 +22,48 @@ Tera-Story/
 │       ├── config/    # Database & app configuration
 │       ├── jobs/      # Scheduled jobs (dailyReset)
 │       ├── middleware/ # Auth, error handling, uploads
-│       ├── models/    # Mongoose schemas (15 models)
+│       ├── migrations/ # Dependency-free migration runner + numbered migrations
+│       ├── models/    # Mongoose schemas (30 models)
 │       ├── providers/ # LLM provider setup (OpenAI, Gemini, Anthropic)
-│       ├── routes/    # API route modules
-│       ├── seed/      # World templates seeder
+│       ├── routes/    # API route modules (31)
+│       ├── scripts/   # CLI entrypoints (migrate, seed)
+│       ├── seed/      # World templates (seed/worldTemplates/) + demo seed (seed/demo/)
 │       ├── services/  # Business logic layer
 │       │   ├── story/           # Refactored story helpers (postChapterEffects, chapterPreparation)
-│       ├── tools/     # Vercel AI SDK tools (17 tools)
+│       ├── tools/     # Vercel AI SDK tools (16 tools)
 │       ├── types/     # TypeScript interfaces
+│       ├── utils/     # Shared helpers (ownership, logger, jsonExtractor, AppError)
+│       ├── v1/        # Versioned API (share tokens + response envelope)
 │       └── __tests__/ # Vitest tests
 ├── frontend/          # React SPA
 │   └── src/
 │       ├── components/ # Reusable UI components
-│       │   ├── game/         # GamePanel + tab components (CharacterTab, CompanionsTab, ArchiveTab)
-│       │   ├── story-reader/ # Modularized reader (ReaderHeader, ReaderContent, ReaderMobileNav, ProtagonistGuard)
-│       │   ├── world-create/ # World creation components (ResourceTemplateEditor, SpecialItemTemplateEditor, AiWorldGenerator, WorldBasicInfoForm, MapSelectionStep, CreationOverlay)
-│       │   ├── echoes/       # Echo indicator + list
-│       │   ├── progression/  # Level badge, XP bar, panel, modal
-│       │   ├── daily/        # Daily check-in, quests, streak
-│       │   ├── social/       # Leaderboard, share, privacy
-│       │   ├── fate/         # Peek modal, chapter detail
-│       │   ├── whispers/     # Whispers modal
+│       │   ├── Layout/         # App shell: TopNav, WorldContextBar, PlaythroughContextBar, MobileContextNav, UserMenu, MobileMenu, ThemeToggle
+│       │   ├── game/           # GamePanel + GameShell + 9 tab components (Character/Companions/Inventory/Abilities/Relationships/Map/Organizations/Archive/Director)
+│       │   ├── story-reader/   # Modularized reader (ReaderHeader, ReaderContent, ReaderMobileNav, ReaderContextDock, ProtagonistGuard)
+│       │   ├── world-create/   # World creation components (ResourceTemplateEditor, SpecialItemTemplateEditor, AiWorldGenerator, WorldBasicInfoForm, MapSelectionStep, CreationOverlay)
+│       │   ├── echoes/         # Echo indicator + list
+│       │   ├── progression/    # Level badge, XP bar, panel, modal
+│       │   ├── daily/          # Daily check-in modal, quests widget, streak badge, hub strip
+│       │   ├── social/         # Leaderboard, share menu, privacy settings
+│       │   ├── fate/           # Peek modal, fateThreadTokens
+│       │   ├── whispers/       # Whispers modal
 │       │   ├── DynamicStatDisplay.tsx  # Shared stat renderer (supports displayFormat)
 │       │   ├── ChapterStatusOverlay.tsx # Chapter status UI states
 │       │   └── MobileDrawer.tsx        # Reusable mobile drawer
+│       ├── design-system/ # Design tokens + primitives
+│       │   ├── tokens/         # themes.ts (4 themes × 34 tokens), contract.ts (TOKEN_KEYS, contrast helpers)
+│       │   ├── colors.ts       # Rarity/status/relationship/fate/node palettes (all CSS var() or token classes)
+│       │   ├── Modal.tsx       # Accessible dialog primitive (focus trap, ESC, scrim)
+│       │   ├── Button.tsx, Card.tsx, Badge.tsx, EntityCard.tsx, Drawer.tsx, Spinner.tsx
+│       │   └── index.ts        # Barrel export
 │       ├── pages/     # Route pages (lazy-loaded)
-│       ├── stores/    # Zustand state stores
+│       ├── stores/    # Zustand state stores (auth, story, settings, ui, draft)
 │       ├── services/  # Axios-based API client functions
-│       ├── hooks/     # Custom React hooks
-│       ├── types/     # TypeScript entity interfaces
-│       ├── i18n/      # Internationalization (EN/VI)
-│       └── utils/     # Helper functions
+│       ├── hooks/     # Custom React hooks (useWhispers, useEchoes, useProgression, useChapterGeneration, etc.)
+│       ├── types/     # TypeScript entity interfaces (entities, story, combat, theme)
+│       ├── i18n/      # Internationalization (EN/VI, TypeScript modules per namespace)
+│       └── utils/     # Helper functions (themeBridge, url)
 └── .sisyphus/         # Agent workspace (do not modify manually)
 ```
 
@@ -102,8 +113,15 @@ Characters have: `name`, `description`, `role`, `status`, `dynamicStats`, `backg
 
 ### Two-Pass Writer Agent
 1. **Pass 1 (WRITE)**: Pure prose generation, no tools. 800-1500 words. Uses entity markup `[[char:Name]]`, `[[item:Name:rarity]]`, `[[special:Name:rarity]]`, `[[org:Name]]`.
-2. **Pass 2 (TOOLS)**: Analyzes chapter, calls all game-state tools in a single step. 17 tools available. `generateChoices` is now part of Pass 2 (not a separate pass).
+2. **Pass 2 (TOOLS)**: Analyzes chapter, calls all game-state tools in a single step. 16 tools available. `generateChoices` is part of Pass 2 (not a separate pass). If the model omits choices, a retry runs, then a best-effort LLM call in the target language, then a static en/vi fallback.
 3. **Choices**: 3-4 reader choices with optional `travelTo` for location travel, with retry + fallback if the model omits them.
+
+### Context Window, Arc Continuity & Model Check
+- **Full-arc reading**: `contextAgent` reads the **whole current arc** by default (`recentChapterLimit` only caps it for tests). The context size uses the **real `usage.inputTokens`** from the context-agent response (persisted as `metadata.contextTokens`) — never a raw `words×2.5` / `chars/4` estimate.
+- **Model context window**: `IAgentConfig.contextWindow` (per agent) is stored in `UserSettings`. `POST /api/settings/check-model` (`modelCheckService.checkModel`) pings the model and resolves the context window from the provider (Gemini `inputTokenLimit`, OpenRouter/OpenAI-compatible `context_length`); OpenAI/Anthropic return `null` → the Settings UI forces manual entry. Frontend: Settings → AI → **Check Model** button + **Context Window** input.
+- **Overflow guard (no auto-summarize)**: `statefulOrchestrator` pre-flight reads the last real token count for the arc; if `≥ 0.7 × contextWindow` it pauses as `awaiting_user` code `arc_context_full` (reader must summarize the arc or switch model). A mid-chapter context-overflow error (`agentRetryService.isContextOverflowError`) does **not** retry → `awaiting_user` code `context_exceeded`. `contextWindow` null → no block (banner falls back to 200k).
+- **Arc-end nudge**: `services/story/arcPhase.ts` `getArcPhase` returns `'ending'` at `≥30` chapters; writer + context get an instruction to wrap up the arc within 1–3 chapters. Reader banner shows the summarize hint at `≥0.7×contextWindow` **or** `≥30` chapters.
+- **New-arc bridge**: when the current arc has no chapters yet (`arcChapterCount === 0`), `contextAgent` loads the **final chapter of the most recent completed arc** (labeled `[End of previous arc — Chapter N]`) and `writerAgent` adds a "continue seamlessly" instruction, so the first chapter of a new arc flows directly from the previous arc's ending. `isColdStart` is true only when there is no bridge and no chapter.
 
 ### Resumable Generation State Machine
 Every chapter generation is tracked by a durable `ChapterGenerationState` document (`backend/src/models/ChapterGenerationState.ts`) with phases `context → writing → tools → post_effects → travel → complete`. The stateful orchestrator (`backend/src/services/story/statefulOrchestrator.ts`) drives these phases; `storyOrchestrator.ts` is now a thin re-export shim.
@@ -128,11 +146,36 @@ User language is stored in `UserSettings.language` (default `'en'`). Injected in
 ### 4-Level Geography
 World > Continent > Region > Location. Top 3 levels are world-level (shared). Location is playthrough-specific. Player position tracked via `playthrough.currentLocationId`.
 
+### Theme System (v2 — 4 themes × 34 tokens)
+The frontend ships 4 themes: `mist` (default, light) | `dusk` (warm dark) | `library` (aged paper) | `moon` (cool dark). Switched via `data-theme` attribute on `<html>`. The backend `UserSettings.theme` enum is FROZEN at 5 legacy values (light/dark/cyberpunk/sepia/abyssal); `frontend/src/utils/themeBridge.ts` maps between them.
+
+Each theme defines 34 tokens (enforced by contract test in `__tests__/design-system/tokens.test.ts`):
+- **Surfaces**: `bg`, `surface`, `surface-2`
+- **Text**: `ink`, `ink-2`, `line`
+- **Accent**: `accent`, `accent-ink`, `accent-soft`
+- **Semantic**: `success`/`success-soft`, `warning`/`warning-soft`, `danger`/`danger-soft`, `info`/`info-soft`
+- **Highlight**: `highlight`/`highlight-soft` (romance/mentor/epic)
+- **Muted**: `muted`/`muted-soft` (placeholder/inactive)
+- **Overlay**: `overlay` (scrim base)
+- **Rarity**: `rar-common`/`rar-uncommon`/`rar-rare`/`rar-epic`/`rar-legendary` + soft variants
+
+**Rules:**
+- Components NEVER use hardcoded Tailwind color classes (`text-emerald-400`, `bg-red-500`, etc.). Always use semantic token classes (`text-success`, `bg-danger-soft`, etc.).
+- Canvas/SVG may use `var(--token)` strings directly (modern canvas accepts them).
+- `design-system/colors.ts` is the single source of truth for rarity/status/relationship/fate/node palettes.
+- Local theme (`uiStore`) is source of truth; server theme is seeded once on boot via `useRef` guard in `App.tsx`.
+
+### World Templates, Migrations & Demo Seed
+- **World templates**: `backend/src/seed/worldTemplates/` — one file per template (20 total) plus `index.ts` (`WORLD_TEMPLATE_LIST`, `WORLD_TEMPLATES`) and `types.ts`. `POST /api/worlds/from-template` creates the world **and** its `organizationTemplates` as real organizations. Frontend: gallery (`WorldTemplatesPage`) + detail (`WorldTemplateDetailPage`).
+- **Migration runner**: `backend/src/migrations/` (`runner.ts`, `model.ts`, numbered `NNN-*.ts`). Dependency-free, filename-ordered, recorded so re-runs are no-ops. CLI: `npm run migrate` (`backend/src/scripts/migrate.ts`).
+- **Demo seed**: `backend/src/seed/demo/` — idempotent, fixed ObjectIds (`ids.ts`), covers achievements, story cards, friendships, users, a demo world. CLI: `npm run seed` (`backend/src/scripts/seed.ts`). Refuses to run when `NODE_ENV=production` unless `--force`.
+
 ## CODE MAP
 | Symbol | Type | Location | Role |
 |--------|------|----------|------|
 | `app` | Express App | `backend/src/index.ts` | Main server bootstrap |
-| `storyOrchestrator` | Module | `backend/src/services/storyOrchestrator.ts` | Core storytelling loop |
+| `verifyPlaythroughOwnership` | Helper | `backend/src/utils/ownership.ts` | Shared ownership guard for playthrough-scoped routes |
+| `storyOrchestrator` | Module | `backend/src/services/storyOrchestrator.ts` | Thin re-export shim over `statefulOrchestrator` |
 | `postChapterEffects` | Helper | `backend/src/services/story/postChapterEffects.ts` | XP, quests, echoes, achievements after chapter |
 | `chapterPreparation` | Helper | `backend/src/services/story/chapterPreparation.ts` | Validation, settings, arc setup for generation |
 | `CombatService` | Class | `backend/src/services/combatService.ts` | Combat mechanics |
@@ -181,11 +224,25 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 | `ReaderContent` | Component | `frontend/src/components/story-reader/ReaderContent.tsx` | Main story text, combat, and choices |
 | `ReaderMobileNav` | Component | `frontend/src/components/story-reader/ReaderMobileNav.tsx` | Mobile drawers for navigation/RPG state |
 | `ProtagonistGuard` | Component | `frontend/src/components/story-reader/ProtagonistGuard.tsx` | Prevents play without a character |
-| `CharacterTab` | Component | `frontend/src/components/game/CharacterTab.tsx` | GamePanel character tab |
-| `CompanionsTab` | Component | `frontend/src/components/game/CompanionsTab.tsx` | GamePanel companions tab |
-| `ArchiveTab` | Component | `frontend/src/components/game/ArchiveTab.tsx` | GamePanel archive tab |
-| `GamePanel` | Component | `frontend/src/components/game/GamePanel.tsx` | 8-tab game interface |
-| `RPGPanel` | Component | `frontend/src/components/RPGPanel.tsx` | Stats/Inventory/Abilities/Relations tabs |
+| `GamePanel` | Component | `frontend/src/components/game/GamePanel.tsx` | 9-tab game interface |
+| `GameShell` | Component | `frontend/src/components/game/GameShell.tsx` | Tab navigation shell for GamePanel |
+| `GamePanelContent` | Component | `frontend/src/components/game/GamePanelContent.tsx` | Routes active tab to tab component |
+| `CharacterTab` | Component | `frontend/src/components/game/tabs/CharacterTab.tsx` | GamePanel character tab |
+| `CompanionsTab` | Component | `frontend/src/components/game/tabs/CompanionsTab.tsx` | GamePanel companions tab |
+| `InventoryTab` | Component | `frontend/src/components/game/tabs/InventoryTab.tsx` | GamePanel inventory tab |
+| `AbilitiesTab` | Component | `frontend/src/components/game/tabs/AbilitiesTab.tsx` | GamePanel abilities tab |
+| `RelationshipsTab` | Component | `frontend/src/components/game/tabs/RelationshipsTab.tsx` | GamePanel relationships tab |
+| `MapTab` | Component | `frontend/src/components/game/tabs/MapTab.tsx` | GamePanel map tab |
+| `OrganizationsTab` | Component | `frontend/src/components/game/tabs/OrganizationsTab.tsx` | GamePanel organizations tab |
+| `ArchiveTab` | Component | `frontend/src/components/game/tabs/ArchiveTab.tsx` | GamePanel archive tab |
+| `DirectorTabContent` | Component | `frontend/src/components/game/DirectorTabContent.tsx` | GamePanel director tab |
+| `ReaderContextDock` | Component | `frontend/src/components/story-reader/ReaderContextDock.tsx` | Reader right rail: protagonist pools, roster, echoes, whispers |
+| `RPGPanel` | Component | `frontend/src/components/RPGPanel.tsx` | Stats/Inventory/Abilities/Relations tabs (tablet drawer) |
+| `RPGDrawer` | Component | `frontend/src/components/RPGDrawer.tsx` | Mobile RPG drawer wrapper |
+| `PrivacySettings` | Component | `frontend/src/components/social/PrivacySettings.tsx` | Privacy toggles + visibility selects (tokenised) |
+| `DailyCheckInModal` | Component | `frontend/src/components/daily/DailyCheckInModal.tsx` | Daily check-in (uses Modal title prop) |
+| `HubDailyStrip` | Component | `frontend/src/components/daily/HubDailyStrip.tsx` | Daily/progress/quests band on /worlds |
+| `WhispersModal` | Component | `frontend/src/components/whispers/WhispersModal.tsx` | Whispers display modal |
 | `EntityDetailModal` | Component | `frontend/src/components/EntityDetailModal.tsx` | Entity detail with extended fields |
 | `CharacterCard` | Component | `frontend/src/components/CharacterCard.tsx` | Character card with pool stats |
 | `archiveApi` | API Client | `frontend/src/services/archiveApi.ts` | Archive API calls |
@@ -208,8 +265,15 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 | `Friendship` | Model | `backend/src/models/Friendship.ts` | Friend relationship, pending requests, accepted friends, blocked users |
 | `friendsApi` | API Client | `frontend/src/services/friendsApi.ts` | Friends, requests, blocked users, block/unblock API calls |
 | `leaderboardApi` | API Client | `frontend/src/services/leaderboardApi.ts` | Leaderboard API client using `/leaderboard/:type` |
-| `ShareMenu` | Component | `frontend/src/components/social/ShareMenu.tsx` | Generates `/share/:id` share links |
+| `ShareMenu` | Component | `frontend/src/components/social/ShareMenu.tsx` | Generates `/share/:token` share links (v1 tokens only) |
 | `LeaderboardWidget` | Component | `frontend/src/components/social/LeaderboardWidget.tsx` | Social leaderboard UI with friends/global and weekly/all-time toggles |
+| `Modal` | Primitive | `frontend/src/design-system/Modal.tsx` | Accessible dialog (focus trap, ESC, scrim, portal). Always pass `title` prop. |
+| `THEME_TOKENS` | Contract | `frontend/src/design-system/tokens/themes.ts` | 4 themes × 34 tokens; single source of truth for theme values |
+| `TOKEN_KEYS` | Contract | `frontend/src/design-system/tokens/contract.ts` | Enumerates all 34 token keys; used by parity test |
+| `RARITY_STYLES` | Palette | `frontend/src/design-system/colors.ts` | Rarity/status/relationship/fate/node color maps (all CSS var() or token classes) |
+| `themeBridge` | Utils | `frontend/src/utils/themeBridge.ts` | Maps 4 UI themes ↔ frozen backend enum; clamps unknown values |
+| `WhispersCache` | Model | `backend/src/models/WhispersCache.ts` | AI-generated world whispers (7-day TTL). `relatedEntityId` is ObjectId. |
+| `whispersRouter` | Router | `backend/src/routes/whispers.ts` | Whisper generation + cache. Sanitizes non-ObjectId `relatedEntityId` from LLM. |
 
 ## CONVENTIONS
 - **TypeScript strict** everywhere — `noUncheckedIndexedAccess` enabled
@@ -219,20 +283,46 @@ World > Continent > Region > Location. Top 3 levels are world-level (shared). Lo
 - **Error handling**: Backend uses custom error classes (AppError, NotFoundError, etc.) via errorHandler middleware
 - **API responses**: Consistent JSON shape `{ status, data, message }`; `/api/v1` uses `responseEnvelope` for JSON and keeps file/binary `res.send()` responses passthrough
 - **State management**: Zustand with `persist` middleware for settings/auth
-- **Styling**: TailwindCSS v4 utility classes; custom theme colors (ink, accent)
+- **Styling**: TailwindCSS v4 utility classes; 4 themes × 34 tokens. NEVER hardcode colors — use semantic token classes.
 - **Git commits**: `type: description` format (feat, fix, refactor, chore)
 - **AI Tools**: Factory pattern `makeXxxTool(params)` returning Vercel AI SDK `tool()` with Zod schemas
 - **Soft delete**: Pre-query hooks auto-filter `deletedAt: null` and `archivedAt: null`
 - **SSE events**: Real-time updates via Server-Sent Events for entity changes
+- **LLM output sanitization**: When caching LLM-generated data with ObjectId fields (e.g. whispers `relatedEntityId`), sanitize non-ObjectId values (slugs) before persisting to avoid CastError.
+
+## SECURITY (enforced)
+- **Ownership checks**: every playthrough-scoped resource (items, special items, relationships, chapters, arcs, organizations, combat, whispers, echoes) verifies the caller owns the playthrough via `backend/src/utils/ownership.ts` `verifyPlaythroughOwnership()`. Standalone `/api/items/:id`, `/api/special-items/:id`, `/api/relationships/:id`, `/api/chapters/:id`, `/api/arcs/:arcId/chapters` all check ownership — never trust the id alone.
+- **Server-side progression**: XP/quest/achievement mutations derive `userId` from the JWT (`req.user.id`), never from the request body. `POST /api/user/xp` is disabled in production (dev/test only). `POST /api/achievements/check` and `POST /api/daily/quest/progress` ignore any body `userId`.
+- **SSE auth**: `GET /api/events/user` reads the `id` claim (tokens are signed with `id`, not `userId`); `GET /api/events/:playthroughId` verifies playthrough ownership before subscribing.
+- **Idempotency**: combat `xpAwarded` is persisted in the same atomic `$set` that ends the encounter; achievement unlock is a conditional `updateOne({ unlockedAt: null })` (only `modifiedCount === 1` awards XP); `postChapterEffects` uses mark-before-do with rollback.
+- **Rate limiting**: `authLimiter` (auth), `apiLimiter` (general), `storyLimiter` (generation).
+
+## APPROVED FRONTEND ADDITIONS (UI rebuild 2026)
+
+The default rule "DO NOT add new dependencies without discussion" stays in force. The project owner approved (2026-12-01) these exceptions for the UI/UX rebuild, because the new soft-material design language needs self-hosted typography and the old rule blocked it:
+
+| Package | Lý do được duyệt |
+|---|---|
+| `@fontsource/fraunces` | Display/heading face (token `--font-display`), self-hosted, subset latin + vietnamese |
+| `@fontsource/newsreader` | Reading prose face (token `--font-read`), self-hosted |
+| `@fontsource/dm-sans` | UI face (token `--font-ui`), self-hosted |
+
+Rules:
+
+- Install exact versions; import only the weights actually used in `frontend/src/index.css`.
+- Any other new dependency (Radix/shadcn primitives, `framer-motion`/`motion`, form/state library, CSS framework, backend deps) needs orchestrator approval first; the approval must be recorded in `Plan/progress.json` `notes` for the step that installs it.
+- The old 5 theme enum in backend stays frozen. New UI theme IDs (`mist`, `dusk`, `library`, `moon`) map to it via `frontend/src/utils/themeBridge.ts`.
 
 ## ANTI-PATTERNS (THIS PROJECT)
 - **DO NOT** use `new: true` in Mongoose — use `returnDocument: 'after'`
 - **DO NOT** suppress types with `as any`, `@ts-ignore`, or `@ts-expect-error`
 - **DO NOT** use `flex-shrink-0` — use `shrink-0` (Tailwind v4)
+- **DO NOT** use hardcoded Tailwind color classes (`text-emerald-400`, `bg-red-500/10`, etc.) — use semantic token classes (`text-success`, `bg-danger-soft`, etc.)
 - **DO NOT** add new dependencies without discussion
 - **DO NOT** remove existing tests to make test suite pass
 - **DO NOT** create trivial/background characters in tools — only significant recurring NPCs
 - **DO NOT** create overly common special items — they must be unique and story-relevant
+- **DO NOT** use `Modal` without a `title` prop — the absolute close button overlaps content
 
 ## COMMANDS
 ```bash
@@ -253,11 +343,12 @@ npm test           # Run tests
 ```
 
 ## NOTES
-- No CI/CD pipeline configured — GitHub Actions recommended
+- CI: GitHub Actions (`.github/workflows/ci.yml`) runs lint + test + build for backend and frontend on Node 22
 - No Docker setup — consider for deployment
 - Backend tests use MongoDB Memory Server
-- AI agents rely on environment variables for API keys (OpenAI, Anthropic, Google)
-- Image generation uses an in-memory queue system
+- AI agents resolve per-user provider keys from `UserSettings.aiSettings` (encrypted with `ENCRYPTION_KEY`), not server env vars — see `providers/registry.ts`
+- Image generation uses an in-memory queue system (single iterative drainer, no recursion)
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- 579 backend tests across 42 test files
+- Backend: 665 tests across 57 files; Frontend: 880 tests across 111 files
+- Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService

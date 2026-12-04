@@ -19,6 +19,9 @@ import type { IContextOutput } from '../types/agent.types';
 import { Continent } from '../models/Continent';
 import { Region } from '../models/Region';
 import { Location } from '../models/Location';
+import { getOpeningPhase, buildOpeningContextInstruction } from '../services/story/openingPhase';
+import { getArcPhase, buildArcEndContextInstruction } from '../services/story/arcPhase';
+import { isNarrativeStyle, buildNarrativeStyleContextInstruction } from '../services/story/narrativeStyle';
 
 export interface ContextAgentParams {
   playthroughId: string;
@@ -27,9 +30,15 @@ export interface ContextAgentParams {
   userId: string;
   model: LanguageModel;
   language: string;
+  /** How many recent chapters to load into context (default 5). */
+  recentChapterLimit?: number;
 }
 
 export type ContextOutput = IContextOutput;
+
+/** Default number of recent chapters from the current arc fed to the context
+ *  agent. Overridable per call for tests and for arcs that need more history. */
+export const DEFAULT_RECENT_CHAPTER_LIMIT = 5;
 
 function getSystemPrompt(language: string): string {
   return renderPrompt('context.prompt.md', { language });
@@ -39,6 +48,7 @@ export async function runContextAgent(
   params: ContextAgentParams
 ): Promise<ContextOutput & { geography?: Record<string, unknown> }> {
   const { playthroughId, currentArcId, playerChoice, model, language } = params;
+  const recentChapterLimit = params.recentChapterLimit ?? DEFAULT_RECENT_CHAPTER_LIMIT;
 
   // 1. Fetch playthrough → world
   const playthrough = await Playthrough.findById(playthroughId).lean();
@@ -130,16 +140,51 @@ export async function runContextAgent(
     }
   }
 
-  // 3. Fetch recent chapters from current arc (limit 5 most recent)
+  // 3. Fetch chapters from current arc.
+  // Default (no limit): read the WHOLE arc so the context agent sees the full
+  // arc, not just the last few chapters. A per-call `recentChapterLimit` still
+  // caps it for tests or when a caller explicitly wants a window.
   let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
   if (currentArcId) {
-    recentChapters = await Chapter.find({ arcId: currentArcId })
-      .sort({ chapterIndex: -1 })
-      .limit(5)
-      .select('content chapterIndex')
+    if (recentChapterLimit) {
+      recentChapters = await Chapter.find({ arcId: currentArcId })
+        .sort({ chapterIndex: -1 })
+        .limit(recentChapterLimit)
+        .select('content chapterIndex')
+        .lean();
+      // Reverse so they're in chronological order
+      recentChapters.reverse();
+    } else {
+      recentChapters = await Chapter.find({ arcId: currentArcId })
+        .sort({ chapterIndex: 1 })
+        .select('content chapterIndex')
+        .lean();
+    }
+  }
+  const arcChapterCount = recentChapters.length;
+
+  // First chapter of a NEW arc: the current arc has no chapters yet. Pull the
+  // final chapter of the previous (completed) arc so the context agent — and
+  // therefore the writer — has the actual preceding prose for a seamless,
+  // consistent continuation (not just a summary).
+  let bridgeChapter: { content: string; chapterIndex: number } | null = null;
+  if (arcChapterCount === 0) {
+    const prevArc = await Arc.findOne({ playthroughId, status: 'completed' })
+      .sort({ arcIndex: -1 })
+      .select('_id')
       .lean();
-    // Reverse so they're in chronological order
-    recentChapters.reverse();
+    if (prevArc) {
+      const lastCh = await Chapter.findOne({ arcId: prevArc._id })
+        .sort({ chapterIndex: -1 })
+        .select('content chapterIndex')
+        .lean();
+      if (lastCh) {
+        bridgeChapter = {
+          content: lastCh.content ?? '',
+          chapterIndex: lastCh.chapterIndex,
+        };
+      }
+    }
   }
 
   // 4. Fetch previous arcs (summary only)
@@ -152,7 +197,7 @@ export async function runContextAgent(
     .lean();
 
   // 5. Build user prompt with ALL world data
-  const isColdStart = recentChapters.length === 0;
+  const isColdStart = recentChapters.length === 0 && !bridgeChapter;
 
   // World info including resource templates AND special item templates
   const worldInfo = [
@@ -218,11 +263,22 @@ export async function runContextAgent(
           .join('\n')
       : 'No previous arcs.';
 
+  const chapterTextsParts: string[] = [];
+  if (bridgeChapter) {
+    chapterTextsParts.push(
+      `[End of previous arc — Chapter ${bridgeChapter.chapterIndex + 1}]\n${bridgeChapter.content}`
+    );
+  }
+  if (recentChapters.length > 0) {
+    chapterTextsParts.push(
+      recentChapters
+        .map((ch) => `[Chapter ${ch.chapterIndex}]\n${ch.content}`)
+        .join('\n---\n')
+    );
+  }
   const chapterTexts =
-    recentChapters.length > 0
-      ? recentChapters
-          .map((ch) => `[Chapter ${ch.chapterIndex}]\n${ch.content}`)
-          .join('\n---\n')
+    chapterTextsParts.length > 0
+      ? chapterTextsParts.join('\n---\n')
       : 'No chapters yet (beginning of story).';
 
   // --- Relationship info ---
@@ -275,21 +331,27 @@ export async function runContextAgent(
     : '';
 
   // --- Director mode settings (referenced in userPrompt template below) ---
-  const director = playthrough.directorSettings ?? { tone: 'balanced', danger: 50, romance: 30, comedy: 40, pacing: 'normal' };
-  const directorInfo = `\n=== DIRECTOR MODE ===\nTone: ${director.tone}\nDanger intensity: ${director.danger}/100\nRomance intensity: ${director.romance}/100\nComedy intensity: ${director.comedy}/100\nPacing: ${director.pacing}\nLean into these axes when crafting the outline and scene.`;
-  const directorInstruction = `\n=== DIRECTOR INSTRUCTIONS ===\nTone: ${director.tone === 'whimsical' ? 'Be playful, witty, and slightly absurd; favor humor and irony.' : director.tone === 'serious' ? 'Lean into gravitas, moral stakes, and consequences. Avoid irony or breaking the fourth wall.' : 'Balance gravitas with warmth and humor.'}\nDanger: ${director.danger >= 70 ? 'Escalate peril, plan real consequences for failure.' : director.danger <= 30 ? 'Keep tension low; success should feel attainable.' : 'Mix high-stakes moments with safe breathing room.'}\nRomance: ${director.romance >= 70 ? 'Weave in deepening emotional bonds and romantic subtext.' : director.romance <= 20 ? 'Avoid romantic subplot; keep interpersonal dynamics platonic or antagonistic.' : 'Allow light chemistry and emotional subtext when natural.'}\nComedy: ${director.comedy >= 70 ? 'Inject witty banter, situational irony, and lighthearted beats.' : director.comedy <= 20 ? 'Keep tone serious; avoid jokes or levity.' : 'Sprinkle in light humor when it serves the scene.'}\nPacing: ${director.pacing === 'fast' ? 'Move the plot forward each chapter with new developments.' : director.pacing === 'slow' ? 'Savor the moment; linger on atmosphere and inner thought.' : 'Balance momentum with breathing room.'}\n`;
+  const director = playthrough.directorSettings ?? { tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' };
+  const narrativeStyle = isNarrativeStyle(director.narrativeStyle) ? director.narrativeStyle : 'balanced';
+  const directorInfo = `\n=== DIRECTOR MODE ===\nTone: ${director.tone}\nPacing: ${director.pacing}\nNarrative Style: ${narrativeStyle}\nLean into these when crafting the outline and scene.`;
+  const directorInstruction = `\n=== DIRECTOR INSTRUCTIONS ===\nTone: ${director.tone === 'whimsical' ? 'Be playful, witty, and slightly absurd; favor humor and irony.' : director.tone === 'serious' ? 'Lean into gravitas, moral stakes, and consequences. Avoid irony or breaking the fourth wall.' : 'Balance gravitas with warmth and humor.'}\nPacing: ${director.pacing === 'fast' ? 'Move the plot forward each chapter with new developments.' : director.pacing === 'slow' ? 'Savor the moment; linger on atmosphere and inner thought.' : 'Balance momentum with breathing room.'}\n${buildNarrativeStyleContextInstruction(narrativeStyle)}`;
 
-  // --- First Chapter Outline Instructions ---
-  let firstChapterContextInstruction = '';
-  if (isColdStart) {
-    firstChapterContextInstruction = `
-=== SPECIAL: OUTLINE INSTRUCTIONS FOR THE STARTING CHAPTER (CHAPTER 1) ===
-- This is the very first chapter of the story. You must plan the outline ("outline") and design the scene ("currentScene", "filteredContext") with a primary focus on INTRODUCTION and organic world-building.
-- The outline ("outline") must plan for a slow, immersive start: focus on character personality, daily routine/starting status, personal motivations, and introducing the fantastic lore or world setting organically. Avoid high-action encounters, heavy combat, or fast-paced travel immediately.
-- Plan to weave in initial descriptions of the world's geography, special factions, or the protagonist's starting skills naturally within a normal activity or a minor compelling incident (inciting incident).
-- Design a sensory-rich, atmospheric "currentScene" that draws the reader in through vivid imagery and clear emotional registers right away.
-`;
-  }
+  // --- Opening phase outline instructions (gradual onboarding) ---
+  // `chapterCount` counts the placeholder chapter that prepareChapterGeneration
+  // already created for the chapter being generated, so the 0-based index of
+  // that chapter is `chapterCount - 1`. This MUST match writerAgent, which
+  // reads `chapter.chapterIndex` (0-based) directly — otherwise the context
+  // outline and the written prose would target different opening phases.
+  const currentChapterIndex = Math.max(0, chapterCount - 1);
+  const openingPhase = getOpeningPhase(currentChapterIndex);
+  const openingContextInstruction = buildOpeningContextInstruction(
+    openingPhase,
+    currentChapterIndex
+  );
+  const arcPhase = getArcPhase(arcChapterCount);
+  const arcEndContextInstruction =
+    arcPhase === 'ending' ? buildArcEndContextInstruction(currentChapterIndex + 1) : '';
+  console.log(`[Context] chapterCount=${chapterCount} chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcChapters=${arcChapterCount} arcPhase=${arcPhase ?? 'none'}`);
 
   const userPrompt = `
 Language: ${language}
@@ -320,9 +382,11 @@ ${combatInfo ? `=== ACTIVE COMBAT ===\n${combatInfo}\n` : ''}${geographyInfo ? `
 ${arcSummaries}
 
 === RECENT CHAPTERS ===
-${isColdStart ? 'This is the very beginning of the story. No chapters have been written yet.' : chapterTexts}
+${bridgeChapter ? `The current arc just began and has no chapters yet. The FINAL chapter of the previous arc is included first below — read it carefully and continue the story SEAMLESSLY from exactly where it ended (same scene, mood, character positions, and unresolved tension). Do not recap or restart; flow directly on.\n\n` : ''}${isColdStart ? 'This is the very beginning of the story. No chapters have been written yet.' : chapterTexts}
 
-${firstChapterContextInstruction}
+${openingContextInstruction}
+
+${arcEndContextInstruction}
 
 Based on the player's choice and the FULL story state above (including all items, special items, character stats, relationships, organizations, consequences, and world templates), produce the JSON context for the next chapter writer.
 `.trim();
@@ -363,12 +427,16 @@ Based on the player's choice and the FULL story state above (including all items
   const validated = contextOutputSchema.parse(parsed);
 
 
-  // Build full character refs from DB — authoritative source of truth
-  // Include ALL DB characters (not just LLM-mentioned ones) to prevent missed entities
+  // Build full character refs from DB — authoritative source of truth.
+  // Include ALL DB characters to prevent missed entities, but mark which
+  // ones the context agent flagged as scene-relevant so the writer can
+  // prioritize them.
+  const llmActiveNames = new Set(validated.activeCharacters);
   const activeCharacterRefs = characters.map((c) => ({
     name: c.name,
     role: c.role as 'protagonist' | 'npc',
     status: (c as { status?: string }).status ?? 'active',
+    sceneRelevant: llmActiveNames.has(c.name),
     description: c.description,
     dynamicStats: Object.fromEntries(c.dynamicStats.map((s) => [s.k, s.v])),
     background: (c as { background?: string }).background || '',
@@ -456,6 +524,8 @@ Based on the player's choice and the FULL story state above (including all items
   return {
     outline: validated.outline ?? '',
     filteredContext: validated.filteredContext ?? '',
+    premise: playthrough.premise || undefined,
+    directorSettings: playthrough.directorSettings ?? undefined,
     activeCharacters: activeCharacterRefs,
     existingItems,
     existingSpecialItems,
@@ -495,6 +565,7 @@ Based on the player's choice and the FULL story state above (including all items
       : undefined,
     currentScene: validated.currentScene ?? '',
     relevantPlotPoints: validated.relevantPlotPoints ?? [],
+    arcChapterCount,
     usage: usage ? { inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 } : undefined,
   };
 }

@@ -22,9 +22,17 @@ export interface WorldDraft {
   name: string;
   description: string;
   genre: string;
-  resourceTemplates: unknown[];
+  /** @deprecated legacy alias kept for older persisted drafts */
+  resourceTemplates?: unknown[];
   organizationTemplates: unknown[];
-  step: number;
+  /** @deprecated optional so older drafts without a step still restore */
+  step?: number;
+  // Full world-form state persisted by useWorldDraft (round-tripped by
+  // draftEntryToState). Optional so older drafts keep restoring.
+  resources?: unknown[];
+  locationResources?: unknown[];
+  specialItemTemplates?: unknown[];
+  aiPrompt?: string;
 }
 
 export interface CharacterDraft {
@@ -33,8 +41,17 @@ export interface CharacterDraft {
   archetype: string;
   background: string;
   personality: string;
+  /** Optional so older persisted drafts (pre-goals) still restore. */
+  goals?: string;
   appearance: string;
   step: number;
+  /**
+   * The playthrough + world this form was opened in. Optional so older
+   * persisted drafts (pre-W3-S06) still restore — restore then says the
+   * draft lost its context instead of guessing a route.
+   */
+  playthroughId?: string;
+  worldId?: string;
 }
 
 export interface ChoiceDraft {

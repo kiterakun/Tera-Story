@@ -78,6 +78,8 @@ const LocationSchema = new Schema<ILocationDocument>(
 );
 
 LocationSchema.index({ regionId: 1, playthroughId: 1 });
+// Partial unique index: one active location per name per playthrough
+LocationSchema.index({ playthroughId: 1, name: 1 }, { unique: true, partialFilterExpression: { archivedAt: null, deletedAt: null } });
 
 // Soft delete: auto-filter non-deleted and non-archived documents
 LocationSchema.pre(['find', 'findOne', 'findOneAndUpdate', 'countDocuments'], function () {

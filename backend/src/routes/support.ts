@@ -77,10 +77,12 @@ router.post('/enrich-character', validate(enrichCharacterSchema), async (req: Au
       return;
     }
 
-    // Build world context if worldId provided
+    // Build world context if worldId provided — but only for a world the
+    // caller owns, otherwise it would leak another user's world data into the
+    // enrichment prompt.
     let worldContext = '';
     if (worldId && mongoose.Types.ObjectId.isValid(worldId)) {
-      const world = await World.findById(worldId);
+      const world = await World.findOne({ _id: worldId, userId });
       if (world) {
         worldContext = `World: ${world.name}\nGenre: ${world.genre}\nDescription: ${world.description}`;
         if (world.resourceTemplates.length > 0) {

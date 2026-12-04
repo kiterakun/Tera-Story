@@ -69,6 +69,13 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
   const modalRef = useRef<HTMLDivElement | null>(null);
   const trapRef = useRef<FocusTrap | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // Call sites pass inline arrow functions. Keeping onClose in a ref prevents
+  // the focus-trap effect from tearing down and re-activating on every parent
+  // re-render, which otherwise steals focus from inputs while typing.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Focus trap + body scroll lock + ESC handler
   useEffect(() => {
@@ -90,7 +97,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
     const handleKey = (e: KeyboardEvent) => {
       if (closeOnEsc && e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     if (closeOnEsc) {
@@ -105,7 +112,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
         document.removeEventListener('keydown', handleKey);
       }
     };
-  }, [open, closeOnEsc, onClose]);
+  }, [open, closeOnEsc]);
 
   if (!open) return null;
 
@@ -134,7 +141,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'relative z-10 w-full rounded-2xl bg-ink-800 border border-ink-700 shadow-xl',
+          'relative z-10 w-full rounded-xl bg-surface border border-line shadow-xl',
           'flex flex-col max-h-[90vh]',
           'animate-scale-in',
           SIZE_CLASS[size],
@@ -148,7 +155,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-200 hover:text-ink-100 hover:bg-ink-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 inline-flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
             >
               <X className="w-5 h-5" />
             </button>
@@ -159,7 +166,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="absolute top-4 right-4 min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-200 hover:text-ink-100 hover:bg-ink-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 inline-flex items-center justify-center"
+            className="absolute top-4 right-4 min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -191,7 +198,7 @@ export function ModalHeader({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 px-6 py-4 border-b border-ink-700',
+        'flex items-center justify-between gap-3 px-6 py-4 border-b border-line',
         className,
       )}
     >
@@ -212,7 +219,7 @@ export function ModalTitle({
   return (
     <h2
       id={id}
-      className={cn('font-display text-xl text-ink-100 truncate', className)}
+      className={cn('font-display text-xl text-ink truncate', className)}
     >
       {children}
     </h2>
@@ -243,7 +250,7 @@ export function ModalFooter({
   return (
     <div
       className={cn(
-        'flex items-center justify-end gap-2 px-6 py-4 border-t border-ink-700',
+        'flex items-center justify-end gap-2 px-6 py-4 border-t border-line',
         className,
       )}
     >

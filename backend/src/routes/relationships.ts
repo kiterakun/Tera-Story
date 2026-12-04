@@ -1,17 +1,10 @@
 import { Router, Response } from 'express';
-import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { Relationship } from '../models/Relationship';
 import { ConsequenceSeed } from '../models/ConsequenceSeed';
+import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
-
-function getPlaythroughModel() {
-  return (
-    mongoose.models['Playthrough'] ||
-    mongoose.model('Playthrough', new mongoose.Schema({}, { strict: false }))
-  );
-}
 
 // GET /api/playthroughs/:playthroughId/relationships
 router.get(
@@ -21,10 +14,8 @@ router.get(
       const userId = req.user!.id;
       const { playthroughId } = req.params;
 
-      const Playthrough = getPlaythroughModel();
-      const playthrough = await Playthrough.findById(playthroughId).lean();
-      if (!playthrough) { res.status(404).json({ error: 'Playthrough not found' }); return; }
-      if ((playthrough as Record<string, unknown>).userId?.toString() !== userId) { res.status(403).json({ error: 'Forbidden' }); return; }
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) { res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' }); return; }
 
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
       const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
@@ -40,14 +31,18 @@ router.get(
         Relationship.countDocuments(filter),
       ]);
 
-      // Transform for frontend: include character names
-      const result = relationships.map((r) => ({
-        _id: r._id,
-        characterA: { _id: (r.characterA as { _id?: unknown; name?: string })?._id, name: (r.characterA as { _id?: unknown; name?: string })?.name },
-        characterB: { _id: (r.characterB as { _id?: unknown; name?: string })?._id, name: (r.characterB as { _id?: unknown; name?: string })?.name },
-        type: r.type,
-        intensity: r.intensity,
-      }));
+      // Transform for frontend: include character names. Drop orphaned rows
+      // where a referenced character no longer exists (populate → null) —
+      // otherwise the UI renders a "relationship with no one" entry.
+      const result = relationships
+        .filter((r) => r.characterA && r.characterB)
+        .map((r) => ({
+          _id: r._id,
+          characterA: { _id: (r.characterA as { _id?: unknown; name?: string })?._id, name: (r.characterA as { _id?: unknown; name?: string })?.name },
+          characterB: { _id: (r.characterB as { _id?: unknown; name?: string })?._id, name: (r.characterB as { _id?: unknown; name?: string })?.name },
+          type: r.type,
+          intensity: r.intensity,
+        }));
 
       res.json({ relationships: result, total, page, limit, totalPages: Math.ceil(total / limit) });
     } catch (err) {
@@ -65,10 +60,8 @@ router.get(
       const userId = req.user!.id;
       const { playthroughId } = req.params;
 
-      const Playthrough = getPlaythroughModel();
-      const playthrough = await Playthrough.findById(playthroughId).lean();
-      if (!playthrough) { res.status(404).json({ error: 'Playthrough not found' }); return; }
-      if ((playthrough as Record<string, unknown>).userId?.toString() !== userId) { res.status(403).json({ error: 'Forbidden' }); return; }
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) { res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' }); return; }
 
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
       const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
@@ -93,6 +86,7 @@ router.put(
   '/relationships/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
       const { type, intensity } = req.body;
 
@@ -103,7 +97,12 @@ router.put(
         return;
       }
 
-      // Relationship model has no userId field — ownership validated via playthrough access in list endpoints
+      const ownership = await verifyPlaythroughOwnership(relationship.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
       const update: Record<string, unknown> = {};
       if (type !== undefined) update.type = type;
       if (intensity !== undefined) update.intensity = intensity;
@@ -116,6 +115,10 @@ router.put(
 
       res.json({ relationship: updated });
     } catch (err) {
+      if (err instanceof Error && (err.name === 'ValidationError' || err.name === 'CastError')) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
       console.error('Update relationship error:', err);
       res.status(500).json({ error: 'Internal server error' });
     }
@@ -127,6 +130,7 @@ router.delete(
   '/relationships/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
 
       const relationship = await Relationship.findById(id).lean();
@@ -136,7 +140,12 @@ router.delete(
         return;
       }
 
-      // Relationship model has no userId field — ownership validated via playthrough access in list endpoints
+      const ownership = await verifyPlaythroughOwnership(relationship.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
       await Relationship.findByIdAndUpdate(id, { deletedAt: new Date() });
 
       res.json({ message: 'Relationship deleted' });

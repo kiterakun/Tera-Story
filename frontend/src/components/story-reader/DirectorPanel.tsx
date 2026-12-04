@@ -7,38 +7,10 @@ import {
   fetchDirector,
   putDirector,
   type DirectorSettings,
+  type NarrativeStyle,
   type Pacing,
   type Tone,
 } from './directorModel';
-
-interface SliderProps {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  min?: number;
-  max?: number;
-}
-function Slider({ label, value, onChange, min = 0, max = 100 }: SliderProps) {
-  return (
-    <label className="block">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-200/70">
-          {label}
-        </span>
-        <span className="text-xs font-mono text-gold-400">{value}</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-gold-500"
-        aria-label={label}
-      />
-    </label>
-  );
-}
 
 interface SegmentedProps<T extends string> {
   label: string;
@@ -50,8 +22,8 @@ interface SegmentedProps<T extends string> {
 function Segmented<T extends string>({ label, value, options, onChange, labels }: SegmentedProps<T>) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-200/70 mb-2">{label}</p>
-      <div className="inline-flex rounded-xl border border-ink-700/70 bg-ink-900/40 p-1">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2/70 mb-2">{label}</p>
+      <div className="inline-flex rounded-xl border border-line/70 bg-surface-2/40 p-1">
         {options.map((opt) => {
           const active = opt === value;
           return (
@@ -61,8 +33,8 @@ function Segmented<T extends string>({ label, value, options, onChange, labels }
               onClick={() => onChange(opt)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
                 active
-                  ? 'bg-gold-500/20 text-gold-400 shadow-gold'
-                  : 'text-ink-200/70 hover:text-ink-100'
+                  ? 'bg-rar-legendary/20 text-rar-legendary shadow-gold'
+                  : 'text-ink-2/70 hover:text-ink'
               }`}
               aria-pressed={active}
             >
@@ -80,18 +52,23 @@ export interface DirectorPanelProps {
 }
 
 export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
-  const t = useTranslation() as Record<string, string | undefined>;
+  const t = useTranslation();
 
   const [state, setState] = useState<DirectorSettings>(DEFAULT_DIRECTOR);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setError(null);
     fetchDirector(playthroughId)
       .then((d) => {
         if (!cancelled) setState(d);
+      })
+      .catch(() => {
+        if (!cancelled) setError(t.director.loadFailed);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -99,7 +76,7 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [playthroughId]);
+  }, [playthroughId, t.director.loadFailed]);
 
   const set = <K extends keyof DirectorSettings>(key: K, value: DirectorSettings[K]) => {
     setState((s) => ({ ...s, [key]: value }));
@@ -113,9 +90,9 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
       const updated = await putDirector(playthroughId, state);
       if (updated) {
         setState(updated);
-        showSuccess(t.directorSaved ?? 'Director settings saved');
+        showSuccess(t.director.saved);
       } else {
-        showError(t.directorSaveFailed ?? 'Failed to save director settings');
+        showError(t.director.saveFailed);
       }
     } finally {
       setSaving(false);
@@ -123,57 +100,68 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
   };
 
   const toneLabels: Record<Tone, string> = {
-    serious: t.directorToneSerious ?? 'Serious',
-    balanced: t.directorToneBalanced ?? 'Balanced',
-    whimsical: t.directorToneWhimsical ?? 'Whimsical',
+    serious: t.director.toneSerious,
+    balanced: t.director.toneBalanced,
+    whimsical: t.director.toneWhimsical,
   };
   const pacingLabels: Record<Pacing, string> = {
-    slow: t.directorPacingSlow ?? 'Slow',
-    normal: t.directorPacingNormal ?? 'Normal',
-    fast: t.directorPacingFast ?? 'Fast',
+    slow: t.director.pacingSlow,
+    normal: t.director.pacingNormal,
+    fast: t.director.pacingFast,
+  };
+  const narrativeStyleLabels: Record<NarrativeStyle, string> = {
+    storytelling: t.director.narrativeStorytelling,
+    deep: t.director.narrativeDeep,
+    balanced: t.director.narrativeBalanced,
   };
 
   if (loading) {
-    return <p className="text-sm text-ink-200/60">Loading…</p>;
+    return <p className="text-sm text-ink-2">{t.director.loading}</p>;
+  }
+
+  if (error) {
+    return <p className="text-sm text-danger">{error}</p>;
   }
 
   return (
-    <Card variant="panel" className="border-gold-400/20 bg-ink-900/60">
+    <Card variant="panel" className="border-accent/20 bg-surface-2">
       <CardBody>
         <header className="mb-4">
-          <h3 className="font-display text-lg text-ink-100">
-            {t.directorTitle ?? 'Director mode'}
+          <h3 className="font-display text-lg text-ink">
+            {t.director.title}
           </h3>
-          <p className="text-xs text-ink-200/60 mt-1">
-            {t.directorSubtitle ?? 'Tune the narrative style of the AI writer for this playthrough.'}
+          <p className="text-xs text-ink-2 mt-1">
+            {t.director.subtitle}
+          </p>
+          {/* BE: the writer agent reads these settings when it prepares the
+              next chapter, so changes only land from the chapter after the
+              current one. Say so — otherwise users think the change is
+              broken when the running chapter does not move. */}
+          <p className="text-xs text-accent mt-1">
+            {t.director.effectiveNextChapter}
           </p>
         </header>
 
         <div className="space-y-5">
           <Segmented
-            label={t.directorTone ?? 'Tone preset'}
+            label={t.director.narrativeStyle}
+            value={state.narrativeStyle}
+            options={['storytelling', 'deep', 'balanced'] as const}
+            onChange={(v) => set('narrativeStyle', v)}
+            labels={narrativeStyleLabels}
+          />
+          <p className="text-xs text-ink-2/70 -mt-2">
+            {t.director.narrativeStyleHint}
+          </p>
+          <Segmented
+            label={t.director.tone}
             value={state.tone}
             options={['serious', 'balanced', 'whimsical'] as const}
             onChange={(v) => set('tone', v)}
             labels={toneLabels}
           />
-          <Slider
-            label={t.directorDanger ?? 'Danger'}
-            value={state.danger}
-            onChange={(v) => set('danger', v)}
-          />
-          <Slider
-            label={t.directorRomance ?? 'Romance'}
-            value={state.romance}
-            onChange={(v) => set('romance', v)}
-          />
-          <Slider
-            label={t.directorComedy ?? 'Comedy'}
-            value={state.comedy}
-            onChange={(v) => set('comedy', v)}
-          />
           <Segmented
-            label={t.directorPacing ?? 'Pacing'}
+            label={t.director.pacing}
             value={state.pacing}
             options={['slow', 'normal', 'fast'] as const}
             onChange={(v) => set('pacing', v)}
@@ -183,10 +171,10 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
 
         <div className="mt-6 flex gap-2">
           <Button variant="ghost" size="sm" onClick={onReset} disabled={saving}>
-            {t.directorReset ?? 'Reset to defaults'}
+            {t.director.reset}
           </Button>
           <Button variant="gold" size="sm" onClick={onSave} disabled={saving}>
-            {saving ? '…' : (t.directorSaved ?? 'Save')}
+            {saving ? t.director.saving : t.director.save}
           </Button>
         </div>
       </CardBody>

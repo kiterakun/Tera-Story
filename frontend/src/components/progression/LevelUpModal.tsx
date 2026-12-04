@@ -2,7 +2,7 @@ import { useEffect, type FC } from 'react';
 import { LevelBadge } from './LevelBadge';
 import { Sparkles } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import { Modal, ModalBody } from '../../design-system';
+import { Modal, ModalBody, Button } from '../../design-system';
 
 interface LevelUpModalProps {
   isOpen: boolean;
@@ -31,26 +31,23 @@ export const LevelUpModal: FC<LevelUpModalProps> = ({
       open={isOpen}
       onClose={onClose}
       size="sm"
-      className="max-w-sm border-gold-400/30"
+      title={t.progression.levelUp}
+      className="max-w-sm"
     >
       <ModalBody className="p-8 text-center animate-scale-in">
-        <Sparkles className="w-10 h-10 text-gold-400 mx-auto mb-3" />
-        <p className="text-gold-400 text-sm font-medium uppercase tracking-wider mb-2">{t.progression.levelUp}</p>
-        <div className="flex justify-center mb-3">
+        <Sparkles className="mx-auto mb-3 h-10 w-10 text-accent" aria-hidden="true" />
+        <div className="mb-3 flex justify-center">
           <LevelBadge level={newLevel} size="lg" />
         </div>
         {levelTitle && (
-          <p className="text-lg font-semibold text-ink-100 mb-1">{levelTitle}</p>
+          <p className="mb-1 text-lg font-semibold text-ink">{levelTitle}</p>
         )}
-        <p className="text-sm text-ink-400 mb-6">
+        <p className="mb-6 text-sm text-ink-2">
           {t.progression.xpToNext.replace('{count}', xpRequiredForNext.toLocaleString())}
         </p>
-        <button
-          onClick={onClose}
-          className="px-6 py-2 bg-gold-500 text-ink-950 rounded-lg font-semibold hover:bg-amber-400 transition-colors"
-        >
+        <Button variant="primary" onClick={onClose}>
           {t.progression.awesome}
-        </button>
+        </Button>
       </ModalBody>
     </Modal>
   );

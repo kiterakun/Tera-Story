@@ -73,13 +73,16 @@ describe('design-system barrel export', () => {
     expect(typeof rarityTextBorder).toBe('function');
     expect(typeof rarityBorderBg).toBe('function');
     expect(typeof rarityGlow).toBe('function');
-    expect(getRarityStyle('legendary').text).toBe('text-amber-400');
+    expect(getRarityStyle('legendary').text).toBe('text-rar-legendary');
     expect(getRarityStyle('not-real').text).toBe(RARITY_STYLES.common.text);
   });
 
   it('exports motion constants + helpers', () => {
-    expect(DURATION.fast).toBe(120);
+    expect(DURATION.fast).toBe(160);
+    expect(DURATION.base).toBe(200);
+    expect(DURATION.panel).toBe(240);
     expect(EASING.linear).toBe('linear');
+    expect(EASING.standard).toBe('cubic-bezier(.22,.61,.36,1)');
     expect(typeof motionClass).toBe('function');
     expect(typeof motionProps).toBe('function');
     expect(typeof transitionStyle).toBe('function');
@@ -87,10 +90,10 @@ describe('design-system barrel export', () => {
     expect(motionClass('fade-in')).toBe('animate-fade-in');
   });
 
-  it('exports terrain colors', () => {
+  it('exports theme-aware terrain colors', () => {
     expect(TERRAIN_COLORS).toBeDefined();
-    expect(TERRAIN_COLORS.forest).toBe('#22c55e');
-    expect(getTerrainColor('forest')).toBe('#22c55e');
+    expect(TERRAIN_COLORS.forest).toBe('var(--rar-uncommon)');
+    expect(getTerrainColor('forest')).toBe('var(--rar-uncommon)');
     expect(getTerrainColor(null)).toBe(TERRAIN_COLORS.default);
     expect(getTerrainColor('not-a-terrain')).toBe(TERRAIN_COLORS.default);
   });

@@ -20,7 +20,6 @@ const router = Router();
 // --- Validation Schemas ---
 
 const questProgressSchema = z.object({
-  userId: z.string().min(1, 'User ID is required'),
   questType: z.enum([
     'read_scenes',
     'make_choices',
@@ -112,13 +111,17 @@ router.post(
   }
 );
 
-// POST /api/daily/quest/progress - Internal route for storyOrchestrator
+// POST /api/daily/quest/progress - progress for the authenticated user.
+// userId comes from the JWT, never the body (prevents writing progress for
+// arbitrary accounts).
 router.post(
   '/quest/progress',
+  authMiddleware,
   validate(questProgressSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { userId, questType, increment } = req.body as z.infer<
+      const userId = req.user!.id;
+      const { questType, increment } = req.body as z.infer<
         typeof questProgressSchema
       >;
 

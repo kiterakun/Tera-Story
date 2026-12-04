@@ -1,61 +1,110 @@
+<div align="center">
+
 # 🌌 Tera-Story
 
-> An AI-powered interactive storytelling platform where you create worlds, characters, and embark on dynamically generated adventures with branching narratives.
+**An AI-powered interactive storytelling platform**
+
+Create worlds, shape characters, and embark on dynamically generated adventures with branching narratives — in English or Vietnamese.
+
+<p>
+  <img alt="Node" src="https://img.shields.io/badge/Node.js-22.x-339933?logo=node.js&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" />
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white" />
+  <img alt="License" src="https://img.shields.io/badge/License-ISC-blue" />
+</p>
+
+</div>
 
 ---
 
-## 📋 Table of Contents
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-- [Environment Variables](#-environment-variables)
-- [API Reference](#-api-reference)
-- [Scripts](#-scripts)
+## 📑 Table of Contents
+
+1. [Overview](#-overview)
+2. [Key Features](#-key-features)
+3. [Architecture](#-architecture)
+4. [Tech Stack](#-tech-stack)
+5. [Project Structure](#-project-structure)
+6. [Getting Started](#-getting-started)
+7. [Environment Variables](#-environment-variables)
+8. [AI Providers](#-ai-providers)
+9. [API Reference](#-api-reference)
+10. [Scripts](#-scripts)
+11. [Testing & Quality](#-testing--quality)
+12. [CI/CD](#-cicd)
+13. [Security](#-security)
+14. [Contributing](#-contributing)
+15. [License](#-license)
 
 ---
 
-## ✨ Features
+## 🧭 Overview
 
-- **🌍 World Building**: Create and manage intricate fictional worlds with rich lore. Supports **displayFormat** for custom stat presentation (e.g., "{v} HP", "{v} gold").
-- **👤 Character Creation**: Design diverse characters with unique traits and backgrounds.
-- **📖 AI Story Generation**: Experience dynamically generated stories tailored to your choices.
-- **🛤️ Playthrough System**: Embark on interactive journeys, track your inventory, and make branching choices.
-- **🎨 AI Image Generation**: Automatically generate beautiful visuals for characters, items, and worlds.
-- **🎯 Player Progression**: Earn XP, level up, and unlock stat boosts as you play (Supports Level 1-50+).
-- **🗣️ Whispers of the World**: AI-generated world rumors, letters, and news that evolve based on your story.
-- **⏳ Echoes System**: Delayed consequences — choices made early in a playthrough return to affect later chapters.
-- **🌐 Localization**: Full support for English and Vietnamese (i18n).
-- **🔒 Security**: Secure user authentication and authorization using JWT.
-- **⚙️ Customization**: Comprehensive settings management to tailor your experience.
-- **🏆 Achievement System**: Unlock 40+ achievements across 6 categories with progress tracking and toast notifications.
-- **🃏 Story Gallery**: Collect unique story cards from pivotal scenes — each with rarity tiers and social sharing.
-- **📜 Chronicle**: Auto-generated playthrough timeline with arc summaries, stats, and shareable recap.
-- **📅 Daily Engagement**: Login streaks, daily quests, 7-day reward calendar, and streak freeze protection — build daily habits.
-- **🕸️ Fate Threads**: Interactive branch visualization showing story paths taken and ghost threads unexplored. Peek into "what if" alternate timelines.
-- **👥 Social Features**: Friend requests, blocked-user management, privacy settings, friends/global leaderboards, and shareable story links — opt-in community layer.
-- **🗺️ Interactive World Map**: AI-generated world maps with 3-level zoom (continent → region → location), Voronoi-based territory rendering, dynamic location discovery during gameplay, and d3-powered SVG visualization — node-based travel between discovered locations with terrain type coloring and real-time SSE updates.
+Tera-Story is a full-stack platform where readers become co-authors. A suite of AI agents — **writer**, **context**, **support**, **image**, and **map** — collaborate to turn a simple premise and a sequence of choices into a living, illustrated story.
+
+The experience is structured around a **playthrough**: a single journey through a world, tracked with RPG-style stats, inventory, relationships, factions, and consequences that ripple across chapters.
 
 ---
 
-## 🛠️ Tech Stack
+## ✨ Key Features
 
-### Frontend (Client)
-- **Framework**: React 19 with TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS v4
-- **State Management**: Zustand
-- **Routing**: React Router v7
-- **Icons & UI**: Lucide React, Sonner (Toasts)
-- **HTTP Client**: Axios
+| Area | Highlights |
+|------|------------|
+| 🌍 **World Building** | 4-level geography (World → Continent → Region → Location), custom resource templates, `displayFormat` stat rendering, 20 quick-start world templates |
+| 👤 **Characters** | Extended profiles (background, personality, goals, appearance), dynamic stats (number / text / progress / enum / pool / object) |
+| 📖 **AI Storytelling** | Two-pass writer agent (prose → game-state tools), resumable generation state machine, auto-retry with backoff, seamless arc-to-arc continuity |
+| 🧠 **Context Budget** | Real `usage.inputTokens` tracking, per-model context window (auto-detected or manual), full-arc reading, no-retry overflow guard |
+| 🎨 **AI Imagery** | In-memory job queue, Cloudinary persistence in production, per-entity generation |
+| 🗺️ **World Map** | AI-generated maps, 3-level zoom, Voronoi territories, d3 SVG, live SSE travel updates |
+| ⏳ **Echoes** | Delayed consequences that resurface chapters later |
+| 🗣️ **Whispers** | AI world rumors / letters / news with a 7-day cache |
+| 🎯 **Progression** | XP curve, 50+ levels, stat boosts, level-up modals |
+| 🏆 **Achievements** | 40+ achievements across 6 categories |
+| 🃏 **Gallery & Chronicle** | Collectible story cards, auto-generated playthrough recaps, shareable |
+| 📅 **Daily Engagement** | Login streaks, daily quests, 7-day rewards, streak freezes |
+| 🕸️ **Fate Threads** | Branch visualization with "what if" peeks into untaken paths |
+| 👥 **Social** | Friends, blocking, privacy controls, friends/global leaderboards |
+| 🌐 **i18n** | Full English + Vietnamese, typed per namespace |
+| 🎨 **Theming** | 4 themes (`mist`, `dusk`, `library`, `moon`), 34 semantic tokens each |
 
-### Backend (Server)
-- **Runtime**: Node.js with TypeScript
-- **Framework**: Express.js v5
-- **Database**: MongoDB with Mongoose v9
-- **AI Integration**: Vercel AI SDK (`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`)
-- **Authentication**: JWT & bcryptjs
-- **Validation**: Zod
+---
+
+## 🏗️ Architecture
+
+```text
+┌──────────────┐      HTTP / SSE      ┌──────────────┐      Mongoose      ┌───────────┐
+│  React SPA   │ ───────────────────▶ │  Express API │ ─────────────────▶ │  MongoDB  │
+│  (Vite)      │ ◀─────────────────── │  (Node 22)   │ ◀───────────────── │           │
+└──────────────┘                      └──────┬───────┘                    └───────────┘
+                                             │
+                                             ▼
+                              ┌──────────────────────────────┐
+                              │        AI Agent Layer         │
+                              │  writer · context · support   │
+                              │  image · map                  │
+                              │  (Vercel AI SDK, 16 tools)    │
+                              └──────────────────────────────┘
+```
+
+- **Backend** exposes a REST API plus Server-Sent Events for real-time updates (chapter streaming, entity changes, combat, achievements).
+- **Frontend** is a lazy-loaded SPA with a semantic design-token system and a local-first theme store.
+- **Generation** is driven by a durable `ChapterGenerationState` machine (`context → writing → tools → post_effects → travel → complete`) that can pause, retry, and resume idempotently.
+
+---
+
+## 🧰 Tech Stack
+
+**Frontend**
+- React 19 · TypeScript (strict) · Vite
+- Tailwind CSS v4 (semantic tokens, 4 themes)
+- Zustand (persisted auth/settings) · React Router v7
+- d3 (SVG maps) · Lucide React · Sonner · Axios
+
+**Backend**
+- Node.js 22 · TypeScript (strict) · Express 5
+- MongoDB · Mongoose 9
+- Vercel AI SDK (`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`)
+- JWT (httpOnly cookies) · bcryptjs · Zod · Sentry (optional)
 
 ---
 
@@ -63,32 +112,36 @@
 
 ```text
 Tera-Story/
-├── backend/                 # Express.js API server
-│   ├── src/
-│   │   ├── agents/         # AI agents for story & image generation
-│   │   ├── config/         # Configuration & Environment setup
-│   │   ├── middleware/     # Express middlewares (Auth, Error handling)
-│   │   ├── models/         # Mongoose database schemas
-│   │   ├── providers/      # AI provider integrations
-│   │   ├── routes/         # REST API routes
-│   │   ├── services/       # Core business logic
-│   │   ├── types/          # TypeScript definitions
-│   │   └── index.ts        # Application entry point
-│   └── uploads/            # Local storage for media
+├── backend/
+│   └── src/
+│       ├── agents/         # AI agents + prompts/ (XML/MD templates)
+│       ├── config/         # Env + DB config
+│       ├── jobs/           # Scheduled jobs (daily reset)
+│       ├── middleware/     # Auth, error, validation, rate limit, requestId
+│       ├── models/         # 30 Mongoose models
+│       ├── providers/      # LLM provider registry
+│       ├── routes/         # 31 route modules
+│       ├── services/       # Business logic (story/, combat, progression, ...)
+│       ├── tools/          # 16 Vercel AI SDK game tools
+│       ├── types/          # Shared types
+│       ├── utils/          # ownership, logger, jsonExtractor, AppError
+│       ├── v1/             # Versioned API (share tokens, response envelope)
+│       └── index.ts        # Bootstrap
 │
-├── frontend/               # React Application
-│   ├── src/
-│   │   ├── assets/         # Static assets & images
-│   │   ├── components/     # Reusable UI components (story-reader, world-create, game, etc.)
-│   │   ├── hooks/          # Custom React hooks
-│   │   ├── i18n/           # Translation files (en, vi)
-│   │   ├── lib/            # Utility libraries
-│   │   ├── pages/          # Application views (Reader, Playthrough, etc.)
-│   │   ├── services/       # API integration layers
-│   │   ├── stores/         # Zustand state stores
-│   │   ├── types/          # TypeScript interfaces
-│   │   └── utils/          # Helper functions
-│   └── public/             # Public static files
+├── frontend/
+│   └── src/
+│       ├── components/     # UI (Layout, game, story-reader, world-create, ...)
+│       ├── design-system/  # Tokens, themes, accessible primitives
+│       ├── hooks/          # Custom hooks
+│       ├── i18n/           # Typed translations (en/, vi/)
+│       ├── pages/          # Lazy-loaded routes
+│       ├── services/       # Axios clients
+│       ├── stores/         # Zustand stores
+│       ├── types/          # Interfaces
+│       └── utils/          # themeBridge, url
+│
+├── .github/workflows/      # CI (lint + test + build)
+├── AGENTS.md               # Engineering knowledge base
 └── README.md
 ```
 
@@ -98,130 +151,214 @@ Tera-Story/
 
 ### Prerequisites
 
-Ensure you have the following installed:
-- [Node.js](https://nodejs.org/) (v18 or higher)
-- [MongoDB](https://www.mongodb.com/) (Local instance or Atlas)
-- API Keys for your preferred AI providers (OpenAI, Anthropic, or Google)
+- **Node.js 22.x** (matches CI)
+- **MongoDB** (local or Atlas)
+- An API key for at least one AI provider (entered per-user in **Settings** after registration)
+- (Production) a **Cloudinary** account for image storage
 
-### Backend Setup
+### 1. Backend
 
-1. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Set up environment variables:
-   ```bash
-   cp .env.example .env
-   # Edit .env with your MongoDB URI and API keys
-   ```
-4. Start the development server:
-   ```bash
-   npm run dev
-   ```
+```bash
+cd backend
+npm install
+cp .env.example .env        # configure MongoDB, JWT, encryption, AI keys
+npm run dev                 # http://localhost:3001
+```
 
-### Frontend Setup
+### 2. Frontend
 
-1. Navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Set up environment variables:
-   ```bash
-   cp .env.example .env
-   # Ensure VITE_API_URL points to your backend
-   ```
-4. Start the development server:
-   ```bash
-   npm run dev
-   ```
+```bash
+cd frontend
+npm install
+cp .env.example .env        # set VITE_API_URL to your backend
+npm run dev                 # http://localhost:5173 (proxies /api → :3001)
+```
+
+Open **http://localhost:5173**, register an account, and create your first world.
 
 ---
 
 ## 🔐 Environment Variables
 
-### Backend (`backend/.env`)
+### Backend — `backend/.env`
 
 ```env
-PORT=3000
+# Server
+PORT=3001
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+
+# Database
 MONGODB_URI=mongodb://localhost:27017/tera-story
-JWT_SECRET=your-super-secret-jwt-key
 
-# AI Provider Keys
-OPENAI_API_KEY=your-openai-api-key
-ANTHROPIC_API_KEY=your-anthropic-api-key
-GOOGLE_API_KEY=your-google-api-key
+# Security (min 32 chars each)
+JWT_SECRET=change-me-to-a-random-string-of-at-least-32-characters
+JWT_EXPIRES_IN=15m
+ENCRYPTION_KEY=change-me-to-a-random-string-of-at-least-32-characters
+
+# Image persistence (required in production)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+
+# Optional
+SENTRY_DSN=
+LOG_LEVEL=info
 ```
 
-### Frontend (`frontend/.env`)
+### Frontend — `frontend/.env`
 
 ```env
-VITE_API_URL=http://localhost:3000
+VITE_API_URL=http://localhost:3001/api
+VITE_SENTRY_DSN=
 ```
+
+---
+
+## 🤖 AI Providers
+
+AI provider keys are **per-user**, not server environment variables. Each user configures their provider, model, base URL, and API key in the app's **Settings** page; keys are encrypted with `ENCRYPTION_KEY` and stored in `UserSettings.aiSettings` (context / writer / support / image agents). The backend resolves the right model per request via `providers/registry.ts`.
+
+| Provider | Notes |
+|----------|-------|
+| OpenAI | Default; broad model support |
+| Anthropic | Claude models |
+| Google | Gemini models |
+| Custom | Any OpenAI-compatible endpoint (requires a base URL) |
+
+> **Context window** — in **Settings → AI**, each agent has a **Check Model** button that pings the model and auto-detects its context window (Gemini / OpenRouter expose it; OpenAI / Anthropic require manual entry). The context agent reads the **whole current arc** and sizes it from the real `usage.inputTokens`. When the budget reaches `0.7 × contextWindow` the reader shows a summarize-arc hint; if a chapter would overflow, generation **pauses without retry** and asks the reader to summarize the arc or switch to a larger-context model. The first chapter of a new arc bridges in the previous arc's final chapter for a seamless continuation.
+
+---
+
+## 🗄️ Database Maintenance
+
+A dependency-free migration runner and an idempotent demo seed ship with the backend:
+
+```bash
+cd backend
+npm run migrate            # apply pending migrations in src/migrations/
+npm run seed               # seed demo data (achievements, cards, friends) — blocked on production unless --force
+```
+
+- **Migrations** (`backend/src/migrations/`) run in filename order and are recorded so re-runs are no-ops.
+- **World templates** (`backend/src/seed/worldTemplates/`) — one file per template, browsable in the gallery and creatable via **Create from template** (creates the world plus its organizations).
+- **Demo seed** (`backend/src/seed/demo/`) uses fixed ObjectIds and is idempotent; it refuses to run when `NODE_ENV=production` unless `--force` is passed.
 
 ---
 
 ## 🔌 API Reference
 
+Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
+
 | Resource | Endpoint | Description |
 |----------|----------|-------------|
-| **Auth** | `POST /api/auth/register` | Register a new user |
-| | `POST /api/auth/login` | Authenticate user & get token |
-| | `GET /api/auth/me` | Get current user profile |
-| **Worlds** | `GET /api/worlds` | List all available worlds |
-| | `POST /api/worlds` | Create a new world |
-| | `GET /api/worlds/:id` | Get world details |
-| **Characters** | `GET /api/characters` | List all characters |
-| | `POST /api/characters` | Create a new character |
-| **Stories** | `GET /api/stories` | List stories |
-| | `POST /api/stories/:id/chapters` | Generate a new story chapter via AI |
-| **Playthroughs**| `POST /api/playthroughs` | Start a new playthrough |
-| | `POST /api/playthroughs/:id/choice`| Submit a user choice & advance story |
-| | `GET /api/playthroughs/:id/echoes`| List echoes for a playthrough |
-| | `GET /api/playthroughs/:id/whispers`| Get cached whispers for a playthrough |
-| **Progression**| `GET /api/user/progress` | Get user XP, level, and stats |
-| | `POST /api/user/xp` | Award XP to a user |
-| | `GET /api/user/level-history`| Get level-up history |
-| **Images** | `POST /api/images/generate`| Generate AI images |
-| **Friends** | `GET /api/friends` | List accepted friends |
-| | `GET /api/friends/requests` | List incoming/outgoing friend requests |
-| | `GET /api/friends/blocked` | List blocked users |
-| | `POST /api/friends/request` | Send a friend request by username |
-| | `PUT /api/friends/:requestId/accept` | Accept an incoming friend request |
-| | `PUT /api/friends/:requestId/reject` | Reject an incoming friend request |
-| | `DELETE /api/friends/:friendId` | Remove an accepted friend |
-| | `POST /api/friends/:targetUserId/block` | Block a user |
-| | `DELETE /api/friends/:targetUserId/unblock` | Unblock a user |
-| **Leaderboards** | `GET /api/leaderboard/:type` | Get `scenes`, `achievements`, `streak`, or `cards` leaderboard; supports `scope=friends|global` and `period=weekly|alltime` |
-| | `GET /api/leaderboard?type=:type` | Compatibility form for leaderboard clients |
-| **Sharing** | `POST /api/v1/playthroughs/:id/share` | Mint a 30-day public share token for a playthrough |
-| | `GET /api/v1/share/token/:token` | Read a public shared playthrough snapshot |
+| **Auth** | `POST /api/auth/register` | Register |
+| | `POST /api/auth/login` | Login (sets cookies) |
+| | `GET /api/auth/me` | Current profile |
+| **Worlds** | `GET/POST /api/worlds` | List / create |
+| | `GET /api/worlds/:id` | Details |
+| **Story** | `GET /api/story/:id/state` | Reader state |
+| | `POST /api/story/generate-stream` | Generate chapter (SSE) |
+| | `POST /api/story/resume` | Resume paused generation |
+| | `POST /api/story/summarize-arc` | Summarize & start new arc |
+| **Combat** | `GET /api/playthroughs/:id/combat` | Active combat |
+| | `POST /api/combat/:id/action` | Resolve round |
+| **Progression** | `GET /api/user/progress` | XP / level / stats |
+| **Daily** | `GET /api/daily/status` | Streaks & quests |
+| | `POST /api/daily/claim` | Claim daily reward |
+| **Social** | `GET/POST /api/friends` | Friends & requests |
+| | `GET /api/leaderboard/:type` | `scenes`/`achievements`/`streak`/`cards` (`scope`, `period`) |
+| **Settings** | `GET/PUT /api/settings` | App + AI config |
+| | `POST /api/settings/check-model` | Ping a model + resolve its context window |
+| **Events** | `GET /api/events/:playthroughId` | SSE stream |
+| **Sharing** | `POST /api/v1/playthroughs/:id/share` | Mint share token |
+| | `GET /api/v1/share/token/:token` | Read shared snapshot |
 
-> *Note: This is a partial list. Most resources support full CRUD operations.*
+> Partial listing. See `backend/src/routes/` for the full surface (31 modules).
 
 ---
 
 ## 📜 Scripts
 
-### Backend
-- `npm run dev` - Start development server with hot-reload (`ts-node-dev`)
-- `npm run build` - Compile TypeScript to JavaScript
-- `npm start` - Run the compiled production build
+**Backend**
 
-### Frontend
-- `npm run dev` - Start Vite development server
-- `npm run build` - Create production build
-- `npm run preview` - Preview production build locally
-- `npm run lint` - Run ESLint checks
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Dev server (hot reload) |
+| `npm run build` | Compile TS + copy prompt assets |
+| `npm start` | Run compiled build |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest |
+| `npm run migrate` | Apply pending DB migrations |
+| `npm run seed` | Seed idempotent demo data |
+
+**Frontend**
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Vite dev server |
+| `npm run build` | Production build |
+| `npm run preview` | Preview build |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest |
+
+---
+
+## 🧪 Testing & Quality
+
+| Package | Tests | Tooling |
+|---------|-------|---------|
+| Backend | **665** (57 files) | Vitest + MongoDB Memory Server |
+| Frontend | **880** (111 files) | Vitest + Testing Library |
+
+Both packages are **TypeScript strict**, **ESLint clean**, and the frontend **production build** succeeds.
+
+```bash
+# Backend
+cd backend && npm run lint && npm test && npm run build
+
+# Frontend
+cd frontend && npm run lint && npm test && npm run build
+```
+
+---
+
+## 🔄 CI/CD
+
+A GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push / PR to `master`:
+
+1. `npm ci`
+2. `npm run lint`
+3. `npm test`
+4. `npm run build`
+
+for **both** `backend/` and `frontend/` on Node 22 (two parallel jobs).
+
+---
+
+## 🔒 Security
+
+- **JWT in httpOnly cookies** with `sameSite` protection in production.
+- **Ownership enforcement** on every playthrough-scoped resource (items, special items, relationships, chapters, arcs, organizations, combat, whispers, echoes) via a shared `verifyPlaythroughOwnership` guard.
+- **Server-side progression** — XP / quests / achievements derive the user from the JWT; clients cannot self-grant XP (the legacy `/api/user/xp` route is disabled in production).
+- **SSE authorization** — streams verify the JWT and playthrough ownership before subscribing.
+- **Rate limiting** on auth, general API, and story-generation routes.
+- **LLM output sanitization** — non-ObjectId slugs are dropped before persisting to prevent `CastError`.
+- **Idempotency** — atomic combat XP flag, conditional achievement unlock, mark-before-do chapter effects.
+
+---
+
+## 🤝 Contributing
+
+1. Create a branch off `master` (e.g. `fix/…`, `feat/…`).
+2. Keep changes scoped and follow the conventions in `AGENTS.md`.
+3. Ensure `npm run lint`, `npm test`, and `npm run build` pass in the affected package(s).
+4. Open a pull request against `master`.
+
+See `AGENTS.md` (root) for the full engineering knowledge base: architecture, core systems, conventions, and anti-patterns.
 
 ---
 
 ## 📄 License
-This project is licensed under the **ISC License**.
+
+Released under the **ISC License**.

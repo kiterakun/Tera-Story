@@ -43,6 +43,13 @@ function handleKey(e: KeyboardEvent, container: HTMLElement): void {
   }
   const first = items[0];
   const last = items[items.length - 1];
+  // items.length > 0 guarantees both exist, but noUncheckedIndexedAccess
+  // types them as possibly undefined — guard before use.
+  if (!first || !last) {
+    e.preventDefault();
+    container.focus();
+    return;
+  }
   const active = document.activeElement as HTMLElement | null;
   if (e.shiftKey) {
     if (active === first || !container.contains(active)) {

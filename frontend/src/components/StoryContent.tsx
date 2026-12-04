@@ -5,7 +5,7 @@ import { RARITY_STYLES } from '../design-system/colors';
 import { cn } from '../design-system';
 
 interface EntityRef {
-  type: 'char' | 'item' | 'special';
+  type: 'char' | 'item' | 'special' | 'org';
   name: string;
   rarity?: ItemRarity;
 }
@@ -17,16 +17,18 @@ interface StoryContentProps {
 }
 
 // Character buttons always use the accent color (they're not rarity-graded).
-const CHAR_STYLE = { text: 'text-accent-400', bg: 'bg-accent-500/10', glow: '' };
+const CHAR_STYLE = { text: 'text-accent', bg: 'bg-accent/10', glow: '' };
+// Organizations get a neutral emphasis — they are world actors, not loot.
+const ORG_STYLE = { text: 'text-ink', bg: 'bg-surface-2', glow: '' };
 
-// Parses [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]]
-const ENTITY_REGEX = /\[\[(char|item|special):([^\]]+?)\]\]/g;
+// Parses [[char:Name]], [[org:Name]], [[item:Name:rarity]], [[special:Name:rarity]]
+const ENTITY_REGEX = /\[\[(char|org|item|special):([^\]]+?)\]\]/g;
 // Pull-quote line (Markdown-style > quote text on its own paragraph)
 const QUOTE_LINE_REGEX = /^>\s+(.*)$/;
 
 function parseEntityTag(type: string, content: string): EntityRef {
-  if (type === 'char') {
-    return { type: 'char', name: content };
+  if (type === 'char' || type === 'org') {
+    return { type: type as 'char' | 'org', name: content };
   }
   // item and special have format Name:rarity
   const lastColon = content.lastIndexOf(':');
@@ -98,14 +100,20 @@ function renderSegments(
       return <span key={i}>{seg.content}</span>;
     }
     const { entity } = seg;
-    const style = entity.type === 'char'
+    const isChar = entity.type === 'char';
+    const style = isChar
       ? CHAR_STYLE
-      : RARITY_STYLES[entity.rarity || 'common'];
-    const label = entity.type === 'char'
-      ? t.entityTypes.character
-      : entity.type === 'item'
-        ? t.entityTypes.item
-        : t.entityTypes.specialItem;
+      : entity.type === 'org'
+        ? ORG_STYLE
+        : RARITY_STYLES[entity.rarity || 'common'];
+    const label =
+      entity.type === 'char'
+        ? t.entityTypes.character
+        : entity.type === 'org'
+          ? t.entityTypes.organization
+          : entity.type === 'item'
+            ? t.entityTypes.item
+            : t.entityTypes.specialItem;
     return (
       <button
         key={i}
@@ -113,10 +121,10 @@ function renderSegments(
         onClick={() => onEntityClick?.(entity)}
         className={cn(
           'inline cursor-pointer font-medium px-0.5 rounded',
-          'transition-all duration-base ease-standard',
+          'transition-colors duration-fast ease-standard',
           'hover:brightness-125 focus:outline-none',
-          'focus-visible:ring-2 focus-visible:ring-accent-500',
-          'focus-visible:ring-offset-1 focus-visible:ring-offset-ink-950',
+          'focus-visible:ring-2 focus-visible:ring-accent',
+          'focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
           style.text,
           style.bg,
           style.glow,
@@ -137,13 +145,18 @@ export function StoryContent({ text, onEntityClick, className }: StoryContentPro
   return (
     <div
       className={cn(
-        'font-serif text-ink-100',
-        // Prose typography (per spec section 2.1)
-        'text-[1.0625rem] leading-[1.7]',
+        // Reading surface — `.prose-read` maps the read tokens
+        // (font-read + fs-lg + leading 1.75) from index.css.
+        'prose-read text-ink',
+        // Contrast contract: prose ink ≥ 7:1 against bg (DESIGN.md §8).
+        // Measure is capped by the parent reading column; keep it explicit
+        // so the prose never runs wide when used standalone (tests, modals).
+        'max-w-[68ch]',
+        'select-text',
         // Heading hierarchy
-        '[&_h1]:font-display [&_h1]:text-2xl [&_h1]:text-gold-500 [&_h1]:mt-8 [&_h1]:mb-4',
-        '[&_h2]:font-display [&_h2]:text-xl [&_h2]:text-gold-400 [&_h2]:mt-6 [&_h2]:mb-3',
-        '[&_h3]:font-display [&_h3]:text-lg [&_h3]:text-ink-100 [&_h3]:mt-4 [&_h3]:mb-2',
+        '[&_h1]:font-display [&_h1]:text-2xl [&_h1]:text-ink [&_h1]:mt-8 [&_h1]:mb-4',
+        '[&_h2]:font-display [&_h2]:text-xl [&_h2]:text-ink [&_h2]:mt-6 [&_h2]:mb-3',
+        '[&_h3]:font-display [&_h3]:text-lg [&_h3]:text-ink-2 [&_h3]:mt-4 [&_h3]:mb-2',
         className,
       )}
     >
@@ -153,7 +166,7 @@ export function StoryContent({ text, onEntityClick, className }: StoryContentPro
           return (
             <blockquote
               key={key}
-              className="my-6 pl-4 border-l-4 border-gold-400 font-display italic text-gold-300"
+              className="my-6 pl-4 border-l-4 border-accent font-display italic text-ink-2"
             >
               {rendered}
             </blockquote>

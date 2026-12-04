@@ -1,11 +1,18 @@
 import type { FC } from 'react';
 import type { EchoItem } from '../../hooks/useEchoes';
-import { Radio, Zap, Clock } from 'lucide-react';
+import { Radio, Zap, Clock, ChevronRight } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 
 interface EchoIndicatorProps {
   echoes: EchoItem[];
+  /**
+   * Anchor for the countdown. Backend `/echoes/upcoming` compares against
+   * `playthrough.currentArcIndex` (BE-04), so pass the same value —
+   * measuring from the chapter list would show a different number.
+   */
   currentChapterIndex: number;
+  /** Opens the full echo list (mounted by the Reader). */
+  onOpenList?: () => void;
 }
 
 const echoTypeIcons: Record<string, typeof Radio> = {
@@ -15,41 +22,67 @@ const echoTypeIcons: Record<string, typeof Radio> = {
   consequence: Clock,
 };
 
-const statusColors: Record<string, string> = {
-  planted: 'text-ink-500',
-  approaching: 'text-ink-300',
-  active: 'text-gold-400 animate-pulse',
-  resolved: 'text-ink-600 line-through',
-};
+/**
+ * Echo list (BE-04: `upcoming` is measured against currentArcIndex).
+ */
+function countdown(echo: EchoItem, currentChapterIndex: number, template: string, now: string): string {
+  const delta = echo.targetChapterIndex - currentChapterIndex;
+  if (delta <= 0) return now;
+  return template.replace('{count}', String(delta));
+}
 
-export const EchoIndicator: FC<EchoIndicatorProps> = ({ echoes, currentChapterIndex }) => {
+/**
+ * Delayed-consequence chip for the Reader's context dock.
+ *
+ * Shows up to three unresolved echoes with an "in N chapters / now"
+ * marker; tapping opens the full list. Returns null when there is
+ * nothing pending, so the dock section stays quiet.
+ */
+export const EchoIndicator: FC<EchoIndicatorProps> = ({
+  echoes,
+  currentChapterIndex,
+  onOpenList,
+}) => {
   const t = useTranslation();
-  const relevantEchoes = echoes.filter(
-    (e) => e.targetChapterIndex <= currentChapterIndex + 5 && e.status !== 'resolved'
-  );
+  const relevantEchoes = echoes
+    .filter(
+      (e) => e.targetChapterIndex <= currentChapterIndex + 5 && e.status !== 'resolved',
+    )
+    .sort((a, b) => a.targetChapterIndex - b.targetChapterIndex)
+    .slice(0, 3);
 
   if (relevantEchoes.length === 0) return null;
 
   return (
-    <div className="bg-ink-800/50 border border-ink-700 rounded-lg p-3 space-y-2">
-      <p className="text-xs font-medium text-ink-400 uppercase tracking-wide">{t.echoes.indicatorTitle}</p>
-      {relevantEchoes.slice(0, 3).map((echo) => {
-        const Icon = echoTypeIcons[echo.type] ?? Clock;
-        const chaptersUntil = echo.targetChapterIndex - currentChapterIndex;
-        return (
-          <div key={echo._id} className={`flex items-center gap-2 text-xs ${statusColors[echo.status]}`}>
-            <Icon className="w-3 h-3 shrink-0" />
-            <span className="flex-1 truncate">{echo.description}</span>
-            {echo.status !== 'active' && (
-              <span className="text-ink-500 shrink-0">
-                {chaptersUntil > 0 
-                  ? t.echoes.inChapters.replace('{count}', String(chaptersUntil)) 
-                  : t.echoes.now}
+    <button
+      type="button"
+      onClick={onOpenList}
+      className="w-full text-left rounded-xl border border-line bg-surface p-3 hover:border-accent/40 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <span className="block space-y-2">
+        {relevantEchoes.map((echo) => {
+          const Icon = echoTypeIcons[echo.type] ?? Clock;
+          return (
+            <span key={echo._id} className="flex items-start gap-2 text-xs">
+              <Icon className="w-3 h-3 mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+              <span className="flex-1 min-w-0 text-ink line-clamp-2">{echo.description}</span>
+              <span className="shrink-0 text-ink-2">
+                {echo.status !== 'active'
+                  ? countdown(echo, currentChapterIndex, t.echoes.inChapters, t.echoes.now)
+                  : ''}
               </span>
-            )}
-          </div>
-        );
-      })}
-    </div>
+            </span>
+          );
+        })}
+        {onOpenList && (
+          <span className="flex items-center justify-end gap-1 text-[10px] text-accent">
+            {t.echoes.showAll.replace('{count}', String(echoes.length))}
+            <ChevronRight className="w-3 h-3" aria-hidden="true" />
+          </span>
+        )}
+      </span>
+    </button>
   );
 };
+
+export default EchoIndicator;

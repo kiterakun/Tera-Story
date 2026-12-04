@@ -7,7 +7,7 @@ export interface GenerateChapterResponse {
     _id: string;
     content: string;
     chapterIndex: number;
-    choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom' }>;
+    choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string }>;
     status: 'generating' | 'completed' | 'failed';
     toolsStatus?: 'pending' | 'running' | 'completed' | 'failed';
     playerChoice: string;
@@ -76,7 +76,41 @@ export function generateChapterStream(
 
       const decoder = new TextDecoder();
       let buffer = '';
+      // Guards against settling twice and against a clean EOF that arrives
+      // without a `complete`/`error` event (e.g. a proxy closing the body
+      // after the last token). Without this the promise would hang forever
+      // and leave the reader stuck with isGenerating=true.
+      let settled = false;
+      const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        fn();
+      };
 
+      // Process any complete/error event still sitting in the buffer after
+      // the stream ends (final line may have no trailing newline).
+      const flushBuffer = () => {
+        const tail = buffer.trim();
+        buffer = '';
+        if (!tail) return;
+        for (const line of tail.split('\n')) {
+          if (line.startsWith('event: ')) {
+            eventType = line.slice(7).trim();
+          } else if (line.startsWith('data: ') && eventType) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (eventType === 'complete') {
+                settle(() => callbacks.onComplete(data));
+              } else if (eventType === 'error') {
+                settle(() => callbacks.onError(data.error));
+              }
+            } catch { /* skip malformed data */ }
+            eventType = '';
+          }
+        }
+      };
+
+      let eventType = '';
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -85,7 +119,6 @@ export function generateChapterStream(
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
-        let eventType = '';
         for (const line of lines) {
           if (line.startsWith('event: ')) {
             eventType = line.slice(7).trim();
@@ -97,15 +130,20 @@ export function generateChapterStream(
               } else if (eventType === 'phase') {
                 callbacks.onPhase?.(data.phase, data.message);
               } else if (eventType === 'complete') {
-                callbacks.onComplete(data);
+                settle(() => callbacks.onComplete(data));
               } else if (eventType === 'error') {
-                callbacks.onError(data.error);
+                settle(() => callbacks.onError(data.error));
               }
             } catch { /* skip malformed data */ }
             eventType = '';
           }
         }
       }
+
+      // Stream ended. Flush a trailing event, then fail loudly if neither
+      // `complete` nor `error` was ever received.
+      flushBuffer();
+      settle(() => callbacks.onError('Connection closed before generation completed'));
     })
     .catch((err) => {
       if (err.name !== 'AbortError') {
@@ -203,6 +241,36 @@ export function resumeChapterStream(
 
       const decoder = new TextDecoder();
       let buffer = '';
+      // See generateChapterStream: guard double-settle and handle a clean EOF
+      // that never delivered `complete`/`error`.
+      let settled = false;
+      const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        fn();
+      };
+
+      let eventType = '';
+      const flushBuffer = () => {
+        const tail = buffer.trim();
+        buffer = '';
+        if (!tail) return;
+        for (const line of tail.split('\n')) {
+          if (line.startsWith('event: ')) {
+            eventType = line.slice(7).trim();
+          } else if (line.startsWith('data: ') && eventType) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (eventType === 'complete') {
+                settle(() => callbacks.onComplete(data));
+              } else if (eventType === 'error') {
+                settle(() => callbacks.onError(data.error, { phase: data.phase, details: data.details }));
+              }
+            } catch { /* skip malformed data */ }
+            eventType = '';
+          }
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
@@ -212,7 +280,6 @@ export function resumeChapterStream(
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
-        let eventType = '';
         for (const line of lines) {
           if (line.startsWith('event: ')) {
             eventType = line.slice(7).trim();
@@ -224,15 +291,18 @@ export function resumeChapterStream(
               } else if (eventType === 'phase') {
                 callbacks.onPhase?.(data.phase, data.message);
               } else if (eventType === 'complete') {
-                callbacks.onComplete(data);
+                settle(() => callbacks.onComplete(data));
               } else if (eventType === 'error') {
-                callbacks.onError(data.error, { phase: data.phase, details: data.details });
+                settle(() => callbacks.onError(data.error, { phase: data.phase, details: data.details }));
               }
             } catch { /* skip malformed data */ }
             eventType = '';
           }
         }
       }
+
+      flushBuffer();
+      settle(() => callbacks.onError('Connection closed before generation completed'));
     })
     .catch((err) => {
       if (err.name !== 'AbortError') {

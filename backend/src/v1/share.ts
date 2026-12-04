@@ -2,7 +2,6 @@
  * Share + export routes for /api/v1/*:
  *  - POST /api/v1/playthroughs/:id/share → mint a share token
  *  - GET  /api/v1/share/token/:token   → public snapshot (no auth)
- *  - GET  /api/v1/share/:token/meta      → token metadata (view count, expiry)
  *  - POST /api/v1/playthroughs/:id/export → PDF / Markdown / ePub
  *
  * The share endpoint is rate-limited 10 views/IP/hour to deter scraping.
@@ -121,6 +120,12 @@ router.post(
         expiresAt: new Date(Date.now() + SHARE_TTL_MS),
         viewCount: 0,
       });
+      // Advance the lifetime share counter (drives sharing achievements).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalShares: 1 } });
+      } catch (shareErr) {
+        logger.error({ err: shareErr }, 'Failed to increment totalShares');
+      }
       res.json({ token, expiresAt: doc.expiresAt.toISOString() });
     } catch (err) {
       logger.error({ err }, 'Mint share token error');

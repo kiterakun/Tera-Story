@@ -1,5 +1,6 @@
 import { Spinner } from '../../design-system/Spinner';
 import { Modal, ModalBody, ModalFooter } from '../../design-system';
+import { Button } from '../../design-system';
 import type { PeekResponse } from '../../services/fateThreadsApi';
 import { useTranslation } from '../../i18n';
 
@@ -9,9 +10,18 @@ interface PeekModalProps {
   onContinue: () => void;
   peekResult: PeekResponse | null;
   isLoading: boolean;
+  /** Empty string = the branch simply has nothing to show (not a crash). */
   error: string | null;
 }
 
+/**
+ * PeekModal — "if you had chosen differently…".
+ *
+ * W4-S02: focus trap / ESC / scrim / focus restore come from the shared
+ * `Modal` primitive rather than a bespoke dialog. Buttons use the `Button`
+ * primitive so the theme tokens apply (the old hand-rolled `bg-rar-legendary`
+ * pair ignored the four themes).
+ */
 export function PeekModal({
   isOpen,
   onClose,
@@ -27,26 +37,24 @@ export function PeekModal({
       <ModalBody>
         {isLoading && (
           <div className="flex flex-col items-center gap-3 py-8">
-            <Spinner size="lg" className="w-8 h-8 text-gold-400" />
-            <p className="text-sm text-ink-400">
-              {t.fateThreads.peekLoading}
-            </p>
+            <Spinner size="lg" className="w-8 h-8 text-accent" />
+            <p className="text-sm text-ink-2">{t.fateThreads.peekLoading}</p>
           </div>
         )}
 
         {error && !isLoading && (
           <div className="py-4 text-center">
-            <p className="text-red-400 text-sm">{error}</p>
+            <p className="text-ink-2 text-sm">{t.fateThreads.peekEmpty}</p>
           </div>
         )}
 
         {peekResult && !isLoading && (
           <div className="transition-opacity duration-300">
-            <p className="text-sm leading-relaxed text-narration whitespace-pre-line">
+            <p className="font-read text-base leading-relaxed text-ink whitespace-pre-line">
               {peekResult.alternateDescription}
             </p>
             {peekResult.choiceText && (
-              <p className="mt-3 text-xs text-ink-500 italic">
+              <p className="mt-3 text-xs text-ink-2 italic">
                 {t.fateThreads.peekChoicePrefix.replace('{text}', peekResult.choiceText)}
               </p>
             )}
@@ -55,18 +63,12 @@ export function PeekModal({
       </ModalBody>
 
       <ModalFooter>
-        <button
-          onClick={onClose}
-          className="px-4 py-2 rounded-lg border border-ink-600 text-ink-300 hover:bg-ink-800 transition-colors text-sm"
-        >
+        <Button variant="secondary" onClick={onClose}>
           {t.fateThreads.close}
-        </button>
-        <button
-          onClick={onContinue}
-          className="px-4 py-2 rounded-lg bg-gold-500 text-ink-950 font-semibold hover:bg-gold-500/80 transition-colors text-sm"
-        >
+        </Button>
+        <Button variant="primary" onClick={onContinue}>
           {t.fateThreads.continueReading}
-        </button>
+        </Button>
       </ModalFooter>
     </Modal>
   );

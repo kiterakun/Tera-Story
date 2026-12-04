@@ -2,11 +2,15 @@
  * Button — primary UI primitive.
  *
  * Variants: primary | secondary | ghost | danger | gold
- * Sizes:    sm | md | lg
- * Features: loading state, disabled, polymorphic `as` for buttons/anchors
+ * Sizes:    sm | md | lg   (all ≥ 44px touch target on md/lg)
+ *
+ * Features: loading state, disabled, polymorphic `as` for buttons/anchors.
+ *
+ * Colors come from the new soft-material tokens (Design/DESIGN.md §1.2):
+ * `accent` for primary, `surface`/`line` for secondary, `--rar-legendary`
+ * for gold. No glow shadows — lift only (DESIGN.md §1.4).
  *
  * Replaces 17+ duplicate primary button patterns across the codebase.
- * Spec: .kite-docs/spec/design-system-spec.md (section 8)
  */
 
 import { forwardRef, type ButtonHTMLAttributes, type AnchorHTMLAttributes, type ReactNode } from 'react';
@@ -17,32 +21,33 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE =
-  'inline-flex items-center justify-center gap-2 font-medium rounded-xl ' +
-  'transition-all duration-base ease-standard ' +
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 ' +
+  'inline-flex items-center justify-center gap-2 font-medium rounded-lg ' +
+  'transition-all duration-fast ease-standard ' +
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ' +
+  'focus-visible:ring-offset-bg ' +
   'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ' +
   'select-none whitespace-nowrap';
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent-600 hover:bg-accent-500 text-white shadow-sm hover:shadow-glow ' +
-    'active:scale-[0.98]',
+    'bg-accent text-accent-ink border border-accent hover:bg-accent/90 shadow-sm ' +
+    'active:translate-y-px',
   secondary:
-    'bg-ink-800 hover:bg-ink-700 text-ink-100 border border-ink-700 hover:border-ink-600 ' +
-    'active:scale-[0.98]',
+    'bg-surface text-ink border border-line hover:bg-surface-2 ' +
+    'active:translate-y-px',
   ghost:
-    'bg-transparent hover:bg-ink-800/60 text-ink-200 hover:text-ink-100 ' +
-    'active:scale-[0.98]',
+    'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink ' +
+    'active:translate-y-px',
   danger:
-    'bg-danger hover:bg-danger/90 text-white shadow-sm ' +
-    'active:scale-[0.98]',
+    'bg-danger text-accent-ink hover:bg-danger/90 shadow-sm ' +
+    'active:translate-y-px',
   gold:
-    'bg-gold-500 hover:bg-gold-400 text-ink-950 shadow-sm hover:shadow-gold ' +
-    'active:scale-[0.98]',
+    'bg-rar-legendary text-accent-ink hover:bg-rar-legendary/90 shadow-sm ' +
+    'active:translate-y-px',
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-sm',
+  sm: 'h-9 px-3 text-sm min-h-[44px] min-w-[44px]',
   md: 'h-11 px-5 text-sm min-w-[44px]',
   lg: 'h-12 px-6 text-base min-w-[48px]',
 };

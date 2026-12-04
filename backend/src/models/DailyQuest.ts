@@ -64,7 +64,9 @@ const DailyQuestSchema = new Schema<IDailyQuestDocument>(
   { timestamps: true }
 );
 
-DailyQuestSchema.index({ userId: 1, date: 1 });
+// Unique per (user, day, quest type): concurrent GET /daily/status calls
+// that both run generateDailyQuests can no longer insert duplicate quest sets.
+DailyQuestSchema.index({ userId: 1, date: 1, questType: 1 }, { unique: true });
 
 export const DailyQuest = mongoose.model<IDailyQuestDocument>(
   'DailyQuest',

@@ -93,14 +93,28 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth/', authLimiter);
 
-// Story generation rate limit (stricter — costs LLM tokens)
+// Story generation rate limit (stricter — ONLY expensive POST generation
+// endpoints cost LLM tokens). GET reads (state / generation-state polling) are
+// NOT counted here: they are cheap and polled every few seconds, so they fall
+// under the general apiLimiter plus a dedicated, lenient polling limiter below.
 const storyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: env.NODE_ENV === 'production' ? 50 : 500,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method !== 'POST',
 });
 app.use('/api/story/', storyLimiter);
+
+// Lenient limit for the frequently-polled story READ endpoints. Kept separate
+// from the strict generation limiter so 3s client polling never trips a 429.
+const storyPollingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.NODE_ENV === 'production' ? 1500 : 20000,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/story/', storyPollingLimiter);
 
 // Static Files — only used as a fallback when Cloudinary is not configured
 if (!env.CLOUDINARY_CLOUD_NAME) {

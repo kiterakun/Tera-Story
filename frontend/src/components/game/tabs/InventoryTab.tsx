@@ -13,7 +13,7 @@ interface InventoryTabProps {
 export function InventoryTab({ sortedItems, setDetailEntity, t }: InventoryTabProps) {
   if (sortedItems.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-200/40">
+      <div className="flex items-center justify-center h-48 text-ink-2/40">
         <p className="text-sm font-sans">{t.characterPanel.noItems}</p>
       </div>
     );
@@ -27,6 +27,7 @@ export function InventoryTab({ sortedItems, setDetailEntity, t }: InventoryTabPr
           item={item}
           rarityLabel={t.rarity[item.rarity as keyof typeof t.rarity] || item.rarity}
           onOpen={() => setDetailEntity({ type: 'item', data: item })}
+          className="h-32 overflow-hidden"
         />
       ))}
     </div>

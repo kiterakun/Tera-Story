@@ -78,6 +78,8 @@ const SpecialItemSchema = new Schema<ISpecialItemDocument>(
 // Indexes
 SpecialItemSchema.index({ playthroughId: 1, category: 1 });
 SpecialItemSchema.index({ ownerId: 1 });
+// Partial unique index: one active special item per name per playthrough
+SpecialItemSchema.index({ playthroughId: 1, name: 1 }, { unique: true, partialFilterExpression: { archivedAt: null, deletedAt: null } });
 
 // Soft delete: auto-filter non-deleted and non-archived documents
 SpecialItemSchema.pre(['find', 'findOne', 'findOneAndUpdate', 'countDocuments'], function () {

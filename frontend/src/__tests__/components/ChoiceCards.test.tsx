@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChoiceCards } from '../../components/ChoiceCards';
 
 vi.mock('../../i18n', () => ({
@@ -10,6 +10,10 @@ vi.mock('../../i18n', () => ({
       go: 'Đi',
       aiSuggestions: 'Gợi ý từ AI',
       enrichTooltip: 'Làm phong phú lựa chọn bằng AI',
+      newArc: 'Mở đầu một hồi truyện mới',
+      travelTo: 'Đi đến {destination}',
+      resolvingDestination: 'Đang xác định điểm đến...',
+      dismiss: 'Bỏ qua cảnh báo',
     },
     toast: {
       aiEnrichFailed: 'Không thể làm phong phú lựa chọn',
@@ -25,10 +29,18 @@ vi.mock('../../services/supportApi', () => ({
   enrichCustomChoice: vi.fn(),
 }));
 
+// The card resolves `travelTo` (a location id) to a display name via the
+// map API — mock it so tests don't hit the network.
+vi.mock('../../services/mapApi', () => ({
+  getPlaythroughLocations: vi.fn().mockResolvedValue({
+    locations: [{ _id: 'loc-1', name: 'Khu rừng' }],
+  }),
+}));
+
 const defaultChoices = [
   { text: 'Mở cửa', type: 'continue' as const },
   { text: 'Chạy đi', type: 'continue' as const },
-  { text: 'Khám phá khu rừng', type: 'new_arc' as const, impact: 'Bạn sẽ bước vào một cuộc phiêu lưu mới', travelHint: 'Đi đến Khu rừng' },
+  { text: 'Khám phá khu rừng', type: 'new_arc' as const, travelTo: 'loc-1' },
 ];
 
 describe('ChoiceCards', () => {
@@ -73,9 +85,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      expect(radios[0]).toHaveAttribute('aria-checked', 'true');
-      expect(radios[1]).toHaveAttribute('aria-checked', 'false');
-      expect(radios[2]).toHaveAttribute('aria-checked', 'false');
+      expect(radios[0]!).toHaveAttribute('aria-checked', 'true');
+      expect(radios[1]!).toHaveAttribute('aria-checked', 'false');
+      expect(radios[2]!).toHaveAttribute('aria-checked', 'false');
     });
 
     it('only focused choice has tabIndex=0 (roving tabindex)', () => {
@@ -88,9 +100,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      expect(radios[0]).toHaveAttribute('tabindex', '0');
-      expect(radios[1]).toHaveAttribute('tabindex', '-1');
-      expect(radios[2]).toHaveAttribute('tabindex', '-1');
+      expect(radios[0]!).toHaveAttribute('tabindex', '0');
+      expect(radios[1]!).toHaveAttribute('tabindex', '-1');
+      expect(radios[2]!).toHaveAttribute('tabindex', '-1');
     });
   });
 
@@ -105,9 +117,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
-      expect(radios[1]).toHaveFocus();
-      expect(radios[1]).toHaveAttribute('aria-checked', 'true');
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowDown' });
+      expect(radios[1]!).toHaveFocus();
+      expect(radios[1]!).toHaveAttribute('aria-checked', 'true');
     });
 
     it('ArrowUp from first wraps to last', () => {
@@ -120,8 +132,8 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'ArrowUp' });
-      expect(radios[2]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowUp' });
+      expect(radios[2]!).toHaveFocus();
     });
 
     it('ArrowDown from last wraps to first', () => {
@@ -135,11 +147,11 @@ describe('ChoiceCards', () => {
       );
       const radios = screen.getAllByRole('radio');
       // Focus last via ArrowUp from first (which wraps)
-      fireEvent.keyDown(radios[0], { key: 'ArrowUp' });
-      expect(radios[2]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowUp' });
+      expect(radios[2]!).toHaveFocus();
       // ArrowDown from last wraps to first
-      fireEvent.keyDown(radios[2], { key: 'ArrowDown' });
-      expect(radios[0]).toHaveFocus();
+      fireEvent.keyDown(radios[2]!, { key: 'ArrowDown' });
+      expect(radios[0]!).toHaveFocus();
     });
 
     it('Home jumps to first choice', () => {
@@ -152,9 +164,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
-      fireEvent.keyDown(radios[1], { key: 'Home' });
-      expect(radios[0]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowDown' });
+      fireEvent.keyDown(radios[1]!, { key: 'Home' });
+      expect(radios[0]!).toHaveFocus();
     });
 
     it('End jumps to last choice', () => {
@@ -167,8 +179,8 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'End' });
-      expect(radios[2]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'End' });
+      expect(radios[2]!).toHaveFocus();
     });
   });
 
@@ -184,7 +196,7 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.click(radios[1]);
+      fireEvent.click(radios[1]!);
       expect(onSelect).toHaveBeenCalledWith('Chạy đi');
     });
 
@@ -199,13 +211,13 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.click(radios[0]);
+      fireEvent.click(radios[0]!);
       expect(onSelect).not.toHaveBeenCalled();
     });
   });
 
   describe('Visual hierarchy', () => {
-    it('renders choice text in font-serif', () => {
+    it('renders choice text in the reading face (font-read)', () => {
       const { container } = render(
         <ChoiceCards
           choices={defaultChoices}
@@ -214,12 +226,12 @@ describe('ChoiceCards', () => {
           onChoiceSelect={() => {}}
         />,
       );
-      const choiceText = container.querySelector('.font-serif');
+      const choiceText = container.querySelector('.font-read');
       expect(choiceText).toBeInTheDocument();
     });
 
-    it('renders impact preview below choice text when provided', () => {
-      const { container } = render(
+    it('marks new-arc choices for assistive tech', () => {
+      render(
         <ChoiceCards
           choices={defaultChoices}
           isGenerating={false}
@@ -227,10 +239,44 @@ describe('ChoiceCards', () => {
           onChoiceSelect={() => {}}
         />,
       );
-      expect(container.textContent).toContain('Bạn sẽ bước vào một cuộc phiêu lưu mới');
+      expect(screen.getByText(/Mở đầu một hồi truyện mới/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('travelTo hint (backend schema)', () => {
+    it('shows nothing for choices without travelTo', () => {
+      const { container } = render(
+        <ChoiceCards
+          choices={[{ text: 'Chờ đến sáng', type: 'continue' }]}
+          isGenerating={false}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      expect(container.textContent).not.toContain('Đi đến');
     });
 
-    it('renders travel hint for new_arc choices', () => {
+    it('resolves the travelTo id to the destination name', async () => {
+      const { getPlaythroughLocations } = await import('../../services/mapApi');
+      render(
+        <ChoiceCards
+          choices={defaultChoices}
+          isGenerating={false}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      // Resolve is lazy (grid onMouseEnter) — trigger it, then let the
+      // microtask resolve.
+      const radios = screen.getAllByRole('radio');
+      fireEvent.mouseEnter(radios[0]!.closest('.grid') as HTMLElement);
+      await waitFor(() => {
+        expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
+      });
+      expect(getPlaythroughLocations).toHaveBeenCalledWith('p1');
+    });
+
+    it('never leaks a raw location id to the reader', async () => {
       const { container } = render(
         <ChoiceCards
           choices={defaultChoices}
@@ -239,7 +285,39 @@ describe('ChoiceCards', () => {
           onChoiceSelect={() => {}}
         />,
       );
-      expect(container.textContent).toContain('Đi đến Khu rừng');
+      fireEvent.mouseEnter(container.querySelector('.grid') as HTMLElement);
+      await waitFor(() => {
+        expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
+      });
+      expect(container.textContent).not.toContain('loc-1');
+    });
+  });
+
+  describe('Generating state', () => {
+    it('marks every choice aria-disabled while generating', () => {
+      render(
+        <ChoiceCards
+          choices={defaultChoices}
+          isGenerating={true}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      screen.getAllByRole('radio').forEach((r) => {
+        expect(r).toHaveAttribute('aria-disabled', 'true');
+      });
+    });
+
+    it('keeps the custom input interactive again after generation ends', () => {
+      render(
+        <ChoiceCards
+          choices={defaultChoices}
+          isGenerating={false}
+          playthroughId="p1"
+          onChoiceSelect={() => {}}
+        />,
+      );
+      expect(screen.getByPlaceholderText(/Hoặc nhập/i)).not.toBeDisabled();
     });
   });
 

@@ -1,6 +1,6 @@
 import { User } from '../models/User';
 import type { IUserDocument, XpSource } from '../models/User';
-import { emitToUser } from './sseManager';
+import { emit, emitToUser } from './sseManager';
 
 // --- XP Rewards Table ---
 
@@ -99,56 +99,60 @@ export async function addXp(
   source: XpSource,
   metadata?: { playthroughId?: string; sceneId?: string; achievementKey?: string }
 ): Promise<AddXpResult> {
-  void metadata;
   if (amount <= 0) {
     throw new Error('XP amount must be positive');
   }
 
-  const user = await User.findById(userId);
+  const statField = STAT_INCREMENT_MAP[source];
+
+  // Atomic increment of XP (and the matching denormalized stat) so concurrent
+  // awards from independent paths (combat, scene completion, daily login,
+  // quest claim, achievement unlock) never clobber each other. The previous
+  // read-modify-save() lost updates when two awards raced for the same user.
+  const user = await User.findByIdAndUpdate(
+    userId,
+    {
+      $inc: {
+        xp: amount,
+        ...(statField ? { [statField]: 1 } : {}),
+      },
+      $push: {
+        xpHistory: {
+          $each: [{ amount, source, timestamp: new Date() }],
+          $slice: -50,
+        },
+      },
+    },
+    { returnDocument: 'after' }
+  );
   if (!user) {
     throw new Error('User not found');
   }
 
-  // Add XP
-  user.xp = (user.xp ?? 0) + amount;
-
-  // Increment corresponding stat
-  const statField = STAT_INCREMENT_MAP[source];
-  if (statField) {
-    user.set(statField, ((user.get(statField) ?? 0) as number) + 1);
+  // Recompute the level from the authoritative XP. totalXpForLevel is
+  // monotonic, so the first level whose requirement exceeds current XP is the
+  // correct one; clamp to at least 1.
+  let newLevel = 1;
+  while (user.xp >= totalXpForLevel(newLevel + 1)) {
+    newLevel += 1;
   }
-
-  // Push to xpHistory, cap at 50 entries
-  if (!user.xpHistory) {
-    user.xpHistory = [];
-  }
-  user.xpHistory.push({
-    amount,
-    source,
-    timestamp: new Date(),
-  });
-  if (user.xpHistory.length > 50) {
-    user.xpHistory = user.xpHistory.slice(-50);
-  }
-
-  // Check level up (may chain multiple levels)
-  let leveledUp = false;
-  while (true) {
-    if (user.xp >= totalXpForLevel(user.level + 1)) {
-      user.level += 1;
-      leveledUp = true;
-    } else {
-      break;
-    }
-  }
-
-  await user.save();
-
+  const leveledUp = newLevel > user.level;
   if (leveledUp) {
-    emitToUser(userId, 'level_up', {
+    user.level = newLevel;
+    await user.save();
+    const payload = {
       level: user.level,
+      newLevel: user.level,
       xp: user.xp,
-    });
+      xpToNextLevel: xpRequiredForLevel(user.level),
+    };
+    emitToUser(userId, 'level_up', payload);
+    // The reader subscribes to the playthrough channel, not the user channel,
+    // so mirror the level-up there when a playthrough context is known —
+    // otherwise the LevelUpModal would never open in real time.
+    if (metadata?.playthroughId) {
+      emit(metadata.playthroughId, 'level_up', payload);
+    }
   }
 
   const xpToNextLevel = xpRequiredForLevel(user.level);

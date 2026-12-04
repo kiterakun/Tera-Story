@@ -158,12 +158,17 @@ describe('Chronicle routes', () => {
         title: 'The Broken Gate',
         summary: 'Heroes enter through the broken gate.',
       });
-      expect(res.body.data.chronicle.arcSummaries[0].keyScenes).toEqual([]);
+      expect(res.body.data.chronicle.arcSummaries[0].keyScenes).toEqual([
+        { sceneId: expect.any(String), title: 'Scene 0' },
+        { sceneId: expect.any(String), title: 'Scene 1' },
+      ]);
+      expect(res.body.data.chronicle.arcSummaries[0].sceneCount).toBe(2);
       expect(res.body.data.chronicle.arcSummaries[1]).toMatchObject({
         arcId: secondArcId,
         title: 'Ashen Crown',
         summary: 'Arc 2: Ashen Crown',
       });
+      expect(res.body.data.chronicle.arcSummaries[1].sceneCount).toBe(1);
       expect(res.body.data.chronicle.stats).toMatchObject({
         totalScenes: 3,
         totalChoices: 5,
@@ -217,7 +222,7 @@ describe('Chronicle routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.chronicle.arcSummaries[0].title).toBe('The Broken Gate');
-      expect(res.body.data.chronicle.arcSummaries[0].sceneCount).toBe(0);
+      expect(res.body.data.chronicle.arcSummaries[0].sceneCount).toBe(2);
       expect(res.body.data.chronicle.stats.totalScenes).toBe(3);
       expect(res.body.data.chronicle.stats.totalChoices).toBe(5);
       expect(new Date(res.body.data.chronicle.generatedAt).getTime()).toBeGreaterThan(

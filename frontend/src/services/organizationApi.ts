@@ -49,11 +49,7 @@ export async function updateOrganization(
   return data.organization;
 }
 
-export async function restoreOrganization(
-  worldId: string,
-  playthroughId: string,
-  id: string
-): Promise<Organization> {
+export async function restoreOrganization(id: string): Promise<Organization> {
   const { data } = await api.post<{ organization: Organization }>(
     `/organizations/${id}/restore`
   );

@@ -213,8 +213,8 @@ describe('Gallery routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.cards.map((card: { rarity: string }) => card.rarity)).toEqual([
-        'rare',
         'epic',
+        'rare',
         'common',
       ]);
     });

@@ -2,80 +2,129 @@ import { useEffect, useState } from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useUIStore } from '../stores/uiStore';
 import type { AppTheme } from '../stores/uiStore';
+import { APP_THEMES } from '../types/theme';
+import { toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import type { AgentConfig, AISettings } from '../stores/settingsStore';
+import type { AgentConfig, AISettings, UserSettings } from '../stores/settingsStore';
+import { checkModel, type ModelCheckResult } from '../services/settingsApi';
 import { PrivacySettings, type PrivacySettingsData } from '../components/social/PrivacySettings';
-import { api } from '../services/api';
-import { Brain, PenTool, Sparkles, Image, Globe } from 'lucide-react';
-const agentIcons: Record<keyof AISettings, React.FC<React.SVGProps<SVGSVGElement> & { size?: number }>> = {
+import { usePrivacySettings } from '../hooks/usePrivacySettings';
+import { Button, Card, Input, Spinner } from '../design-system';
+import { cn } from '../design-system';
+import { Brain, PenTool, Sparkles, Image, Palette, Languages, ShieldCheck, Cpu } from 'lucide-react';
+
+const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?: string }>> = {
   contextAgent: Brain,
   writerAgent: PenTool,
   supportAgent: Sparkles,
   imageAgent: Image,
 };
 
-const providers = ['openai', 'anthropic', 'google', 'custom'];
+const PROVIDERS: AgentConfig['provider'][] = ['openai', 'anthropic', 'google', 'custom'];
 
-const languageOptions = [
+const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
   { value: 'vi', label: 'Tiếng Việt' },
 ];
 
-
-const providerDefaultUrls: Record<string, string> = {
-  openai: 'https://api.openai.com/v1',
-  anthropic: 'https://api.anthropic.com',
-  google: 'https://generativelanguage.googleapis.com',
-  custom: 'https://your-api.example.com/v1',
+/** Visual swatch per theme — static preview tokens so all four themes can
+ *  be shown at once. Values live in `index.css` (`--swatch-*`) and are
+ *  exposed as `bg-swatch-*` utilities; no hex literals in TSX. */
+const THEME_SWATCH: Record<AppTheme, { bg: string; a: string; b: string }> = {
+  mist: { bg: 'bg-swatch-mist-bg', a: 'bg-swatch-mist-ink', b: 'bg-swatch-mist-secondary' },
+  dusk: { bg: 'bg-swatch-dusk-bg', a: 'bg-swatch-dusk-ink', b: 'bg-swatch-dusk-secondary' },
+  library: { bg: 'bg-swatch-library-bg', a: 'bg-swatch-library-ink', b: 'bg-swatch-library-secondary' },
+  moon: { bg: 'bg-swatch-moon-bg', a: 'bg-swatch-moon-ink', b: 'bg-swatch-moon-secondary' },
 };
+
+function SectionHeading({ icon: Icon, children }: { icon: React.FC<{ size?: number; className?: string }>; children: React.ReactNode }) {
+  return (
+    <h2 className="font-display text-2xl text-ink flex items-center gap-2 mb-4">
+      <Icon size={18} className="text-accent" aria-hidden="true" />
+      {children}
+    </h2>
+  );
+}
 
 function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
   const { settings, updateAIConfig } = useSettingsStore();
   const config = settings?.aiSettings?.[agentKey] || { provider: 'openai', model: '' };
   const t = useTranslation();
 
-  const [localConfig, setLocalConfig] = useState<Partial<AgentConfig>>({
+  const [localConfig, setLocalConfig] = useState<AgentConfig>({
     provider: config.provider,
     model: config.model,
     baseUrl: config.baseUrl || '',
-    apiKey: config.apiKey || ''
+    apiKey: config.apiKey || '',
+    ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
   });
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<ModelCheckResult | null>(null);
 
   useEffect(() => {
     setLocalConfig({
       provider: config.provider,
       model: config.model,
       baseUrl: config.baseUrl || '',
-      apiKey: config.apiKey || ''
+      apiKey: config.apiKey || '',
+      ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
     });
-  }, [config.provider, config.model, config.baseUrl, config.apiKey]);
+  }, [config.provider, config.model, config.baseUrl, config.apiKey, config.contextWindow]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setLocalConfig(prev => ({ ...prev, [name]: value }));
+  const idBase = `agent-${agentKey}`;
+
+  const handleCheck = async () => {
+    setIsChecking(true);
+    setCheckResult(null);
+    try {
+      // Use the inline config when the user typed a fresh key; otherwise fall
+      // back to the stored (saved) config so the server can decrypt the key.
+      const hasFreshKey = localConfig.apiKey && !localConfig.apiKey.startsWith('sk-****');
+      const payload = hasFreshKey
+        ? {
+            provider: localConfig.provider,
+            model: localConfig.model,
+            baseUrl: localConfig.baseUrl || undefined,
+            apiKey: localConfig.apiKey,
+          }
+        : { agentKey };
+      const result = await checkModel(payload);
+      setCheckResult(result);
+      if (result.contextWindow) {
+        setLocalConfig((p) => ({ ...p, contextWindow: result.contextWindow! }));
+      }
+    } catch {
+      showError(t.toast.aiConfigSaveFailed);
+    } finally {
+      setIsChecking(false);
+    }
   };
 
   const handleSave = async () => {
     setIsSaving(true);
     setSaveSuccess(false);
     try {
-      const payload = { ...localConfig };
-      if (payload.apiKey && payload.apiKey.startsWith('sk-****')) {
-        delete payload.apiKey;
+      const payload: Partial<AgentConfig> = {
+        provider: localConfig.provider,
+        model: localConfig.model,
+        baseUrl: localConfig.baseUrl || '',
+      };
+      if (localConfig.contextWindow && localConfig.contextWindow > 0) {
+        payload.contextWindow = localConfig.contextWindow;
       }
-      if (!payload.apiKey && !config.apiKey) {
-        delete payload.apiKey;
+      // The server returns a masked key (sk-****1234). Never send the mask back
+      // as if it were a real key — only send a freshly typed value.
+      if (localConfig.apiKey && !localConfig.apiKey.startsWith('sk-****')) {
+        payload.apiKey = localConfig.apiKey;
       }
-      
       await updateAIConfig(agentKey, payload);
       setSaveSuccess(true);
       showSuccess(t.toast.aiConfigSaved);
       setTimeout(() => setSaveSuccess(false), 2000);
-    } catch (err) {
-      console.error(err);
+    } catch {
       showError(t.toast.aiConfigSaveFailed);
     } finally {
       setIsSaving(false);
@@ -83,140 +132,180 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
   };
 
   const IconComponent = agentIcons[agentKey];
-  const agentTitleKey = `${agentKey}` as keyof typeof t.settings;
-  const agentDescKey = `${agentKey}Desc` as keyof typeof t.settings;
-  const title = t.settings[agentTitleKey] || agentKey;
-  const desc = t.settings[agentDescKey] || '';
+  const title = t.settings[agentKey] || agentKey;
+  const descRaw = t.settings[`${agentKey}Desc` as keyof typeof t.settings];
+  const desc = typeof descRaw === 'string' ? descRaw : '';
 
   return (
-    <div className="group bg-ink-800 border border-ink-700 rounded-2xl p-6 hover:border-accent-400/50 transition-all duration-300 hover:shadow-lg hover:shadow-accent-400/5">
-      <div className="flex items-center gap-3 mb-5">
-        <span className="w-10 h-10 flex items-center justify-center bg-accent-600/10 text-accent-400 rounded-xl">
+    <Card variant="panel" className="p-5">
+      <div className="flex items-center gap-3 mb-4">
+        <span className="w-10 h-10 flex items-center justify-center bg-accent-soft text-accent rounded-xl shrink-0">
           <IconComponent size={20} />
         </span>
-        <div>
-          <h3 className="font-display text-lg text-ink-100">{title}</h3>
-          <p className="text-ink-200/70 text-xs">{desc}</p>
+        <div className="min-w-0">
+          <h3 className="font-display text-lg text-ink truncate">{title}</h3>
+          <p className="text-ink-2 text-xs">{desc}</p>
         </div>
       </div>
 
       <div className="space-y-3">
         <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5">{t.settings.provider}</label>
+          <label htmlFor={`${idBase}-provider`} className="block text-xs font-medium text-ink-2 mb-1.5">{t.settings.provider}</label>
           <select
+            id={`${idBase}-provider`}
             name="provider"
             value={localConfig.provider}
-            onChange={handleChange}
-            className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all"
+            onChange={(e) => setLocalConfig((p) => ({ ...p, provider: e.target.value as AgentConfig['provider'] }))}
+            className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all"
           >
-            {providers.map(p => (
+            {/* No provider-label keys exist in i18n (en or vi), so the enum
+                remains its own label. Report as a missing key rather than
+                inventing one. */}
+            {PROVIDERS.map((p) => (
               <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
             ))}
           </select>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5">{t.settings.modelName}</label>
-          <input
-            type="text"
-            name="model"
-            value={localConfig.model}
-            onChange={handleChange}
-            placeholder="e.g. gpt-4o"
-            className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all placeholder:text-ink-500"
-          />
-        </div>
+        {/* The Input primitive supplies the label association, focus ring,
+            44px target and aria-describedby for helper text. No i18n key
+            exists for an example model name, so there is no placeholder. */}
+        <Input
+          id={`${idBase}-model`}
+          label={t.settings.modelName}
+          type="text"
+          name="model"
+          value={localConfig.model}
+          onChange={(e) => setLocalConfig((p) => ({ ...p, model: e.target.value }))}
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5 flex items-center gap-1.5">
-            <Globe size={12} className="text-ink-200/50" />
-            {t.settings.apiUrl}
-          </label>
-          <input
-            type="text"
-            name="baseUrl"
-            value={localConfig.baseUrl}
-            onChange={handleChange}
-            placeholder={providerDefaultUrls[localConfig.provider || 'openai']}
-            className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all placeholder:text-ink-500"
-          />
-          <p className="text-[10px] text-ink-200/40 mt-1">{t.settings.apiUrlHint}</p>
-        </div>
+        <Input
+          id={`${idBase}-baseurl`}
+          label={t.settings.apiUrl}
+          type="text"
+          name="baseUrl"
+          value={localConfig.baseUrl}
+          onChange={(e) => setLocalConfig((p) => ({ ...p, baseUrl: e.target.value }))}
+          helperText={t.settings.apiUrlHint}
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-ink-200/80 mb-1.5">{t.settings.apiKey}</label>
-          <input
-            type="password"
-            name="apiKey"
-            value={localConfig.apiKey}
-            onChange={handleChange}
-            placeholder="••••••••••••••••"
-            className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all placeholder:text-ink-500"
-          />
-        </div>
+        <Input
+          id={`${idBase}-apikey`}
+          label={t.settings.apiKey}
+          type="password"
+          name="apiKey"
+          value={localConfig.apiKey}
+          onChange={(e) => setLocalConfig((p) => ({ ...p, apiKey: e.target.value }))}
+          autoComplete="off"
+          helperText={t.settings.apiKeyHint}
+        />
 
-        <div className="pt-3 flex justify-end items-center gap-3">
-          {saveSuccess && <span className="text-green-500 text-xs font-medium animate-fade-in">{t.settings.saved}</span>}
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="px-4 py-2 bg-accent-600 hover:bg-accent-500 text-white text-sm rounded-xl transition-all duration-200 disabled:opacity-50 font-medium shadow-sm hover:shadow-md"
+        <Input
+          id={`${idBase}-contextwindow`}
+          label={t.settings.contextWindow}
+          type="number"
+          name="contextWindow"
+          value={localConfig.contextWindow ? String(localConfig.contextWindow) : ''}
+          onChange={(e) => {
+            const v = e.target.value ? Number(e.target.value) : undefined;
+            setLocalConfig((p) => ({ ...p, contextWindow: v && v > 0 ? v : undefined }));
+          }}
+          helperText={t.settings.contextWindowHint}
+        />
+
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleCheck}
+            disabled={isChecking || !localConfig.model}
+            leftIcon={isChecking ? <Spinner size="sm" className="w-4 h-4" /> : undefined}
           >
-            {isSaving ? t.settings.saving : t.settings.applyDetails}
-          </button>
+            {isChecking ? t.settings.checkingModel : t.settings.checkModel}
+          </Button>
+          <div className="flex items-center gap-3">
+            {saveSuccess && (
+              <span role="status" aria-live="polite" className="text-success text-xs font-medium animate-fade-in">
+                {t.settings.saved}
+              </span>
+            )}
+            <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
+              {isSaving ? t.settings.saving : t.settings.applyDetails}
+            </Button>
+          </div>
         </div>
+
+        {checkResult && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'text-xs',
+              !checkResult.ok
+                ? 'text-danger'
+                : checkResult.contextWindow
+                  ? 'text-success'
+                  : 'text-warning',
+            )}
+          >
+            {!checkResult.ok
+              ? `${t.settings.modelCheckFail}${checkResult.error ? `: ${checkResult.error}` : ''}`
+              : checkResult.contextWindow
+                ? `${t.settings.modelCheckOk} · ${checkResult.contextWindow.toLocaleString()} tokens${checkResult.source === 'provider' || checkResult.source === 'builtin' ? ` (${t.settings.autoDetected})` : ''}`
+                : t.settings.modelCheckUnknown}
+          </p>
+        )}
       </div>
-    </div>
+    </Card>
   );
 }
 
 export default function SettingsPage() {
   const t = useTranslation();
+  const themeLabels = t.settings.themeLabels as Record<AppTheme, string>;
   const { settings, isLoading, fetchSettings, updateSettings } = useSettingsStore();
-  const { theme } = useUIStore();
-  const [generalSettings, setGeneralSettings] = useState<{ language: string; theme: AppTheme }>({ language: 'en', theme: 'dark' });
-  const [privacySettings, setPrivacySettings] = useState<PrivacySettingsData | null>(null);
-  const [privacyLoading, setPrivacyLoading] = useState(true);
+  const { theme, setTheme } = useUIStore();
+  const privacy = usePrivacySettings();
+
+  const [language, setLanguage] = useState('en');
   const [isSaving, setIsSaving] = useState(false);
+  const [fetchAttempt, setFetchAttempt] = useState(0);
 
   useEffect(() => {
-    fetchSettings();
-  }, [fetchSettings]);
-
-  // Fetch privacy settings on mount
-  useEffect(() => {
-    api.get('/user/privacy')
-      .then(res => setPrivacySettings(res.data.data.privacySettings))
-      .catch(() => {})
-      .finally(() => setPrivacyLoading(false));
-  }, []);
+    void fetchSettings();
+  }, [fetchSettings, fetchAttempt]);
 
   useEffect(() => {
     if (settings) {
-      setGeneralSettings({ language: settings.language || 'en', theme: settings.theme || 'dark' });
+      setLanguage(settings.language || 'en');
+      // Local theme is the source of truth (theme.ts). The server theme is
+      // only a seed for fresh installs — applied once by App.tsx on boot.
+      // Re-applying it here would revert the user's theme click whenever
+      // `settings` is re-fetched, so we deliberately do NOT call setTheme.
     }
+    // Only re-sync the language when the server document changes.
   }, [settings]);
 
-  // Sync theme changes to uiStore immediately
-  const handleThemeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newTheme = e.target.value as AppTheme;
-    setGeneralSettings(prev => ({ ...prev, theme: newTheme }));
-    if (newTheme !== theme) {
-      // Direct call to avoid just toggling between two
-      useUIStore.getState().setTheme(newTheme);
-    }
+  const handleThemeSelect = (next: AppTheme) => {
+    // Apply immediately so the whole app re-skins; persist happens in uiStore.
+    setTheme(next);
   };
 
-  const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newLang = e.target.value;
-    setGeneralSettings(prev => ({ ...prev, language: newLang }));
-    persistLanguage(newLang);
+  const handleLanguageChange = (next: string) => {
+    setLanguage(next);
+    persistLanguage(next);
   };
 
   const saveGeneral = async () => {
     setIsSaving(true);
     try {
-      await updateSettings(generalSettings);
+      // Never send the new theme id up — the backend enum is frozen. Convert
+      // the local theme to its legacy wire value first. The store types the
+      // payload as Partial<UserSettings> (whose `theme` is the local AppTheme),
+      // so Object.assign carries the legacy wire value without a type escape.
+      const payload: Partial<UserSettings> = { language };
+      Object.assign(payload, { theme: toWireTheme(theme) });
+      await updateSettings(payload);
       showSuccess(t.toast.settingsSaved);
     } catch {
       showError(t.toast.settingsSaveFailed);
@@ -227,181 +316,151 @@ export default function SettingsPage() {
 
   if (isLoading && !settings) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-pulse">
-        <h1 className="font-display text-3xl sm:text-4xl text-ink-100 mb-10">{t.settings.title}</h1>
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <h1 className="font-display text-3xl sm:text-4xl text-ink mb-8">{t.settings.title}</h1>
+        <div className="flex items-center gap-3 text-ink-2">
+          <Spinner size="md" />
+          <span className="text-sm">{t.settings.loading}</span>
+        </div>
+      </div>
+    );
+  }
 
-        {/* General skeleton */}
-        <section className="mb-12">
-          <h2 className="font-display text-xl text-ink-100 mb-5 flex items-center gap-2">
-            <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
-            {t.settings.general}
-          </h2>
-          <div className="bg-ink-800 border border-ink-700 rounded-2xl p-6 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <div className="h-3 w-16 bg-ink-700 rounded" />
-                <div className="h-10 bg-ink-700 rounded-xl" />
-              </div>
-              <div className="space-y-1.5">
-                <div className="h-3 w-12 bg-ink-700 rounded" />
-                <div className="h-10 bg-ink-700 rounded-xl" />
-              </div>
-            </div>
-            <div className="pt-2 flex justify-end">
-              <div className="h-10 w-24 bg-ink-700 rounded-xl" />
-            </div>
-          </div>
-        </section>
-
-        {/* Privacy skeleton */}
-        <section className="mb-12">
-          <h2 className="font-display text-xl text-ink-100 mb-5 flex items-center gap-2">
-            <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
-            {t.settings.privacy}
-          </h2>
-          <div className="bg-ink-800 border border-ink-700 rounded-2xl p-6 space-y-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center justify-between">
-                <div className="space-y-1.5">
-                  <div className="h-4 w-32 bg-ink-700 rounded" />
-                  <div className="h-3 w-48 bg-ink-700 rounded" />
-                </div>
-                <div className="h-6 w-11 bg-ink-700 rounded-full" />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* AI Config skeleton */}
-        <section>
-          <h2 className="font-display text-xl text-ink-100 mb-2 flex items-center gap-2">
-            <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
-            {t.settings.aiConfig}
-          </h2>
-          <p className="text-ink-200/60 text-sm mb-6 ml-4">{t.settings.aiConfigDesc}</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="bg-ink-800 border border-ink-700 rounded-2xl p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="h-5 w-5 bg-ink-700 rounded" />
-                  <div className="h-5 w-24 bg-ink-700 rounded" />
-                </div>
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="h-3 w-12 bg-ink-700 rounded" />
-                    <div className="h-10 bg-ink-700 rounded-xl" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="h-3 w-12 bg-ink-700 rounded" />
-                    <div className="h-9 bg-ink-700 rounded-xl" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="h-3 w-16 bg-ink-700 rounded" />
-                    <div className="h-9 bg-ink-700 rounded-xl" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="h-3 w-20 bg-ink-700 rounded" />
-                    <div className="h-9 bg-ink-700 rounded-xl" />
-                  </div>
-                </div>
-                <div className="pt-2 flex justify-end">
-                  <div className="h-9 w-20 bg-ink-700 rounded-xl" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+  // The store swallows fetch errors, so a null settings document after loading
+  // is the load-failed state (distinct from the initial loading spinner).
+  if (!settings) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <h1 className="font-display text-3xl sm:text-4xl text-ink mb-8">{t.settings.title}</h1>
+        <Card variant="panel" className="p-6 text-center">
+          <p role="alert" className="text-sm text-danger mb-3">{t.toast.loadFailed}</p>
+          <Button variant="secondary" onClick={() => setFetchAttempt((n) => n + 1)}>
+            {t.errors.reloadPage}
+          </Button>
+        </Card>
       </div>
     );
   }
 
   const agentKeys: (keyof AISettings)[] = ['contextAgent', 'writerAgent', 'supportAgent', 'imageAgent'];
+  const languageIsDirty = language !== (settings.language || 'en');
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
-      <div className="mb-10">
-        <h1 className="font-display text-3xl sm:text-4xl text-ink-100">{t.settings.title}</h1>
-        <div className="mt-3 h-px bg-gradient-to-r from-accent-400/60 via-accent-600/30 to-transparent" />
-      </div>
-      
-      {/* General Section */}
-      <section className="mb-12">
-        <h2 className="font-display text-xl text-ink-100 mb-5 flex items-center gap-2">
-          <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
-          {t.settings.general}
-        </h2>
-        <div className="bg-ink-800 border border-ink-700 rounded-2xl p-6 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-xs font-medium text-ink-200/80 mb-1.5">{t.settings.language}</label>
-              <select
-                name="language"
-                value={generalSettings.language}
-                onChange={handleLanguageChange}
-                className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all"
-              >
-                {languageOptions.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
+      <header className="mb-8">
+        <h1 className="font-display text-3xl sm:text-4xl text-ink">{t.settings.title}</h1>
+        <p className="text-ink-2 text-sm mt-2">{t.settings.pageDesc}</p>
+      </header>
+
+      {/* Appearance */}
+      <section className="mb-10">
+        <SectionHeading icon={Palette}>{t.settings.theme}</SectionHeading>
+        <Card variant="panel" className="p-6">
+          <fieldset>
+            <legend className="sr-only">{t.settings.theme}</legend>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {APP_THEMES.map((id) => {
+                const swatch = THEME_SWATCH[id];
+                const selected = theme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleThemeSelect(id)}
+                    className={cn(
+                      'group flex flex-col items-stretch gap-2 rounded-xl border p-2 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                      selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent/50',
+                    )}
+                  >
+                    <span className={cn('block h-16 rounded-lg overflow-hidden relative', swatch.bg)}>
+                      <span aria-hidden="true" className={cn('absolute left-2 top-2 h-5 w-5 rounded-full', swatch.a)} />
+                      <span aria-hidden="true" className={cn('absolute left-9 top-2 h-5 w-5 rounded-full', swatch.b)} />
+                    </span>
+                    <span className={cn('text-sm font-medium px-1 pb-1', selected ? 'text-accent' : 'text-ink')}>
+                      {themeLabels[id] ?? id}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-200/80 mb-1.5">{t.settings.theme}</label>
-              <select
-                name="theme"
-                value={generalSettings.theme}
-                onChange={handleThemeChange}
-                className="w-full bg-ink-950 border border-ink-700 text-ink-100 p-2.5 rounded-xl text-sm focus:border-accent-400 focus:ring-1 focus:ring-accent-400/30 outline-none transition-all"
-              >
-                <option value="dark">{t.settings.themeDark}</option>
-                <option value="light">{t.settings.themeLight}</option>
-                <option value="cyberpunk">{t.settings.themeCyberpunk || 'Cyberpunk (Neon)'}</option>
-                <option value="sepia">{t.settings.themeSepia || 'Classic Sepia'}</option>
-                <option value="abyssal">{t.settings.themeAbyssal || 'Abyssal (Teal)'}</option>
-              </select>
-            </div>
-          </div>
-          <div className="pt-2 flex justify-end">
-            <button
-              onClick={saveGeneral}
-              disabled={isSaving}
-              className="px-5 py-2.5 bg-accent-600 hover:bg-accent-500 text-white text-sm rounded-xl transition-all duration-200 disabled:opacity-50 font-medium shadow-sm hover:shadow-md"
-            >
-              {isSaving ? t.settings.saving : t.settings.saveGeneral}
-            </button>
-          </div>
-        </div>
+          </fieldset>
+          <p className="text-xs text-ink-2 mt-4">{t.settings.themeHint}</p>
+        </Card>
       </section>
 
-      {/* Privacy Settings Section */}
-      {!privacyLoading && privacySettings && (
-        <section className="mb-12">
-          <h2 className="font-display text-xl text-ink-100 mb-5 flex items-center gap-2">
-            <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
-            {t.settings.privacy}
-          </h2>
-          <PrivacySettings
-            settings={privacySettings}
-            onUpdate={(updated) => setPrivacySettings(updated)}
-          />
-        </section>
-      )}
+      {/* Language */}
+      <section className="mb-10">
+        <SectionHeading icon={Languages}>{t.settings.language}</SectionHeading>
+        <Card variant="panel" className="p-6">
+          <fieldset>
+            <legend className="sr-only">{t.settings.language}</legend>
+            <div className="flex flex-wrap gap-2">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={language === opt.value}
+                  onClick={() => handleLanguageChange(opt.value)}
+                  className={cn(
+                    'inline-flex items-center justify-center min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                    language === opt.value
+                      ? 'bg-accent text-accent-ink'
+                      : 'bg-surface text-ink-2 border border-line hover:bg-surface-2 hover:text-ink',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <p className="text-xs text-ink-2 mt-4">{t.settings.languageHint}</p>
+          <div className="pt-4 flex flex-wrap items-center justify-end gap-3">
+            {/* Theme applies instantly; language waits for Save. No dedicated
+                "unsaved" key exists, so reuse the settings-scoped save label
+                as a polite status chip. */}
+            {languageIsDirty && (
+              <span role="status" aria-live="polite" className="text-xs text-warning">
+                {t.privacySettings.saveChanges}
+              </span>
+            )}
+            <Button variant="primary" size="sm" onClick={saveGeneral} disabled={isSaving}>
+              {isSaving ? t.settings.saving : t.settings.saveGeneral}
+            </Button>
+          </div>
+        </Card>
+      </section>
 
-      {/* AI Configuration Section */}
-      <section>
-        <h2 className="font-display text-xl text-ink-100 mb-2 flex items-center gap-2">
-          <span className="w-1.5 h-5 bg-accent-400 rounded-full" />
-          {t.settings.aiConfig}
-        </h2>
-        <p className="text-ink-200/60 text-sm mb-6 ml-4">
-          {t.settings.aiConfigDesc}
-        </p>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {/* AI configuration */}
+      <section className="mb-10">
+        <SectionHeading icon={Cpu}>{t.settings.aiConfig}</SectionHeading>
+        <p className="text-ink-2 text-sm mb-4">{t.settings.aiConfigDesc}</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {agentKeys.map((agent) => (
             <AgentConfigCard key={agent} agentKey={agent} />
           ))}
         </div>
+      </section>
+
+      {/* Privacy */}
+      <section>
+        <SectionHeading icon={ShieldCheck}>{t.settings.privacy}</SectionHeading>
+        <p className="text-ink-2 text-sm mb-4">{t.settings.privacyHint}</p>
+        {privacy.isLoading ? (
+          <div className="flex items-center gap-3 text-ink-2 py-8">
+            <Spinner size="md" />
+            <span className="text-sm">{t.settings.loading}</span>
+          </div>
+        ) : privacy.error ? (
+          <Card variant="panel" className="p-6 text-center">
+            <p role="alert" className="text-sm text-danger mb-3">{t.privacySettings.loadFailed}</p>
+            <Button variant="secondary" size="sm" onClick={privacy.refetch}>
+              {t.errors.reloadPage}
+            </Button>
+          </Card>
+        ) : privacy.settings ? (
+          <PrivacySettings settings={privacy.settings as PrivacySettingsData} onUpdate={privacy.setSettings} />
+        ) : null}
       </section>
     </div>
   );

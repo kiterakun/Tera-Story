@@ -23,17 +23,18 @@ async function runDailyReset(): Promise<void> {
 
     // Only run once per UTC day
     if (lastResetDate === today) return;
-    lastResetDate = today;
+    // Do NOT set lastResetDate yet — only set after all DB ops succeed,
+    // so a failure is retried on the next interval tick.
 
     console.log(`[DailyReset] Running daily reset for ${today}`);
 
-    // Reset streak freeze tokens on Monday
+    // Reset streak freeze tokens on Monday — only current week, not all prior weeks
     const todayDay = new Date(today + 'T00:00:00Z').getUTCDay();
     if (todayDay === 1) {
       const weekStart = getWeekStartDateString(today);
       await StreakFreeze.updateMany(
-        { weekStart: { $lt: weekStart } },
-        { weekStart, available: 1, usedDates: [] }
+        { weekStart },
+        { available: 1, usedDates: [] }
       );
       console.log(`[DailyReset] Reset streak freeze tokens for week ${weekStart}`);
     }
@@ -52,9 +53,12 @@ async function runDailyReset(): Promise<void> {
       );
     }
 
+    // Set lastResetDate only after all DB ops succeed
+    lastResetDate = today;
     console.log('[DailyReset] Daily reset complete');
   } catch (err) {
     console.error('[DailyReset] Error during daily reset:', err);
+    // lastResetDate remains null → will retry on next interval tick
   }
 }
 

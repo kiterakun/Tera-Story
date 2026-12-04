@@ -29,14 +29,16 @@ vi.mock('../../stores/settingsStore', () => {
 });
 
 describe('LandingPage smoke test', () => {
-  it('renders the public premium landing content and auth CTAs', () => {
+  it('renders the public landing content and auth CTAs', () => {
     renderWithRouter(<LandingPage />);
 
     // test-setup forces 'tera-lang' = 'vi', so all visible copy must come from the VI translation tree.
-    expect(screen.getByRole('heading', { level: 1, name: /Xây dựng thế giới/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Nền tảng kể chuyện tương tác/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Bắt đầu chuyến đi/i })[0]).toHaveAttribute('href', '/register');
     expect(screen.getAllByRole('link', { name: /Đăng nhập/i })[0]).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('heading', { name: /Nền tảng truyện với bộ nhớ trạng thái trò chơi/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Thả tài sản điện ảnh của riêng bạn/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Cách hoạt động/i })).toBeInTheDocument();
+    // The placeholder media guide was removed — no nav link or section.
+    expect(screen.queryByRole('link', { name: /Hướng dẫn Media/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Thả tài sản điện ảnh của riêng bạn/i })).not.toBeInTheDocument();
   });
 });

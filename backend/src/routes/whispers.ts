@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
 import { Playthrough, type IPlaythroughDocument } from '../models/Playthrough';
 import { WhispersCache } from '../models/WhispersCache';
+import { User } from '../models/User';
 import { generateWhispers } from '../agents/supportAgent';
 import { createUserProviderRegistry } from '../providers/registry';
 import { UserSettings } from '../models/UserSettings';
@@ -131,12 +132,32 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         settings.language ?? 'en'
       );
 
+      // The LLM sometimes returns a slug (e.g. "gieng_can_dau_lang") for
+      // relatedEntityId instead of a 24-char hex ObjectId. The schema casts
+      // this field to ObjectId, so a slug throws a CastError that aborts the
+      // whole cache write. Drop the field when it is not a valid ObjectId —
+      // the whisper content is still useful without the relation.
+      const objectIdPattern = /^[a-fA-F0-9]{24}$/;
+      const sanitizedWhispers = whisperResult.whispers.map((whisper) => {
+        if (
+          whisper.relatedEntityId &&
+          !objectIdPattern.test(whisper.relatedEntityId)
+        ) {
+          // Drop the invalid relation; the content is still useful without it.
+          const rest = { ...whisper };
+          delete rest.relatedEntityId;
+          return rest;
+        }
+        return whisper;
+      });
+
       // Cache result (7-day TTL)
       await WhispersCache.findOneAndUpdate(
         { playthroughId },
         {
           playthroughId,
-          whispers: whisperResult.whispers,
+          userId,
+          whispers: sanitizedWhispers,
           generatedAt: new Date(),
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         },
@@ -147,7 +168,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         status: 'success',
         data: {
           playthroughId,
-          whispers: whisperResult.whispers,
+          whispers: sanitizedWhispers,
           daysAway,
           generatedAt: new Date(),
           hasNew: true,
@@ -182,15 +203,31 @@ router.post('/mark-viewed', async (req: AuthRequest, res: Response): Promise<voi
     const playthrough = await verifyOwnership(playthroughId as string, userId, res);
     if (!playthrough) return;
 
-    // Update cache viewedAt
-    await WhispersCache.findOneAndUpdate(
-      { playthroughId },
-      { $set: { viewedAt: new Date() } }
+    // Atomically transition the cache from unviewed → viewed. Only the caller
+    // whose conditional update matches (viewedAt was null/absent) actually
+    // flips it, so concurrent mark-viewed calls cannot double-count. The
+    // returned doc carries the whisper count to add.
+    const newlyViewed = await WhispersCache.findOneAndUpdate(
+      { playthroughId, viewedAt: null },
+      { $set: { viewedAt: new Date() } },
+      { returnDocument: 'after' }
     );
 
     // Update playthrough
     playthrough.lastWhispersViewedAt = new Date();
     await playthrough.save();
+
+    // Count whispers read once per batch (drives loremaster) — only the winner
+    // of the atomic transition above increments.
+    if (newlyViewed) {
+      try {
+        await User.findByIdAndUpdate(userId, {
+          $inc: { totalWhispersRead: newlyViewed.whispers.length },
+        });
+      } catch (uErr) {
+        console.error('Failed to increment totalWhispersRead:', uErr);
+      }
+    }
 
     res.json({
       status: 'success',

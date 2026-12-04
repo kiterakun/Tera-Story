@@ -123,4 +123,49 @@ describe('Worlds routes', () => {
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('No token provided');
   });
+
+  it('GET /api/worlds/templates lists quick-start template summaries', async () => {
+    const res = await agent.get('/api/worlds/templates');
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.templates)).toBe(true);
+    expect(res.body.templates.length).toBeGreaterThanOrEqual(20);
+    const sample = res.body.templates[0];
+    expect(sample).toMatchObject(
+      expect.objectContaining({
+        id: expect.any(String),
+        name: expect.any(String),
+        genre: expect.any(String),
+      }),
+    );
+    expect(sample.resourceCount).toBeGreaterThan(0);
+  });
+
+  it('GET /api/worlds/templates/:id returns full template detail', async () => {
+    const res = await agent.get('/api/worlds/templates/high-fantasy');
+
+    expect(res.status).toBe(200);
+    expect(res.body.template).toMatchObject({ id: 'high-fantasy', genre: 'fantasy' });
+    expect(res.body.template.resourceTemplates.length).toBeGreaterThan(0);
+    expect(res.body.template.specialItemTemplates.length).toBeGreaterThan(0);
+    expect(res.body.template.organizationTemplates.length).toBeGreaterThan(0);
+  });
+
+  it('GET /api/worlds/templates/:id returns 404 for unknown template', async () => {
+    const res = await agent.get('/api/worlds/templates/does-not-exist');
+    expect(res.status).toBe(404);
+  });
+
+  it('POST /api/worlds/from-template/:id creates a complete world (resources + orgs)', async () => {
+    const res = await agent
+      .post('/api/worlds/from-template/high-fantasy')
+      .send({ name: 'My High Fantasy' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.world.genre).toBe('fantasy');
+    expect(res.body.world.resourceTemplates.length).toBeGreaterThan(0);
+    expect(res.body.world.locationResourceTemplates.length).toBeGreaterThan(0);
+    expect(res.body.world.organizationTemplates.length).toBeGreaterThan(0);
+    expect(res.body.specialItemTemplates.length).toBeGreaterThan(0);
+  });
 });

@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
+import { Chapter } from '../models/Chapter';
 import { DailyLogin } from '../models/DailyLogin';
 import { Friendship } from '../models/Friendship';
 import { StoryCard } from '../models/StoryCard';
 import { User } from '../models/User';
+import { UserAchievement } from '../models/UserAchievement';
 
 export type LeaderboardType = 'scenes' | 'achievements' | 'streak' | 'cards';
 export type LeaderboardScope = 'friends' | 'global';
@@ -24,12 +26,16 @@ interface RankedValue {
 }
 
 function weekStart(): Date {
+  // UTC week boundary (Monday 00:00 UTC) to match the rest of the app
+  // (dailyService uses UTC). Server-local time shifted weekly rankings by the
+  // host's timezone offset.
   const now = new Date();
-  const day = now.getDay();
+  const day = now.getUTCDay();
   const diff = day === 0 ? 6 : day - 1;
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - diff);
+  const start = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+  start.setUTCDate(start.getUTCDate() - diff);
   return start;
 }
 
@@ -58,7 +64,14 @@ async function rankedFromUserField(
   ids: string[] | null,
   period: LeaderboardPeriod
 ): Promise<RankedValue[]> {
-  if (period === 'weekly') return [];
+  // Weekly is derived from dated collections; alltime uses the denormalized
+  // counter on User. (Previously weekly returned [] for scenes/achievements,
+  // so the UI's weekly toggle was silently empty for two of four types.)
+  if (period === 'weekly') {
+    return field === 'totalScenesCompleted'
+      ? rankedWeeklyScenes(scope, ids)
+      : rankedWeeklyAchievements(scope, ids);
+  }
 
   const filter: Record<string, unknown> = scope === 'global'
     ? { 'privacySettings.showOnLeaderboard': true }
@@ -74,6 +87,56 @@ async function rankedFromUserField(
     userId: user._id.toString(),
     value: typeof user[field] === 'number' ? user[field] : 0,
   }));
+}
+
+/** Weekly scenes = chapters completed this week, attributed to the owning user
+ *  (Chapter has no userId — resolve it through Playthrough). */
+async function rankedWeeklyScenes(
+  scope: LeaderboardScope,
+  ids: string[] | null
+): Promise<RankedValue[]> {
+  const match: Record<string, unknown> = { createdAt: { $gte: weekStart() } };
+  if (scope === 'friends') match.playthroughId = { $in: (ids ?? []).map((id) => new mongoose.Types.ObjectId(id)) };
+
+  const rows = await Chapter.aggregate<{ _id: mongoose.Types.ObjectId; value: number }>([
+    { $match: match },
+    {
+      $lookup: {
+        from: 'playthroughs',
+        localField: 'playthroughId',
+        foreignField: '_id',
+        as: 'pt',
+      },
+    },
+    { $unwind: '$pt' },
+    { $group: { _id: '$pt.userId', value: { $sum: 1 } } },
+    { $sort: { value: -1 } },
+    { $limit: 100 },
+  ]);
+
+  return rows
+    .filter((row) => row._id != null)
+    .map((row) => ({ userId: row._id.toString(), value: row.value }));
+}
+
+/** Weekly achievements = achievements unlocked this week per user. */
+async function rankedWeeklyAchievements(
+  scope: LeaderboardScope,
+  ids: string[] | null
+): Promise<RankedValue[]> {
+  const match: Record<string, unknown> = { unlockedAt: { $gte: weekStart() } };
+  if (scope === 'friends') match.userId = { $in: (ids ?? []).map((id) => new mongoose.Types.ObjectId(id)) };
+
+  const rows = await UserAchievement.aggregate<{ _id: mongoose.Types.ObjectId; value: number }>([
+    { $match: match },
+    { $group: { _id: '$userId', value: { $sum: 1 } } },
+    { $sort: { value: -1 } },
+    { $limit: 100 },
+  ]);
+
+  return rows
+    .filter((row) => row._id != null)
+    .map((row) => ({ userId: row._id.toString(), value: row.value }));
 }
 
 async function rankedFromStreak(
@@ -92,7 +155,9 @@ async function rankedFromStreak(
     { $limit: 100 },
   ]);
 
-  return rows.map((row) => ({ userId: row._id.toString(), value: row.value }));
+  return rows
+    .filter((row) => row._id != null)
+    .map((row) => ({ userId: row._id.toString(), value: row.value }));
 }
 
 async function rankedFromCards(
@@ -111,7 +176,9 @@ async function rankedFromCards(
     { $limit: 100 },
   ]);
 
-  return rows.map((row) => ({ userId: row._id.toString(), value: row.value }));
+  return rows
+    .filter((row) => row._id != null)
+    .map((row) => ({ userId: row._id.toString(), value: row.value }));
 }
 
 async function loadRankedValues(
@@ -148,11 +215,11 @@ export async function getLeaderboard(
   const usersById = new Map(users.map((user) => [user._id.toString(), user]));
   const entries: LeaderboardEntry[] = [];
 
-  ranked.forEach((entry, index) => {
+  ranked.forEach((entry) => {
     const user = usersById.get(entry.userId);
     if (!user) return;
     entries.push({
-      rank: index + 1,
+      rank: entries.length + 1,
       userId: entry.userId,
       username: user.username,
       displayName: user.displayName,

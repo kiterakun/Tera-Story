@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DirectorPanel } from '../../../components/story-reader/DirectorPanel';
-import { DEFAULT_DIRECTOR } from '../../../components/story-reader/directorModel';
 
 function mockFetchOnce(data: unknown, status = 200) {
   return vi.fn().mockResolvedValueOnce({
@@ -12,22 +11,31 @@ function mockFetchOnce(data: unknown, status = 200) {
 }
 
 describe('DirectorPanel', () => {
-  it('renders sliders and segmented controls from fetched director', async () => {
+  it('renders segmented controls from fetched director (no sliders)', async () => {
     const fetchSpy = mockFetchOnce({
       status: 'success',
-      data: { director: { tone: 'whimsical', danger: 80, romance: 10, comedy: 90, pacing: 'fast' } },
+      data: { director: { tone: 'whimsical', pacing: 'fast', narrativeStyle: 'deep' } },
     });
     vi.stubGlobal('fetch', fetchSpy);
 
     render(<DirectorPanel playthroughId="p1" />);
 
     await waitFor(() => {
-      expect(screen.getByRole('slider', { name: /Nguy hiểm/i })).toHaveValue('80');
+      expect(screen.getByRole('button', { name: /Chiều sâu/i })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
-    expect(screen.getByRole('slider', { name: /Lãng mạn/i })).toHaveValue('10');
-    expect(screen.getByRole('slider', { name: /Hài hước/i })).toHaveValue('90');
-    expect(screen.getByRole('button', { name: /Hài hước/i })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Nhanh/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Hài hước/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /Nhanh/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // The old danger/romance/comedy sliders must be gone.
+    expect(screen.queryByRole('slider')).toBeNull();
 
     vi.unstubAllGlobals();
   });
@@ -39,28 +47,43 @@ describe('DirectorPanel', () => {
     render(<DirectorPanel playthroughId="p1" />);
 
     await waitFor(() => {
-      expect(screen.getByRole('slider', { name: /Nguy hiểm/i })).toHaveValue(
-        String(DEFAULT_DIRECTOR.danger),
+      expect(screen.getByRole('button', { name: /Bình thường/i })).toHaveAttribute(
+        'aria-pressed',
+        'true',
       );
     });
+    // Default narrativeStyle and tone are both "balanced" (Cân bằng).
+    const balancedButtons = screen.getAllByRole('button', { name: /Cân bằng/i });
+    expect(balancedButtons).toHaveLength(2);
+    for (const btn of balancedButtons) {
+      expect(btn).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(screen.queryByRole('slider')).toBeNull();
+
     vi.unstubAllGlobals();
   });
 
   it('reset button restores defaults', async () => {
     const fetchSpy = mockFetchOnce({
       status: 'success',
-      data: { director: { ...DEFAULT_DIRECTOR, danger: 99 } },
+      data: { director: { tone: 'serious', pacing: 'fast', narrativeStyle: 'deep' } },
     });
     vi.stubGlobal('fetch', fetchSpy);
 
     render(<DirectorPanel playthroughId="p1" />);
+
     await waitFor(() => {
-      expect(screen.getByRole('slider', { name: /Nguy hiểm/i })).toHaveValue('99');
+      expect(screen.getByRole('button', { name: /Chiều sâu/i })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
     fireEvent.click(screen.getByRole('button', { name: /Khôi phục mặc định/i }));
-    expect(screen.getByRole('slider', { name: /Nguy hiểm/i })).toHaveValue(
-      String(DEFAULT_DIRECTOR.danger),
+    expect(screen.getByRole('button', { name: /Chiều sâu/i })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
+
     vi.unstubAllGlobals();
   });
 });

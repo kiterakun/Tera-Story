@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import * as storyApi from '../services/storyApi';
 import type { GenerateChapterResponse, GenerationState } from '../services/storyApi';
 
@@ -32,6 +32,15 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   const [errorDetails, setErrorDetails] = useState<{ phase?: string; details?: string } | null>(null);
   const [generationState, setGenerationState] = useState<GenerationState | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
+  const isGeneratingRef = useRef(false);
+
+  // Abort active stream on unmount
+  useEffect(() => {
+    return () => {
+      cancelRef.current?.();
+      cancelRef.current = null;
+    };
+  }, []);
 
   const isAwaitingUser = generationState?.status === 'awaiting_user';
 
@@ -57,6 +66,11 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   }, []);
 
   const generateChapterStream = useCallback((playthroughId: string, choice: string): Promise<GenerateChapterResponse | null> => {
+    // Guard against overlapping streams
+    if (isGeneratingRef.current) {
+      cancelRef.current?.();
+    }
+    isGeneratingRef.current = true;
     setIsGenerating(true);
     setIsStreaming(true);
     setStreamingText('');
@@ -74,12 +88,14 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
           setStreamPhase(phase);
         },
         onComplete: (data) => {
+          isGeneratingRef.current = false;
           setIsGenerating(false);
           setIsStreaming(false);
           setStreamPhase('');
           resolve(data);
         },
         onError: (err) => {
+          isGeneratingRef.current = false;
           setError(err);
           setIsGenerating(false);
           setIsStreaming(false);
@@ -93,6 +109,11 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   }, []);
 
   const resumeChapter = useCallback((playthroughId: string): Promise<GenerateChapterResponse | null> => {
+    // Guard against overlapping streams
+    if (isGeneratingRef.current) {
+      cancelRef.current?.();
+    }
+    isGeneratingRef.current = true;
     setIsGenerating(true);
     setIsStreaming(true);
     setStreamingText('');
@@ -108,6 +129,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
           setStreamPhase(phase);
         },
         onComplete: (data) => {
+          isGeneratingRef.current = false;
           setIsGenerating(false);
           setIsStreaming(false);
           setStreamPhase('');
@@ -115,6 +137,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
           resolve(data);
         },
         onError: (err, details) => {
+          isGeneratingRef.current = false;
           setError(err);
           setErrorDetails(details ?? null);
           setIsGenerating(false);
@@ -130,6 +153,8 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
 
   const cancelStream = useCallback(() => {
     cancelRef.current?.();
+    cancelRef.current = null;
+    isGeneratingRef.current = false;
     setIsGenerating(false);
     setIsStreaming(false);
     setStreamPhase('');

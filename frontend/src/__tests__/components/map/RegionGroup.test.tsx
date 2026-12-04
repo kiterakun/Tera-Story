@@ -3,8 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { RegionGroup } from '../../../components/map/RegionGroup';
 
 const locations = [
-  { _id: 'l1', name: 'Hollow Keep', description: 'x', type: 'dungeon', status: 'known', region: { _id: 'r1', name: 'North', continentId: 'c1' }, regionId: 'r1', dynamicStats: [], worldId: 'w1', playthroughId: 'p1', createdAt: '' },
-  { _id: 'l2', name: 'Greenhold', description: 'y', type: 'town', status: 'visited', region: { _id: 'r1', name: 'North', continentId: 'c1' }, regionId: 'r1', dynamicStats: [], worldId: 'w1', playthroughId: 'p1', createdAt: '' },
+  { _id: 'l1', name: 'Hollow Keep', description: 'x', type: 'dungeon' as const, status: 'known', regionId: 'r1', discoveredAt: 0, connectedLocations: [], dynamicStats: [], playthroughId: 'p1' },
+  { _id: 'l2', name: 'Greenhold', description: 'y', type: 'town' as const, status: 'visited', regionId: 'r1', discoveredAt: 0, connectedLocations: [], dynamicStats: [], playthroughId: 'p1' },
 ];
 
 describe('RegionGroup', () => {

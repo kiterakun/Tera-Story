@@ -1,17 +1,9 @@
 import { Router, Response } from 'express';
-import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { SpecialItem } from '../models/SpecialItem';
+import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
-
-// Safe model access for Playthrough
-function getPlaythroughModel() {
-  return (
-    mongoose.models['Playthrough'] ||
-    mongoose.model('Playthrough', new mongoose.Schema({}, { strict: false }))
-  );
-}
 
 // GET /api/playthroughs/:playthroughId/special-items — list all special items
 router.get(
@@ -21,16 +13,9 @@ router.get(
       const userId = req.user!.id;
       const { playthroughId } = req.params;
 
-      const Playthrough = getPlaythroughModel();
-      const playthrough = await Playthrough.findById(playthroughId).lean();
-
-      if (!playthrough) {
-        res.status(404).json({ error: 'Playthrough not found' });
-        return;
-      }
-
-      if ((playthrough as Record<string, unknown>).userId?.toString() !== userId) {
-        res.status(403).json({ error: 'Forbidden' });
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -62,11 +47,18 @@ router.get(
   '/special-items/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
       const specialItem = await SpecialItem.findById(id).lean();
 
       if (!specialItem) {
         res.status(404).json({ error: 'Special item not found' });
+        return;
+      }
+
+      const ownership = await verifyPlaythroughOwnership(specialItem.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -86,16 +78,9 @@ router.get(
       const userId = req.user!.id;
       const { playthroughId, characterId } = req.params;
 
-      const Playthrough = getPlaythroughModel();
-      const playthrough = await Playthrough.findById(playthroughId).lean();
-
-      if (!playthrough) {
-        res.status(404).json({ error: 'Playthrough not found' });
-        return;
-      }
-
-      if ((playthrough as Record<string, unknown>).userId?.toString() !== userId) {
-        res.status(403).json({ error: 'Forbidden' });
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
         return;
       }
 
@@ -122,6 +107,7 @@ router.put(
   '/special-items/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
       const { name, description, imageUrl, category } = req.body;
 
@@ -132,7 +118,12 @@ router.put(
         return;
       }
 
-      // SpecialItem model has no userId field — ownership validated via playthrough access in list endpoints
+      const ownership = await verifyPlaythroughOwnership(specialItem.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
       const update: Record<string, unknown> = {};
       if (name !== undefined) update.name = name;
       if (description !== undefined) update.description = description;
@@ -147,6 +138,10 @@ router.put(
 
       res.json({ specialItem: updated });
     } catch (err) {
+      if (err instanceof Error && (err.name === 'ValidationError' || err.name === 'CastError')) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
       console.error('Update special item error:', err);
       res.status(500).json({ error: 'Internal server error' });
     }
@@ -158,6 +153,7 @@ router.delete(
   '/special-items/:id',
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const userId = req.user!.id;
       const { id } = req.params;
 
       const specialItem = await SpecialItem.findById(id).lean();
@@ -167,7 +163,12 @@ router.delete(
         return;
       }
 
-      // SpecialItem model has no userId field — ownership validated via playthrough access in list endpoints
+      const ownership = await verifyPlaythroughOwnership(specialItem.playthroughId.toString(), userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
       await SpecialItem.findByIdAndUpdate(id, { deletedAt: new Date() });
 
       res.json({ message: 'Special item deleted' });

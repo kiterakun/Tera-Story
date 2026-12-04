@@ -54,7 +54,7 @@ export async function enrichCharacter(
     model,
     system: renderPrompt('support-character.prompt.md', { language }),
     prompt: worldContext
-      ? `Character idea: ${description}\n\n=== WORLD CONTEXT (character MUST fit this world) ===\n${worldContext}`
+      ? `Character idea: ${description}\n\n=== WORLD CONTEXT (LOOSE reference only — match the genre/tone, do NOT tie the character to specific places, factions, events, or lore) ===\n${worldContext}`
       : `Character idea: ${description}`,
     temperature: 0.7,
   });

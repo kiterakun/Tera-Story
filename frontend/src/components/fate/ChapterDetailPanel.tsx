@@ -2,6 +2,9 @@ import type { ThreadNode } from '../../services/fateThreadsApi';
 
 import { useTranslation } from '../../i18n';
 import { Drawer, DrawerHeader, DrawerBody, DrawerFooter } from '../../design-system';
+import { Button } from '../../design-system';
+import { arcLabel } from './fateThreads.contract';
+import { FATE_THREAD_CHIP_CLASS } from './fateThreadTokens';
 
 interface ChapterDetailPanelProps {
   isOpen: boolean;
@@ -9,6 +12,14 @@ interface ChapterDetailPanelProps {
   onClose: () => void;
 }
 
+/**
+ * ChapterDetailPanel — the detail drawer for one thread node.
+ *
+ * W4-S02: focus trap / ESC / focus restore come from the shared `Drawer`
+ * primitive. Chips and prose move onto the soft-material tokens; the old
+ * `text-rar-legendary` / `bg-surface` pair rendered identically in all four
+ * themes.
+ */
 export function ChapterDetailPanel({
   isOpen,
   node,
@@ -16,27 +27,27 @@ export function ChapterDetailPanel({
 }: ChapterDetailPanelProps) {
   const t = useTranslation();
   return (
-    <Drawer
-      open={isOpen}
-      onClose={onClose}
-      side="right"
-      width="md"
-      className="w-[400px] max-w-full border-l border-ink-700"
-    >
+    <Drawer open={isOpen} onClose={onClose} title={node?.title ?? ''} side="right" width="md">
       {node && (
         <>
           <DrawerHeader>
             <div>
-              <h2 className="text-lg font-bold text-gold-400">{node.title}</h2>
-              <p className="text-xs text-ink-400 mt-1">
-                {t.fateThreads.arcLabel.replace('{index}', String(node.arcIndex + 1))} &middot; {t.fateThreads.chapterLabel.replace('{index}', String(node.chapterIndex + 1))}
-                {node.isCurrentPath && (
-                  <span className="ml-2 inline-block rounded-full bg-gold-500/20 px-2 py-0.5 text-xs text-gold-400">
+              <h2 className="text-lg font-display text-ink">{node.title}</h2>
+              <p className="text-xs text-ink-2 mt-1 flex flex-wrap items-center gap-2">
+                <span>
+                  {t.fateThreads.arcLabel.replace('{index}', arcLabel(node.arcIndex))} ·{' '}
+                  {t.fateThreads.chapterLabel.replace('{index}', String(node.chapterIndex + 1))}
+                </span>
+                {node.isCurrentPath ? (
+                  <span
+                    className={`inline-block rounded-full border px-2 py-0.5 text-xs ${FATE_THREAD_CHIP_CLASS.currentChip}`}
+                  >
                     {t.fateThreads.currentPath}
                   </span>
-                )}
-                {!node.isCurrentPath && (
-                  <span className="ml-2 inline-block rounded-full bg-ink-800 px-2 py-0.5 text-xs text-ink-400">
+                ) : (
+                  <span
+                    className={`inline-block rounded-full border px-2 py-0.5 text-xs ${FATE_THREAD_CHIP_CLASS.ghostChip}`}
+                  >
                     {t.fateThreads.unselectedBranch}
                   </span>
                 )}
@@ -46,34 +57,35 @@ export function ChapterDetailPanel({
 
           <DrawerBody className="p-5">
             <div className="mb-4">
-              <h3 className="text-sm font-semibold text-ink-300 uppercase tracking-wider mb-2">
+              <h3 className="text-sm font-semibold text-ink-2 uppercase tracking-wider mb-2">
                 {t.fateThreads.summary}
               </h3>
-              <p className="text-sm leading-relaxed text-narration whitespace-pre-line">
+              <p className="font-read text-base leading-relaxed text-ink whitespace-pre-line">
                 {node.summary || t.fateThreads.noContent}
               </p>
             </div>
 
             {node.isCompleted && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
-                <p className="text-xs text-emerald-400">{t.fateThreads.completedChapter}</p>
+              <div
+                className={`rounded-lg border px-3 py-2 ${FATE_THREAD_CHIP_CLASS.completedChip}`}
+              >
+                <p className="text-xs">{t.fateThreads.completedChapter}</p>
               </div>
             )}
 
             {!node.isCompleted && node.isCurrentPath && (
-              <div className="rounded-lg border border-gold-400/30 bg-gold-500/10 px-3 py-2">
-                <p className="text-xs text-gold-400">{t.fateThreads.currentArc}</p>
+              <div
+                className={`rounded-lg border px-3 py-2 ${FATE_THREAD_CHIP_CLASS.currentChip}`}
+              >
+                <p className="text-xs">{t.fateThreads.currentArc}</p>
               </div>
             )}
           </DrawerBody>
 
           <DrawerFooter>
-            <button
-              onClick={onClose}
-              className="w-full px-4 py-2 rounded-lg border border-ink-600 text-ink-300 hover:bg-ink-800 transition-colors text-sm"
-            >
+            <Button variant="secondary" onClick={onClose} className="w-full">
               {t.fateThreads.close}
-            </button>
+            </Button>
           </DrawerFooter>
         </>
       )}

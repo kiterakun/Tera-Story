@@ -33,8 +33,14 @@ export function useGallery(params?: {
       setTotal(res.data.total);
       setTotalPages(res.data.totalPages);
       // Also fetch stats
-      const statsRes = await galleryApi.fetchGalleryStats();
-      setStats(statsRes.data);
+      let statsData: GalleryStats | null = null;
+      try {
+        const statsRes = await galleryApi.fetchGalleryStats();
+        statsData = statsRes.data;
+      } catch {
+        // Stats is a nice-to-have: a failed stats call must not empty the grid.
+      }
+      setStats(statsData);
     } catch {
       setError('Failed to load gallery');
     } finally {

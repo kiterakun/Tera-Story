@@ -20,9 +20,31 @@ describe('XPBar', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   });
 
+  it('treats a zero target as already full instead of NaN (W4-S04 must-do)', () => {
+    render(<XPBar currentXp={0} xpToNextLevel={0} />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '100');
+    expect(bar.getAttribute('aria-valuetext')).toBe('100%');
+  });
+
+  it('names the bar from a token, not a hardcoded English string', () => {
+    render(<XPBar currentXp={50} xpToNextLevel={100} />);
+    // setup.ts pins the language to Vietnamese.
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-label',
+      'XP tích lũy để lên cấp tiếp theo',
+    );
+  });
+
+  it('uses the theme accent token rather than a fixed gold hex', () => {
+    render(<XPBar currentXp={50} xpToNextLevel={100} />);
+    const fill = screen.getByRole('progressbar').firstElementChild!;
+    expect(fill.className).toContain('bg-accent');
+    expect(fill.className).not.toMatch(/gold|amber|yellow/);
+  });
+
   it('has no axe violations', async () => {
     const { container } = render(<XPBar currentXp={50} xpToNextLevel={100} animated />);
-    const results = await axe(container);
-    expect(results.violations).toEqual([]);
+    expect((await axe(container)).violations).toEqual([]);
   });
 });

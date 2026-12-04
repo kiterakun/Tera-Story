@@ -4,7 +4,10 @@ import { extractJson } from '../utils/jsonExtractor';
 import { Continent, type IContinentDocument } from '../models/Continent';
 import { Region, type IRegionDocument } from '../models/Region';
 import { Location, type ILocationDocument } from '../models/Location';
+import { Playthrough } from '../models/Playthrough';
 import { emit } from '../services/sseManager';
+import { initializeLocationDynamicStats } from '../services/characterService';
+import { validateEntityStats } from '../utils/entityStats';
 import { renderPrompt } from './prompts/renderPrompt';
 
 export interface MapAgentParams {
@@ -117,6 +120,19 @@ export async function addLocation(
     throw new Error(`Region not found: ${regionId}`);
   }
 
+  // Ensure the location always carries stats. Callers that don't pass
+  // dynamicStats (spawn location, travel fallback) would otherwise persist an
+  // empty block. Derive worldId from the playthrough and load the world's
+  // location templates (or their complete defaults).
+  let stats = dynamicStats;
+  if (!stats || stats.length === 0) {
+    const playthrough = await Playthrough.findById(playthroughId).select('worldId').lean();
+    if (playthrough?.worldId) {
+      stats = await initializeLocationDynamicStats(playthrough.worldId.toString());
+    }
+  }
+  stats = validateEntityStats(stats ?? [], 'location', name);
+
   const connectedLocations: string[] = [];
   if (connectedTo) {
     connectedLocations.push(connectedTo);
@@ -131,7 +147,7 @@ export async function addLocation(
     discoveredAt: Date.now(),
     status: 'known',
     connectedLocations,
-    dynamicStats: dynamicStats || [],
+    dynamicStats: stats,
   });
 
   if (connectedTo) {

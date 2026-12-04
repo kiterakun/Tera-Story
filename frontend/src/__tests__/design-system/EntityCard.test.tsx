@@ -18,7 +18,7 @@ describe('EntityCard primitive', () => {
     expect(screen.getByRole('button', { name: 'Linh, Protagonist' })).toBeInTheDocument();
     expect(screen.getByText('Linh')).toBeInTheDocument();
     expect(screen.getByText('Protagonist')).toBeInTheDocument();
-    expect(screen.getByText('active')).toHaveClass('text-green-400', 'bg-green-500/10');
+    expect(screen.getByText('active')).toHaveClass('text-success', 'bg-success/10');
   });
 
   it('renders item variant with rarity badge from Badge primitive', () => {
@@ -32,8 +32,8 @@ describe('EntityCard primitive', () => {
       />,
     );
 
-    expect(screen.getByText('legendary')).toHaveClass('text-amber-400', 'bg-amber-500/10');
-    expect(screen.getByText('active')).toHaveClass('text-green-400', 'bg-green-500/10');
+    expect(screen.getByText('legendary')).toHaveClass('text-rar-legendary', 'bg-rar-legendary/10');
+    expect(screen.getByText('active')).toHaveClass('text-success', 'bg-success/10');
   });
 
   it('renders special-item variant with special status mapping', () => {
@@ -47,8 +47,8 @@ describe('EntityCard primitive', () => {
       />,
     );
 
-    expect(screen.getByText('rare')).toHaveClass('text-blue-400');
-    expect(screen.getByText('sealed')).toHaveClass('text-red-400', 'bg-red-500/10');
+    expect(screen.getByText('rare')).toHaveClass('text-rar-rare');
+    expect(screen.getByText('sealed')).toHaveClass('text-danger', 'bg-danger/10');
   });
 
   it('renders organization variant with organization status mapping', () => {
@@ -61,7 +61,7 @@ describe('EntityCard primitive', () => {
       />,
     );
 
-    expect(screen.getByText('hidden')).toHaveClass('text-amber-400', 'bg-amber-500/10');
+    expect(screen.getByText('hidden')).toHaveClass('text-warning', 'bg-warning/10');
   });
 
   it('renders image when imageUrl is provided', () => {
@@ -92,7 +92,7 @@ describe('EntityCard primitive', () => {
 
     const card = screen.getByRole('button', { name: 'Selected Hero' });
     expect(card).toHaveAttribute('aria-pressed', 'true');
-    expect(card).toHaveClass('border-accent-500', 'bg-accent-500/10');
+    expect(card).toHaveClass('border-accent', 'bg-accent/10');
   });
 
   it('disables cards and suppresses click callbacks', () => {

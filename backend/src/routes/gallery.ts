@@ -40,13 +40,26 @@ router.get('/', validate(listQuerySchema, 'query'), async (req: AuthRequest, res
     if (req.query.rarity) filter.rarity = req.query.rarity;
     if (req.query.category) filter.category = req.query.category;
 
-    let sortOption: Record<string, 1 | -1> = { unlockedAt: -1 };
+    let cards;
     if (req.query.sort === 'rarity') {
-      sortOption = { rarity: -1, unlockedAt: -1 };
+      // Sort by rarity order (common → legendary), not alphabetically. A plain
+      // sort({ rarity: -1 }) orders by string; use $indexOfArray on the known
+      // order instead. $match must use the ObjectId (aggregation does not cast
+      // the string userId the way find() does).
+      const rarityOrder = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+      cards = await StoryCard.aggregate([
+        { $match: { ...filter, userId: userObjectId } },
+        { $addFields: { _rarityRank: { $indexOfArray: [rarityOrder, '$rarity'] } } },
+        { $sort: { _rarityRank: -1, unlockedAt: -1 } },
+        { $skip: skip },
+        { $limit: limit },
+        { $project: { _rarityRank: 0 } },
+      ]);
+    } else {
+      cards = await StoryCard.find(filter).sort({ unlockedAt: -1 }).skip(skip).limit(limit).lean();
     }
 
-    const [cards, total, stats] = await Promise.all([
-      StoryCard.find(filter).sort(sortOption).skip(skip).limit(limit).lean(),
+    const [total, stats] = await Promise.all([
       StoryCard.countDocuments(filter),
       StoryCard.aggregate([
         { $match: { userId: userObjectId } },
@@ -183,36 +196,6 @@ router.post('/:cardId/share', validate(cardIdParam, 'params'), async (req: AuthR
     });
   } catch (err) {
     logger.error({ err }, 'Share card error:');
-    res.status(500).json({ status: 'error', message: 'Internal server error' });
-  }
-});
-
-// GET /api/share/card/:shareId - Public card view
-router.get('/share/card/:shareId', validate(z.object({ shareId: z.string().min(1).max(128) }), 'params'), async (req, res: Response): Promise<void> => {
-  try {
-    const { shareId } = req.params;
-
-    const card = await StoryCard.findOne({ publicShareUrl: shareId }).lean();
-    if (!card) {
-      res.status(404).json({ status: 'error', message: 'Shared card not found' });
-      return;
-    }
-
-    res.json({
-      status: 'success',
-      data: {
-        card: {
-          imageUrl: card.imageUrl,
-          title: card.title,
-          description: card.description,
-          rarity: card.rarity,
-          category: card.category,
-          shareCount: card.shareCount,
-        },
-      },
-    });
-  } catch (err) {
-    logger.error({ err }, 'Public card error:');
     res.status(500).json({ status: 'error', message: 'Internal server error' });
   }
 });

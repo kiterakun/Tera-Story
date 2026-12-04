@@ -4,8 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { getWorldMap } from '../../../services/mapApi';
 import { useStoryStore } from '../../../stores/storyStore';
 import { useMap } from '../../../hooks/useMap';
-import { DynamicStatList } from '../../DynamicStatDisplay';
-import { LocationCard, RegionGroup } from '../../map';
+import { RegionGroup } from '../../map';
 import type { useTranslation } from '../../../i18n';
 import type { Location } from '../../../services/mapApi';
 
@@ -17,10 +16,12 @@ interface MapTabProps {
 export function MapTab({ playthroughId, t }: MapTabProps) {
   const world = useStoryStore((state) => state.world);
   const navigate = useNavigate();
-  const { currentContext, playthroughLocations, fetchCurrentLocation, fetchAllLocations } = useMap();
+  const { currentContext, playthroughLocations, fetchCurrentLocation, fetchAllLocations, fetchTravelOptions } = useMap();
 
   const [continentMap, setContinentMap] = useState<Map<string, string>>(new Map());
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  /** Travel destinations reachable from the current location. */
+  const [destinations, setDestinations] = useState<Location[]>([]);
 
   // Load world map to get continent names
   useEffect(() => {
@@ -46,6 +47,20 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playthroughId]);
 
+  // Travel options: listing the destinations available from where the
+  // player currently stands (endpoint already existed; nothing called it).
+  useEffect(() => {
+    const locationId = currentContext?.location?._id;
+    if (!locationId || !world?._id) {
+      setDestinations([]);
+      return;
+    }
+    let cancelled = false;
+    fetchTravelOptions(world._id, locationId, playthroughId)
+      .then((data) => { if (!cancelled) setDestinations(data?.destinations ?? []); });
+    return () => { cancelled = true; };
+  }, [currentContext?.location?._id, world?._id, playthroughId, fetchTravelOptions]);
+
   const regions = useMemo(() => {
     const grouped = new Map<string, { regionName: string; continentName?: string; locations: Location[] }>();
     for (const loc of playthroughLocations) {
@@ -65,59 +80,69 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
   }, [playthroughLocations, continentMap, t.map.unknownRegion]);
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="space-y-4 ">
       {/* View Detailed Map Button */}
       <button
         type="button"
         onClick={() => navigate(`/playthroughs/${playthroughId}/map`)}
-        className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm transition-all duration-200 shadow-md shadow-accent-600/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+        className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-accent text-accent-ink font-semibold text-sm transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <Compass size={16} aria-hidden="true" />
         {t.map.viewDetailedMap}
       </button>
 
+      {/* Travel destinations reachable from the current location */}
+      {destinations.length > 0 && (
+        <div>
+          <h4 className="text-xs text-ink-2 uppercase tracking-wider mb-2">
+            {t.map.connectedDestinations}
+          </h4>
+          <ul className="flex flex-wrap gap-1.5">
+            {destinations.map((dest) => (
+              <li
+                key={dest._id}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs text-ink"
+              >
+                {dest.name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Current Location */}
       {currentContext?.location ? (
-        <div className="bg-accent-900/20 border border-accent-500/40 rounded-xl p-4">
+        <div className="bg-accent-soft/20 border border-accent/40 rounded-xl p-4">
           <div className="flex justify-between items-start gap-2 mb-2">
             <div className="flex items-center gap-2">
-              <MapPin size={16} className="text-accent-400" aria-hidden="true" />
-              <h4 className="font-display text-accent-300">{t.map.currentLocation}</h4>
+              <MapPin size={16} className="text-accent" aria-hidden="true" />
+              <h4 className="font-display text-ink">{t.map.currentLocation}</h4>
             </div>
             {currentContext.region && (
-              <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-accent-300">
+              <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-ink">
                 <span className="flex items-center gap-1">
-                  <Mountain size={10} className="text-accent-400" aria-hidden="true" />
+                  <Mountain size={10} className="text-accent" aria-hidden="true" />
                   {currentContext.region.name}
                 </span>
-                <span className="text-accent-500/30" aria-hidden="true">|</span>
+                <span className="text-accent/30" aria-hidden="true">|</span>
                 <span className="flex items-center gap-1">
-                  <Globe size={10} className="text-accent-400" aria-hidden="true" />
+                  <Globe size={10} className="text-accent" aria-hidden="true" />
                   {currentContext.continent?.name || t.map.continent}
                 </span>
               </div>
             )}
           </div>
-          <h3 className="font-display text-lg text-ink-100">{currentContext.location.name}</h3>
-          <p className="text-sm text-ink-200/70 mt-1">{currentContext.location.description}</p>
-          {currentContext.location.dynamicStats && currentContext.location.dynamicStats.length > 0 && (
-            <div className="grid grid-cols-2 gap-1.5 mt-3">
-              {currentContext.location.dynamicStats.map((stat, idx) => (
-                <div key={idx} className="bg-ink-900/50 rounded px-2 py-1">
-                  <DynamicStatList stats={[stat]} templates={world?.locationResourceTemplates} compact />
-                </div>
-              ))}
-            </div>
-          )}
+          <h3 className="font-display text-lg text-ink">{currentContext.location.name}</h3>
+          <p className="text-sm text-ink-2 mt-1 line-clamp-2">{currentContext.location.description}</p>
         </div>
       ) : (
-        <p className="text-sm text-ink-200/50 text-center py-4">{t.map.noLocation}</p>
+        <p className="text-sm text-ink-2 text-center py-4">{t.map.noLocation}</p>
       )}
 
       {/* Discovered Locations grouped by region */}
       {regions.length > 0 && (
         <div className="space-y-3">
-          <h4 className="text-xs text-ink-200/50 uppercase tracking-wider">
+          <h4 className="text-xs text-ink-2 uppercase tracking-wider">
             {t.map.discoveredLocations}
           </h4>
           {regions.map((region) => (
@@ -133,10 +158,6 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
           ))}
         </div>
       )}
-
-      {/* Hidden reference: LocationCard is exported but unused at this level;
-          keeps the export in scope for downstream consumers. */}
-      {void LocationCard}
     </div>
   );
 }

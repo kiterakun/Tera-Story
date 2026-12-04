@@ -9,6 +9,18 @@ interface DynamicStatDisplayProps {
 }
 
 /**
+ * Pool values are already `current/max`. `displayFormat` only supports `{v}`;
+ * a format like `{v}/{m} HP` would render `45/100/{m} HP` (a literal, unreplaced
+ * `{m}` plus a duplicated max). In that case ignore the format and show the
+ * bare `45/100`, which is what the reader needs.
+ */
+function formatPoolValue(current: number, max: number, displayFormat?: string): string {
+  const value = `${current}/${max}`;
+  if (!displayFormat || displayFormat.includes('{m}')) return value;
+  return displayFormat.replace('{v}', value);
+}
+
+/**
  * Shared component for rendering a single dynamic stat.
  * Handles all stat types: number, text, progress, enum, pool, object.
  * Object type renders as a collapsible group with indented children.
@@ -23,13 +35,13 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-1.5 text-xs font-medium text-ink-200/70 hover:text-ink-200 transition-colors w-full"
+          className="flex items-center gap-1.5 text-xs font-medium text-ink-2 hover:text-ink transition-colors w-full"
         >
           {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           <span>{stat.k}</span>
         </button>
         {isExpanded && (
-          <div className="ml-4 space-y-1.5 border-l border-ink-700/50 pl-3">
+          <div className="ml-4 space-y-1.5 border-l border-line pl-3">
             {stat.children.map((child, idx) => {
               const childTemplate = template?.children?.find((t) => t.key === child.k);
               return (
@@ -56,16 +68,14 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
     return (
       <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
         <div className="flex items-center justify-between">
-          <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-200/60`}>{stat.k}</span>
-          <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink-100`}>
-            {template?.displayFormat
-              ? template.displayFormat.replace('{v}', `${current}/${max}`)
-              : `${current}/${max}`}
+          <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>
+            {formatPoolValue(current, max, template?.displayFormat)}
           </span>
         </div>
-        <div className="w-full bg-ink-800 rounded-full h-1.5">
+        <div className="w-full bg-surface-2 rounded-full h-1.5">
           <div
-            className="h-1.5 rounded-full bg-gradient-to-r from-red-500 to-red-400 transition-all"
+            className="h-1.5 rounded-full bg-gradient-to-r from-danger/80 to-danger transition-all"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -82,16 +92,16 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
     return (
       <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
         <div className="flex items-center justify-between">
-          <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-200/60`}>{stat.k}</span>
-          <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink-100`}>
+          <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>
             {template?.displayFormat
               ? template.displayFormat.replace('{v}', String(val))
               : String(val)}
           </span>
         </div>
-        <div className="w-full bg-ink-800 rounded-full h-1.5">
+        <div className="w-full bg-surface-2 rounded-full h-1.5">
           <div
-            className="h-1.5 rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-all"
+            className="h-1.5 rounded-full bg-gradient-to-r from-accent/80 to-accent transition-all"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -105,15 +115,15 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
 
     return (
       <div className="flex items-center justify-between">
-        <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-200/60`}>{stat.k}</span>
+        <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
         <div className="flex items-center gap-1.5">
-          <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium ${isValid ? 'text-ink-100' : 'text-red-400'}`}>
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium ${isValid ? 'text-ink' : 'text-danger'}`}>
             {template?.displayFormat
               ? template.displayFormat.replace('{v}', String(stat.v))
               : String(stat.v)}
           </span>
           {!isValid && (
-            <AlertTriangle size={12} className="text-red-400" />
+            <AlertTriangle size={12} className="text-danger" />
           )}
         </div>
       </div>
@@ -127,8 +137,8 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
 
   return (
     <div className="flex items-center justify-between">
-      <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-200/60`}>{stat.k}</span>
-      <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink-100`}>{formattedValue}</span>
+      <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
+      <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>{formattedValue}</span>
     </div>
   );
 }

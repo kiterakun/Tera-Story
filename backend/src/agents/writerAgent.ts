@@ -1,11 +1,15 @@
 import { streamText, stepCountIs } from 'ai';
 import type { LanguageModel } from 'ai';
+import { z } from 'zod';
 import type { ContextOutput } from './contextAgent';
 import { renderPrompt } from './prompts/renderPrompt';
 import { makeCreateCharacterTool } from '../tools/createCharacter';
 import { makeCreateItemTool } from '../tools/createItem';
 import { makeCreateSpecialItemTool } from '../tools/createSpecialItem';
+import { makeUpdateItemTool } from '../tools/updateItem';
+import { makeUpdateSpecialItemTool } from '../tools/updateSpecialItem';
 import { makeUpdateStatsTool } from '../tools/updateStats';
+import { makeUpdateCharacterTool } from '../tools/updateCharacter';
 import { makeUpdateEntityStatusTool } from '../tools/updateEntityStatus';
 import { makeSummarizeArcTool } from '../tools/summarizeArc';
 import { makeGenerateChoicesTool } from '../tools/generateChoices';
@@ -19,6 +23,12 @@ import { makeCreateOrganizationTool } from '../tools/createOrganization';
 import { makeUpdateOrganizationTool } from '../tools/updateOrganization';
 import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
+import { extractJson } from '../utils/jsonExtractor';
+import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
+import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
+import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
+
+type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
 
 export interface WriterAgentParams {
   contextOutput: ContextOutput;
@@ -89,21 +99,30 @@ export async function runWriterAgent(
   // ── Shared context blocks ──
 
   const existingCharacters = contextOutput.activeCharacters;
-  const existingCharacterNames = existingCharacters.map(c => c.name);
+  // Scene-relevant characters (flagged by the context agent) first, so the
+  // writer prioritizes them while still seeing the full roster.
+  const orderedCharacters = [...existingCharacters].sort(
+    (a, b) => (b.sceneRelevant ? 1 : 0) - (a.sceneRelevant ? 1 : 0)
+  );
+  const sceneRelevantNames = existingCharacters
+    .filter((c) => c.sceneRelevant)
+    .map((c) => c.name);
+  const existingCharacterNames = orderedCharacters.map(c => c.name);
 
-  const existingCharactersBlock = existingCharacters.length > 0
-    ? existingCharacters.map(c => {
+  const existingCharactersBlock = orderedCharacters.length > 0
+    ? orderedCharacters.map(c => {
         const statsStr = Object.entries(c.dynamicStats).length > 0
           ? ` [Stats: ${Object.entries(c.dynamicStats).map(([k, v]) => `${k}=${v}`).join(', ')}]`
           : '';
         const statusTag = c.status && c.status !== 'active' ? ` [STATUS: ${c.status.toUpperCase()}]` : '';
+        const relevantTag = c.sceneRelevant ? ' [SCENE-RELEVANT]' : '';
         const extra: string[] = [];
         if ('background' in c && c.background) extra.push(`Background: ${c.background}`);
         if ('personality' in c && c.personality) extra.push(`Personality: ${c.personality}`);
         if ('goals' in c && c.goals) extra.push(`Goals: ${c.goals}`);
         if ('appearance' in c && c.appearance) extra.push(`Appearance: ${c.appearance}`);
         const extraStr = extra.length > 0 ? `\n  ${extra.join('; ')}` : '';
-        return `- ${c.name} (${c.role}${statusTag}): ${c.description}${statsStr}${extraStr}`;
+        return `- ${c.name} (${c.role}${statusTag}${relevantTag}): ${c.description}${statsStr}${extraStr}`;
       }).join('\n')
     : 'No characters yet — you may create new ones.';
 
@@ -181,35 +200,39 @@ export async function runWriterAgent(
       }).join('\n')
     : '';
 
-  // --- First Chapter & Clean Content Checks ---
+  // --- Opening phase (gradual onboarding across the first chapters) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
-  const isFirstChapter = currentChapterDoc ? currentChapterDoc.chapterIndex === 0 : false;
-
-  let firstChapterInstruction = '';
-  if (isFirstChapter) {
-    firstChapterInstruction = `
-=== SPECIAL BEGINNING INSTRUCTIONS (CHAPTER 1) ===
-- This is the very first chapter of the story. The reader knows absolutely nothing about your world, characters, lore, or premise. Your primary goal is to introduce them to the world in a highly compelling and accessible way.
-- Avoid raw exposition or info-dumping. Weave details about the world's rules, magic systems, history, and geography organically through the protagonist's actions, sensory observations, and internal monologue.
-- Establish a strong, memorable voice for the protagonist. Use either first-person ("I") or third-person narration to immediately draw the reader into their mindset, social status, and personal stakes.
-- Craft a cinematic hook: start with a sensory-rich, evocative scene (a quiet morning before a storm, an awakening in a strange land, or a small but telling personal routine) that establishes the tone of the genre.
-- Make the introduction of secondary characters or factions feel natural and interesting, setting up potential conflicts or allies.
-- Ensure the reader feels fully immersed, eager, and capable of understanding the story's baseline without feeling overwhelmed by terminology.
-`;
-  }
+  const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
+  const openingPhase = getOpeningPhase(currentChapterIndex);
+  const openingInstruction = buildOpeningWriterInstruction(openingPhase, currentChapterIndex);
+  const arcPhase = getArcPhase(contextOutput.arcChapterCount ?? 0);
+  const arcEndInstruction = arcPhase === 'ending' ? buildArcEndWriterInstruction(currentChapterIndex + 1) : '';
+  // First chapter of a NEW arc (global index > 0 but the current arc has no
+  // chapters yet): continue seamlessly from the previous arc's ending.
+  const newArcBridgeInstruction =
+    currentChapterIndex > 0 && (contextOutput.arcChapterCount ?? 0) === 0
+      ? `\n=== NEW ARC — CONTINUE SEAMLESSLY ===\nThis is the first chapter of a new arc. Continue DIRECTLY from the end of the previous arc (its final chapter is reflected in the context above). Keep the same scene flow, character positions, tone, and unresolved tension. Do NOT recap, summarize, or restart — pick up exactly where it left off.\n`
+      : '';
+  const narrativeStyle = isNarrativeStyle(contextOutput.directorSettings?.narrativeStyle)
+    ? contextOutput.directorSettings.narrativeStyle
+    : 'balanced';
+  const narrativeStyleInstruction = buildNarrativeStyleWriterInstruction(narrativeStyle);
+  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcPhase=${arcPhase ?? 'none'} narrativeStyle=${narrativeStyle}`);
 
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
 
   const writePrompt = `
+${openingInstruction ? `${openingInstruction}\n` : ''}${arcEndInstruction ? `${arcEndInstruction}\n` : ''}${newArcBridgeInstruction ? `${newArcBridgeInstruction}\n` : ''}${narrativeStyleInstruction}
 Write the next chapter in ${language}.
 
 === STORY CONTEXT ===
+${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Pacing: ${contextOutput.directorSettings.pacing}, Narrative Style: ${narrativeStyle}\n` : ''}
 Outline: ${contextOutput.outline}
 
 Scene: ${contextOutput.currentScene}
 
 Active Characters: ${existingCharacterNames.join(', ') || 'None specified'}
-
+${sceneRelevantNames.length > 0 ? `Scene-Relevant Characters (prioritize these in this chapter): ${sceneRelevantNames.join(', ')}\n` : ''}
 Relevant Plot Points:
 ${contextOutput.relevantPlotPoints.map((p) => `- ${p}`).join('\n') || '- None'}
 
@@ -231,11 +254,9 @@ ${existingSpecialItemsBlock}
 ${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
 ${consequencesBlock}
 
-${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}
-${firstChapterInstruction}
-
+${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
-
+${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}
 ${cleanProseInstruction}`.trim();
 
   let chapterContent: string;
@@ -291,7 +312,10 @@ ${cleanProseInstruction}`.trim();
     createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId),
     createItem: makeCreateItemTool(playthroughId, worldId, userId, chapterId),
     createSpecialItem: makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId),
+    updateItem: makeUpdateItemTool(playthroughId, worldId, userId),
+    updateSpecialItem: makeUpdateSpecialItemTool(playthroughId, worldId, userId),
     updateStats: makeUpdateStatsTool(playthroughId, userId),
+    updateCharacter: makeUpdateCharacterTool(playthroughId, worldId, userId),
     updateEntityStatus: makeUpdateEntityStatusTool(playthroughId),
     updateRelationship: makeUpdateRelationshipTool(playthroughId),
     plantConsequence: makePlantConsequenceTool(playthroughId, chapterId),
@@ -312,7 +336,10 @@ ${cleanProseInstruction}`.trim();
     createCharacter: 'character:created',
     createItem: 'item:created',
     createSpecialItem: 'special_item:created',
+    updateItem: 'item:updated',
+    updateSpecialItem: 'special_item:updated',
     updateStats: 'stats:updated',
+    updateCharacter: 'character:updated',
     updateEntityStatus: 'entity:updated',
     updateRelationship: 'relationship:updated',
     initiateCombat: 'combat:initiated',
@@ -360,8 +387,11 @@ Based on the chapter above:
 2. Create any NEW items that appeared (not in EXISTING ITEMS).
 3. Create any NEW special items/abilities (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
 4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV.
-5. Update entity statuses for any deaths, injuries, destructions, etc.
-6. Update relationships if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.).
+4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
+4c. Update EXISTING items with updateItem when they change hands (ownerName), are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.
+4d. Update EXISTING special items with updateSpecialItem when their power/rank changes (customFields), they change owner, or their description/name/rarity changes — do NOT recreate them.
+5. Update entity statuses for any deaths, injuries, destructions, etc. (For items/special-items, updateItem/updateSpecialItem can also set status alongside other edits.)
+6. Update relationships with updateRelationship if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.). Also update organizations with updateOrganization when a faction's power, membership, or status shifts.
 7. Plant consequence seeds for significant player decisions with delayed effects.
 8. Activate any MATURE CONSEQUENCES that were incorporated into this chapter.
 9. Initiate combat if a fight scene begins in this chapter.
@@ -467,13 +497,69 @@ Do NOT output any text — ONLY call generateChoices.`.trim();
   }
 
   if (!hasActiveCombat && choices.length === 0) {
+    // Final best-effort: for arbitrary (non en/vi) languages, ask the LLM to
+    // produce choices in the exact target language before falling back. This
+    // avoids English-with-a-language-tag placeholders for languages the static
+    // fallback does not cover.
+    let llmChoices: ChapterChoice[] = [];
+    let langChoiceUsage:
+      | { promptTokens?: number; inputTokens?: number; completionTokens?: number; outputTokens?: number }
+      | undefined;
+    if (language !== 'en' && language !== 'vi') {
+      try {
+        const langPrompt = `
+Based on the completed chapter below, produce 3-4 meaningful choices for the reader.
+Write the choices in ${language}.
+Respond ONLY with a JSON array of objects: [{"text": "string", "type": "continue" | "new_arc" | "custom"}].
+
+=== CHAPTER CONTENT ===
+${chapterContent}`.trim();
+
+        const langStream = streamText({
+          model,
+          system: getToolsSystemPrompt(language),
+          prompt: langPrompt,
+        });
+        const langRaw = extractJson(await langStream.text);
+        const parsedLang = z
+          .array(
+            z.object({
+              text: z.string(),
+              type: z.enum(['continue', 'new_arc', 'custom']).default('continue'),
+            })
+          )
+          .parse(langRaw);
+        llmChoices = parsedLang.filter((c) => c.text.trim().length > 0);
+        langChoiceUsage = (await langStream.usage) as typeof langChoiceUsage;
+      } catch (err) {
+        console.warn(`[Writer] Language-specific choice generation failed for "${language}":`, err);
+      }
+    }
+
+    if (llmChoices.length > 0) {
+      await Chapter.findByIdAndUpdate(chapterId, { choices: llmChoices });
+      choices = llmChoices;
+      retryUsage = langChoiceUsage;
+    }
+  }
+
+  if (!hasActiveCombat && choices.length === 0) {
     console.log(`[Writer] generateChoices still missing — writing fallback choices for chapter=${chapterId}`);
 
-    const fallbackChoices = [
-      { text: language === 'vi' ? 'Tiếp tục câu chuyện' : 'Continue the story', type: 'continue' as const },
-      { text: language === 'vi' ? 'Khám phá xung quanh' : 'Explore the surroundings', type: 'custom' as const },
-      { text: language === 'vi' ? 'Nghỉ ngơi và hồi phục' : 'Rest and recover', type: 'custom' as const },
-    ];
+    // Static fallback for en/vi. Unknown languages should have been handled by
+    // the LLM attempt above; if it still failed, fall back to English rather
+    // than emitting a broken placeholder.
+    const fallbackChoices = language === 'vi'
+      ? [
+          { text: 'Tiếp tục câu chuyện', type: 'continue' as const },
+          { text: 'Khám phá xung quanh', type: 'custom' as const },
+          { text: 'Nghỉ ngơi và hồi phục', type: 'custom' as const },
+        ]
+      : [
+          { text: 'Continue the story', type: 'continue' as const },
+          { text: 'Explore the surroundings', type: 'custom' as const },
+          { text: 'Rest and recover', type: 'custom' as const },
+        ];
 
     await Chapter.findByIdAndUpdate(chapterId, { choices: fallbackChoices });
     choices = fallbackChoices;

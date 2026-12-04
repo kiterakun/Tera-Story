@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { UserMenu } from '../../../components/Layout/UserMenu';
-import { Navbar } from '../../../components/Layout/Navbar';
 
 const mockLogout = vi.fn();
 const mockNavigate = vi.fn();
@@ -38,7 +37,7 @@ function renderWithRouter(ui: React.ReactNode) {
 describe('UserMenu arrow-key navigation', () => {
   it('opens menu and focuses first menuitem on trigger click', async () => {
     renderWithRouter(<UserMenu />);
-    const trigger = screen.getByRole('button', { name: /account menu for alice/i });
+    const trigger = screen.getByRole('button', { name: /account menu|tài khoản/i });
     fireEvent.click(trigger);
     // First menuitem (Settings link) should receive focus
     expect(screen.getByRole('menuitem', { name: /cài đặt/i })).toHaveFocus();
@@ -46,16 +45,17 @@ describe('UserMenu arrow-key navigation', () => {
 
   it('ArrowDown moves focus to next menuitem', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /account menu|tài khoản/i }));
     const settings = screen.getByRole('menuitem', { name: /cài đặt/i });
     settings.focus();
     fireEvent.keyDown(settings, { key: 'ArrowDown' });
-    expect(screen.getByRole('menuitem', { name: /đăng xuất/i })).toHaveFocus();
+    // Menu order: Settings → Drafts → Logout
+    expect(screen.getByRole('menuitem', { name: /bản nháp/i })).toHaveFocus();
   });
 
   it('ArrowUp from first wraps to last', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /account menu|tài khoản/i }));
     const settings = screen.getByRole('menuitem', { name: /cài đặt/i });
     settings.focus();
     fireEvent.keyDown(settings, { key: 'ArrowUp' });
@@ -64,7 +64,7 @@ describe('UserMenu arrow-key navigation', () => {
 
   it('Home moves focus to first menuitem', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /account menu|tài khoản/i }));
     const logout = screen.getByRole('menuitem', { name: /đăng xuất/i });
     logout.focus();
     fireEvent.keyDown(logout, { key: 'Home' });
@@ -73,7 +73,7 @@ describe('UserMenu arrow-key navigation', () => {
 
   it('End moves focus to last menuitem', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /account menu|tài khoản/i }));
     const settings = screen.getByRole('menuitem', { name: /cài đặt/i });
     settings.focus();
     fireEvent.keyDown(settings, { key: 'End' });
@@ -82,7 +82,7 @@ describe('UserMenu arrow-key navigation', () => {
 
   it('Escape closes menu and returns focus to trigger', () => {
     renderWithRouter(<UserMenu />);
-    const trigger = screen.getByRole('button', { name: /account menu for alice/i });
+    const trigger = screen.getByRole('button', { name: /account menu|tài khoản/i });
     fireEvent.click(trigger);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -91,47 +91,16 @@ describe('UserMenu arrow-key navigation', () => {
 
   it('logout menuitem triggers logout + navigation', () => {
     renderWithRouter(<UserMenu />);
-    fireEvent.click(screen.getByRole('button', { name: /account menu for alice/i }));
+    fireEvent.click(screen.getByRole('button', { name: /account menu|tài khoản/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /đăng xuất/i }));
     expect(mockLogout).toHaveBeenCalledOnce();
     expect(mockNavigate).toHaveBeenCalledWith('/login');
   });
 });
 
-describe('MoreDropdown arrow-key navigation', () => {
-  it('opens dropdown and focuses first menuitem on trigger click', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    const items = screen.getAllByRole('menuitem');
-    expect(items[0]).toHaveFocus();
-  });
-
-  it('ArrowDown cycles between menuitems', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    const items = screen.getAllByRole('menuitem');
-    items[0].focus();
-    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
-    expect(items[1]).toHaveFocus();
-  });
-
-  it('Escape closes dropdown', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    expect(screen.getByRole('menu')).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-  });
-
-  it('outside-click closes dropdown', () => {
-    renderWithRouter(<Navbar />);
-    const more = screen.getByRole('button', { name: /thêm/i });
-    fireEvent.click(more);
-    expect(screen.getByRole('menu')).toBeInTheDocument();
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-  });
-});
+/**
+ * The old "More" dropdown exposed context-scoped links (Chronicle, Fate
+ * Threads) from the global nav — now removed (RISK_REGISTER FE-05/FE-06).
+ * Its keyboard contract moved into UserMenu (above) and the context bars
+ * (ContextNav.test.tsx). See Plan/IMPLEMENTATION_PLAN.md W1-S03.
+ */

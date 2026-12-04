@@ -1,4 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap');
+/* Self-hosted web fonts (replaces the Google Fonts @import).
+   Weights actually used by the design system, subset to the languages
+   the app ships (latin + vietnamese) to keep the payload small.
+   dm-sans has no vietnamese subset (DM Sans lacks those glyphs). */
+@import "@fontsource/fraunces/latin-400.css";
+@import "@fontsource/fraunces/latin-500.css";
+@import "@fontsource/fraunces/latin-600.css";
+@import "@fontsource/fraunces/latin-700.css";
+@import "@fontsource/fraunces/vietnamese-400.css";
+@import "@fontsource/fraunces/vietnamese-500.css";
+@import "@fontsource/fraunces/vietnamese-600.css";
+@import "@fontsource/fraunces/vietnamese-700.css";
+@import "@fontsource/newsreader/latin-400.css";
+@import "@fontsource/newsreader/latin-500.css";
+@import "@fontsource/newsreader/latin-700.css";
+@import "@fontsource/newsreader/vietnamese-400.css";
+@import "@fontsource/newsreader/vietnamese-500.css";
+@import "@fontsource/newsreader/vietnamese-700.css";
+@import "@fontsource/dm-sans/latin-400.css";
+@import "@fontsource/dm-sans/latin-500.css";
+@import "@fontsource/dm-sans/latin-600.css";
+@import "@fontsource/dm-sans/latin-700.css";
+@import "@fontsource/dm-sans/latin-ext-400.css";
+@import "@fontsource/dm-sans/latin-ext-500.css";
+@import "@fontsource/dm-sans/latin-ext-600.css";
+@import "@fontsource/dm-sans/latin-ext-700.css";
 
 @import "tailwindcss";
 @config "../tailwind.config.ts";
@@ -6,284 +31,387 @@
 @custom-variant dark (&.dark);
 
 /* ============================================================
-   THEME TOKENS — Single source of truth
-   ============================================================
-   This file defines every design token used in Tera-Story:
-   - Surface palette (ink, parchment, accent, gold)
-   - Semantic palette (rarity, status, danger/success/info/warning)
-   - Scrim (modal/drawer overlay)
-   - Typography (3 font families)
-   - Spacing, radii, shadow scales
-   - Motion tokens (duration, easing)
-   - prefers-reduced-motion override
+   THEME TOKENS v2 — soft-material design (Design/DESIGN.md §1.2)
 
-   Per-section docs in `.kite-docs/spec/design-system-spec.md`.
+   4 themes only: mist (default) | dusk | library | moon, switched via
+   `data-theme` on <html>. Components never hard-code a color — always
+   var(--...) or the Tailwind alias.
 
-   Theme variants below (light/dark/cyberpunk/sepia/abyssal) MUST
-   define every variable. The token-contract test enforces this.
+   Two token families live side by side:
+   1. New tokens (--bg/--surface/--ink/--accent/--line/--rar-* …)
+      mirrored in design-system/tokens/themes.ts.
+   2. Legacy aliases (--ink-950/--accent-500/--gold-500 …) kept so the
+      existing components keep compiling; they are DERIVED per theme,
+      not independent values.
+
+   The old .theme-light|dark|cyberpunk|sepia|abyssal blocks are gone;
+   utils/themeBridge.ts maps the frozen server enum to these ids.
    ============================================================ */
 
-/* ----- Light mode (default) / theme-light ----- */
-:root, .theme-light {
-  /* Surface palette */
-  --ink-950: #F8FAFC;   /* page bg */
-  --ink-900: #F1F5F9;   /* navbar / sidebar bg */
-  --ink-800: #FFFFFF;   /* card bg */
-  --ink-700: #CBD5E1;   /* borders (strong) */
-  --ink-600: #94A3B8;   /* borders (subtle) */
-  --ink-500: #64748B;   /* placeholder text */
-  --ink-200: #475569;   /* main text */
-  --ink-100: #1E293B;   /* strong text */
+/* Preview swatches for the settings theme picker. They must show all four
+   themes simultaneously, so they cannot use the active theme's variables.
+   These are static preview tokens consumed via `bg-swatch-*` utilities;
+   no hex literals live in TSX. Values mirror THEME_TOKENS in
+   design-system/tokens/themes.ts (bg / ink / secondary per theme). */
+:root {
+  --swatch-mist-bg: #F6F4EF;
+  --swatch-mist-ink: #23282A;
+  --swatch-mist-secondary: #4F6F62;
+  --swatch-dusk-bg: #2B2422;
+  --swatch-dusk-ink: #F5EEE6;
+  --swatch-dusk-secondary: #A9BFAE;
+  --swatch-library-bg: #EFE6D6;
+  --swatch-library-ink: #3A3229;
+  --swatch-library-secondary: #8C5736;
+  --swatch-moon-bg: #121D20;
+  --swatch-moon-ink: #E7F0EB;
+  --swatch-moon-secondary: #D8BE86;
+}
 
-  --parchment-50:  #0F172A;
-  --parchment-100: #F5F0E8;
-  --parchment-200: #E2DED6;
-  --parchment-900: #1A202C;
+/* ----- mist (default, light) ----- */
+:root,
+[data-theme="mist"] {
+  color-scheme: light;
 
-  --accent-400: #6366F1;
-  --accent-500: #4F46E5;
-  --accent-600: #4338CA;
+  /* Surfaces */
+  --bg: #F6F4EF;
+  --surface: #FFFFFF;
+  --surface-2: #EFEDE6;
 
-  /* Gold palette — was missing before, now defined for all 5 themes */
-  --gold-400: #FCD34D;
-  --gold-500: #F59E0B;
-  --gold-600: #D97706;
+  /* Text */
+  --ink: #23282A;
+  --ink-2: #55605F;
+  --line: #DEDCD3;
 
-  /* Semantic palette — invariant across themes */
-  --rarity-common:    #9CA3AF;
-  --rarity-uncommon:  #10B981;
-  --rarity-rare:      #3B82F6;
-  --rarity-epic:      #A855F7;
-  --rarity-legendary: #F59E0B;
+  /* Accent + semantic */
+  --accent: #A8543C;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #F4E6E0;
+  --secondary: #4F6F62;
+  --success: #3F7460;
+  --success-soft: #E8F0EC;
+  --warning: #9A6A24;
+  --warning-soft: #F5EEDC;
+  --danger: #A23E3E;
+  --danger-soft: #F5E5E5;
+  --info: #4B6A7A;
+  --info-soft: #E5EDF1;
+  --highlight: #8A5B86;
+  --highlight-soft: #F0E8F0;
+  --muted: #8A8D8C;
+  --muted-soft: #F0EFEA;
+  --overlay: #23282A;
 
-  --status-active:   #10B981;
-  --status-injured:  #F59E0B;
-  --status-missing:  #94A3B8;
-  --status-dead:     #EF4444;
+  /* Rarity — 5 levels, border + soft fill (no glow) */
+  --rar-common: #7A8180;
+  --rar-uncommon: #4F7A56;
+  --rar-rare: #3E6D91;
+  --rar-epic: #8A5B86;
+  --rar-legendary: #A4772E;
+  --rar-common-soft: #ECEEED;
+  --rar-uncommon-soft: #E5EDE6;
+  --rar-rare-soft: #E3EAF0;
+  --rar-epic-soft: #F0E8F0;
+  --rar-legendary-soft: #F5EEDC;
 
-  --danger:  #EF4444;
-  --success: #10B981;
-  --info:    #3B82F6;
-  --warning: #F59E0B;
+  /* Scrim + shadows (soft, never heavy) */
+  --scrim: rgb(35 40 42 / 0.45);
+  --shadow-1: 0 1px 2px rgba(24, 28, 27, .06), 0 6px 18px rgba(24, 28, 27, .04);
+  --shadow-2: 0 12px 32px rgba(24, 28, 27, .12);
 
-  /* Scrim — modal/drawer overlay. Replaces ad-hoc bg-black/{50,60,70} */
+  /* Sonner reads these variables from its themed toast root. */
+  --normal-bg: var(--surface);
+  --normal-border: var(--line);
+  --normal-text: var(--ink);
+  --success-bg: var(--surface);
+  --success-border: var(--success);
+  --success-text: var(--ink);
+  --error-bg: var(--surface);
+  --error-border: var(--danger);
+  --error-text: var(--ink);
+}
+
+/* ----- dusk (dark, warm) ----- */
+[data-theme="dusk"] {
+  color-scheme: dark;
+
+  --bg: #2B2422;
+  --surface: #362D2B;
+  --surface-2: #423734;
+
+  --ink: #F5EEE6;
+  --ink-2: #C7B7AC;
+  --line: #554743;
+
+  --accent: #E6A87C;
+  --accent-ink: #2B2422;
+  --accent-soft: #4A352C;
+  --secondary: #A9BFAE;
+  --success: #9FC0A8;
+  --success-soft: #2A3A2E;
+  --warning: #E0BC7E;
+  --warning-soft: #3A3020;
+  --danger: #E39A8B;
+  --danger-soft: #3A2520;
+  --info: #A9C1D0;
+  --info-soft: #252F36;
+  --highlight: #D3AEC7;
+  --highlight-soft: #352A35;
+  --muted: #8A7E76;
+  --muted-soft: #2E2725;
+  --overlay: #1A1514;
+
+  --rar-common: #B6AC9F;
+  --rar-uncommon: #9FC0A8;
+  --rar-rare: #A9C1D0;
+  --rar-epic: #D3AEC7;
+  --rar-legendary: #E8C483;
+  --rar-common-soft: #2E2A26;
+  --rar-uncommon-soft: #1E2A22;
+  --rar-rare-soft: #1E2830;
+  --rar-epic-soft: #2E2630;
+  --rar-legendary-soft: #2E2618;
+
   --scrim: rgb(0 0 0 / 0.6);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .16);
+  --shadow-2: 0 14px 36px rgba(0, 0, 0, .32);
 
-  /* Typography */
-  --font-sans:    'Inter', system-ui, sans-serif;
-  --font-serif:   'Lora', Georgia, serif;
-  --font-display: 'Playfair Display', Georgia, serif;
+  --normal-bg: var(--surface);
+  --normal-border: var(--line);
+  --normal-text: var(--ink);
+  --success-bg: var(--surface);
+  --success-border: var(--success);
+  --success-text: var(--ink);
+  --error-bg: var(--surface);
+  --error-border: var(--danger);
+  --error-text: var(--ink);
+}
 
-  /* Spacing (semantic aliases) */
-  --space-card:      1rem;
-  --space-card-lg:   1.5rem;
-  --space-section:   3rem;
-  --space-page-x:    1rem;
+/* ----- library (light, aged paper) ----- */
+[data-theme="library"] {
+  color-scheme: light;
+
+  --bg: #EFE6D6;
+  --surface: #F8F2E7;
+  --surface-2: #E5D9C5;
+
+  --ink: #3A3229;
+  --ink-2: #6A5D4E;
+  --line: #D5C6AE;
+
+  --accent: #456770;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DCE7E7;
+  --secondary: #8C5736;
+  --success: #4F7259;
+  --success-soft: #E0E8E2;
+  --warning: #8E6529;
+  --warning-soft: #F0E8D5;
+  --danger: #9C4C42;
+  --danger-soft: #F0E2DF;
+  --info: #456770;
+  --info-soft: #DCE6E9;
+  --highlight: #785C80;
+  --highlight-soft: #E8DFEA;
+  --muted: #817768;
+  --muted-soft: #E8E2D5;
+  --overlay: #3A3229;
+
+  --rar-common: #817768;
+  --rar-uncommon: #4F7259;
+  --rar-rare: #456770;
+  --rar-epic: #785C80;
+  --rar-legendary: #9A752F;
+  --rar-common-soft: #E8E2D5;
+  --rar-uncommon-soft: #E0E8E2;
+  --rar-rare-soft: #DCE6E9;
+  --rar-epic-soft: #E8DFEA;
+  --rar-legendary-soft: #F0E8D5;
+
+  --scrim: rgb(58 50 41 / 0.45);
+  --shadow-1: 0 1px 2px rgba(58, 50, 41, .08), 0 6px 18px rgba(58, 50, 41, .06);
+  --shadow-2: 0 12px 32px rgba(58, 50, 41, .14);
+
+  --normal-bg: var(--surface);
+  --normal-border: var(--line);
+  --normal-text: var(--ink);
+  --success-bg: var(--surface);
+  --success-border: var(--success);
+  --success-text: var(--ink);
+  --error-bg: var(--surface);
+  --error-border: var(--danger);
+  --error-text: var(--ink);
+}
+
+/* ----- moon (dark, cool night) ----- */
+[data-theme="moon"] {
+  color-scheme: dark;
+
+  --bg: #121D20;
+  --surface: #1A2A2D;
+  --surface-2: #223538;
+
+  --ink: #E7F0EB;
+  --ink-2: #A9C0B8;
+  --line: #335054;
+
+  --accent: #9FCBB6;
+  --accent-ink: #10201F;
+  --accent-soft: #2A4644;
+  --secondary: #D8BE86;
+  --success: #9FCBB6;
+  --success-soft: #1E3A30;
+  --warning: #D8BE86;
+  --warning-soft: #2E2A1A;
+  --danger: #E1A199;
+  --danger-soft: #3A2220;
+  --info: #A7C5D0;
+  --info-soft: #1E2E36;
+  --highlight: #C6B4D8;
+  --highlight-soft: #2E2638;
+  --muted: #5A6E6A;
+  --muted-soft: #182528;
+  --overlay: #0A1214;
+
+  --rar-common: #A7B6B3;
+  --rar-uncommon: #9FCBB6;
+  --rar-rare: #A7C5D0;
+  --rar-epic: #C6B4D8;
+  --rar-legendary: #D8BE86;
+  --rar-common-soft: #1A2224;
+  --rar-uncommon-soft: #1E3A30;
+  --rar-rare-soft: #1E2E36;
+  --rar-epic-soft: #2E2638;
+  --rar-legendary-soft: #2E2A1A;
+
+  --scrim: rgb(2 6 23 / 0.6);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .22);
+  --shadow-2: 0 14px 36px rgba(0, 0, 0, .4);
+
+  --normal-bg: var(--surface);
+  --normal-border: var(--line);
+  --normal-text: var(--ink);
+  --success-bg: var(--surface);
+  --success-border: var(--success);
+  --success-text: var(--ink);
+  --error-bg: var(--surface);
+  --error-border: var(--danger);
+  --error-text: var(--ink);
+}
+
+/* ============================================================
+   Shared, theme-independent tokens
+   ============================================================ */
+:root {
+  /* Typography — self-hosted faces (typography.ts) */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-read: 'Newsreader', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: var(--font-read);
+  --font-ui: var(--font-sans);
+
+  /* Spacing scale (8px base) */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
+
+  /* Legacy spacing aliases (kept for p-card / px-page-x) */
+  --space-card: 1rem;
+  --space-card-lg: 1.5rem;
+  --space-section: 3rem;
+  --space-page-x: 1rem;
   --space-page-x-lg: 1.5rem;
 
-  /* Radii */
-  --radius-sm:   0.375rem;
-  --radius-md:   0.5rem;
-  --radius-lg:   0.75rem;
-  --radius-xl:   1rem;
-  --radius-2xl:  1.5rem;
+  /* Type scale */
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-base: 16px;
+  --fs-lg: 18px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 30px;
+  --fs-4xl: 38px; --fs-5xl: 48px;
+
+  /* Radii — soft (radii.ts) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 24px;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-sm:    0 1px 2px rgb(0 0 0 / 0.05);
-  --shadow-md:    0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg:    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --shadow-xl:    0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-  --shadow-glow:  0 0 20px var(--accent-500);
-  --shadow-gold:  0 0 16px var(--gold-500);
+  /* Motion — 160/200/240ms ease-out (motion.ts) */
+  --duration-fast: 160ms;
+  --duration-base: 200ms;
+  --duration-slow: 240ms;
+  --duration-panel: 240ms;
+  --duration-slower: 240ms;
+  --ease-linear: linear;
+  --ease-standard: cubic-bezier(.22, .61, .36, 1);
+  --ease-out: cubic-bezier(.22, .61, .36, 1);
+  --ease-decelerate: cubic-bezier(.22, .61, .36, 1);
+  --ease-accelerate: cubic-bezier(.22, .61, .36, 1);
+  --ease-spring: cubic-bezier(.22, .61, .36, 1);
 
-  /* Motion — duration */
-  --duration-fast:   120ms;
-  --duration-base:   200ms;
-  --duration-slow:   320ms;
-  --duration-slower: 500ms;
-
-  /* Motion — easing */
-  --ease-linear:      linear;
-  --ease-standard:    cubic-bezier(0.2, 0, 0, 1);
-  --ease-decelerate:  cubic-bezier(0, 0, 0, 1);
-  --ease-accelerate:  cubic-bezier(0.3, 0, 1, 1);
-  --ease-spring:      cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Reading measure — prose never exceeds 68ch */
+  --measure-read: 68ch;
 }
 
-/* ----- Dark mode (default dark) / theme-dark ----- */
-.dark, .theme-dark {
-  --ink-950: #0B1120;
-  --ink-900: #0F172A;
-  --ink-800: #1E293B;
-  --ink-700: #334155;
-  --ink-600: #475569;
-  --ink-500: #64748B;
-  --ink-200: #E2E8F0;
-  --ink-100: #F1F5F9;
+/* ============================================================
+   Legacy aliases — derived from the new tokens per theme.
+   Existing components keep using ink-*/accent-*/gold-* until W5-S03
+   removes the last old-theme usage. Never introduce NEW usages.
+   ============================================================ */
+[data-theme] {
+  --ink-950: var(--bg);
+  --ink-900: var(--surface-2);
+  --ink-800: var(--surface);
+  --ink-700: var(--line);
+  --ink-600: var(--line);
+  --ink-500: var(--ink-2);
+  --ink-400: var(--ink-2);
+  --ink-300: var(--ink-2);
+  --ink-200: var(--ink);
+  --ink-100: var(--ink);
 
-  --parchment-50:  #FDFBF7;
-  --parchment-100: #F5F0E8;
-  --parchment-200: #E8E0D0;
-  --parchment-900: #1A202C;
+  --parchment-50: var(--ink);
+  --parchment-100: var(--surface-2);
+  --parchment-200: var(--surface-2);
+  --parchment-900: var(--bg);
 
-  --accent-400: #818CF8;
-  --accent-500: #6366F1;
-  --accent-600: #4F46E5;
+  --accent-300: var(--accent);
+  --accent-400: var(--accent);
+  --accent-500: var(--accent);
+  --accent-600: var(--accent);
+  --accent-900: var(--accent-soft);
+  --accent-950: var(--accent-soft);
 
-  --gold-400: #FBBF24;
-  --gold-500: #F59E0B;
-  --gold-600: #D97706;
+  /* Semantic soft + highlight + muted + overlay are defined per theme in
+     the [data-theme="..."] blocks above. Declaring them here as
+     `--x: var(--x)` created a self-referencing custom property cycle,
+     which made the value invalid at computed-value time (soft surfaces
+     silently fell back to transparent). Do not re-add aliases here. */
 
-  /* Semantic palette stays constant */
-  --rarity-common:    #9CA3AF;
-  --rarity-uncommon:  #10B981;
-  --rarity-rare:      #3B82F6;
-  --rarity-epic:      #A855F7;
-  --rarity-legendary: #F59E0B;
+  --gold-400: var(--rar-legendary);
+  --gold-500: var(--rar-legendary);
+  --gold-600: var(--rar-legendary);
 
-  --status-active:   #10B981;
-  --status-injured:  #F59E0B;
-  --status-missing:  #94A3B8;
-  --status-dead:     #EF4444;
+  --rarity-common: var(--rar-common);
+  --rarity-uncommon: var(--rar-uncommon);
+  --rarity-rare: var(--rar-rare);
+  --rarity-epic: var(--rar-epic);
+  --rarity-legendary: var(--rar-legendary);
+  --rarity-common-soft: var(--rar-common-soft);
+  --rarity-uncommon-soft: var(--rar-uncommon-soft);
+  --rarity-rare-soft: var(--rar-rare-soft);
+  --rarity-epic-soft: var(--rar-epic-soft);
+  --rarity-legendary-soft: var(--rar-legendary-soft);
 
-  --danger:  #EF4444;
-  --success: #10B981;
-  --info:    #3B82F6;
-  --warning: #F59E0B;
+  --status-active: var(--success);
+  --status-injured: var(--warning);
+  --status-missing: var(--ink-2);
+  --status-dead: var(--danger);
 
-  --scrim: rgb(0 0 0 / 0.7);
-
-  /* Typography + spacing + radii + shadows + motion shared from :root */
-}
-
-/* ----- Cyberpunk theme ----- */
-.theme-cyberpunk {
-  --ink-950: #09090b;
-  --ink-900: #18181b;
-  --ink-800: #27272a;
-  --ink-700: #3f3f46;
-  --ink-600: #52525b;
-  --ink-500: #71717a;
-  --ink-200: #e4e4e7;
-  --ink-100: #f4f4f5;
-
-  --parchment-50:  #fce7f3;
-  --parchment-100: #fbcfe8;
-  --parchment-200: #f9a8d4;
-  --parchment-900: #831843;
-
-  --accent-400: #f472b6;
-  --accent-500: #ec4899;
-  --accent-600: #db2777;
-
-  --gold-400: #FACC15;
-  --gold-500: #EAB308;
-  --gold-600: #CA8A04;
-
-  --rarity-common:    #9CA3AF;
-  --rarity-uncommon:  #10B981;
-  --rarity-rare:      #3B82F6;
-  --rarity-epic:      #A855F7;
-  --rarity-legendary: #F59E0B;
-
-  --status-active:   #10B981;
-  --status-injured:  #F59E0B;
-  --status-missing:  #94A3B8;
-  --status-dead:     #EF4444;
-
-  --danger:  #EF4444;
-  --success: #10B981;
-  --info:    #3B82F6;
-  --warning: #F59E0B;
-
-  --scrim: rgb(0 0 0 / 0.8);
-}
-
-/* ----- Sepia theme ----- */
-.theme-sepia {
-  --ink-950: #fcf4e3;
-  --ink-900: #f3e8d2;
-  --ink-800: #f9f1e1;
-  --ink-700: #d5c8ab;
-  --ink-600: #b0a184;
-  --ink-500: #8b7d62;
-  --ink-200: #4a3c31;
-  --ink-100: #2c2118;
-
-  --parchment-50:  #2c2118;
-  --parchment-100: #f9f1e1;
-  --parchment-200: #d5c8ab;
-  --parchment-900: #fcf4e3;
-
-  --accent-400: #d97706;
-  --accent-500: #b45309;
-  --accent-600: #92400e;
-
-  --gold-400: #D97706;
-  --gold-500: #B45309;
-  --gold-600: #92400E;
-
-  --rarity-common:    #9CA3AF;
-  --rarity-uncommon:  #10B981;
-  --rarity-rare:      #3B82F6;
-  --rarity-epic:      #A855F7;
-  --rarity-legendary: #F59E0B;
-
-  --status-active:   #10B981;
-  --status-injured:  #F59E0B;
-  --status-missing:  #94A3B8;
-  --status-dead:     #EF4444;
-
-  --danger:  #EF4444;
-  --success: #10B981;
-  --info:    #3B82F6;
-  --warning: #F59E0B;
-
-  --scrim: rgb(74 60 49 / 0.6);
-}
-
-/* ----- Abyssal theme ----- */
-.theme-abyssal {
-  --ink-950: #020617;
-  --ink-900: #0f172a;
-  --ink-800: #1e293b;
-  --ink-700: #115e59;
-  --ink-600: #0f766e;
-  --ink-500: #14b8a6;
-  --ink-200: #ccfbf1;
-  --ink-100: #f0fdfa;
-
-  --parchment-50:  #ccfbf1;
-  --parchment-100: #134e4a;
-  --parchment-200: #0f766e;
-  --parchment-900: #042f2e;
-
-  --accent-400: #2dd4bf;
-  --accent-500: #14b8a6;
-  --accent-600: #0d9488;
-
-  --gold-400: #F59E0B;
-  --gold-500: #D97706;
-  --gold-600: #B45309;
-
-  --rarity-common:    #9CA3AF;
-  --rarity-uncommon:  #10B981;
-  --rarity-rare:      #3B82F6;
-  --rarity-epic:      #A855F7;
-  --rarity-legendary: #F59E0B;
-
-  --status-active:   #10B981;
-  --status-injured:  #F59E0B;
-  --status-missing:  #94A3B8;
-  --status-dead:     #EF4444;
-
-  --danger:  #EF4444;
-  --success: #10B981;
-  --info:    #3B82F6;
-  --warning: #F59E0B;
-
-  --scrim: rgb(2 6 23 / 0.7);
+  --shadow-sm: var(--shadow-1);
+  --shadow-md: var(--shadow-1);
+  --shadow-lg: var(--shadow-1);
+  --shadow-xl: var(--shadow-2);
+  --shadow-glow: var(--shadow-1);
+  --shadow-gold: var(--shadow-1);
 }
 
 /* ============================================================
@@ -293,8 +421,18 @@
 body {
   font-family: var(--font-sans);
   min-height: 100vh;
-  background-color: var(--ink-950);
-  color: var(--ink-200);
+  background-color: var(--bg);
+  color: var(--ink);
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Reading surface: prose uses the reading face + capped measure. */
+.font-read,
+.prose-read {
+  font-family: var(--font-read);
+  line-height: 1.75;
+  font-size: var(--fs-lg);
 }
 
 /* Smooth theme transition */
@@ -303,9 +441,9 @@ nav,
 main,
 .theme-transition {
   transition:
-    background-color var(--duration-base) var(--ease-standard),
-    color var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard);
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
 }
 
 /* ============================================================
@@ -370,15 +508,22 @@ textarea:focus {
   font-size: 3.5em;
   line-height: 0.9;
   padding: 0.05em 0.5em 0 0;
-  color: var(--gold-400);
-  font-weight: 700;
+  color: var(--rar-legendary);
+  font-weight: 600;
 }
 
-/* Custom text selection (gold accent) for prose */
-.font-serif ::selection,
-[class*='font-serif'] ::selection {
-  background-color: var(--gold-500);
-  color: var(--ink-950);
+/* Custom text selection (legendary accent) for prose */
+.font-read ::selection,
+.prose-read ::selection,
+[class*='font-serify'] ::selection {
+  background-color: var(--rar-legendary);
+  color: var(--bg);
+}
+
+/* Focus ring — 2px accent + 2px offset, always visible (DESIGN.md §1.4) */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ============================================================

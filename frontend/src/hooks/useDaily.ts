@@ -14,7 +14,7 @@ export function useDaily() {
       const res = await dailyApi.getDailyStatus();
       setDailyStatus(res.data);
     } catch {
-      setError('Không thể tải dữ liệu điểm danh');
+      setError('loadFailed');
     } finally {
       setLoading(false);
     }

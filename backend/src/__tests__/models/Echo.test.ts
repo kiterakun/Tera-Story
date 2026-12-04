@@ -282,9 +282,22 @@ describe('Echo Model', () => {
     expect(echo.updatedAt).toBeInstanceOf(Date);
   });
 
-  it('should fail on duplicate playthroughId, triggerChapterId, and type compound index', async () => {
+  it('should fail on duplicate playthroughId + triggerChapterId even with a different type (TOCTOU guard)', async () => {
     await Echo.create(validEchoData);
 
-    await expect(Echo.create(validEchoData)).rejects.toThrow(/duplicate key/i);
+    // Same trigger chapter, different type — must still collide so concurrent
+    // plantEcho calls cannot both insert and double-count echoesCount.
+    await expect(
+      Echo.create({ ...validEchoData, type: 'betrayal' }),
+    ).rejects.toThrow(/duplicate key/i);
+  });
+
+  it('should allow echoes for different trigger chapters in the same playthrough', async () => {
+    await Echo.create(validEchoData);
+    const second = await Echo.create({
+      ...validEchoData,
+      triggerChapterId: new mongoose.Types.ObjectId(),
+    });
+    expect(second._id).toBeDefined();
   });
 });

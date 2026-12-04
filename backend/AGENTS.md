@@ -3,7 +3,7 @@
 **Part of:** Tera-Story monorepo
 
 ## OVERVIEW
-Express + MongoDB/Mongoose + TypeScript REST API serving the Tera-Story frontend. 15 route modules, AI agent system via Vercel AI SDK, game mechanic tools, in-memory image generation queue, and interactive world map generation.
+Express + MongoDB/Mongoose + TypeScript REST API serving the Tera-Story frontend. 31 route modules, AI agent system via Vercel AI SDK, game mechanic tools, in-memory image generation queue, and interactive world map generation.
 
 ## STRUCTURE
 ```
@@ -14,9 +14,9 @@ backend/src/
 ├── middleware/       # auth, errorHandler, validate, rateLimiter
 ├── models/          # Mongoose schemas (User, World, Character, Continent, etc.)
 ├── providers/       # LLM provider configs (OpenAI, Gemini, Anthropic)
-├── routes/          # 15 route modules under /api
+├── routes/          # 31 route modules under /api
 ├── services/        # Business logic: story, combat, character, image
-├── tools/           # Game mechanic tools called by agents (12 tools)
+├── tools/           # Game mechanic tools called by agents (16 tools)
 ├── types/           # Shared TypeScript types/interfaces
 ├── utils/           # Utilities (logger, helpers)
 └── __tests__/       # Centralized test directory
@@ -34,6 +34,8 @@ backend/src/
 | Debug auth flow | `middleware/auth.ts` | JWT cookie-based; v1 mirrored routers apply auth explicitly in `v1/router.ts` |
 | Social contracts | `routes/friends.ts`, `routes/leaderboard.ts`, `v1/share.ts` | Friends blocked list, leaderboard route aliases, share token envelope |
 | Map features | `routes/map.ts` | Interactive world map — Voronoi regions, 3-level zoom |
+| Whispers | `routes/whispers.ts` | AI-generated world whispers. Sanitizes non-ObjectId `relatedEntityId` (LLM slugs) before caching. |
+| Daily check-in | `routes/daily.ts` | Daily login streak, quests, rewards |
 
 ## CONVENTIONS
 - **Routes**: Resource-based grouping (e.g., `worlds.ts`, `characters.ts`, `playthroughs.ts`)
@@ -44,12 +46,14 @@ backend/src/
 - **Auth**: JWT in httpOnly cookies; `authLimiter` for login/register, `apiLimiter` for general
 - **Social routes**: Friends support accepted friends, pending requests, blocked users, block/unblock. Leaderboards use `/api/leaderboard/:type` with `scope=friends|global` and `period=weekly|alltime`; query `?type=` remains as compatibility. V1 share uses `/api/v1/playthroughs/:id/share` and public `/api/v1/share/token/:token`.
 - **Testing**: Vitest + MongoDB Memory Server; centralized `__tests__/` with mirror structure
+- **LLM output sanitization**: When caching LLM-generated data with ObjectId fields (e.g. whispers `relatedEntityId`), sanitize non-ObjectId values (slugs like `"gieng_can_dau_lang"`) before persisting — the LLM may return slugs instead of 24-char hex ObjectIds, causing CastError.
 
 ## ANTI-PATTERNS
 - **DO NOT** import server code from frontend or vice versa
 - **DO NOT** commit `.env` files — use `.env.example` as template
 - **DO NOT** use `any` type — proper interfaces/types exist in `types/`
 - **DO NOT** skip validation — use Mongoose schema validation + Zod for API input
+- **DO NOT** persist LLM-generated ObjectId fields without sanitization — LLMs may return slugs (e.g. `"gieng_can_dau_lang"`) that cause CastError
 
 ## NOTES
 - `uploads/images/` is gitignored; created at runtime

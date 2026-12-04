@@ -21,16 +21,16 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
 
   return (
     <div
-      className="mb-4 flex flex-col items-start gap-3 rounded-2xl border border-gold-400/30 bg-gold-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="mb-4 flex flex-col items-start gap-3 rounded-2xl border border-rar-legendary/30 bg-rar-legendary/10 p-4 sm:flex-row sm:items-center sm:justify-between"
       role="status"
       aria-live="polite"
     >
       <div>
-        <p className="font-display text-base text-ink-100">
-          {t.layout?.autosaveTitle ?? 'Autosaved draft'}
+        <p className="font-display text-base text-ink">
+          {t.layout.autosaveTitle}
         </p>
-        <p className="text-sm text-ink-200/75">
-          {t.layout?.autosaveBody ?? 'We saved your progress. Would you like to resume where you left off?'}
+        <p className="text-sm text-ink-2/75">
+          {t.layout.autosaveBody}
         </p>
       </div>
       <div className="flex gap-2">
@@ -38,12 +38,12 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
           variant="ghost"
           size="sm"
           onClick={onDiscard}
-          className="text-ink-200 hover:text-ink-100"
+          className="text-ink-2 hover:text-ink"
         >
-          {t.layout?.autosaveDiscard ?? 'Discard'}
+          {t.layout.autosaveDiscard}
         </Button>
         <Button variant="gold" size="sm" onClick={onResume}>
-          {t.layout?.autosaveResume ?? 'Resume draft'}
+          {t.layout.autosaveResume}
         </Button>
       </div>
     </div>

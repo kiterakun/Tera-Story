@@ -65,6 +65,9 @@ const ItemSchema = new Schema<IItemDocument>(
   { timestamps: true }
 );
 
+// Partial unique index: one active item per name per playthrough
+ItemSchema.index({ playthroughId: 1, name: 1 }, { unique: true, partialFilterExpression: { archivedAt: null, deletedAt: null } });
+
 // Soft delete: auto-filter non-deleted and non-archived documents
 ItemSchema.pre(['find', 'findOne', 'findOneAndUpdate', 'countDocuments'], function () {
   const filter = this.getFilter() as Record<string, unknown>;

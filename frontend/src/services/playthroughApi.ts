@@ -42,6 +42,14 @@ export async function deletePlaythrough(id: string): Promise<void> {
   await api.delete(`/playthroughs/${id}`);
 }
 
+export async function updatePlaythrough(
+  id: string,
+  updates: { name?: string; status?: 'active' | 'paused' | 'completed'; premise?: string }
+): Promise<Playthrough> {
+  const { data } = await api.put<{ playthrough: Playthrough }>(`/playthroughs/${id}`, updates);
+  return data.playthrough;
+}
+
 // Character calls
 export async function listCharacters(playthroughId: string): Promise<Character[]> {
   const { data } = await api.get<{ characters: Character[] }>(`/playthroughs/${playthroughId}/characters`);

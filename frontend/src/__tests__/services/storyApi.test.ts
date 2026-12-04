@@ -14,7 +14,7 @@ describe('generateChapterStream auth handling', () => {
 
   beforeEach(() => {
     mockFetch = vi.fn();
-    global.fetch = mockFetch as unknown as typeof fetch;
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
   });
 
   afterEach(() => {
@@ -34,7 +34,7 @@ describe('generateChapterStream auth handling', () => {
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    const init = mockFetch.mock.calls[0][1];
+    const init = mockFetch.mock.calls[0]![1];
     expect(init.headers).toHaveProperty('Authorization', 'Bearer test-jwt-token');
   });
 
@@ -51,7 +51,7 @@ describe('generateChapterStream auth handling', () => {
       onError: () => {},
     });
 
-    const init = mockFetch.mock.calls[0][1];
+    const init = mockFetch.mock.calls[0]![1];
     expect(init.headers).not.toHaveProperty('Authorization');
   });
 
@@ -62,7 +62,7 @@ describe('generateChapterStream auth handling', () => {
       onComplete: () => {},
       onError: () => {},
     });
-    const init = mockFetch.mock.calls[0][1];
+    const init = mockFetch.mock.calls[0]![1];
     expect(init.credentials).toBe('include');
   });
 
@@ -73,7 +73,7 @@ describe('generateChapterStream auth handling', () => {
       onComplete: () => {},
       onError: () => {},
     });
-    const [url, init] = mockFetch.mock.calls[0];
+    const [url, init] = mockFetch.mock.calls[0]!;
     expect(init.method).toBe('POST');
     expect(init.body).toBe(JSON.stringify({ playthroughId: 'p123', choice: 'attack the dragon' }));
     expect(url).toMatch(/story\/generate-stream/);
@@ -83,7 +83,7 @@ describe('generateChapterStream auth handling', () => {
     // Verify the controller.abort() is invoked when cancel() is called.
     let aborted = false;
     const originalAbortController = AbortController;
-    global.AbortController = class {
+    globalThis.AbortController = class {
       signal = { aborted: false };
       abort() { aborted = true; this.signal.aborted = true; }
     } as unknown as typeof AbortController;
@@ -99,6 +99,6 @@ describe('generateChapterStream auth handling', () => {
     cancel();
     expect(aborted).toBe(true);
 
-    global.AbortController = originalAbortController;
+    globalThis.AbortController = originalAbortController;
   });
 });

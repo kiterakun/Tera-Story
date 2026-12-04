@@ -4,6 +4,7 @@ import { SpecialItem } from '../models/SpecialItem';
 import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
 import { Character } from '../models/Character';
 import { Playthrough } from '../models/Playthrough';
+import { User } from '../models/User';
 import { queueImageGeneration } from '../services/imageService';
 import { createSpecialItemOutput, validateToolOutput } from './schemas';
 
@@ -33,6 +34,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       const existingItem = await SpecialItem.findOne({
         playthroughId,
         name,
+        archivedAt: null,
       }).lean();
       if (existingItem) {
         return validateToolOutput({
@@ -127,6 +129,13 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         worldId,
         userId
       );
+
+      // Advance the lifetime special-item counter (drives artifact_hunter).
+      try {
+        await User.findByIdAndUpdate(userId, { $inc: { totalSpecialItems: 1 } });
+      } catch (err) {
+        console.error('Failed to increment totalSpecialItems:', err);
+      }
 
       return validateToolOutput({
         specialItemId: specialItem._id.toString(),

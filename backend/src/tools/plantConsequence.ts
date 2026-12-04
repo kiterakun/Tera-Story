@@ -31,6 +31,12 @@ export function makePlantConsequenceTool(playthroughId: string, chapterId: strin
       const chapter = await Chapter.findById(chapterId).lean();
       if (!chapter) return validateToolOutput({ planted: false, error: 'Chapter not found' }, plantConsequenceOutput, 'plantConsequence');
 
+      // Idempotency: return existing seed if one with the same description already exists for this chapter
+      const existing = await ConsequenceSeed.findOne({ playthroughId, triggerChapterId: chapterId, description }).lean();
+      if (existing) {
+        return validateToolOutput({ planted: true, description: existing.description, minChapterDelay: existing.minChapterDelay, impact: existing.impact }, plantConsequenceOutput, 'plantConsequence');
+      }
+
       await ConsequenceSeed.create({
         playthroughId,
         triggerChapterId: chapterId,

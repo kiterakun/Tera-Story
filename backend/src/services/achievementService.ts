@@ -3,7 +3,7 @@ import type { IAchievementDocument } from '../models/Achievement';
 import { UserAchievement } from '../models/UserAchievement';
 import { User } from '../models/User';
 import { ACHIEVEMENT_SEEDS } from '../seed/achievements';
-import { emitToUser } from './sseManager';
+import { emit, emitToUser } from './sseManager';
 
 interface AchievementEvent {
   type: 'scene_completed' | 'choice_made' | 'combat_won' | 'card_unlocked' | 'playthrough_completed' | 'enemy_spared' | 'secret_discovered';
@@ -73,11 +73,18 @@ export async function checkAchievements(
       if (userLevel >= (criteria.threshold ?? 1)) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
         continue;
       }
     }
@@ -99,11 +106,18 @@ export async function checkAchievements(
       if (currentVal >= threshold) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
       }
       continue;
     }
@@ -124,11 +138,18 @@ export async function checkAchievements(
       if (currentVal >= threshold) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
       }
       continue;
     }
@@ -149,11 +170,18 @@ export async function checkAchievements(
       if (count >= threshold) {
         await unlockAchievement(userId, ach, ua);
         unlocked.push(ach as unknown as IAchievementDocument);
-        emitToUser(userId, 'achievement_unlock', {
+        const achievementPayload = {
           achievementKey: ach.key,
           achievementName: ach.name,
           xpReward: ach.xpReward,
-        });
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
+        // Mirror on the playthrough channel so the reader (which subscribes to
+        // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
       }
       continue;
     }
@@ -167,13 +195,31 @@ export async function checkAchievements(
         if (eventCondition === criteria.condition) {
           await unlockAchievement(userId, ach, ua);
           unlocked.push(ach as unknown as IAchievementDocument);
-          emitToUser(userId, 'achievement_unlock', {
+          const achievementPayload = {
             achievementKey: ach.key,
             achievementName: ach.name,
             xpReward: ach.xpReward,
-          });
+          };
+          emitToUser(userId, 'achievement_unlock', achievementPayload);
+          // Mirror on the playthrough channel (see other branches) so the
+          // reader's real-time unlock toast fires for specific_action unlocks.
+          const playthroughId = event.data?.playthroughId;
+          if (typeof playthroughId === 'string') {
+            emit(playthroughId, 'achievement_unlock', achievementPayload);
+          }
         }
       }
+    }
+  }
+
+  // Advance the daily unlock_achievement quest by the number unlocked this run
+  // (dynamic import avoids a potential cycle with dailyService).
+  if (unlocked.length > 0) {
+    try {
+      const { updateQuestProgress } = await import('./dailyService');
+      await updateQuestProgress(userId, 'unlock_achievement', unlocked.length);
+    } catch (qErr) {
+      console.error('Failed to update unlock_achievement quest progress:', qErr);
     }
   }
 
@@ -185,8 +231,12 @@ async function unlockAchievement(
   achievement: { key: string; xpReward: number },
   ua: { progress: number }
 ): Promise<void> {
-  await UserAchievement.updateOne(
-    { userId, achievementKey: achievement.key },
+  // Atomic claim: only the first caller whose update matches the
+  // `unlockedAt: null` guard actually flips it (modifiedCount === 1). This
+  // closes the TOCTOU window where two concurrent checkAchievements calls
+  // could both pass the candidate query and both award XP.
+  const result = await UserAchievement.updateOne(
+    { userId, achievementKey: achievement.key, unlockedAt: null },
     {
       $set: {
         unlockedAt: new Date(),
@@ -194,6 +244,8 @@ async function unlockAchievement(
       },
     }
   );
+
+  if (result.modifiedCount !== 1) return; // already unlocked by a concurrent call
 
   // Award XP — import dynamically to avoid circular dependency concern
   const { addXp } = await import('./progressionService');

@@ -127,7 +127,6 @@ export async function buildFateThreadsGraph(
       totalArcs: arcs.length,
       currentChapterId: lastCompleted?._id.toString() ?? '',
       totalGhostBranches,
-      totalPeekedGhosts: 0, // peek tracking not implemented yet
     },
   };
 }

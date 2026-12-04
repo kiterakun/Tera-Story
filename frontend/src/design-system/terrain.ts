@@ -1,9 +1,10 @@
 /**
- * Terrain color map — used by MapSelectionStep and world-map visualizations.
+ * Terrain color map — theme-aware design tokens only.
  *
- * Centralized here so hex literals don't leak into React components.
- * Phase 6 may move this to theme-aware CSS variables if we need per-theme
- * terrain palettes (would require `getComputedStyle` reads at render time).
+ * Every entry resolves through a CSS custom property, so terrain chips follow
+ * the active theme (mist / dusk / library / moon). The matching Tailwind
+ * utilities (`bg-terrain-*`) are declared in `tailwind.config.ts` so callers
+ * never need inline styles or hex literals.
  */
 
 export type TerrainType =
@@ -18,22 +19,44 @@ export type TerrainType =
   | 'urban'
   | 'default';
 
+/** CSS variable references — the token source of truth lives in index.css. */
 export const TERRAIN_COLORS: Record<TerrainType, string> = {
-  forest:   '#22c55e', // green
-  mountain: '#78716c', // stone
-  desert:   '#fbbf24', // amber
-  ocean:    '#3b82f6', // blue
-  plains:   '#84cc16', // lime
-  swamp:    '#059669', // emerald
-  tundra:   '#94a3b8', // slate
-  volcanic: '#dc2626', // red
-  urban:    '#6b7280', // gray
-  default:  '#64748b', // slate-500
+  forest:   'var(--rar-uncommon)',
+  mountain: 'var(--rar-common)',
+  desert:   'var(--warning)',
+  ocean:    'var(--info)',
+  plains:   'var(--success)',
+  swamp:    'var(--success)',
+  tundra:   'var(--muted)',
+  volcanic: 'var(--danger)',
+  urban:    'var(--rar-common)',
+  default:  'var(--muted)',
 };
 
+/** Tailwind class equivalents for `TERRAIN_COLORS`, used by chips/badges. */
+export const TERRAIN_COLOR_CLASSES: Record<TerrainType, string> = {
+  forest:   'bg-terrain-forest',
+  mountain: 'bg-terrain-mountain',
+  desert:   'bg-terrain-desert',
+  ocean:    'bg-terrain-ocean',
+  plains:   'bg-terrain-plains',
+  swamp:    'bg-terrain-swamp',
+  tundra:   'bg-terrain-tundra',
+  volcanic: 'bg-terrain-volcanic',
+  urban:    'bg-terrain-urban',
+  default:  'bg-terrain-default',
+};
+
+/** Resolve a terrain color class by name, falling back to `default`. */
+export function terrainColorClass(terrain: string | undefined | null): string {
+  if (!terrain) return TERRAIN_COLOR_CLASSES.default;
+  return TERRAIN_COLOR_CLASSES[terrain as TerrainType] ?? TERRAIN_COLOR_CLASSES.default;
+}
+
 /**
- * Resolve a terrain color by name, falling back to `default`.
- * Use this in inline-style render sites where Tailwind class lookups aren't viable.
+ * Resolve a terrain CSS color by name, falling back to `default`.
+ * Kept for non-React consumers (canvas/SVG); React should prefer
+ * `terrainColorClass` so no inline style is needed.
  */
 export function getTerrainColor(terrain: string | undefined | null): string {
   if (!terrain) return TERRAIN_COLORS.default;

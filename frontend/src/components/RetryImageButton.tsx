@@ -5,7 +5,7 @@ import { api } from '../services/api';
 import { useTranslation } from '../i18n';
 
 interface RetryImageButtonProps {
-  entityType: 'character' | 'item' | 'special-item' | 'world';
+  entityType: 'character' | 'item' | 'special-item' | 'world' | 'organization';
   entityId: string;
   showLabel?: boolean;
   className?: string;
@@ -31,7 +31,7 @@ export function RetryImageButton({ entityType, entityId, showLabel = false, clas
 
   if (status === 'queued') {
     return (
-      <span className={`inline-flex items-center gap-1 text-green-400 ${showLabel ? 'text-xs' : 'text-[10px]'} ${className}`}>
+      <span className={`inline-flex items-center gap-1 text-success ${showLabel ? 'text-xs' : 'text-[10px]'} ${className}`}>
         <Check size={showLabel ? 14 : 10} />
         {showLabel && t.common.imageQueued}
       </span>
@@ -42,7 +42,7 @@ export function RetryImageButton({ entityType, entityId, showLabel = false, clas
     <button
       onClick={handleRetry}
       disabled={status === 'loading'}
-      className={`inline-flex items-center gap-1 text-accent-400/70 hover:text-accent-400 transition-colors disabled:opacity-50 ${className}`}
+      className={`inline-flex items-center gap-1 text-accent/70 hover:text-accent transition-colors disabled:opacity-50 ${className}`}
       title={t.common.regenerateImage}
     >
       {status === 'loading' ? <Spinner size="sm" /> : <RefreshCw size={showLabel ? 14 : 10} />}

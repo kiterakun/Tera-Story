@@ -12,6 +12,9 @@ export interface ICharacterRef {
   name: string;
   role: 'protagonist' | 'npc';
   status: string;
+  /** True when the context agent flagged this character as relevant to the
+   *  current scene. The writer prioritizes these when weaving characters in. */
+  sceneRelevant?: boolean;
   description: string;
   dynamicStats: Record<string, string | number | boolean>;
   background?: string;
@@ -57,6 +60,8 @@ export interface IOrganizationRef {
 export interface IContextOutput {
   outline: string;
   filteredContext: string;
+  premise?: string;
+  directorSettings?: { tone: string; pacing: string; narrativeStyle: string };
   activeCharacters: ICharacterRef[];
   existingItems: IEntityRef[];
   existingSpecialItems: IEntityRef[];
@@ -76,6 +81,8 @@ export interface IContextOutput {
     nearbyLocations?: Array<{ name: string; type: string; description: string; status: string; dynamicStats?: Record<string, string | number | boolean> }>;
   };
   currentRegionId?: string;
+  /** Number of chapters in the current arc (so the writer knows arc length). */
+  arcChapterCount?: number;
   usage?: { inputTokens: number; outputTokens: number };
 }
 

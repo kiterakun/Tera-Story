@@ -12,11 +12,10 @@ const sampleLocations: Location[] = [
     type: 'town',
     status: 'visited',
     regionId: 'r1',
-    region: { _id: 'r1', name: 'Silverleaf', continentId: 'c1', dangerLevel: 2 },
+    discoveredAt: 0,
+    connectedLocations: [],
     dynamicStats: [],
-    worldId: 'w1',
     playthroughId: 'p1',
-    createdAt: '',
   },
 ];
 

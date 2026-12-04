@@ -9,32 +9,38 @@
  * - pill:   fully rounded (default — for tags/chips)
  * - square: small rounded corners (for inline labels)
  *
- * Always renders the canonical color from design-system/colors so
- * theme switching is automatic.
+ * Colors come from the new per-theme semantic tokens (`--rar-*`,
+ * `--success`, `--warning`, `--danger`) — never a glow (DESIGN.md §1.2).
  */
 
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from './cn';
-import { RARITY_STYLES, CHARACTER_STATUS_STYLES, type RarityStyle, type StatusStyle } from './colors';
+import {
+  RARITY_STYLES,
+  CHARACTER_STATUS_STYLES,
+  type RarityStyle,
+  type StatusStyle,
+} from './colors';
 
 export type BadgeVariant = 'rarity' | 'status';
 export type BadgeShape = 'pill' | 'square';
+export type BadgeSize = 'sm' | 'md';
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
   shape?: BadgeShape;
   /** Required: rarity name (common/uncommon/rare/epic/legendary) when variant=rarity */
-  rarity?: keyof typeof RARITY_STYLES | string;
+  rarity?: string;
   /** Required: status name (active/injured/missing/dead) when variant=status */
-  status?: keyof typeof CHARACTER_STATUS_STYLES | string;
+  status?: string;
   /** Optional icon (lucide component) rendered before the text */
   icon?: ReactNode;
   /** Visible label; defaults to the rarity/status string */
   children?: ReactNode;
-  size?: 'sm' | 'md';
+  size?: BadgeSize;
 }
 
-const SIZE_CLASS: Record<'sm' | 'md', string> = {
+const SIZE_CLASS: Record<BadgeSize, string> = {
   sm: 'text-[10px] px-1.5 py-0.5',
   md: 'text-xs px-2.5 py-0.5',
 };
@@ -44,12 +50,18 @@ const SHAPE_CLASS: Record<BadgeShape, string> = {
   square: 'rounded-md',
 };
 
-function styleForVariant(variant: BadgeVariant, value: string | undefined): RarityStyle | StatusStyle | null {
+function styleForVariant(
+  variant: BadgeVariant,
+  value: string | undefined,
+): RarityStyle | StatusStyle | null {
   if (!value) return null;
   if (variant === 'rarity') {
     return RARITY_STYLES[value as keyof typeof RARITY_STYLES] ?? RARITY_STYLES.common;
   }
-  return CHARACTER_STATUS_STYLES[value as keyof typeof CHARACTER_STATUS_STYLES] ?? CHARACTER_STATUS_STYLES.missing;
+  return (
+    CHARACTER_STATUS_STYLES[value as keyof typeof CHARACTER_STATUS_STYLES] ??
+    CHARACTER_STATUS_STYLES.missing
+  );
 }
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(

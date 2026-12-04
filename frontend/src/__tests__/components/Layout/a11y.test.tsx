@@ -12,7 +12,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { Navbar } from '../../../components/Layout/Navbar';
+import { TopNav } from '../../../components/Layout/TopNav';
 
 vi.mock('../../../stores/authStore', () => ({
   useAuthStore: () => ({ user: { username: 'alice' }, logout: vi.fn() }),
@@ -24,13 +24,15 @@ vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) => (typeof selector === 'function' ? selector({ theme: 'dark', setTheme: vi.fn() }) : { theme: 'dark', setTheme: vi.fn() })),
 }));
 
+const USER_MENU = /user menu|người dùng/i;
+
 function renderWithRouter(ui: React.ReactNode) {
   return render(<MemoryRouter initialEntries={['/']}>{ui}</MemoryRouter>);
 }
 
 describe('Layout a11y contract', () => {
   it('contains no title= attributes on icon-only buttons', () => {
-    const { container } = renderWithRouter(<Navbar />);
+    const { container } = renderWithRouter(<TopNav />);
     const iconButtons = container.querySelectorAll('button[aria-label]');
     expect(iconButtons.length).toBeGreaterThanOrEqual(3); // theme × 2, user menu, hamburger
     iconButtons.forEach((btn) => {
@@ -39,7 +41,7 @@ describe('Layout a11y contract', () => {
   });
 
   it('every interactive element is reachable by keyboard (button/anchor/link)', () => {
-    const { container } = renderWithRouter(<Navbar />);
+    const { container } = renderWithRouter(<TopNav />);
     const interactive = container.querySelectorAll(
       'button, a[href], input, [tabindex]:not([tabindex="-1"])',
     );
@@ -49,17 +51,21 @@ describe('Layout a11y contract', () => {
   });
 
   it('primary navigation landmark is labeled', () => {
-    renderWithRouter(<Navbar />);
-    expect(screen.getByRole('navigation', { name: /primary navigation/i })).toBeInTheDocument();
+    renderWithRouter(<TopNav />);
+    // Label is i18n — assert role + presence, not the literal English string.
+    const nav = screen.getByRole('navigation', { name: /primary navigation|điều hướng chính/i });
+    expect(
+      nav.hasAttribute('aria-label') || nav.hasAttribute('aria-labelledby'),
+    ).toBe(true);
   });
 
   it('user menu landmark is labeled', () => {
-    renderWithRouter(<Navbar />);
-    expect(screen.getByRole('navigation', { name: /user menu/i })).toBeInTheDocument();
+    renderWithRouter(<TopNav />);
+    expect(screen.getByRole('navigation', { name: USER_MENU })).toBeInTheDocument();
   });
 
   it('header landmark is present', () => {
-    const { container } = renderWithRouter(<Navbar />);
+    const { container } = renderWithRouter(<TopNav />);
     expect(container.querySelector('header')).toBeInTheDocument();
   });
 

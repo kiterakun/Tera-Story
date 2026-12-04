@@ -57,13 +57,6 @@ export async function fetchCardDetail(cardId: string) {
   return res.data;
 }
 
-export async function shareCard(cardId: string) {
-  const res = await api.post<{ status: string; data: { publicShareUrl: string; shareCount: number } }>(
-    `/gallery/${cardId}/share`
-  );
-  return res.data;
-}
-
 export async function fetchGalleryStats() {
   const res = await api.get<{ status: string; data: GalleryStats }>('/gallery/stats');
   return res.data;

@@ -1,25 +1,98 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStoryStore } from '../stores/storyStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import CharacterCard from '../components/CharacterCard';
-import { Search, UserRound, Plus, ChevronLeft, Play, BookOpen, Trash2 } from 'lucide-react';
-import { getImageUrl } from '../utils/url';
+import { Search, UserRound, Plus, Play, BookOpen, Trash2, ChevronRight } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
-import { RetryImageButton } from '../components/RetryImageButton';
-import { rarityText } from '../design-system/colors';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { Badge, Button, Card, Input, Modal, ModalBody, ModalFooter } from '../design-system';
+import { EntityDetailModal, type EntityData } from '../components/EntityDetailModal';
+import { getImageUrl } from '../utils/url';
+
+/**
+ * /worlds/:worldId/playthroughs/:id — the "info page" shown before pressing
+ * Play. Like a film/series detail page, it gives the story premise and a short
+ * cast list, not the full stat sheets (those live inside the playthrough).
+ *
+ * The `id` param is the single source of truth for every action on this page
+ * (continue, delete, create character); the store is only a cache of the
+ * loaded playthrough. Destructive confirmation uses the shared Modal
+ * primitive so it gets a focus trap (W3-S06 must-do).
+ */
+
+/**
+ * Playthrough status is a status, not a rarity. The Badge status palette has
+ * active / injured / missing / dead; paused maps to the warning (`injured`)
+ * style and completed to the neutral (`missing`) style — the primitive has no
+ * dedicated "completed" status kind.
+ */
+interface StatusBadge {
+  status: 'active' | 'injured' | 'missing';
+  labelKey: string;
+}
+
+const STATUS_BADGE: Record<string, StatusBadge> = {
+  active: { status: 'active', labelKey: 'active' },
+  paused: { status: 'injured', labelKey: 'paused' },
+  completed: { status: 'missing', labelKey: 'completed' },
+};
+const DEFAULT_STATUS_BADGE: StatusBadge = { status: 'missing', labelKey: 'paused' };
 
 export default function PlaythroughPage() {
   const t = useTranslation();
-  const { worldId, id } = useParams<{ worldId: string, id: string }>();
+  const { worldId, id } = useParams<{ worldId: string; id: string }>();
   const navigate = useNavigate();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  // Character details open in the shared modal (like the game panel) instead
+  // of navigating to the create/edit form.
+  const [detailEntity, setDetailEntity] = useState<EntityData | null>(null);
+  // Format dates in the active UI language, not the browser default.
+  const language = useSettingsStore((s) => s.settings?.language);
+  const dateLocale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(dateLocale);
+
+  const currentPlaythrough = useStoryStore((s) => s.currentPlaythrough);
+  const characters = useStoryStore((s) => s.characters);
+  const arcs = useStoryStore((s) => s.arcs);
+  const items = useStoryStore((s) => s.items);
+  const specialItems = useStoryStore((s) => s.specialItems);
+  const isLoading = useStoryStore((s) => s.isLoading);
+  const fetchPlaythrough = useStoryStore((s) => s.fetchPlaythrough);
+  const fetchCharacters = useStoryStore((s) => s.fetchCharacters);
+  const fetchArcs = useStoryStore((s) => s.fetchArcs);
+  const fetchItems = useStoryStore((s) => s.fetchItems);
+  const fetchSpecialItems = useStoryStore((s) => s.fetchSpecialItems);
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    setLoadFailed(false);
+    void fetchPlaythrough(id).catch((error: unknown) => {
+      if (cancelled) return;
+      console.error('Failed to load playthrough:', error);
+      setLoadFailed(true);
+    });
+    void Promise.all([
+      fetchCharacters(id),
+      fetchArcs(id),
+      fetchItems(id),
+      fetchSpecialItems(id),
+    ]).catch((error: unknown) => {
+      if (!cancelled) console.error('Failed to load playthrough details:', error);
+    });
+    return () => { cancelled = true; };
+  }, [id, loadAttempt, fetchPlaythrough, fetchCharacters, fetchArcs, fetchItems, fetchSpecialItems]);
 
   const handleDeletePlaythrough = async () => {
     if (!id || !currentPlaythrough) return;
-    if (!window.confirm(t.playthrough.deleteConfirmMsg.replace('{name}', currentPlaythrough.name))) return;
     setIsDeleting(true);
     try {
       await playthroughApi.deletePlaythrough(id);
@@ -29,30 +102,40 @@ export default function PlaythroughPage() {
       console.error('Failed to delete playthrough:', err);
       showError(t.toast.playthroughDeleteFailed);
       setIsDeleting(false);
+      // Keep the confirmation open so the user can retry or cancel.
     }
   };
-  
-  const currentPlaythrough = useStoryStore(s => s.currentPlaythrough);
-  const characters = useStoryStore(s => s.characters);
-  const arcs = useStoryStore(s => s.arcs);
-  const items = useStoryStore(s => s.items);
-  const specialItems = useStoryStore(s => s.specialItems);
-  const isLoading = useStoryStore(s => s.isLoading);
-  const fetchPlaythrough = useStoryStore(s => s.fetchPlaythrough);
-  const fetchCharacters = useStoryStore(s => s.fetchCharacters);
-  const fetchArcs = useStoryStore(s => s.fetchArcs);
-  const fetchItems = useStoryStore(s => s.fetchItems);
-  const fetchSpecialItems = useStoryStore(s => s.fetchSpecialItems);
 
-  useEffect(() => {
-    if (id) {
-      fetchPlaythrough(id);
-      fetchCharacters(id);
-      fetchArcs(id);
-      fetchItems(id);
-      fetchSpecialItems(id);
+  const handleRename = async () => {
+    if (!id || !renameValue.trim()) return;
+    setIsUpdating(true);
+    try {
+      await playthroughApi.updatePlaythrough(id, { name: renameValue.trim() });
+      await fetchPlaythrough(id);
+      showSuccess(t.toast.playthroughUpdated);
+      setRenameOpen(false);
+    } catch (err) {
+      console.error('Failed to rename playthrough:', err);
+      showError(t.toast.playthroughUpdateFailed);
+    } finally {
+      setIsUpdating(false);
     }
-  }, [id, fetchPlaythrough, fetchCharacters, fetchArcs, fetchItems, fetchSpecialItems]);
+  };
+
+  const handleStatusChange = async (status: 'active' | 'paused' | 'completed') => {
+    if (!id) return;
+    setIsUpdating(true);
+    try {
+      await playthroughApi.updatePlaythrough(id, { status });
+      await fetchPlaythrough(id);
+      showSuccess(t.toast.playthroughUpdated);
+    } catch (err) {
+      console.error('Failed to update playthrough status:', err);
+      showError(t.toast.playthroughUpdateFailed);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   if (isLoading && !currentPlaythrough) {
     return (
@@ -62,220 +145,345 @@ export default function PlaythroughPage() {
     );
   }
 
-  if (!currentPlaythrough) {
+  if (loadFailed && !currentPlaythrough) {
     return (
-      <div className="max-w-7xl mx-auto p-8 text-center pt-24">
-        <div className="w-16 h-16 rounded-2xl bg-ink-700/50 flex items-center justify-center mx-auto mb-5"><Search size={28} className="text-ink-200/60" /></div>
-        <h2 className="text-2xl font-display text-ink-100 mb-4">{t.playthrough.notFound}</h2>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center pt-24">
+        <Card variant="panel" className="p-10">
+          <div className="w-16 h-16 rounded-2xl bg-surface-2 flex items-center justify-center mx-auto mb-5">
+            <Search size={28} className="text-ink-2" aria-hidden="true" />
+          </div>
+          <p role="alert" className="text-sm text-danger mb-4">{t.toast.loadFailed}</p>
+          <Button variant="secondary" onClick={() => setLoadAttempt((n) => n + 1)}>
+            {t.playthrough.retry}
+          </Button>
+        </Card>
       </div>
     );
   }
 
-  const protagonist = characters.find(c => c.role === 'protagonist');
-  const npcs = characters.filter(c => c.role === 'npc');
+  if (!currentPlaythrough) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center pt-24">
+        <Card variant="panel" className="p-10">
+          <div className="w-16 h-16 rounded-2xl bg-surface-2 flex items-center justify-center mx-auto mb-5">
+            <Search size={28} className="text-ink-2" aria-hidden="true" />
+          </div>
+          <h2 className="text-2xl font-display text-ink mb-4">{t.playthrough.notFound}</h2>
+          <Button href={`/worlds/${worldId}`} variant="secondary">
+            {t.playthrough.backToWorld}
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
-  const statusStyles: Record<string, string> = {
-    active: 'bg-green-500/10 text-green-400 border-green-500/20',
-    completed: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    paused: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
-  };
+  const protagonist = characters.find((c) => c.role === 'protagonist');
+  const npcs = characters.filter((c) => c.role === 'npc');
+  const cast = protagonist ? [protagonist, ...npcs] : npcs;
+  const characterCreateHref = `/worlds/${worldId}/playthroughs/${id}/characters/create`;
+  const premise = currentPlaythrough.premise?.trim();
+  const statusBadge = STATUS_BADGE[currentPlaythrough.status] ?? DEFAULT_STATUS_BADGE;
+  const statusLabel = (t.worldDetail as Record<string, string>)[statusBadge.labelKey] ?? currentPlaythrough.status;
+
+  const premiseLabel = t.playthrough.premise ?? t.worldCreate.premiseLabel;
+  const castLabel = t.playthrough.currentCharacters ?? t.playthrough.keyNPCs;
+  const factsLabel = t.playthrough.quickFacts;
+  const chaptersLabel = t.playthrough.chapters ?? t.playthrough.storyArcs;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
-      <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <Link to={`/worlds/${worldId}`} className="inline-flex items-center gap-1.5 text-ink-200/50 hover:text-accent-400 transition-colors text-sm font-medium mb-3">
-          <ChevronLeft size={16} />
-            {t.playthrough.backToWorld}
-          </Link>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl sm:text-4xl font-display text-ink-100">{currentPlaythrough.name}</h1>
-            <span className={`px-2.5 py-1 rounded-lg text-xs font-medium uppercase tracking-wider border ${statusStyles[currentPlaythrough.status] || statusStyles.paused}`}>
-              {currentPlaythrough.status}
-            </span>
-          </div>
-          <p className="text-ink-200/50 mt-1 text-sm">{t.playthrough.created} {new Date(currentPlaythrough.createdAt).toLocaleDateString()}</p>
-        </div>
-        
-        <Link 
-          to={`/play/${id}`}
-          className="inline-flex items-center gap-2 bg-accent-600 hover:bg-accent-500 text-white px-6 py-3 rounded-xl font-medium transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-accent-600/20 text-sm self-start"
-        >
-          <Play size={16} />
-          {t.playthrough.continueStory}
-        </Link>
-        <button
-          onClick={handleDeletePlaythrough}
-          disabled={isDeleting}
-          className="inline-flex items-center gap-2 border border-ink-700 hover:border-red-400/30 hover:bg-red-400/5 text-red-400/70 hover:text-red-400 px-4 py-3 rounded-xl font-medium transition-all duration-200 text-sm self-start disabled:opacity-50"
-        >
-          <Trash2 size={16} />
-          {t.playthrough.deletePlaythrough}
-        </button>
-      </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
+      <header className="mb-8">
+        {/* The "back to world" link is owned by PlaythroughContextBar; a
+            second one here pointed at a different target (/worlds/:worldId
+            vs /worlds) and stacked two "back" links. */}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-8">
-        {/* Left Column: Characters */}
-        <div className="lg:col-span-1 space-y-6">
-          {/* Protagonist */}
-          <section>
-            <div className="flex items-center justify-between mb-4 border-b border-ink-700 pb-3">
-              <h2 className="text-lg font-display text-ink-100">{t.playthrough.protagonist}</h2>
-              {!protagonist && (
-                <Link
-                  to={`/worlds/${worldId}/playthroughs/${id}/characters/create`}
-                  className="inline-flex items-center gap-1 text-accent-400 hover:text-accent-500 text-sm transition-colors"
-                >
-                  <Plus size={16} />
-                  {t.playthrough.create}
-                </Link>
-              )}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-3xl sm:text-4xl font-display text-ink">{currentPlaythrough.name}</h1>
+              <Badge variant="status" status={statusBadge.status} size="sm" shape="square">
+                {statusLabel}
+              </Badge>
             </div>
-            
-            {protagonist ? (
-              <CharacterCard character={protagonist} />
-            ) : (
-              <div className="bg-ink-800/50 border border-dashed border-ink-700 rounded-2xl p-6 text-center">
-                <div className="mb-3"><UserRound size={28} className="mx-auto text-ink-200/40" /></div>
-                <p className="text-ink-200/50 mb-3 text-sm">{t.playthrough.noProtagonist}</p>
-                <Link
-                  to={`/worlds/${worldId}/playthroughs/${id}/characters/create`}
-                  className="inline-block bg-ink-700/50 hover:bg-ink-700 text-ink-200 px-4 py-2 rounded-xl text-sm transition-all duration-200"
-                >
-                  {t.playthrough.createProtagonist}
-                </Link>
-              </div>
+            {/* "Created" is shown once, in the quick-facts list below. */}
+          </div>
+
+          {/* Responsive action cluster: two columns on narrow screens, a
+              wrapping row on wider ones. Every action keeps the Button
+              primitive's >=44px target. */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
+            {/* Continue uses the id from the URL, never a store value. */}
+            <Button href={`/play/${id}`} variant="primary" size="sm" leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}>
+              {t.playthrough.continueStory}
+            </Button>
+            {currentPlaythrough.status !== 'completed' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleStatusChange(currentPlaythrough.status === 'paused' ? 'active' : 'paused')}
+                disabled={isUpdating}
+              >
+                {currentPlaythrough.status === 'paused'
+                  ? (t.playthrough.resumePlaythrough)
+                  : (t.playthrough.pausePlaythrough)}
+              </Button>
             )}
+            {currentPlaythrough.status !== 'completed' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleStatusChange('completed')}
+                disabled={isUpdating}
+              >
+                {t.playthrough.completePlaythrough}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => { setRenameValue(currentPlaythrough.name); setRenameOpen(true); }}
+              disabled={isUpdating}
+            >
+              {t.playthrough.renamePlaythrough}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmOpen(true)}
+              disabled={isDeleting}
+              className="col-span-2 text-ink-2 hover:text-danger sm:col-span-1"
+              leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+            >
+              {t.playthrough.deletePlaythrough}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-6">
+        {/* Left — the short, movie-info style summary. No stat sheets here. */}
+        <div className="space-y-6">
+          <section aria-labelledby="playthrough-premise">
+            <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
+              <h2 id="playthrough-premise" className="text-lg font-display text-ink">{premiseLabel}</h2>
+              <BookOpen className="w-4 h-4 text-ink-2" aria-hidden="true" />
+            </div>
+            <Card variant="panel" className="p-6">
+              {premise ? (
+                <p className="text-ink leading-relaxed font-read whitespace-pre-wrap">{premise}</p>
+              ) : (
+                <p className="text-ink-2 italic font-read">
+                  {t.playthrough.noPremise}
+                </p>
+              )}
+            </Card>
           </section>
 
-          {/* NPCs */}
-          <section>
-            <div className="flex items-center justify-between mb-4 border-b border-ink-700 pb-3">
-              <h2 className="text-lg font-display text-ink-100">{t.playthrough.keyNPCs}</h2>
+          <section aria-labelledby="playthrough-cast">
+            <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
+              <h2 id="playthrough-cast" className="text-lg font-display text-ink">{castLabel}</h2>
               <Link
-                to={`/worlds/${worldId}/playthroughs/${id}/characters/create`}
-                className="inline-flex items-center gap-1 text-accent-400 hover:text-accent-500 text-sm transition-colors"
+                to={characterCreateHref}
+                className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:text-accent/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md"
               >
-                <Plus size={16} />
+                <Plus size={16} aria-hidden="true" />
                 {t.playthrough.add}
               </Link>
             </div>
-            
-            <div className="space-y-3">
-              {npcs.length > 0 ? (
-                npcs.map(npc => (
-                  <CharacterCard key={npc._id} character={npc} />
-                ))
-              ) : (
-                <p className="text-ink-200/40 text-sm italic font-serif">{t.playthrough.noNPCs}</p>
-              )}
-            </div>
-          </section>
 
-          {/* Inventory */}
-          <section>
-            <div className="flex items-center justify-between mb-4 border-b border-ink-700 pb-3">
-              <h2 className="text-lg font-display text-ink-100">{t.playthrough.inventory}</h2>
-              <span className="text-xs text-ink-200/50">{items.length} {t.playthrough.itemCount}</span>
-            </div>
-            {items.length > 0 ? (
-              <div className="space-y-2">
-                {items.map(item => (
-                  <div key={item._id} className="bg-ink-800 border border-ink-700 rounded-xl p-3 flex items-center gap-3 hover:border-ink-600 transition-colors">
-                    <div className="w-10 h-10 rounded-lg bg-ink-950 border border-ink-700 flex items-center justify-center overflow-hidden shrink-0">
-                      {item.imageUrl ? (
-                        <img src={getImageUrl(item.imageUrl)} alt={item.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="flex flex-col items-center gap-0.5">
-                          <span className="text-xs text-ink-500 font-bold">{item.name.substring(0, 2).toUpperCase()}</span>
-                          <RetryImageButton entityType="item" entityId={item._id} />
+            {cast.length > 0 ? (
+              <ul role="list" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {cast.map((character) => {
+                  const roleLabel = character.role === 'protagonist'
+                    ? t.playthrough.protagonist
+                    : (t.characterCard.npc);
+                  const imageUrl = getImageUrl(character.imageUrl);
+                  return (
+                    <li key={character._id} className="flex flex-col h-36 overflow-hidden rounded-xl border border-line bg-surface">
+                      <div className="flex items-start gap-3 p-3 flex-1 min-h-0 overflow-hidden">
+                        {imageUrl ? (
+                          <img
+                            src={imageUrl}
+                            alt={character.name}
+                            className="h-16 w-16 shrink-0 rounded-lg object-cover border border-line"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-accent-soft border border-accent/20 text-accent"
+                          >
+                            <UserRound size={24} />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-ink truncate">{character.name}</span>
+                            <span className="text-[10px] uppercase tracking-wider text-ink-2 shrink-0">{roleLabel}</span>
+                          </div>
+                          {character.description && (
+                            <span className="mt-0.5 text-xs text-ink-2 line-clamp-2">{character.description}</span>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-ink-100 font-medium truncate">{item.name}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider bg-ink-700/50 ${rarityText(item.rarity)}`}>{(t.rarity as Record<string, string>)[item.rarity] || item.rarity}</span>
                       </div>
-                      <p className="text-xs text-ink-200/50 line-clamp-1">{item.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => setDetailEntity({ type: 'character', data: character })}
+                        aria-label={`${t.characterPanel.details} — ${character.name}`}
+                        className="flex items-center justify-end gap-1 border-t border-line px-3 py-2 text-xs font-medium text-accent hover:bg-accent/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] shrink-0"
+                      >
+                        {t.characterPanel.details}
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
-              <p className="text-ink-200/40 text-sm italic font-serif">{t.playthrough.noItems}</p>
-            )}
-          </section>
-
-          {/* Special Items */}
-          <section>
-            <div className="flex items-center justify-between mb-4 border-b border-ink-700 pb-3">
-              <h2 className="text-lg font-display text-ink-100">{t.playthrough.specialAbilities}</h2>
-              <span className="text-xs text-ink-200/50">{specialItems.length} {t.playthrough.itemCount}</span>
-            </div>
-            {specialItems.length > 0 ? (
-              <div className="space-y-2">
-                {specialItems.map(si => (
-                  <div key={si._id} className="bg-ink-800 border border-ink-700 rounded-xl p-3 hover:border-ink-600 transition-colors">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm text-ink-100 font-medium">{si.name}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 font-medium uppercase tracking-wider">{si.category}</span>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider bg-ink-700/50 ${rarityText(si.rarity)}`}>{(t.rarity as Record<string, string>)[si.rarity] || si.rarity}</span>
-                    </div>
-                    <p className="text-xs text-ink-200/50 line-clamp-2">{si.description}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-ink-200/40 text-sm italic font-serif">{t.playthrough.noSpecialItems}</p>
+              <Card variant="outline" className="p-6 text-center border-dashed">
+                <div className="mb-3">
+                  <UserRound size={28} className="mx-auto text-ink-2" aria-hidden="true" />
+                </div>
+                <p className="text-ink-2 mb-3 text-sm">{t.playthrough.noProtagonist}</p>
+                <Button href={characterCreateHref} variant="secondary" size="sm">
+                  {t.playthrough.createProtagonist}
+                </Button>
+              </Card>
             )}
           </section>
         </div>
 
-        {/* Right Column: Arcs */}
-        <div className="lg:col-span-2">
-          <section>
-            <h2 className="text-xl font-display text-ink-100 mb-6 border-b border-ink-700 pb-3">{t.playthrough.storyArcs}</h2>
-            
+        {/* Right — quick facts + episode-style arc list. */}
+        <div className="space-y-6">
+          <section aria-labelledby="playthrough-facts">
+            <h2 id="playthrough-facts" className="text-lg font-display text-ink border-b border-line pb-3 mb-4">
+              {factsLabel}
+            </h2>
+            <Card variant="panel" className="p-5">
+              <dl className="space-y-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">{t.playthrough.created}</dt>
+                  <dd className="text-ink tabular-nums">{formatDate(currentPlaythrough.createdAt)}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">{chaptersLabel}</dt>
+                  <dd className="text-ink tabular-nums">{arcs.length}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">{t.playthrough.inventory}</dt>
+                  <dd className="text-ink tabular-nums">{items.length}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">{t.playthrough.specialAbilities}</dt>
+                  <dd className="text-ink tabular-nums">{specialItems.length}</dd>
+                </div>
+              </dl>
+            </Card>
+          </section>
+
+          <section aria-labelledby="playthrough-arcs">
+            <h2 id="playthrough-arcs" className="text-lg font-display text-ink border-b border-line pb-3 mb-4">
+              {t.playthrough.storyArcs}
+            </h2>
             {arcs.length > 0 ? (
-              <div className="space-y-4 relative before:absolute before:left-5 before:top-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-accent-400/30 before:via-ink-700 before:to-transparent">
+              <ol role="list" className="space-y-3">
                 {arcs.map((arc, idx) => (
-                  <div key={arc._id} className="relative flex gap-4 ml-0">
-                    {/* Timeline dot */}
-                    <div className={`flex items-center justify-center w-10 h-10 rounded-xl border-2 border-ink-800 shrink-0 z-10 shadow-sm ${
-                      arc.status === 'completed' ? 'bg-accent-600 text-white' : arc.status === 'active' ? 'bg-accent-400 text-white' : 'bg-ink-700 text-ink-200'
-                    }`}>
-                      <span className="text-xs font-bold">{idx + 1}</span>
-                    </div>
-                    {/* Card */}
-                    <div className="flex-1 bg-ink-800 p-5 rounded-2xl border border-ink-700 hover:border-ink-600 transition-colors">
-                      <div className="flex justify-between items-start mb-2">
-                        <h3 className="font-display text-base text-ink-100">{arc.title}</h3>
-                        <span className={`text-xs px-2 py-0.5 rounded-lg font-medium ${
-                          arc.status === 'completed' ? 'bg-green-500/10 text-green-400' : 'bg-accent-400/10 text-accent-400'
-                        }`}>
-                          {arc.status}
+                  <li key={arc._id} className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex items-center justify-center w-8 h-8 rounded-lg border border-line shrink-0 text-xs font-bold text-ink-2 bg-surface-2"
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-display text-sm text-ink truncate">{arc.title}</h3>
+                        <span className="text-[10px] text-ink-2 shrink-0">
+                          {arc.status === 'completed' ? t.worldDetail.completed : t.worldDetail.active}
                         </span>
                       </div>
-                      <p className="text-ink-200/60 text-sm font-serif">{arc.summary || t.playthrough.storyUnfolds}</p>
+                      {arc.summary && <p className="text-xs text-ink-2 mt-1 line-clamp-2 font-read">{arc.summary}</p>}
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ol>
             ) : (
-              <div className="bg-ink-800 border border-ink-700 rounded-2xl p-10 text-center">
-                <div className="mb-3"><BookOpen size={28} className="mx-auto text-ink-200/40" /></div>
-                <p className="text-ink-200/50 font-serif">{t.playthrough.storyNotBegun}</p>
-                <div className="mt-4">
-                  <button onClick={() => navigate(`/play/${id}`)} className="text-accent-400 hover:text-accent-500 text-sm font-medium transition-colors">
-                    {t.playthrough.startFirstChapter}
-                  </button>
+              <Card variant="panel" className="p-6 text-center">
+                <div className="mb-3">
+                  <BookOpen size={28} className="mx-auto text-ink-2" aria-hidden="true" />
                 </div>
-              </div>
+                <p className="text-ink-2 font-read text-sm">{t.playthrough.storyNotBegun}</p>
+                <div className="mt-4">
+                  <Button href={`/play/${id}`} variant="ghost" size="sm">
+                    {t.playthrough.startFirstChapter}
+                  </Button>
+                </div>
+              </Card>
             )}
           </section>
         </div>
       </div>
+
+      {/* Rename modal */}
+      <Modal
+        open={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        title={t.playthrough.renamePlaythrough}
+      >
+        <ModalBody>
+          <Input
+            label={t.playthrough.namePlaceholder}
+            type="text"
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder={t.playthrough.namePlaceholder}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); }}
+          />
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setRenameOpen(false)}>
+            {t.characterCreate.cancel}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleRename}
+            disabled={!renameValue.trim() || isUpdating}
+          >
+            {t.playthrough.save}
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      {/* Delete confirmation — focus trapped (W3-S06 must-do). */}
+      <Modal
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title={t.playthrough.deletePlaythrough}
+        description={t.playthrough.deleteConfirmMsg.replace('{name}', currentPlaythrough.name)}
+      >
+        <ModalBody>
+          <p className="text-sm text-ink-2">
+            {t.playthrough.deleteConfirmMsg.replace('{name}', currentPlaythrough.name)}
+          </p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(false)}>
+            {t.characterCreate.cancel}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={handleDeletePlaythrough}
+            disabled={isDeleting}
+            leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+          >
+            {t.playthrough.deletePlaythrough}
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      {/* Character details — shared modal (no dedicated detail route exists). */}
+      <EntityDetailModal entity={detailEntity} onClose={() => setDetailEntity(null)} />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Playthrough } from '../models/Playthrough';
 import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
 import { UserSettings } from '../models/UserSettings';
 import { createUserProviderRegistry } from '../providers/registry';
-import { WORLD_TEMPLATES } from '../seed/worldTemplates';
+import { WORLD_TEMPLATES, WORLD_TEMPLATE_LIST } from '../seed/worldTemplates';
 import playthroughsRouter from './playthroughs';
 import { queueImageGeneration } from '../services/imageService';
 
@@ -123,6 +123,7 @@ router.post('/from-template/:templateId', async (req: AuthRequest, res: Response
       userId,
       resourceTemplates: template.resourceTemplates,
       ...(template.locationResourceTemplates ? { locationResourceTemplates: template.locationResourceTemplates } : {}),
+      ...(template.organizationTemplates ? { organizationTemplates: template.organizationTemplates } : {}),
     });
 
     // Create special item templates as separate documents if template has them
@@ -175,6 +176,31 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     console.error('List worlds error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+// GET /api/worlds/templates — quick-start template gallery metadata (BEFORE /:id)
+router.get('/templates', (_req: AuthRequest, res: Response): void => {
+  const templates = WORLD_TEMPLATE_LIST.map((t) => ({
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    genre: t.genre,
+    resourceCount: t.resourceTemplates.length,
+    locationResourceCount: t.locationResourceTemplates?.length ?? 0,
+    specialItemCount: t.specialItemTemplates?.length ?? 0,
+    organizationCount: t.organizationTemplates?.length ?? 0,
+  }));
+  res.json({ templates });
+});
+
+// GET /api/worlds/templates/:templateId — full template detail (BEFORE /:id)
+router.get('/templates/:templateId', (req: AuthRequest, res: Response): void => {
+  const template = WORLD_TEMPLATES[req.params.templateId as string];
+  if (!template) {
+    res.status(404).json({ error: `Template '${req.params.templateId}' not found` });
+    return;
+  }
+  res.json({ template });
 });
 
 // GET /api/worlds/:id
@@ -324,9 +350,82 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       return;
     }
 
-    // Cascade delete playthroughs and special item templates belonging to this world
+    // Cascade delete everything belonging to this world: the playthroughs and
+    // all their playthrough-scoped children, plus the world-level geography and
+    // special item templates. Without this, deleting a world orphaned chapters,
+    // characters, items, etc. (Playthrough.deleteMany does not cascade).
+    // Include soft-deleted playthroughs too. The `deletedAt: null` pre-hook
+    // would otherwise hide them from both the find and the deleteMany, leaving
+    // their children orphaned. Adding `deletedAt` to each filter bypasses the
+    // hook injection (it only injects when `deletedAt` is absent).
+    const [activePts, deletedPts] = await Promise.all([
+      Playthrough.find({ worldId: id, deletedAt: null }).select('_id').lean(),
+      Playthrough.find({ worldId: id, deletedAt: { $ne: null } }).select('_id').lean(),
+    ]);
+    const playthroughIds = [...activePts, ...deletedPts].map((p) => p._id);
+    const [
+      { Arc },
+      { Chapter },
+      { Character },
+      { Location },
+      { Item },
+      { SpecialItem },
+      { Relationship },
+      { Organization },
+      { CombatEncounter },
+      { WhispersCache },
+      { Echo },
+      { ConsequenceSeed },
+      { EventLog },
+      { ChapterGenerationState },
+      { StoryCard },
+      { Continent },
+      { Region },
+    ] = await Promise.all([
+      import('../models/Arc'),
+      import('../models/Chapter'),
+      import('../models/Character'),
+      import('../models/Location'),
+      import('../models/Item'),
+      import('../models/SpecialItem'),
+      import('../models/Relationship'),
+      import('../models/Organization'),
+      import('../models/CombatEncounter'),
+      import('../models/WhispersCache'),
+      import('../models/Echo'),
+      import('../models/ConsequenceSeed'),
+      import('../models/EventLog'),
+      import('../models/ChapterGenerationState'),
+      import('../models/StoryCard'),
+      import('../models/Continent'),
+      import('../models/Region'),
+    ]);
     await Promise.all([
-      Playthrough.deleteMany({ worldId: id }),
+      ...(playthroughIds.length > 0
+        ? [
+            Arc.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Chapter.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Character.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Location.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Item.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            SpecialItem.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Relationship.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Organization.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            CombatEncounter.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            WhispersCache.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            Echo.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            ConsequenceSeed.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            EventLog.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            ChapterGenerationState.deleteMany({ playthroughId: { $in: playthroughIds } }),
+            StoryCard.deleteMany({ playthroughId: { $in: playthroughIds } }),
+          ]
+        : []),
+      Continent.deleteMany({ worldId: id }),
+      Region.deleteMany({ worldId: id }),
+      // Delete both active and soft-deleted playthroughs (deletedAt in filter
+      // bypasses the soft-delete pre-hook so the rows are actually removed).
+      Playthrough.deleteMany({ worldId: id, deletedAt: null }),
+      Playthrough.deleteMany({ worldId: id, deletedAt: { $ne: null } }),
       SpecialItemTemplate.deleteMany({ worldId: id }),
     ]);
 

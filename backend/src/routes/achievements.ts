@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { Achievement } from '../models/Achievement';
 import { UserAchievement } from '../models/UserAchievement';
+import { User } from '../models/User';
 import { checkAchievements, getAchievements, getRecentAchievements } from '../services/achievementService';
 
 const router = Router();
@@ -11,7 +12,6 @@ const router = Router();
 // --- Validation Schemas ---
 
 const checkSchema = z.object({
-  userId: z.string(),
   event: z.object({
     type: z.enum([
       'scene_completed',
@@ -91,13 +91,28 @@ router.get('/:key', async (req: AuthRequest, res: Response): Promise<void> => {
   }
 });
 
-// POST /api/achievements/check - Check and unlock achievements (internal)
+// POST /api/achievements/check - Check and unlock achievements for the
+// authenticated user. The user is derived from the JWT, never the body, so a
+// caller cannot trigger unlocks (and their XP) for arbitrary accounts.
 router.post(
   '/check',
   validate(checkSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { userId, event } = req.body;
+      const userId = req.user!.id;
+      const { event } = req.body;
+
+      // Advance lifetime counters for the event types that have no other
+      // server-side hook (enemy spared / secret discovered), then re-check.
+      try {
+        if (event.type === 'enemy_spared') {
+          await User.findByIdAndUpdate(userId, { $inc: { totalEnemiesSpared: 1 } });
+        } else if (event.type === 'secret_discovered') {
+          await User.findByIdAndUpdate(userId, { $inc: { totalSecretsFound: 1 } });
+        }
+      } catch (uErr) {
+        console.error('Failed to advance achievement counter:', uErr);
+      }
 
       const result = await checkAchievements(userId, event);
 

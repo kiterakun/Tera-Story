@@ -1,10 +1,10 @@
 /**
  * Card — surface container primitive.
  *
- * Variants:
- * - panel:     flat surface for static content
+ * Variants (DESIGN.md §2 — Surface group):
+ * - quiet:       flat surface for static content
  * - interactive: hover/focus affordance, renders as <button> when onClick
- * - elevated:  lifted with shadow for modal-like contexts
+ * - elevated:    lifted with shadow for modal-like contexts
  *
  * Slots: CardHeader, CardBody, CardFooter for consistent layout.
  * Replaces 20+ duplicate card wrapper patterns across the codebase.
@@ -13,21 +13,21 @@
 import { forwardRef, type HTMLAttributes, type ReactNode, type ButtonHTMLAttributes } from 'react';
 import { cn } from './cn';
 
-export type CardVariant = 'panel' | 'interactive' | 'elevated';
+export type CardVariant = 'quiet' | 'outline' | 'elevated' | 'interactive' | 'panel';
 
 const BASE =
-  'block rounded-2xl bg-ink-800 border border-ink-700 ' +
-  'transition-all duration-base ease-standard';
+  'block rounded-xl bg-surface border border-line ' +
+  'transition-all duration-fast ease-standard';
 
 const VARIANT_CLASS: Record<CardVariant, string> = {
-  panel:
-    'shadow-sm',
+  quiet: '',
+  panel: 'shadow-sm',
+  outline: '',
   interactive:
-    'cursor-pointer hover:border-ink-600 hover:shadow-md hover:-translate-y-0.5 ' +
-    'active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ' +
-    'focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950',
-  elevated:
-    'shadow-lg border-ink-600',
+    'cursor-pointer hover:border-ink-2 hover:shadow-md hover:-translate-y-0.5 ' +
+    'active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ' +
+    'focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+  elevated: 'shadow-lg',
 };
 
 export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onClick'> {
@@ -36,6 +36,8 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onClick
   onClick?: () => void;
   /** Disabled state for interactive cards */
   disabled?: boolean;
+  /** Button type when rendered as a button (interactive variant) */
+  type?: ButtonHTMLAttributes<HTMLButtonElement>['type'];
   /** Aria label for interactive cards when content doesn't provide one */
   'aria-label'?: string;
   className?: string;
@@ -104,7 +106,7 @@ export function CardHeader({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('px-card-lg py-card border-b border-ink-700', className)}
+      className={cn('px-card-lg py-card border-b border-line', className)}
       {...rest}
     >
       {children}
@@ -131,7 +133,7 @@ export function CardFooter({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('px-card-lg py-card border-t border-ink-700', className)}
+      className={cn('px-card-lg py-card border-t border-line', className)}
       {...rest}
     >
       {children}

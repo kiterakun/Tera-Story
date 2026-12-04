@@ -1,4 +1,5 @@
-import type { Translations } from '../en';
+import type en from '../en';
+import type { LocaleShape } from '../types';
 import ui from './ui';
 import auth from './auth';
 import world from './world';
@@ -13,8 +14,10 @@ import map from './map';
 import daily from './daily';
 import landing from './landing';
 import eventLog from './eventLog';
+import drafts from './drafts';
+import sharePage from './sharePage';
 
-const vi: Translations = {
+const vi: LocaleShape<typeof en> = {
   ...ui,
   ...auth,
   ...world,
@@ -29,6 +32,8 @@ const vi: Translations = {
   ...daily,
   ...landing,
   ...eventLog,
+  ...drafts,
+  ...sharePage,
 };
 
 export default vi;
