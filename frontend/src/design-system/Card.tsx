@@ -36,6 +36,8 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onClick
   onClick?: () => void;
   /** Disabled state for interactive cards */
   disabled?: boolean;
+  /** Button type when rendered as a button (interactive variant) */
+  type?: ButtonHTMLAttributes<HTMLButtonElement>['type'];
   /** Aria label for interactive cards when content doesn't provide one */
   'aria-label'?: string;
   className?: string;

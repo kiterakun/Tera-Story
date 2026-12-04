@@ -13,8 +13,8 @@ const chars = [
   { _id: 'c', name: 'Mai', description: '', role: 'npc' as const, status: 'active' as const, dynamicStats: [], background: '', personality: '', goals: '', appearance: '', playthroughId: 'p', worldId: 'w', userId: 'u', createdAt: '', updatedAt: '' },
 ];
 const rels = [
-  { _id: 'r1', characterA: chars[0], characterB: chars[1], type: 'ally' as const, intensity: 5, createdAt: '' },
-  { _id: 'r2', characterA: chars[1], characterB: chars[2], type: 'rival' as const, intensity: 4, createdAt: '' },
+  { _id: 'r1', characterA: chars[0]!, characterB: chars[1]!, type: 'ally' as const, intensity: 5, createdAt: '' },
+  { _id: 'r2', characterA: chars[1]!, characterB: chars[2]!, type: 'rival' as const, intensity: 4, createdAt: '' },
 ];
 
 describe('RelationshipWebModal', () => {

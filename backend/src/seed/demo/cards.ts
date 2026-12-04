@@ -1,4 +1,3 @@
-import mongoose from 'mongoose';
 import { StoryCard } from '../../models/StoryCard';
 import type { StoryCardRarity, StoryCardCategory } from '../../models/StoryCard';
 import {

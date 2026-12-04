@@ -324,6 +324,9 @@ export default function StoryReaderPage() {
     }, 3000);
 
     return () => clearInterval(pollInterval);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed
+       only on isGeneratingEffective/playthroughId; the callbacks are read via
+       refs / stable setters so the interval is not torn down every render. */
   }, [isGeneratingEffective, playthroughId]);
 
   const loadStoryState = async (requestId?: number) => {

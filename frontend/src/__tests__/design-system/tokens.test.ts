@@ -41,7 +41,7 @@ function themeBlock(theme: string): string {
   const re = new RegExp(`\\[data-theme="${escaped}"\\]\\s*\\{([\\s\\S]*?)\\n\\}`);
   const match = CSS.match(re);
   expect(match, `missing [data-theme="${theme}"] block`).not.toBeNull();
-  return match![1];
+  return match![1]!;
 }
 
 describe('Theme ids', () => {

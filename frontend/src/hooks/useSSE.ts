@@ -52,17 +52,13 @@ export function useSSE(
         reconnectDelayRef.current = 1000; // reset backoff on successful connection
       };
 
-      es.addEventListener('connected', (e) => {
-        try {
-          const data = JSON.parse(e.data);
-          console.log('[SSE] Connected to playthrough:', data.playthroughId);
-        } catch { /* ignore parse errors */ }
+      es.addEventListener('connected', () => {
+        // Connection confirmed — UI state is handled by onopen above.
       });
 
       es.addEventListener('chapter:completed', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Chapter completed:', data);
           optionsRef.current.onChapterCompleted?.(data);
         } catch { /* ignore */ }
       });
@@ -70,7 +66,6 @@ export function useSSE(
       es.addEventListener('combat:resolved', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Combat resolved:', data);
           optionsRef.current.onCombatResolved?.(data);
         } catch { /* ignore */ }
       });
@@ -78,7 +73,6 @@ export function useSSE(
       es.addEventListener('image:completed', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Image completed:', data);
           optionsRef.current.onImageCompleted?.(data);
         } catch { /* ignore */ }
       });
@@ -86,7 +80,6 @@ export function useSSE(
       es.addEventListener('entity:updated', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Entity updated:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -94,7 +87,6 @@ export function useSSE(
       es.addEventListener('character:created', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Character created:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -102,7 +94,6 @@ export function useSSE(
       es.addEventListener('character:updated', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Character updated:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -110,7 +101,6 @@ export function useSSE(
       es.addEventListener('item:created', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Item created:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -118,7 +108,6 @@ export function useSSE(
       es.addEventListener('item:updated', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Item updated:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -126,7 +115,6 @@ export function useSSE(
       es.addEventListener('special_item:created', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Special item created:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -134,7 +122,6 @@ export function useSSE(
       es.addEventListener('special_item:updated', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Special item updated:', data);
           optionsRef.current.onEntityUpdated?.(data);
         } catch { /* ignore */ }
       });
@@ -142,7 +129,6 @@ export function useSSE(
       es.addEventListener('achievement_unlock', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Achievement unlocked:', data);
           optionsRef.current.onAchievementUnlock?.(data);
         } catch { /* ignore */ }
       });
@@ -150,7 +136,6 @@ export function useSSE(
       es.addEventListener('level_up', (e) => {
         try {
           const data = JSON.parse(e.data);
-          console.log('[SSE] Level up:', data);
           optionsRef.current.onLevelUp?.(data);
         } catch { /* ignore */ }
       });

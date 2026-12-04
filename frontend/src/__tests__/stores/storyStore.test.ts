@@ -92,7 +92,7 @@ describe('storyStore', () => {
         arcs: [mockArc],
       });
 
-      let resolveAll: (v: unknown) => void = () => {};
+      let resolveAll: (v: typeof mockPlaythrough) => void = () => {};
       vi.mocked(playthroughApi.getPlaythrough).mockReturnValue(
         new Promise((res) => { resolveAll = res; }),
       );

@@ -5,44 +5,38 @@ import type { DynamicStat, ResourceTemplate } from '../../types';
 
 const numberTemplate: ResourceTemplate = {
   key: 'strength',
-  label: 'Strength',
   type: 'number',
 };
 
 const poolTemplate: ResourceTemplate = {
   key: 'hp',
-  label: 'HP',
   type: 'pool',
   displayFormat: '{v} HP',
 };
 
 const progressTemplate: ResourceTemplate = {
   key: 'stamina',
-  label: 'Stamina',
   type: 'progress',
   max: 100,
 };
 
 const enumTemplate: ResourceTemplate = {
   key: 'mood',
-  label: 'Mood',
   type: 'enum',
   options: ['calm', 'angry'],
 };
 
 const objectParent: ResourceTemplate = {
   key: 'equipment',
-  label: 'Equipment',
   type: 'object',
   children: [
-    { key: 'weapon', label: 'Weapon', type: 'text' },
-    { key: 'armor', label: 'Armor', type: 'number' },
+    { key: 'weapon', type: 'text' },
+    { key: 'armor', type: 'number' },
   ],
 };
 
 const nestedChild: ResourceTemplate = {
   key: 'weapon',
-  label: 'Weapon',
   type: 'text',
 };
 
@@ -132,6 +126,7 @@ describe('DynamicStatDisplay — 6 stat types', () => {
 describe('DynamicStatDisplay — object nesting', () => {
   const objectStat: DynamicStat = {
     k: 'equipment',
+    v: '',
     t: 'object',
     children: [
       { k: 'weapon', v: 'Longsword', t: 'text' },
@@ -159,6 +154,7 @@ describe('DynamicStatDisplay — object nesting', () => {
   it('resolves nested templates per child key', () => {
     const stat: DynamicStat = {
       k: 'equipment',
+      v: '',
       t: 'object',
       children: [{ k: 'weapon', v: 'Dagger', t: 'text' }],
     };

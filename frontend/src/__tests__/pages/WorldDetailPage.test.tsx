@@ -9,9 +9,9 @@ vi.mock('../../lib/toast', () => ({
 }));
 
 const { listPlaythroughsMock, listCharactersMock, listOrganizationsMock, useWorldStore } = vi.hoisted(() => ({
-  listPlaythroughsMock: vi.fn(async () => [] as Array<Record<string, unknown>>),
-  listCharactersMock: vi.fn(async () => [] as Array<Record<string, unknown>>),
-  listOrganizationsMock: vi.fn(async () => [] as Array<Record<string, unknown>>),
+  listPlaythroughsMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
+  listCharactersMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
+  listOrganizationsMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
   useWorldStore: vi.fn(),
 }));
 
@@ -163,7 +163,7 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
 
     // The tablist is a single landmark; scope the click to it so a second
     // copy of the tab rendered by a hidden panel cannot be picked instead.
-    const tablist = screen.getAllByRole('tablist', { name: /World workspace/i })[0];
+    const tablist = screen.getAllByRole('tablist', { name: /World workspace/i })[0]!;
     await user.click(within(tablist).getByRole('tab', { name: 'Playthroughs' }));
 
     await waitFor(() => {

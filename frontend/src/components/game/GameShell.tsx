@@ -10,7 +10,7 @@ import {
   Landmark,
   Sliders,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { useTranslation } from '../../i18n';
 import { createFocusTrap } from '../../design-system/focusTrap';
 
@@ -60,7 +60,7 @@ export function GameShell({ activeTab, onTabChange, onClose, t, children }: Game
   }, [activeTab]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  const handleTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+  const handleTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     let next = focusedIndex;
     switch (e.key) {
       case 'ArrowRight':

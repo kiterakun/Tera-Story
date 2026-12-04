@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 
-function ThrowingChild() {
+function ThrowingChild(): never {
   throw new Error('sensitive provider stack details');
 }
 

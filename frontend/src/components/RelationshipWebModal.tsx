@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ZoomIn, ZoomOut, Maximize } from 'lucide-react';
 import ForceGraph2D from 'react-force-graph-2d';
+import type { ForceGraphMethods } from 'react-force-graph-2d';
 import type { Relationship, Character } from '../services/playthroughApi';
 import { useTranslation } from '../i18n';
 import { Modal, ModalBody } from '../design-system';
@@ -15,18 +16,7 @@ interface RelationshipWebModalProps {
   characters: Character[];
 }
 
-interface ForceGraphRef {
-  zoomToFit: (duration?: number, padding?: number) => void;
-  centerAt: (x?: number, y?: number, duration?: number) => void;
-  /** No-arg call returns the current scale; with args it sets the scale. */
-  zoom: {
-    (): number;
-    (scale: number, duration?: number): void;
-  };
-  /** Get the live d3 force so its parameters (distance/strength) can be tuned. */
-  d3Force(name: string): { distance?: (d: number) => unknown; strength?: (s: number) => unknown } | undefined;
-  d3ReheatSimulation(): unknown;
-}
+type ForceGraphRef = ForceGraphMethods<GraphNode, GraphLink>;
 
 interface GraphNode {
   id: string;
@@ -64,7 +54,7 @@ function resolveCssVar(value: string): string {
 
 export function RelationshipWebModal({ isOpen, onClose, relationships, characters }: RelationshipWebModalProps) {
   const t = useTranslation();
-  const fgRef = useRef<ForceGraphRef | null>(null);
+  const fgRef = useRef<ForceGraphRef | undefined>(undefined);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [focusedIndex, setFocusedIndex] = useState(0);
 

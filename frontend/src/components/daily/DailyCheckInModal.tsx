@@ -119,7 +119,7 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                   {t.daily.checkedInToday}
                 </p>
               </div>
-            ) : true ? (
+            ) : (
               <div className="text-center">
                 <button
                   onClick={handleClaim}
@@ -138,12 +138,6 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
                     </>
                   )}
                 </button>
-              </div>
-            ) : (
-              <div className="text-center py-3">
-                <p className="text-sm text-ink-2">
-                  {t.daily.allClaimed}
-                </p>
               </div>
             )}
           </>

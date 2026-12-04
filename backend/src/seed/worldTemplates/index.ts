@@ -1,4 +1,4 @@
-import type { WorldTemplateData, WorldTemplateSummary } from './types';
+import type { WorldTemplateData } from './types';
 
 // Fantasy
 import highFantasy from './high-fantasy';

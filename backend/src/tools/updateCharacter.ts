@@ -52,7 +52,6 @@ export function makeUpdateCharacterTool(
       role,
       status,
       regenerateImage,
-      reason,
     }) => {
       const character = await Character.findOne({
         playthroughId,

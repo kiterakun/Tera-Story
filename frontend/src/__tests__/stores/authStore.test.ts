@@ -35,7 +35,7 @@ describe('authStore', () => {
 
   describe('login', () => {
     it('sets isLoading true, calls API, sets user on success', async () => {
-      vi.mocked(authApi.login).mockResolvedValue({ user: mockUser });
+      vi.mocked(authApi.login).mockResolvedValue({ user: mockUser, token: 'tok', refreshToken: 'ref' });
 
       const promise = useAuthStore.getState().login('test@test.com', 'password');
 
@@ -63,7 +63,7 @@ describe('authStore', () => {
 
   describe('register', () => {
     it('sets isLoading true, calls API, sets user on success', async () => {
-      vi.mocked(authApi.register).mockResolvedValue({ user: mockUser });
+      vi.mocked(authApi.register).mockResolvedValue({ user: mockUser, token: 'tok', refreshToken: 'ref' });
 
       const promise = useAuthStore.getState().register('newuser', 'new@test.com', 'pass123');
 

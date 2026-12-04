@@ -12,8 +12,8 @@ vi.mock('../../services/worldApi', () => ({
 
 import * as worldApi from '../../services/worldApi';
 
-const mockWorld = { _id: 'w1', name: 'Test World', description: 'A world', genre: 'fantasy' as const, resourceTemplates: [], createdAt: '2024-01-01', updatedAt: '2024-01-01' };
-const mockWorld2 = { _id: 'w2', name: 'Second World', description: 'Another', genre: 'sci-fi' as const, resourceTemplates: [], createdAt: '2024-02-01', updatedAt: '2024-02-01' };
+const mockWorld = { _id: 'w1', name: 'Test World', description: 'A world', genre: 'fantasy' as const, resourceTemplates: [], locationResourceTemplates: [], organizationTemplates: [], createdAt: '2024-01-01', updatedAt: '2024-01-01' };
+const mockWorld2 = { _id: 'w2', name: 'Second World', description: 'Another', genre: 'sci-fi' as const, resourceTemplates: [], locationResourceTemplates: [], organizationTemplates: [], createdAt: '2024-02-01', updatedAt: '2024-02-01' };
 const mockTemplate = { _id: 't1', category: 'artifact', description: 'magic item', fields: [] };
 
 const initialState = { worlds: [], currentWorld: null, currentWorldTemplates: [], isLoading: false };

@@ -131,8 +131,11 @@ describe('uiStore', () => {
         JSON.stringify({ state: { theme: 'moon' }, version: 2 }),
       );
 
-      // Simulate a fresh boot: re-import with the same storage.
-      const module = await import('../../stores/uiStore?reload=1');
+      // Simulate a fresh boot: re-import with the same storage. The `?reload=1`
+      // query is a Vite cache-buster, not a real module path — use a variable
+      // specifier so TypeScript does not try to resolve it.
+      const modulePath = '../../stores/uiStore?reload=1';
+      const module = await import(/* @vite-ignore */ modulePath);
       const rehydrated = module.useUIStore.persist.getOptions().migrate?.(
         { theme: 'moon' } as never,
         2,

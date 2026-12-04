@@ -68,7 +68,7 @@ export function motionClass(variant: MotionVariant): string {
  * @example
  *   <div className={cn('bg-surface', motionProps('fade-in'))} />
  */
-export function motionProps(variant: MotionVariant | MotionVariant[] | undefined): string {
+export function motionProps(variant: MotionVariant | MotionVariant[] | undefined = undefined): string {
   if (!variant) return '';
   if (Array.isArray(variant)) return cn(...variant.map(motionClass));
   return motionClass(variant);

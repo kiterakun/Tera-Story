@@ -6,14 +6,13 @@ const baseLocation = {
   _id: 'l1',
   name: 'Hollow Keep',
   description: 'An abandoned fortress.',
-  type: 'dungeon',
+  type: 'dungeon' as const,
   status: 'known',
-  region: { _id: 'r1', name: 'North', continentId: 'c1' },
   regionId: 'r1',
+  discoveredAt: 0,
+  connectedLocations: [],
   dynamicStats: [],
-  worldId: 'w1',
   playthroughId: 'p1',
-  createdAt: '',
 };
 
 describe('LocationCard', () => {

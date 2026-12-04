@@ -85,9 +85,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      expect(radios[0]).toHaveAttribute('aria-checked', 'true');
-      expect(radios[1]).toHaveAttribute('aria-checked', 'false');
-      expect(radios[2]).toHaveAttribute('aria-checked', 'false');
+      expect(radios[0]!).toHaveAttribute('aria-checked', 'true');
+      expect(radios[1]!).toHaveAttribute('aria-checked', 'false');
+      expect(radios[2]!).toHaveAttribute('aria-checked', 'false');
     });
 
     it('only focused choice has tabIndex=0 (roving tabindex)', () => {
@@ -100,9 +100,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      expect(radios[0]).toHaveAttribute('tabindex', '0');
-      expect(radios[1]).toHaveAttribute('tabindex', '-1');
-      expect(radios[2]).toHaveAttribute('tabindex', '-1');
+      expect(radios[0]!).toHaveAttribute('tabindex', '0');
+      expect(radios[1]!).toHaveAttribute('tabindex', '-1');
+      expect(radios[2]!).toHaveAttribute('tabindex', '-1');
     });
   });
 
@@ -117,9 +117,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
-      expect(radios[1]).toHaveFocus();
-      expect(radios[1]).toHaveAttribute('aria-checked', 'true');
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowDown' });
+      expect(radios[1]!).toHaveFocus();
+      expect(radios[1]!).toHaveAttribute('aria-checked', 'true');
     });
 
     it('ArrowUp from first wraps to last', () => {
@@ -132,8 +132,8 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'ArrowUp' });
-      expect(radios[2]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowUp' });
+      expect(radios[2]!).toHaveFocus();
     });
 
     it('ArrowDown from last wraps to first', () => {
@@ -147,11 +147,11 @@ describe('ChoiceCards', () => {
       );
       const radios = screen.getAllByRole('radio');
       // Focus last via ArrowUp from first (which wraps)
-      fireEvent.keyDown(radios[0], { key: 'ArrowUp' });
-      expect(radios[2]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowUp' });
+      expect(radios[2]!).toHaveFocus();
       // ArrowDown from last wraps to first
-      fireEvent.keyDown(radios[2], { key: 'ArrowDown' });
-      expect(radios[0]).toHaveFocus();
+      fireEvent.keyDown(radios[2]!, { key: 'ArrowDown' });
+      expect(radios[0]!).toHaveFocus();
     });
 
     it('Home jumps to first choice', () => {
@@ -164,9 +164,9 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
-      fireEvent.keyDown(radios[1], { key: 'Home' });
-      expect(radios[0]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowDown' });
+      fireEvent.keyDown(radios[1]!, { key: 'Home' });
+      expect(radios[0]!).toHaveFocus();
     });
 
     it('End jumps to last choice', () => {
@@ -179,8 +179,8 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.keyDown(radios[0], { key: 'End' });
-      expect(radios[2]).toHaveFocus();
+      fireEvent.keyDown(radios[0]!, { key: 'End' });
+      expect(radios[2]!).toHaveFocus();
     });
   });
 
@@ -196,7 +196,7 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.click(radios[1]);
+      fireEvent.click(radios[1]!);
       expect(onSelect).toHaveBeenCalledWith('Chạy đi');
     });
 
@@ -211,7 +211,7 @@ describe('ChoiceCards', () => {
         />,
       );
       const radios = screen.getAllByRole('radio');
-      fireEvent.click(radios[0]);
+      fireEvent.click(radios[0]!);
       expect(onSelect).not.toHaveBeenCalled();
     });
   });
@@ -269,7 +269,7 @@ describe('ChoiceCards', () => {
       // Resolve is lazy (grid onMouseEnter) — trigger it, then let the
       // microtask resolve.
       const radios = screen.getAllByRole('radio');
-      fireEvent.mouseEnter(radios[0].closest('.grid') as HTMLElement);
+      fireEvent.mouseEnter(radios[0]!.closest('.grid') as HTMLElement);
       await waitFor(() => {
         expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
       });

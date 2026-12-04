@@ -29,6 +29,8 @@ export default function WorldTemplatesPage() {
 
   useEffect(() => {
     let active = true;
+    /* eslint-disable react-hooks/set-state-in-effect -- show the loading state
+       while the template list fetches; the async work is in .then/.finally. */
     setIsLoading(true);
     worldApi
       .listTemplates()
@@ -46,6 +48,7 @@ export default function WorldTemplatesPage() {
     return () => {
       active = false;
     };
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   const visible = useMemo(

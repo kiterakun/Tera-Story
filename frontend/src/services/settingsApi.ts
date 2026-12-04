@@ -1,17 +1,17 @@
 import { api } from './api';
-import type { AgentConfig } from '@/types';
+import type { AgentConfig, UserSettings } from '@/types';
 
-export async function getSettings(): Promise<unknown> {
+export async function getSettings(): Promise<UserSettings> {
   const response = await api.get('/settings');
   return response.data.settings;
 }
 
-export async function updateSettings(data: unknown): Promise<unknown> {
+export async function updateSettings(data: unknown): Promise<UserSettings> {
   const response = await api.put('/settings', data);
   return response.data.settings;
 }
 
-export async function updateAIConfig(data: unknown): Promise<unknown> {
+export async function updateAIConfig(data: unknown): Promise<UserSettings> {
   const response = await api.put('/settings/ai', data);
   return response.data.settings;
 }

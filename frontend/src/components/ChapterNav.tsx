@@ -42,7 +42,7 @@ interface ChapterNavProps {
   handleSummarizeArc: () => void;
   isSummarizingArc: boolean;
   isGenerating: boolean;
-  t: ReturnType<typeof useTranslation>;
+  t?: ReturnType<typeof useTranslation>;
   activeChapter: Chapter | undefined;
   isLatestFailed: boolean;
   isLatestToolsFailed: boolean;

@@ -119,7 +119,7 @@ describe('useAchievements', () => {
     );
 
     const { result, rerender } = renderHook(
-      (props) => useAchievements(props),
+      (props: { category?: string; status?: string; rarity?: string } | undefined) => useAchievements(props),
       { initialProps: undefined }
     );
 

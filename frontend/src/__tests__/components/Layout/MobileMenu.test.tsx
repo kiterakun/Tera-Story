@@ -120,7 +120,7 @@ describe('MobileMenu', () => {
     const items = dialog.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
     expect(items.length).toBeGreaterThan(1);
     // Focus on first item explicitly
-    const firstItem = items[0];
+    const firstItem = items[0]!;
     firstItem.focus();
     expect(document.activeElement).toBe(firstItem);
     // Dispatch keydown via the focused element so it bubbles to document listener

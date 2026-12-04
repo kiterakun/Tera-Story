@@ -48,6 +48,9 @@ export default function WorldTemplateDetailPage() {
 
   useEffect(() => {
     let active = true;
+    /* eslint-disable react-hooks/set-state-in-effect -- reset load state when
+       the route param changes; the synchronous set is intentional (guards the
+       not-loaded branch) and the async work is in the .then/.finally below. */
     setIsLoading(true);
     setNotLoaded(false);
     if (!templateId) {
@@ -71,6 +74,7 @@ export default function WorldTemplateDetailPage() {
     return () => {
       active = false;
     };
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [templateId]);
 
   const handleCreate = async () => {

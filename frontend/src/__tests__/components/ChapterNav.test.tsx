@@ -103,32 +103,32 @@ describe('ChapterNav', () => {
     it('ArrowDown moves focus to next option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[2].focus();
-      fireEvent.keyDown(options[2], { key: 'ArrowDown' });
+      options[2]!.focus();
+      fireEvent.keyDown(options[2]!, { key: 'ArrowDown' });
       expect(options[3]).toHaveFocus();
     });
 
     it('ArrowUp moves focus to previous option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[2].focus();
-      fireEvent.keyDown(options[2], { key: 'ArrowUp' });
+      options[2]!.focus();
+      fireEvent.keyDown(options[2]!, { key: 'ArrowUp' });
       expect(options[1]).toHaveFocus();
     });
 
     it('Home jumps to first option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[2].focus();
-      fireEvent.keyDown(options[2], { key: 'Home' });
+      options[2]!.focus();
+      fireEvent.keyDown(options[2]!, { key: 'Home' });
       expect(options[0]).toHaveFocus();
     });
 
     it('End jumps to last option', () => {
       renderWithRouter(<ChapterNav {...baseProps} />);
       const options = screen.getAllByRole('option');
-      options[0].focus();
-      fireEvent.keyDown(options[0], { key: 'End' });
+      options[0]!.focus();
+      fireEvent.keyDown(options[0]!, { key: 'End' });
       expect(options[3]).toHaveFocus();
     });
   });
@@ -138,7 +138,7 @@ describe('ChapterNav', () => {
       const onSelect = vi.fn();
       renderWithRouter(<ChapterNav {...baseProps} goToChapter={onSelect} />);
       const options = screen.getAllByRole('option');
-      fireEvent.click(options[1]);
+      fireEvent.click(options[1]!);
       expect(onSelect).toHaveBeenCalledWith(1);
     });
   });

@@ -43,7 +43,7 @@ describe('Auth Integration', () => {
 
   it('login flow: fill form → submit → API called → store updated', async () => {
     const mockUser = { id: '1', username: 'testuser', email: 'test@test.com' };
-    mockLogin.mockResolvedValueOnce({ user: mockUser });
+    mockLogin.mockResolvedValueOnce({ user: mockUser, token: 'tok', refreshToken: 'ref' });
 
     renderWithRouter(<LoginPage />, { initialEntries: ['/login'] });
 
