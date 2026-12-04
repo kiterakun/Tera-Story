@@ -10,6 +10,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X, LayoutGrid, Trophy, Users, Globe, Settings as SettingsIcon, FileText } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
@@ -121,8 +122,9 @@ export function MobileMenu() {
         <Menu className="w-5 h-5" aria-hidden="true" />
       </button>
 
-      {open && (
-        <>
+      {open &&
+        createPortal(
+          <>
           <div
             className="fixed inset-0 z-40 bg-scrim animate-fade-in"
             onClick={closeMenu}
@@ -177,8 +179,9 @@ export function MobileMenu() {
               </div>
             )}
           </aside>
-        </>
-      )}
+          </>,
+          document.body,
+        )}
     </>
   );
 }
