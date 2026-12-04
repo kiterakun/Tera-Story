@@ -143,6 +143,9 @@ describe('achievementService', () => {
 
       const record = await UserAchievement.findOne({ userId, achievementKey: 'first_steps' }).lean();
       expect(record?.unlockedAt).toBeInstanceOf(Date);
+      // The stored progress must reflect the value that unlocked it (1), not a
+      // stale 0 — otherwise the UI shows a completed achievement at 0%.
+      expect(record?.progress).toBe(1);
     });
 
     it('tracks count-based progress without unlocking below threshold', async () => {
@@ -174,6 +177,7 @@ describe('achievementService', () => {
 
       const record = await UserAchievement.findOne({ userId, achievementKey: 'halfway_there' }).lean();
       expect(record?.unlockedAt).toBeInstanceOf(Date);
+      expect(record?.progress).toBe(10);
     });
 
     it('unlocks specific action achievements when event condition matches criteria', async () => {

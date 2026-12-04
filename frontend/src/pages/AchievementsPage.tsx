@@ -57,6 +57,23 @@ function formatDate(iso: string, lang: string): string {
   }
 }
 
+/**
+ * Progress shown to the user. An unlocked achievement is complete → full bar
+ * with current clamped to the target, even if a legacy row stored a stale 0
+ * (achievements unlocked before progress was persisted). In-progress uses the
+ * real ratio.
+ */
+function displayProgress(
+  unlocked: boolean,
+  progress: number,
+  threshold?: number,
+): { current: number; percent: number } {
+  if (unlocked) {
+    return { current: threshold ? Math.max(progress, threshold) : progress, percent: 100 };
+  }
+  return { current: progress, percent: resolveProgressPercent(progress, threshold) };
+}
+
 /** The unlock bar — a real 0–100 progressbar, not a decorative fill. */
 function AchievementBar({ percent, label }: { percent: number; label: string }) {
   return (
@@ -86,7 +103,7 @@ function AchievementCard({
   const name = resolveLocalizedText(achievement.name, lang);
   const description = resolveLocalizedText(achievement.description, lang);
   const threshold = achievement.unlockCriteria?.threshold;
-  const percent = resolveProgressPercent(achievement.progress, threshold);
+  const { current, percent } = displayProgress(state === 'unlocked', achievement.progress, threshold);
   const showBar = state === 'in-progress' || state === 'unlocked';
 
   // Locked, in-progress and unlocked must not read as the same row. Rings
@@ -146,13 +163,13 @@ function AchievementCard({
             <AchievementBar
               percent={percent}
               label={t.achievements.progressNow
-                .replace('{current}', String(achievement.progress))
+                .replace('{current}', String(current))
                 .replace('{target}', String(threshold))
                 .replace('{percent}', String(percent))}
             />
             <span className="mt-1 block text-xs text-ink-2">
               {t.achievements.inProgressHint
-                .replace('{current}', String(achievement.progress))
+                .replace('{current}', String(current))
                 .replace('{target}', String(threshold))}
             </span>
           </span>
@@ -191,6 +208,9 @@ export default function AchievementsPage() {
     () => achievements.find((a) => achievementId(a) === selectedKey) ?? null,
     [achievements, selectedKey],
   );
+  const selectedProgress = selected
+    ? displayProgress(selected.unlocked, selected.progress, selected.unlockCriteria?.threshold)
+    : null;
 
   const setCategory = useCallback(
     (category: string) => setFilters((f) => ({ ...f, category: category === 'all' ? undefined : category })),
@@ -378,11 +398,11 @@ export default function AchievementsPage() {
 
               {selected.unlockCriteria?.threshold ? (
                 <AchievementBar
-                  percent={resolveProgressPercent(selected.progress, selected.unlockCriteria.threshold)}
+                  percent={selectedProgress?.percent ?? 0}
                   label={t.achievements.progressNow
-                    .replace('{current}', String(selected.progress))
+                    .replace('{current}', String(selectedProgress?.current ?? selected.progress))
                     .replace('{target}', String(selected.unlockCriteria.threshold))
-                    .replace('{percent}', String(resolveProgressPercent(selected.progress, selected.unlockCriteria.threshold)))}
+                    .replace('{percent}', String(selectedProgress?.percent ?? 0))}
                 />
               ) : null}
 

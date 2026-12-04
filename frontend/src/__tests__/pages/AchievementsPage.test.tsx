@@ -204,6 +204,32 @@ describe('AchievementsPage', () => {
     expect(screen.getByText('3/10')).toBeInTheDocument();
   });
 
+  it('shows a completed (unlocked) achievement at 100%, never 0%', () => {
+    // Legacy rows unlocked before progress was persisted can hold progress: 0.
+    // A completed achievement must read as full, not "0/10 (0%)".
+    const done: AchievementWithProgress = {
+      ...mockAchievement,
+      _id: 'ach_done',
+      key: 'done',
+      unlocked: true,
+      unlockedAt: '2026-05-12T00:00:00.000Z',
+      progress: 0,
+      unlockCriteria: { type: 'count', field: 'chapters', threshold: 10 },
+    };
+    vi.mocked(useAchievements).mockReturnValue({
+      achievements: [done],
+      stats: { total: 1, unlocked: 1, percentComplete: 100 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter(<AchievementsPage />);
+
+    const bar = screen.getByRole('progressbar', { name: /10\/10 \(100%\)/ });
+    expect(bar).toHaveAttribute('aria-valuenow', '100');
+  });
+
   it('shows the locked state explicitly, not a "0/undefined" bar', () => {
     const locked: AchievementWithProgress = {
       ...mockAchievement,

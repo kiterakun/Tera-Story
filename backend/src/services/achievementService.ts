@@ -71,7 +71,7 @@ export async function checkAchievements(
     if (criteria.field === 'level') {
       const userLevel = getFieldValue(user, 'level');
       if (userLevel >= (criteria.threshold ?? 1)) {
-        await unlockAchievement(userId, ach, ua);
+        await unlockAchievement(userId, ach, userLevel);
         unlocked.push(ach as unknown as IAchievementDocument);
         const achievementPayload = {
           achievementKey: ach.key,
@@ -104,7 +104,7 @@ export async function checkAchievements(
       }
 
       if (currentVal >= threshold) {
-        await unlockAchievement(userId, ach, ua);
+        await unlockAchievement(userId, ach, currentVal);
         unlocked.push(ach as unknown as IAchievementDocument);
         const achievementPayload = {
           achievementKey: ach.key,
@@ -136,7 +136,7 @@ export async function checkAchievements(
       }
 
       if (currentVal >= threshold) {
-        await unlockAchievement(userId, ach, ua);
+        await unlockAchievement(userId, ach, currentVal);
         unlocked.push(ach as unknown as IAchievementDocument);
         const achievementPayload = {
           achievementKey: ach.key,
@@ -168,7 +168,7 @@ export async function checkAchievements(
       }
 
       if (count >= threshold) {
-        await unlockAchievement(userId, ach, ua);
+        await unlockAchievement(userId, ach, count);
         unlocked.push(ach as unknown as IAchievementDocument);
         const achievementPayload = {
           achievementKey: ach.key,
@@ -193,7 +193,7 @@ export async function checkAchievements(
         const eventData = event.data ?? {};
         const eventCondition = eventData.condition as string | undefined;
         if (eventCondition === criteria.condition) {
-          await unlockAchievement(userId, ach, ua);
+          await unlockAchievement(userId, ach, ua.progress);
           unlocked.push(ach as unknown as IAchievementDocument);
           const achievementPayload = {
             achievementKey: ach.key,
@@ -229,18 +229,24 @@ export async function checkAchievements(
 async function unlockAchievement(
   userId: string,
   achievement: { key: string; xpReward: number },
-  ua: { progress: number }
+  currentProgress: number,
 ): Promise<void> {
   // Atomic claim: only the first caller whose update matches the
   // `unlockedAt: null` guard actually flips it (modifiedCount === 1). This
   // closes the TOCTOU window where two concurrent checkAchievements calls
   // could both pass the candidate query and both award XP.
+  //
+  // Persist `currentProgress` (the value that satisfied the criteria) — NOT a
+  // stale in-memory `ua.progress`. The count/streak branches bump progress with
+  // a separate updateOne just above, so reusing the pre-read `ua.progress` here
+  // would clobber the freshly-written value back to its old (often 0) number,
+  // leaving an unlocked achievement showing "0%".
   const result = await UserAchievement.updateOne(
     { userId, achievementKey: achievement.key, unlockedAt: null },
     {
       $set: {
         unlockedAt: new Date(),
-        progress: ua.progress,
+        progress: currentProgress,
       },
     }
   );
