@@ -87,6 +87,23 @@ export default function WorldDetailPage() {
     }
   }, [id, fetchWorld]);
 
+  // If the world has no image yet (generation queued/in progress), poll a few
+  // times so the freshly generated image appears without a manual refresh.
+  // Otherwise the placeholder's "Regenerate" button stays visible and invites
+  // duplicate generation clicks (the page never learns the image is ready).
+  const worldLoaded = Boolean(currentWorld);
+  const worldHasImage = Boolean(currentWorld?.imageUrl);
+  useEffect(() => {
+    if (!id || !worldLoaded || worldHasImage) return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      fetchWorld(id).catch(() => {});
+      if (attempts >= 24) clearInterval(timer); // ~2 min, then stop
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [id, worldLoaded, worldHasImage, fetchWorld]);
+
   const loadRegions = async (worldId: string) => {
     try {
       const map = await getWorldMap(worldId);
