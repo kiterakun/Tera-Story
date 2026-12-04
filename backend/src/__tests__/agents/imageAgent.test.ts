@@ -242,6 +242,27 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(prompt).toContain('detailed digital art');
   });
 
+  it('enforces the shared game-art asset style and a strict no-text rule', async () => {
+    mockSuccessResponseWithBytes('Rune Blade item');
+
+    await expect(generateImage(
+      { name: 'Rune Blade', description: 'A glowing rune blade', rarity: 'rare' },
+      'item',
+      '507f1f77bcf86cd799439099',
+      baseWorld,
+      fakeImageConfig(),
+    )).resolves.toBeUndefined();
+
+    const prompt = extractPrompt();
+    // Consistent "Game Art / Art Assets" styling…
+    expect(prompt).toMatch(/game art asset/i);
+    // …and a strict no-text rule so no lettering is baked into the image.
+    expect(prompt).toContain('no letters');
+    expect(prompt).toContain('no words');
+    expect(prompt).toContain('no watermark');
+    expect(prompt).toContain('no user interface');
+  });
+
   it('throws error when API returns non-ok response', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

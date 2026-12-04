@@ -77,6 +77,23 @@ const GENRE_STYLE_MAP: Record<string, string> = {
   custom: "detailed digital art, rich atmospheric rendering",
 };
 
+// ── Shared game-art asset style ───────────────────────────────────────
+// Appended to EVERY prompt so all images in a playthrough read as one
+// cohesive "Game Art / Art Assets" set — same rendering, lighting and finish.
+const GAME_ART_STYLE =
+  "Game art asset in a consistent, professional digital-illustration style: " +
+  "cohesive art direction, clean readable silhouette, strong single focal subject, " +
+  "balanced centered composition, controlled harmonious color palette, soft dramatic " +
+  "lighting, crisp high detail, painterly RPG asset finish, sharp focus, game-ready " +
+  "quality that matches the rest of the game's art assets, isolated on a clean simple background";
+
+// ── Hard "no text" rule ───────────────────────────────────────────────
+// Image models love to burn in words; forbid all lettering/labels/UI so the
+// art stays clean and reusable as a game asset.
+const NO_TEXT_RULE =
+  "No text, no watermark, no letters, no words, no numbers, no captions, no labels, " +
+  "no logos, no signature, no border, no frame, no user interface, no HUD";
+
 // ── Centralized prompt builder ────────────────────────────────────────
 function buildImagePrompt(
   entityDetails: ImageJobDetails,
@@ -95,8 +112,8 @@ function buildImagePrompt(
         `Character portrait, close-up bust shot facing the viewer: ${entityDetails.name}.`,
         entityDetails.description,
         worldHint,
-        `Art direction: ${genreStyle}. Highly detailed digital painting, painterly style, dramatic lighting, RPG character illustration.`,
-        "No text, no watermark, no frame, no UI elements.",
+        `Art direction: ${genreStyle}. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}.`,
       ].join(" ");
 
     case "item":
@@ -107,8 +124,8 @@ function buildImagePrompt(
           ? `${entityDetails.rarity} tier quality glow.`
           : "",
         worldHint,
-        `Art direction: ${genreStyle}. RPG inventory icon, dramatic lighting, detailed rendering.`,
-        "No text, no watermark, no hands, no characters.",
+        `Art direction: ${genreStyle}. RPG inventory icon. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}, no hands, no characters.`,
       ]
         .filter(Boolean)
         .join(" ");
@@ -120,8 +137,8 @@ function buildImagePrompt(
         entityDetails.category ? `Category: ${entityDetails.category}.` : "",
         entityDetails.rarity ? `${entityDetails.rarity} tier quality.` : "",
         worldHint,
-        `Art direction: ${genreStyle}. Ethereal energy visualization, mystical RPG skill icon.`,
-        "No text, no watermark, no characters.",
+        `Art direction: ${genreStyle}. Ethereal energy visualization, mystical RPG skill icon. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}, no characters.`,
       ]
         .filter(Boolean)
         .join(" ");
@@ -131,8 +148,8 @@ function buildImagePrompt(
         `Panoramic landscape vista of "${entityDetails.name}".`,
         entityDetails.description,
         `Genre: ${worldContext.genre}.`,
-        `Art direction: ${genreStyle}. Epic scale, sweeping scenery, atmospheric lighting, concept art, cinematic composition.`,
-        "No text, no watermark, no UI elements, no characters.",
+        `Art direction: ${genreStyle}. Epic scale, sweeping scenery, atmospheric lighting, concept art, cinematic composition. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}, no characters.`,
       ].join(" ");
 
     case "organization":
@@ -140,8 +157,8 @@ function buildImagePrompt(
         `Organization emblem, crest, or headquarters illustration: ${entityDetails.name}.`,
         entityDetails.description,
         worldHint,
-        `Art direction: ${genreStyle}. Professional RPG banner or crest design, detailed rendering.`,
-        "No text, no watermark, no UI elements.",
+        `Art direction: ${genreStyle}. Professional RPG banner or crest design. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}.`,
       ].join(" ");
   }
 }
