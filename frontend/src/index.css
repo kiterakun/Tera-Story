@@ -1,27 +1,12 @@
-/* Self-hosted web fonts (replaces the Google Fonts @import).
-   Import the WEIGHT-LEVEL entry (`<face>/<weight>.css`), not the per-subset
-   files (`<face>/vietnamese-<weight>.css`). The weight-level file declares
-   every subset (vietnamese / latin-ext / latin) with a proper `unicode-range`,
-   so the browser composes Vietnamese diacritics (dấu sắc, dấu nặng…) correctly.
-   The per-subset files omit `unicode-range`, which made the last-declared face
-   win for the whole range and dropped Vietnamese glyphs — the "dấu sắc" bug.
+/* Self-hosted web fonts are imported in `src/main.tsx` (JS entry), NOT here.
+   Tailwind v4 inlines `@import` but does not rebase the `url()` inside the
+   fontsource package CSS, so a CSS `@import` leaves `url(./files/*.woff2)`
+   unresolved and Vite emits no font assets — fonts then 404 in production
+   (works only in dev, where Vite serves node_modules). Importing the package
+   CSS from JS lets Vite bundle the woff2/woff files and rewrite the urls.
    Faces: Fraunces (display) · Newsreader (read) · DM Sans (UI) · Lora (read alt).
-   dm-sans has no vietnamese subset (DM Sans lacks those glyphs); the reading
-   faces (Newsreader, Lora) both ship full vietnamese subsets. */
-@import "@fontsource/fraunces/400.css";
-@import "@fontsource/fraunces/500.css";
-@import "@fontsource/fraunces/600.css";
-@import "@fontsource/fraunces/700.css";
-@import "@fontsource/newsreader/400.css";
-@import "@fontsource/newsreader/500.css";
-@import "@fontsource/newsreader/700.css";
-@import "@fontsource/dm-sans/400.css";
-@import "@fontsource/dm-sans/500.css";
-@import "@fontsource/dm-sans/600.css";
-@import "@fontsource/dm-sans/700.css";
-@import "@fontsource/lora/400.css";
-@import "@fontsource/lora/500.css";
-@import "@fontsource/lora/700.css";
+   Use the weight-level entry (`<face>/<weight>.css`) so every subset ships a
+   real `unicode-range` and Vietnamese diacritics compose correctly. */
 
 @import "tailwindcss";
 @config "../tailwind.config.ts";

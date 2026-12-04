@@ -2,6 +2,24 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 import App from './App.tsx'
+// Self-hosted web fonts — imported from the JS entry so Vite bundles the
+// woff2/woff assets and rewrites the urls. Importing them via a CSS @import
+// breaks the production build (Tailwind does not rebase url()); see index.css.
+// Weight-level entries give each subset a proper unicode-range (Vietnamese).
+import '@fontsource/fraunces/400.css'
+import '@fontsource/fraunces/500.css'
+import '@fontsource/fraunces/600.css'
+import '@fontsource/fraunces/700.css'
+import '@fontsource/newsreader/400.css'
+import '@fontsource/newsreader/500.css'
+import '@fontsource/newsreader/700.css'
+import '@fontsource/dm-sans/400.css'
+import '@fontsource/dm-sans/500.css'
+import '@fontsource/dm-sans/600.css'
+import '@fontsource/dm-sans/700.css'
+import '@fontsource/lora/400.css'
+import '@fontsource/lora/500.css'
+import '@fontsource/lora/700.css'
 import './index.css'
 
 // Sentry — initialized only when VITE_SENTRY_DSN is set. Captures
