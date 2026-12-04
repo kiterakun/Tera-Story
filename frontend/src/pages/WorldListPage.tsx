@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useWorldStore } from '../stores/worldStore';
 import { useTranslation } from '../i18n';
-import { showSuccess, showError } from '../lib/toast';
 import { Castle, Rocket, Swords, Building2, Wand2, Globe, Plus } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -20,8 +19,7 @@ const genreIcons: Record<string, LucideIcon> = {
 
 export default function WorldListPage() {
   const t = useTranslation();
-  const navigate = useNavigate();
-  const { worlds, isLoading, fetchWorlds, createFromTemplate } = useWorldStore();
+  const { worlds, isLoading, fetchWorlds } = useWorldStore();
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
@@ -33,17 +31,6 @@ export default function WorldListPage() {
       active = false;
     };
   }, [fetchWorlds]);
-
-  const handleTemplateCreate = async (templateId: string, name: string) => {
-    try {
-      const newWorld = await createFromTemplate(templateId, name);
-      showSuccess(t.toast.worldCreated);
-      navigate(`/worlds/${newWorld._id}`);
-    } catch (error) {
-      console.error('Failed to create world from template:', error);
-      showError(t.toast.worldCreateFailed);
-    }
-  };
 
   const GenreIcon = ({ genre }: { genre: string }) => {
     const Icon = genreIcons[genre] || Wand2;
@@ -147,35 +134,14 @@ export default function WorldListPage() {
 
       {/* Quick Start Templates */}
       <div className="mt-16">
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-6">
           <div>
             <h3 className="text-xl font-display text-ink">{t.worldList.quickStartTitle}</h3>
-            <p className="text-ink-2 text-sm mt-1">{t.worldList.quickStartDesc}</p>
+            <p className="text-ink-2 text-sm mt-1 max-w-xl leading-relaxed">{t.worldList.quickStartDesc}</p>
           </div>
-          <Button href="/worlds/templates" variant="ghost" size="sm">
+          <Button href="/worlds/templates" variant="primary" leftIcon={<Wand2 className="w-4 h-4" aria-hidden="true" />}>
             {t.worldList.viewAllTemplates}
           </Button>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
-          {([
-            { id: 'high-fantasy', name: t.worldList.templateFantasy, Icon: Castle, desc: t.worldList.templateFantasyDesc },
-            { id: 'xianxia', name: t.worldList.templateWuxia, Icon: Swords, desc: t.worldList.templateWuxiaDesc },
-            { id: 'space-opera', name: t.worldList.templateSciFi, Icon: Rocket, desc: t.worldList.templateSciFiDesc },
-          ] as const).map(tpl => (
-            <button
-              key={tpl.id}
-              onClick={() => handleTemplateCreate(tpl.id, `${t.worldList.new} ${tpl.name}`)}
-              className="group p-5 text-left rounded-2xl border border-line bg-surface hover:border-accent/40 transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <span className="w-9 h-9 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                  <tpl.Icon size={20} className="text-accent" aria-hidden="true" />
-                </span>
-                <h4 className="text-base font-display text-ink group-hover:text-accent transition-colors">{tpl.name}</h4>
-              </div>
-              <p className="text-sm text-ink-2 leading-relaxed">{tpl.desc}</p>
-            </button>
-          ))}
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { api } from './api';
-import type { World, SpecialItemTemplate } from '@/types';
+import type { World, SpecialItemTemplate, ResourceTemplate } from '@/types';
+import type { OrganizationTemplate } from '@/types/entities';
 import type { MapData } from './mapApi';
 
 export type { World, ResourceTemplate, SpecialItemTemplate, SpecialItemFieldDefinition } from '@/types';
@@ -15,6 +16,18 @@ export interface WorldTemplateSummary {
   locationResourceCount: number;
   specialItemCount: number;
   organizationCount: number;
+}
+
+/** Full quick-start world template (from GET /worlds/templates/:id). */
+export interface WorldTemplateDetail {
+  id: string;
+  name: string;
+  description: string;
+  genre: World['genre'];
+  resourceTemplates: ResourceTemplate[];
+  locationResourceTemplates?: ResourceTemplate[];
+  specialItemTemplates?: SpecialItemTemplate[];
+  organizationTemplates?: OrganizationTemplate[];
 }
 
 export async function listWorlds(): Promise<World[]> {
@@ -50,6 +63,12 @@ export async function createFromTemplate(templateId: string, name: string): Prom
 export async function listTemplates(): Promise<WorldTemplateSummary[]> {
   const { data } = await api.get('/worlds/templates');
   return data.templates;
+}
+
+/** Fetch a single quick-start world template's full definition. */
+export async function getTemplate(templateId: string): Promise<WorldTemplateDetail> {
+  const { data } = await api.get(`/worlds/templates/${templateId}`);
+  return data.template;
 }
 
 // Special Item Template CRUD

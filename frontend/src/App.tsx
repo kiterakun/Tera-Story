@@ -21,6 +21,7 @@ const DraftsPage = React.lazy(() => import('./pages/DraftsPage'))
 const SharePage = React.lazy(() => import('./pages/SharePage'))
 const WorldListPage = React.lazy(() => import('./pages/WorldListPage'))
 const WorldTemplatesPage = React.lazy(() => import('./pages/WorldTemplatesPage'))
+const WorldTemplateDetailPage = React.lazy(() => import('./pages/WorldTemplateDetailPage'))
 const WorldDetailPage = React.lazy(() => import('./pages/WorldDetailPage'))
 const WorldCreatePage = React.lazy(() => import('./pages/WorldCreatePage'))
 const PlaythroughPage = React.lazy(() => import('./pages/PlaythroughPage'))
@@ -92,6 +93,7 @@ function App() {
                 <Route path="/worlds" element={<ProtectedRoute><WorldListPage /></ProtectedRoute>} />
                 <Route path="/worlds/create" element={<ProtectedRoute><WorldCreatePage /></ProtectedRoute>} />
                 <Route path="/worlds/templates" element={<ProtectedRoute><WorldTemplatesPage /></ProtectedRoute>} />
+                <Route path="/worlds/templates/:templateId" element={<ProtectedRoute><WorldTemplateDetailPage /></ProtectedRoute>} />
                 <Route path="/worlds/:id" element={<ProtectedRoute><WorldDetailPage /></ProtectedRoute>} />
                 <Route path="/worlds/:worldId/playthroughs/:id" element={<ProtectedRoute><PlaythroughPage /></ProtectedRoute>} />
                 <Route path="/play/:playthroughId" element={<ProtectedRoute><StoryReaderPage /></ProtectedRoute>} />

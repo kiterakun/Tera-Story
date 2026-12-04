@@ -141,6 +141,21 @@ describe('Worlds routes', () => {
     expect(sample.resourceCount).toBeGreaterThan(0);
   });
 
+  it('GET /api/worlds/templates/:id returns full template detail', async () => {
+    const res = await agent.get('/api/worlds/templates/high-fantasy');
+
+    expect(res.status).toBe(200);
+    expect(res.body.template).toMatchObject({ id: 'high-fantasy', genre: 'fantasy' });
+    expect(res.body.template.resourceTemplates.length).toBeGreaterThan(0);
+    expect(res.body.template.specialItemTemplates.length).toBeGreaterThan(0);
+    expect(res.body.template.organizationTemplates.length).toBeGreaterThan(0);
+  });
+
+  it('GET /api/worlds/templates/:id returns 404 for unknown template', async () => {
+    const res = await agent.get('/api/worlds/templates/does-not-exist');
+    expect(res.status).toBe(404);
+  });
+
   it('POST /api/worlds/from-template/:id creates a complete world (resources + orgs)', async () => {
     const res = await agent
       .post('/api/worlds/from-template/high-fantasy')

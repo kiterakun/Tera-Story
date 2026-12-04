@@ -193,6 +193,16 @@ router.get('/templates', (_req: AuthRequest, res: Response): void => {
   res.json({ templates });
 });
 
+// GET /api/worlds/templates/:templateId — full template detail (BEFORE /:id)
+router.get('/templates/:templateId', (req: AuthRequest, res: Response): void => {
+  const template = WORLD_TEMPLATES[req.params.templateId as string];
+  if (!template) {
+    res.status(404).json({ error: `Template '${req.params.templateId}' not found` });
+    return;
+  }
+  res.json({ template });
+});
+
 // GET /api/worlds/:id
 router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
