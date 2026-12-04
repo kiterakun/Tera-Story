@@ -2,10 +2,15 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useUIStore } from '../../stores/uiStore';
 import { DEFAULT_APP_THEME } from '../../types/theme';
 import type { AppTheme } from '../../types/theme';
+import { DEFAULT_READING_FONT } from '../../design-system/tokens/typography';
 
 beforeEach(() => {
   localStorage.clear();
-  useUIStore.setState({ theme: DEFAULT_APP_THEME, sidebarOpen: false });
+  useUIStore.setState({
+    theme: DEFAULT_APP_THEME,
+    readingFont: DEFAULT_READING_FONT,
+    sidebarOpen: false,
+  });
 });
 
 describe('uiStore', () => {
@@ -149,6 +154,42 @@ describe('uiStore', () => {
         useUIStore.getState().setTheme(theme);
         expect(document.documentElement.dataset.theme).toBe(theme);
       }
+    });
+  });
+
+  describe('setReadingFont', () => {
+    it('defaults to the newsreader reading face', () => {
+      expect(useUIStore.getState().readingFont).toBe('newsreader');
+    });
+
+    it('sets the reading font and writes --font-read on <html>', () => {
+      useUIStore.getState().setReadingFont('lora');
+      expect(useUIStore.getState().readingFont).toBe('lora');
+      const stack = document.documentElement.style.getPropertyValue('--font-read');
+      expect(stack).toContain('Lora');
+    });
+
+    it('never persists an unknown reading font id', () => {
+      useUIStore.getState().setReadingFont('comic-sans' as never);
+      expect(useUIStore.getState().readingFont).toBe(DEFAULT_READING_FONT);
+    });
+
+    it('rehydrates a persisted reading font via migrate', () => {
+      const migrate = useUIStore.persist.getOptions().migrate;
+      const migrated = migrate?.(
+        { theme: 'mist', readingFont: 'georgia' } as never,
+        2,
+      ) as { readingFont: string };
+      expect(migrated.readingFont).toBe('georgia');
+    });
+
+    it('falls back to the default reading font for a corrupt persisted value', () => {
+      const migrate = useUIStore.persist.getOptions().migrate;
+      const migrated = migrate?.(
+        { theme: 'mist', readingFont: 'wingdings' } as never,
+        2,
+      ) as { readingFont: string };
+      expect(migrated.readingFont).toBe(DEFAULT_READING_FONT);
     });
   });
 

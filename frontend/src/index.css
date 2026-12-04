@@ -1,29 +1,27 @@
 /* Self-hosted web fonts (replaces the Google Fonts @import).
-   Weights actually used by the design system, subset to the languages
-   the app ships (latin + vietnamese) to keep the payload small.
-   dm-sans has no vietnamese subset (DM Sans lacks those glyphs). */
-@import "@fontsource/fraunces/latin-400.css";
-@import "@fontsource/fraunces/latin-500.css";
-@import "@fontsource/fraunces/latin-600.css";
-@import "@fontsource/fraunces/latin-700.css";
-@import "@fontsource/fraunces/vietnamese-400.css";
-@import "@fontsource/fraunces/vietnamese-500.css";
-@import "@fontsource/fraunces/vietnamese-600.css";
-@import "@fontsource/fraunces/vietnamese-700.css";
-@import "@fontsource/newsreader/latin-400.css";
-@import "@fontsource/newsreader/latin-500.css";
-@import "@fontsource/newsreader/latin-700.css";
-@import "@fontsource/newsreader/vietnamese-400.css";
-@import "@fontsource/newsreader/vietnamese-500.css";
-@import "@fontsource/newsreader/vietnamese-700.css";
-@import "@fontsource/dm-sans/latin-400.css";
-@import "@fontsource/dm-sans/latin-500.css";
-@import "@fontsource/dm-sans/latin-600.css";
-@import "@fontsource/dm-sans/latin-700.css";
-@import "@fontsource/dm-sans/latin-ext-400.css";
-@import "@fontsource/dm-sans/latin-ext-500.css";
-@import "@fontsource/dm-sans/latin-ext-600.css";
-@import "@fontsource/dm-sans/latin-ext-700.css";
+   Import the WEIGHT-LEVEL entry (`<face>/<weight>.css`), not the per-subset
+   files (`<face>/vietnamese-<weight>.css`). The weight-level file declares
+   every subset (vietnamese / latin-ext / latin) with a proper `unicode-range`,
+   so the browser composes Vietnamese diacritics (dấu sắc, dấu nặng…) correctly.
+   The per-subset files omit `unicode-range`, which made the last-declared face
+   win for the whole range and dropped Vietnamese glyphs — the "dấu sắc" bug.
+   Faces: Fraunces (display) · Newsreader (read) · DM Sans (UI) · Lora (read alt).
+   dm-sans has no vietnamese subset (DM Sans lacks those glyphs); the reading
+   faces (Newsreader, Lora) both ship full vietnamese subsets. */
+@import "@fontsource/fraunces/400.css";
+@import "@fontsource/fraunces/500.css";
+@import "@fontsource/fraunces/600.css";
+@import "@fontsource/fraunces/700.css";
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/500.css";
+@import "@fontsource/newsreader/700.css";
+@import "@fontsource/dm-sans/400.css";
+@import "@fontsource/dm-sans/500.css";
+@import "@fontsource/dm-sans/600.css";
+@import "@fontsource/dm-sans/700.css";
+@import "@fontsource/lora/400.css";
+@import "@fontsource/lora/500.css";
+@import "@fontsource/lora/700.css";
 
 @import "tailwindcss";
 @config "../tailwind.config.ts";
@@ -434,6 +432,13 @@ body {
   line-height: 1.75;
   font-size: var(--fs-lg);
 }
+
+/* Reading-font picker previews — static stacks so each option can be shown in
+   its own face at once (they must NOT track the live --font-read variable). */
+.preview-font-newsreader { font-family: 'Newsreader', Georgia, serif; }
+.preview-font-lora { font-family: 'Lora', Georgia, serif; }
+.preview-font-georgia { font-family: Georgia, 'Times New Roman', serif; }
+.preview-font-system { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 /* Smooth theme transition */
 body,

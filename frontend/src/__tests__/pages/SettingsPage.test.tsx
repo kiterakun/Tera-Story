@@ -37,7 +37,12 @@ vi.mock('../../stores/settingsStore', () => ({
 }));
 
 vi.mock('../../stores/uiStore', () => {
-  const state = { theme: 'moon', setTheme: mocks.setTheme };
+  const state = {
+    theme: 'moon',
+    setTheme: mocks.setTheme,
+    readingFont: 'newsreader',
+    setReadingFont: vi.fn(),
+  };
   return {
     useUIStore: (selector?: (s: typeof state) => unknown) =>
       typeof selector === 'function' ? selector(state) : state,
@@ -76,6 +81,15 @@ vi.mock('../../i18n', () => ({
       theme: 'Theme',
       themeHint: 'Pick a theme.',
       themeLabels: { mist: 'Mist', dusk: 'Dusk', library: 'Library', moon: 'Moon' },
+      typography: 'Typography',
+      typographyHint: 'Choose the reading face for story prose.',
+      readingFont: 'Reading font',
+      readingFontNewsreader: 'Newsreader (literary)',
+      readingFontLora: 'Lora (classic)',
+      readingFontGeorgia: 'Georgia (classic)',
+      readingFontSystem: 'System (sans-serif)',
+      readingFontReset: 'Reset to default',
+      readingFontSample: 'Dấu tiếng Việt: á à ả ã ạ',
       saveGeneral: 'Save',
       saving: 'Saving...',
       loading: 'Loading settings...',
