@@ -1,4 +1,7 @@
 /** V1 playthrough sharing — the only public share contract used by the UI. */
+import axios from 'axios';
+import { api } from './api';
+
 export interface ShareInfo {
   token: string;
   expiresAt: string;
@@ -28,29 +31,44 @@ interface ShareEnvelope<T> {
   error?: string | { message?: string };
 }
 
-/** The v1 router runs before broad /api auth and publishes JSON envelopes. */
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+/** The v1 router publishes JSON envelopes and runs before broad /api auth.
+ *  Uses the shared axios client (not raw `fetch`) so the authenticated
+ *  createShareToken call transparently refreshes an expired access token. */
+function messageFrom(body?: ShareEnvelope<unknown>): string | undefined {
+  if (!body || typeof body.error === 'undefined') return undefined;
+  return typeof body.error === 'string' ? body.error : body.error?.message;
+}
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, options);
-  let body: ShareEnvelope<T> | null = null;
+async function request<T>(
+  path: string,
+  options?: { method?: 'GET' | 'POST'; signal?: AbortSignal; body?: unknown },
+): Promise<T> {
   try {
-    body = (await response.json()) as ShareEnvelope<T>;
-  } catch {
-    // A non-JSON gateway response is handled as an unavailable link below.
+    const { data: body } = await api.request<ShareEnvelope<T>>({
+      url: path,
+      method: options?.method ?? 'GET',
+      signal: options?.signal,
+      data: options?.body,
+    });
+    if (body?.status === 'success' && body.data) return body.data;
+    throw new Error(messageFrom(body) || 'Failed to load shared story');
+  } catch (err) {
+    // A non-2xx (or a non-JSON gateway error) rejects in axios; map it to the
+    // same actionable messages the raw-fetch version produced.
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status;
+      const message = messageFrom(err.response?.data as ShareEnvelope<unknown> | undefined);
+      throw new Error(
+        message || (status === 404 ? 'Share link not found or expired' : 'Failed to load shared story'),
+      );
+    }
+    throw err;
   }
-
-  if (!response.ok || body?.status !== 'success' || !body.data) {
-    const message = typeof body?.error === 'string' ? body.error : body?.error?.message;
-    throw new Error(message || (response.status === 404 ? 'Share link not found or expired' : 'Failed to load shared story'));
-  }
-  return body.data;
 }
 
 export function createShareToken(playthroughId: string, signal?: AbortSignal): Promise<ShareInfo> {
   return request<ShareInfo>(`/v1/playthroughs/${encodeURIComponent(playthroughId)}/share`, {
     method: 'POST',
-    credentials: 'include',
     signal,
   });
 }

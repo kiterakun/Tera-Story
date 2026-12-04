@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryInspector } from '../../../components/story-reader/MemoryInspector';
+import { api } from '../../../services/api';
 
-function mockFetchOnce(data: unknown, status = 200) {
-  return vi.fn().mockResolvedValueOnce({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(data),
-  } as Response);
-}
+vi.mock('../../../services/api', () => ({
+  api: { get: vi.fn() },
+}));
+
+const mockedGet = vi.mocked(api.get);
 
 const SAMPLE = {
   status: 'success',
@@ -23,8 +22,7 @@ const SAMPLE = {
 
 describe('MemoryInspector', () => {
   it('renders the snapshot groups with counts', async () => {
-    const fetchSpy = mockFetchOnce(SAMPLE);
-    vi.stubGlobal('fetch', fetchSpy);
+    mockedGet.mockResolvedValueOnce({ data: SAMPLE } as never);
 
     render(<MemoryInspector playthroughId="p1" />);
 
@@ -51,17 +49,14 @@ describe('MemoryInspector', () => {
 
     // Verify counts are shown in group labels (parenthetical numbers).
     expect(screen.getAllByText('(1)').length).toBeGreaterThanOrEqual(1);
-    vi.unstubAllGlobals();
   });
 
-  it('shows empty state when fetch returns no data', async () => {
-    const fetchSpy = mockFetchOnce({ status: 'error' });
-    vi.stubGlobal('fetch', fetchSpy);
+  it('shows empty state when the request returns no data', async () => {
+    mockedGet.mockResolvedValueOnce({ data: { status: 'error' } } as never);
 
     render(<MemoryInspector playthroughId="p1" />);
     await waitFor(() => {
       expect(screen.getByText(/Chưa có thực thể/i)).toBeInTheDocument();
     });
-    vi.unstubAllGlobals();
   });
 });

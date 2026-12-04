@@ -13,16 +13,19 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { ExportMenu } from '../../components/ExportMenu';
+import { api } from '../../services/api';
 
 vi.mock('../../lib/toast', () => ({
   showError: vi.fn(),
 }));
 
-const mockResponse = (ok: boolean) =>
-  ({
-    ok,
-    blob: () => Promise.resolve(new Blob(['x'], { type: 'text/plain' })),
-  }) as unknown as Response;
+vi.mock('../../services/api', () => ({
+  api: { post: vi.fn() },
+}));
+
+const mockedPost = vi.mocked(api.post);
+
+const okBlob = () => ({ data: new Blob(['x'], { type: 'text/plain' }) });
 
 function openMenu() {
   const trigger = screen.getByRole('button', { name: /Xuất|Export/ });
@@ -32,13 +35,12 @@ function openMenu() {
 
 describe('ExportMenu', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn());
+    mockedPost.mockReset();
     // jsdom lacks URL.createObjectURL / revokeObjectURL
     URL.createObjectURL = vi.fn(() => 'blob:mock');
     URL.revokeObjectURL = vi.fn();
   });
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -52,29 +54,30 @@ describe('ExportMenu', () => {
   });
 
   it('calls export endpoint with chosen format and downloads', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(mockResponse(true)));
-    vi.stubGlobal('fetch', fetchMock);
+    mockedPost.mockResolvedValueOnce(okBlob() as never);
 
     render(<ExportMenu playthroughId="p1" />);
     openMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: /PDF/ }));
 
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith('/api/v1/playthroughs/p1/export', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ format: 'pdf' }),
-      }),
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/v1/playthroughs/p1/export',
+        { format: 'pdf' },
+        { responseType: 'blob' },
+      ),
     );
     expect(URL.createObjectURL).toHaveBeenCalled();
   });
 
   it('disables the trigger while one export is in flight', async () => {
     // Hold the response open so the in-flight window is observable.
-    let release: (r: Response) => void = () => {};
-    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { release = resolve; }));
-    vi.stubGlobal('fetch', fetchMock);
+    let release: (r: unknown) => void = () => {};
+    mockedPost.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve;
+      }) as never,
+    );
 
     render(<ExportMenu playthroughId="p1" />);
     const trigger = openMenu();
@@ -85,7 +88,7 @@ describe('ExportMenu', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(trigger).toBeDisabled();
 
-    release(mockResponse(true));
+    release(okBlob());
     await waitFor(() => expect(trigger).not.toBeDisabled());
   });
 
@@ -138,8 +141,7 @@ describe('ExportMenu', () => {
   });
 
   it('shows an error toast when the export endpoint fails', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(mockResponse(false)));
-    vi.stubGlobal('fetch', fetchMock);
+    mockedPost.mockRejectedValueOnce(new Error('boom'));
     const toast = await import('../../lib/toast');
 
     render(<ExportMenu playthroughId="p1" />);

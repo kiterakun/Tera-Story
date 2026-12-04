@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import { Card, CardBody } from '../../design-system';
 import { Users, Package, Sparkles, Building2, MapPin, ChevronDown, ChevronRight } from 'lucide-react';
+import { api } from '../../services/api';
 
 /**
  * MemoryInspector — fetches the AI-known entity snapshot for a
@@ -43,13 +44,16 @@ export interface MemorySnapshot {
   currentLocation: MemoryLocation | null;
 }
 
-const API = '/api/v1/playthroughs';
+// Path relative to the axios `api` baseURL (…/api). Using the shared client
+// (not raw `fetch`) so a 401 transparently refreshes the access token and
+// retries instead of surfacing "Không tải được bộ nhớ".
+const API = '/v1/playthroughs';
 
 async function fetchMemory(playthroughId: string): Promise<MemorySnapshot | null> {
-  const res = await fetch(`${API}/${playthroughId}/memory`, { credentials: 'include' });
-  if (!res.ok) throw new Error(`Failed to load memory (${res.status})`);
-  const body = await res.json();
-  if (body?.status === 'success' && body.data) return body.data as MemorySnapshot;
+  const { data } = await api.get<{ status?: string; data?: MemorySnapshot }>(
+    `${API}/${playthroughId}/memory`,
+  );
+  if (data?.status === 'success' && data.data) return data.data;
   return null;
 }
 

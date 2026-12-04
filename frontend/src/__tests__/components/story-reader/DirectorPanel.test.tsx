@@ -1,22 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DirectorPanel } from '../../../components/story-reader/DirectorPanel';
+import { api } from '../../../services/api';
 
-function mockFetchOnce(data: unknown, status = 200) {
-  return vi.fn().mockResolvedValueOnce({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(data),
-  } as Response);
+vi.mock('../../../services/api', () => ({
+  api: { get: vi.fn(), put: vi.fn() },
+}));
+
+// Minimal typed view of the mocked axios methods (avoids `as any`).
+type MockFn = ReturnType<typeof vi.fn>;
+const mockedGet = api.get as unknown as MockFn;
+const mockedPut = api.put as unknown as MockFn;
+
+function ok(director: unknown) {
+  return { data: { status: 'success', data: { director } } };
 }
 
 describe('DirectorPanel', () => {
   it('renders segmented controls from fetched director (no sliders)', async () => {
-    const fetchSpy = mockFetchOnce({
-      status: 'success',
-      data: { director: { tone: 'whimsical', pacing: 'fast', narrativeStyle: 'deep' } },
-    });
-    vi.stubGlobal('fetch', fetchSpy);
+    mockedGet.mockResolvedValueOnce(ok({ tone: 'whimsical', pacing: 'fast', narrativeStyle: 'deep' }));
 
     render(<DirectorPanel playthroughId="p1" />);
 
@@ -36,13 +38,10 @@ describe('DirectorPanel', () => {
     );
     // The old danger/romance/comedy sliders must be gone.
     expect(screen.queryByRole('slider')).toBeNull();
-
-    vi.unstubAllGlobals();
   });
 
-  it('falls back to defaults when fetch fails', async () => {
-    const fetchSpy = mockFetchOnce({ status: 'error' });
-    vi.stubGlobal('fetch', fetchSpy);
+  it('falls back to defaults when the envelope is not success', async () => {
+    mockedGet.mockResolvedValueOnce({ data: { status: 'error' } } as never);
 
     render(<DirectorPanel playthroughId="p1" />);
 
@@ -59,16 +58,10 @@ describe('DirectorPanel', () => {
       expect(btn).toHaveAttribute('aria-pressed', 'true');
     }
     expect(screen.queryByRole('slider')).toBeNull();
-
-    vi.unstubAllGlobals();
   });
 
   it('reset button restores defaults', async () => {
-    const fetchSpy = mockFetchOnce({
-      status: 'success',
-      data: { director: { tone: 'serious', pacing: 'fast', narrativeStyle: 'deep' } },
-    });
-    vi.stubGlobal('fetch', fetchSpy);
+    mockedGet.mockResolvedValueOnce(ok({ tone: 'serious', pacing: 'fast', narrativeStyle: 'deep' }));
 
     render(<DirectorPanel playthroughId="p1" />);
 
@@ -83,7 +76,25 @@ describe('DirectorPanel', () => {
       'aria-pressed',
       'false',
     );
+  });
 
-    vi.unstubAllGlobals();
+  it('saves via the shared axios client (PUT)', async () => {
+    mockedGet.mockResolvedValueOnce(ok({ tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' }));
+    mockedPut.mockResolvedValueOnce(ok({ tone: 'whimsical', pacing: 'fast', narrativeStyle: 'deep' }));
+
+    render(<DirectorPanel playthroughId="p1" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Hài hước/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Hài hước/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Lưu/i }));
+
+    await waitFor(() => {
+      expect(mockedPut).toHaveBeenCalledWith(
+        '/v1/playthroughs/p1/director',
+        expect.objectContaining({ tone: 'whimsical' }),
+      );
+    });
   });
 });

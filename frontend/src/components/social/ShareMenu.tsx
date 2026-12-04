@@ -57,6 +57,9 @@ export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
       return;
     }
     try {
+      // `imageUrl` is a media asset (Cloudinary/CDN/local upload), not a backend
+      // API call — so this uses raw `fetch`, not the axios `api` client (whose
+      // baseURL + auth/refresh interceptors only apply to /api routes).
       const res = await fetch(imageUrl);
       if (!res.ok) throw new Error('Image request failed');
       const blob = await res.blob();

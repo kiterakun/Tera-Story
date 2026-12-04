@@ -18,8 +18,7 @@ import { showError } from '../lib/toast';
 import { exportFileName, EXPORT_FORMATS, type ExportFormat } from './chronicle/chronicle.contract';
 import { Button, cn } from '../design-system';
 import { useTranslation } from '../i18n';
-
-const API = '/api/v1/playthroughs';
+import { api } from '../services/api';
 
 interface ExportMenuProps {
   playthroughId: string;
@@ -121,17 +120,14 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
       setBusy(format);
       setStatus(labels[format]);
       try {
-        const res = await fetch(`${API}/${playthroughId}/export`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ format }),
-        });
-        if (!res.ok) {
-          showError(t.chronicle.exportFailed);
-          return;
-        }
-        const blob = await res.blob();
+        // Shared axios client (not raw `fetch`) so an expired access token is
+        // refreshed transparently; responseType 'blob' keeps the binary body.
+        const res = await api.post(
+          `/v1/playthroughs/${playthroughId}/export`,
+          { format },
+          { responseType: 'blob' },
+        );
+        const blob = res.data as Blob;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;

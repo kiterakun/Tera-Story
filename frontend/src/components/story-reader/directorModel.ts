@@ -4,6 +4,8 @@
  * Fast Refresh works cleanly on the .tsx component.
  */
 
+import { api } from '../../services/api';
+
 export type Tone = 'serious' | 'balanced' | 'whimsical';
 export type Pacing = 'slow' | 'normal' | 'fast';
 export type NarrativeStyle = 'storytelling' | 'deep' | 'balanced';
@@ -20,13 +22,19 @@ export const DEFAULT_DIRECTOR: DirectorSettings = {
   narrativeStyle: 'balanced',
 };
 
-export const DIRECTOR_API = '/api/v1/playthroughs';
+// Path relative to the axios `api` baseURL (…/api). Using the shared client —
+// not raw `fetch` — so a 401 transparently refreshes the access token and
+// retries instead of surfacing "Không tải được cài đặt đạo diễn".
+const DIRECTOR_API = '/v1/playthroughs';
+
+interface DirectorEnvelope {
+  status?: string;
+  data?: { director?: DirectorSettings };
+}
 
 export async function fetchDirector(playthroughId: string): Promise<DirectorSettings> {
-  const res = await fetch(`${DIRECTOR_API}/${playthroughId}/director`, { credentials: 'include' });
-  if (!res.ok) throw new Error(`Failed to load director settings (${res.status})`);
-  const body = await res.json();
-  if (body?.status === 'success' && body.data?.director) return body.data.director;
+  const { data } = await api.get<DirectorEnvelope>(`${DIRECTOR_API}/${playthroughId}/director`);
+  if (data?.status === 'success' && data.data?.director) return data.data.director;
   return DEFAULT_DIRECTOR;
 }
 
@@ -34,13 +42,10 @@ export async function putDirector(
   playthroughId: string,
   partial: Partial<DirectorSettings>,
 ): Promise<DirectorSettings | null> {
-  const res = await fetch(`${DIRECTOR_API}/${playthroughId}/director`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(partial),
-  });
-  const body = await res.json();
-  if (body?.status === 'success' && body.data?.director) return body.data.director;
+  const { data } = await api.put<DirectorEnvelope>(
+    `${DIRECTOR_API}/${playthroughId}/director`,
+    partial,
+  );
+  if (data?.status === 'success' && data.data?.director) return data.data.director;
   return null;
 }

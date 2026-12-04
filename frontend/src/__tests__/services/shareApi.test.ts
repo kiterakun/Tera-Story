@@ -1,38 +1,51 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createShareToken, fetchSharedSnapshot } from '../../services/shareApi';
+import { api } from '../../services/api';
 
+vi.mock('../../services/api', () => ({
+  api: { request: vi.fn() },
+}));
+
+const mockedRequest = vi.mocked(api.request);
 const token = 'abcdefghijklmnopqrstuvwxyz012345';
 
-function jsonResponse(body: unknown, ok = true, status = 200) {
-  return { ok, status, json: () => Promise.resolve(body) } as Response;
-}
-
 describe('shareApi v1 contract', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => vi.clearAllMocks());
 
   it('mints a token through the authenticated v1 endpoint', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: { token, expiresAt: '2099-01-01' } }));
-    vi.stubGlobal('fetch', fetchMock);
+    mockedRequest.mockResolvedValueOnce({
+      data: { status: 'success', data: { token, expiresAt: '2099-01-01' } },
+    } as never);
     await expect(createShareToken('playthrough-1')).resolves.toEqual({ token, expiresAt: '2099-01-01' });
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/v1/playthroughs/playthrough-1/share'), {
-      method: 'POST', credentials: 'include', signal: undefined,
-    });
+    expect(mockedRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/v1/playthroughs/playthrough-1/share',
+        method: 'POST',
+      }),
+    );
   });
 
   it('reads a public snapshot and encodes the route token', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: { name: 'Story' } }));
-    vi.stubGlobal('fetch', fetchMock);
+    mockedRequest.mockResolvedValueOnce({
+      data: { status: 'success', data: { name: 'Story' } },
+    } as never);
     await expect(fetchSharedSnapshot('a/b')).resolves.toEqual({ name: 'Story' });
-    expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/share/token/a%2Fb');
+    expect(mockedRequest.mock.calls[0]?.[0]?.url).toContain('/v1/share/token/a%2Fb');
   });
 
   it('surfaces the v1 nested error message', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ status: 'error', error: { message: 'Share link not found or expired' } }, false, 404)));
+    mockedRequest.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 404, data: { status: 'error', error: { message: 'Share link not found or expired' } } },
+    });
     await expect(fetchSharedSnapshot(token)).rejects.toThrow('Share link not found or expired');
   });
 
   it('rejects non-JSON gateway failures with an actionable message', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502, json: () => Promise.reject(new Error('not json')) }));
+    mockedRequest.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 502, data: '<html>bad gateway</html>' },
+    });
     await expect(fetchSharedSnapshot(token)).rejects.toThrow('Failed to load shared story');
   });
 });

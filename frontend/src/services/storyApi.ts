@@ -49,6 +49,11 @@ export function generateChapterStream(
   // Include the Bearer token explicitly so the raw fetch behaves the
   // same as the axios instance (which sets Authorization via
   // interceptor). Cookie auth still flows via credentials: 'include'.
+  //
+  // NOTE: raw `fetch` is required here (not the shared axios client) because
+  // this endpoint streams Server-Sent Events and we read `response.body`
+  // incrementally. The browser axios adapter (XHR) buffers the whole body and
+  // cannot stream, so SSE must use fetch.
   const bearerToken = useAuthStore.getState().token;
 
   fetch(`${baseUrl}/story/generate-stream`, {
@@ -216,6 +221,8 @@ export function resumeChapterStream(
   const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
   const bearerToken = useAuthStore.getState().token;
 
+  // NOTE: raw `fetch` (not axios) — SSE streaming needs `response.body`
+  // incremental reads; the browser axios/XHR adapter cannot stream.
   fetch(`${baseUrl}/story/resume`, {
     method: 'POST',
     headers: {
