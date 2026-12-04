@@ -87,12 +87,25 @@ const GAME_ART_STYLE =
   "lighting, crisp high detail, painterly RPG asset finish, sharp focus, game-ready " +
   "quality that matches the rest of the game's art assets, isolated on a clean simple background";
 
-// ── Hard "no text" rule ───────────────────────────────────────────────
+// ── Front-loaded "no text" directive ──────────────────────────────────
+// Diffusion models weight the FIRST tokens most, so lead with the constraint
+// instead of burying it at the end (where it was being ignored).
+const NO_TEXT_LEAD =
+  "A completely text-free game art image, zero typography. " +
+  "Absolutely no text, no letters, no words, no numbers, no writing, no calligraphy, " +
+  "no runes, no glyphs, no captions, no labels, no logos, no watermark, no signature.";
+
+// ── Hard "no text" rule (repeated at the end for good measure) ────────
 // Image models love to burn in words; forbid all lettering/labels/UI so the
 // art stays clean and reusable as a game asset.
 const NO_TEXT_RULE =
   "No text, no watermark, no letters, no words, no numbers, no captions, no labels, " +
   "no logos, no signature, no border, no frame, no user interface, no HUD";
+
+// ── Negative prompt (sent to providers that accept one, e.g. NVIDIA NIM) ─
+const NEGATIVE_PROMPT =
+  "text, letters, words, numbers, typography, captions, labels, watermark, signature, " +
+  "logo, UI, HUD, border, frame, writing, calligraphy, runes, glyphs";
 
 // ── Centralized prompt builder ────────────────────────────────────────
 function buildImagePrompt(
@@ -109,6 +122,7 @@ function buildImagePrompt(
   switch (entityType) {
     case "character":
       return [
+        NO_TEXT_LEAD,
         `Character portrait, close-up bust shot facing the viewer: ${entityDetails.name}.`,
         entityDetails.description,
         worldHint,
@@ -118,6 +132,7 @@ function buildImagePrompt(
 
     case "item":
       return [
+        NO_TEXT_LEAD,
         `Single item illustration, centered on dark background: ${entityDetails.name}.`,
         entityDetails.description,
         entityDetails.rarity
@@ -132,6 +147,7 @@ function buildImagePrompt(
 
     case "special-item":
       return [
+        NO_TEXT_LEAD,
         `Magical ability icon, centered glowing effect on dark background: ${entityDetails.name}.`,
         entityDetails.description,
         entityDetails.category ? `Category: ${entityDetails.category}.` : "",
@@ -145,15 +161,17 @@ function buildImagePrompt(
 
     case "world":
       return [
-        `Panoramic landscape vista of "${entityDetails.name}", epic establishing hero shot.`,
+        NO_TEXT_LEAD,
+        `Panoramic landscape vista, epic establishing hero shot of the realm of ${entityDetails.name}.`,
         entityDetails.description,
         `Genre: ${worldContext.genre}.`,
         `Art direction: ${genreStyle}. Epic scale, sweeping scenery, atmospheric depth, concept art, cinematic composition, matte-painting finish. ${GAME_ART_STYLE}.`,
-        `${NO_TEXT_RULE}, no title, no typography, no signage, no characters.`,
+        `${NO_TEXT_RULE}, no title, no typography, no signage, no runes, no glyphs, no characters.`,
       ].join(" ");
 
     case "organization":
       return [
+        NO_TEXT_LEAD,
         `Organization emblem, crest, or headquarters illustration: ${entityDetails.name}.`,
         entityDetails.description,
         worldHint,
@@ -238,15 +256,25 @@ async function generateNvidiaImage(
   const endpoint = `${base}/${model.replace(/^\/+/, "")}`;
   const { width, height } = parseSize(size);
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({ prompt, width, height, steps: 50 }),
-  });
+  const request = (body: Record<string, unknown>) =>
+    fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+    });
+
+  // Lead with a negative prompt so text/lettering is suppressed where the model
+  // supports it. Some NIM models reject unknown fields, so fall back to the
+  // plain body on 400/422 (a rejected negative_prompt must not fail the image).
+  const baseBody: Record<string, unknown> = { prompt, width, height, steps: 50 };
+  let response = await request({ ...baseBody, negative_prompt: NEGATIVE_PROMPT });
+  if (!response.ok && (response.status === 400 || response.status === 422)) {
+    response = await request(baseBody);
+  }
 
   if (!response.ok) {
     const errBody = await response.text().catch(() => "");

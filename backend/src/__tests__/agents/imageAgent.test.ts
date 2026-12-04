@@ -334,6 +334,27 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(body.prompt).toContain('Character portrait');
   });
 
+  it('nvidia provider: retries without negative_prompt when the model rejects it (422)', async () => {
+    const pngB64 = Buffer.from('fake-png-bytes').toString('base64');
+    mockFetch
+      .mockResolvedValueOnce({ ok: false, status: 422, text: () => Promise.resolve('unknown field: negative_prompt') })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ artifacts: [{ base64: pngB64 }] }) });
+
+    await expect(generateImage(
+      { ...baseDetails, name: 'Fallback World' },
+      'world',
+      '507f1f77bcf86cd7994fa011',
+      baseWorld,
+      fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
+    )).resolves.toBeUndefined();
+
+    // First attempt carried the negative prompt; the 422 fallback dropped it.
+    const firstBody = JSON.parse(mockFetch.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    const secondBody = JSON.parse(mockFetch.mock.calls[1]![1]!.body as string) as Record<string, unknown>;
+    expect(firstBody.negative_prompt).toBeDefined();
+    expect(secondBody.negative_prompt).toBeUndefined();
+  });
+
   it('nvidia provider: throws on non-ok response', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
