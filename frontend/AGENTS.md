@@ -70,11 +70,14 @@ The rule "DO NOT add new dependencies without discussion" still applies by defau
 | `@fontsource/fraunces` | Display/heading face (token `--font-display`), self-hosted, subset latin + vietnamese |
 | `@fontsource/newsreader` | Reading prose face (token `--font-read`), self-hosted |
 | `@fontsource/dm-sans` | UI face (token `--font-ui`), self-hosted |
+| `@fontsource/lora` | Alternative reading face (Settings → Typography), self-hosted, full vietnamese subset |
 | `@fontsource/*` (other faces) | Chỉ khi DESIGN.md đổi token typography; phải pin version |
 
 Rules for these additions:
 
-- Import at most one style entry per face in `src/index.css` (`@fontsource/fraunces/400.css` etc.) — do not import every weight, that bloats the bundle.
+- **Import the font CSS from the JS entry (`src/main.tsx`), not from `index.css`.** e.g. `import '@fontsource/fraunces/400.css'`. A CSS `@import` inside `index.css` is inlined by Tailwind v4 without rebasing the package `url()`, so Vite emits no font assets and fonts 404 in production (works only in dev). JS imports let Vite bundle the woff2/woff and rewrite urls.
+- Import the **weight-level** entry (`<face>/<weight>.css`), never the per-subset files (`<face>/vietnamese-<weight>.css`). The weight-level file declares every subset with a real `unicode-range`; the per-subset files omit it, which makes the last-declared face win for the whole range and drops Vietnamese glyphs (the "dấu sắc" bug). All reading faces (Newsreader, Lora) ship full vietnamese subsets; DM Sans does not (no vietnamese glyphs).
+- Import only the weights actually used; do not import every weight (bloats the bundle).
 - Keep `font-display: swap` (already in the package CSS); do not re-enable Google Fonts `@import`.
 - Any OTHER new dependency (Radix/shadcn primitives, `framer-motion`/`motion`, form library, state library, CSS framework) requires orchestrator approval before install. Record the approval in `Plan/progress.json` `notes`.
 
@@ -95,7 +98,8 @@ Rules for these additions:
 - Mobile-responsive with Tailwind responsive prefixes
 - All page components rendered in `<Suspense fallback={...}>`
 - Toast notifications centralized in `lib/toast.ts` (wraps sonner)
-- Fonts: self-hosted via `@fontsource/*` (Fraunces display, Newsreader read, DM Sans UI), subset latin+vietnamese. No Google Fonts `@import`.
+- Fonts: self-hosted via `@fontsource/*` (Fraunces display, Newsreader read, DM Sans UI, Lora read-alt), subset latin+vietnamese. No Google Fonts `@import`. Import the weight-level CSS (`<face>/<weight>.css`) **from `src/main.tsx`** (not `index.css` — Tailwind does not rebase `url()` there, which breaks prod fonts) so Vietnamese diacritics get a proper `unicode-range` and Vite emits the woff2 assets.
+- Reading font is user-customizable (Settings → Typography): `uiStore.readingFont` (persist `tera-story-ui`, local-first) writes `--font-read` on `<html>`; catalog in `design-system/tokens/typography.ts` (`READING_FONTS`: newsreader/lora/georgia/system — all render Vietnamese).
 - Game panel opens via: (1) `#section-game` hash listener in StoryReaderPage (ContextBar/MobileContextNav "Game" tab), (2) the floating action bar (Game / Event log / Echoes / Whispers popup buttons), (3) `setGamePanelOpen(true)` programmatically. The reader uses a floating action bar, not a right-side ContextDock rail.
 - Whispers backend sanitizes non-ObjectId `relatedEntityId` values (LLM sometimes returns slugs) before caching — see `backend/src/routes/whispers.ts`.
-- Tests: 883 across 111 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.
+- Tests: 891 across 112 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.

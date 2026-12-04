@@ -3,6 +3,10 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { useUIStore } from '../stores/uiStore';
 import type { AppTheme } from '../stores/uiStore';
 import { APP_THEMES } from '../types/theme';
+import {
+  READING_FONTS,
+  DEFAULT_READING_FONT,
+} from '../design-system/tokens/typography';
 import { toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
@@ -12,7 +16,7 @@ import { PrivacySettings, type PrivacySettingsData } from '../components/social/
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
 import { Button, Card, Input, Spinner } from '../design-system';
 import { cn } from '../design-system';
-import { Brain, PenTool, Sparkles, Image, Palette, Languages, ShieldCheck, Cpu } from 'lucide-react';
+import { Brain, PenTool, Sparkles, Image, Palette, Languages, ShieldCheck, Cpu, Type } from 'lucide-react';
 
 const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?: string }>> = {
   contextAgent: Brain,
@@ -264,7 +268,7 @@ export default function SettingsPage() {
   const t = useTranslation();
   const themeLabels = t.settings.themeLabels as Record<AppTheme, string>;
   const { settings, isLoading, fetchSettings, updateSettings } = useSettingsStore();
-  const { theme, setTheme } = useUIStore();
+  const { theme, setTheme, readingFont, setReadingFont } = useUIStore();
   const privacy = usePrivacySettings();
 
   const [language, setLanguage] = useState('en');
@@ -426,6 +430,54 @@ export default function SettingsPage() {
             )}
             <Button variant="primary" size="sm" onClick={saveGeneral} disabled={isSaving}>
               {isSaving ? t.settings.saving : t.settings.saveGeneral}
+            </Button>
+          </div>
+        </Card>
+      </section>
+
+      {/* Typography */}
+      <section className="mb-10">
+        <SectionHeading icon={Type}>{t.settings.typography}</SectionHeading>
+        <Card variant="panel" className="p-6">
+          <fieldset>
+            <legend className="sr-only">{t.settings.readingFont}</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {READING_FONTS.map((font) => {
+                const selected = readingFont === font.id;
+                const labelRaw = t.settings[`readingFont${font.id.charAt(0).toUpperCase()}${font.id.slice(1)}` as keyof typeof t.settings];
+                const label = typeof labelRaw === 'string' && labelRaw ? labelRaw : font.id;
+                return (
+                  <button
+                    key={font.id}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={label}
+                    onClick={() => setReadingFont(font.id)}
+                    className={cn(
+                      'group flex flex-col items-stretch gap-2 rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow,transform] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                      selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent/50',
+                    )}
+                  >
+                    <span aria-hidden="true" className={cn('text-2xl text-ink leading-tight', `preview-font-${font.id}`)}>
+                      {t.settings.readingFontSample}
+                    </span>
+                    <span className={cn('text-sm font-medium', selected ? 'text-accent' : 'text-ink-2')}>
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <p className="text-xs text-ink-2 mt-4">{t.settings.typographyHint}</p>
+          <div className="pt-4 flex items-center justify-end gap-3">
+            {readingFont !== DEFAULT_READING_FONT && (
+              <span role="status" aria-live="polite" className="text-xs text-warning">
+                {t.privacySettings.saveChanges}
+              </span>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => setReadingFont(DEFAULT_READING_FONT)} disabled={readingFont === DEFAULT_READING_FONT}>
+              {t.settings.readingFontReset}
             </Button>
           </div>
         </Card>

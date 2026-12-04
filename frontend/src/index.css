@@ -1,29 +1,12 @@
-/* Self-hosted web fonts (replaces the Google Fonts @import).
-   Weights actually used by the design system, subset to the languages
-   the app ships (latin + vietnamese) to keep the payload small.
-   dm-sans has no vietnamese subset (DM Sans lacks those glyphs). */
-@import "@fontsource/fraunces/latin-400.css";
-@import "@fontsource/fraunces/latin-500.css";
-@import "@fontsource/fraunces/latin-600.css";
-@import "@fontsource/fraunces/latin-700.css";
-@import "@fontsource/fraunces/vietnamese-400.css";
-@import "@fontsource/fraunces/vietnamese-500.css";
-@import "@fontsource/fraunces/vietnamese-600.css";
-@import "@fontsource/fraunces/vietnamese-700.css";
-@import "@fontsource/newsreader/latin-400.css";
-@import "@fontsource/newsreader/latin-500.css";
-@import "@fontsource/newsreader/latin-700.css";
-@import "@fontsource/newsreader/vietnamese-400.css";
-@import "@fontsource/newsreader/vietnamese-500.css";
-@import "@fontsource/newsreader/vietnamese-700.css";
-@import "@fontsource/dm-sans/latin-400.css";
-@import "@fontsource/dm-sans/latin-500.css";
-@import "@fontsource/dm-sans/latin-600.css";
-@import "@fontsource/dm-sans/latin-700.css";
-@import "@fontsource/dm-sans/latin-ext-400.css";
-@import "@fontsource/dm-sans/latin-ext-500.css";
-@import "@fontsource/dm-sans/latin-ext-600.css";
-@import "@fontsource/dm-sans/latin-ext-700.css";
+/* Self-hosted web fonts are imported in `src/main.tsx` (JS entry), NOT here.
+   Tailwind v4 inlines `@import` but does not rebase the `url()` inside the
+   fontsource package CSS, so a CSS `@import` leaves `url(./files/*.woff2)`
+   unresolved and Vite emits no font assets — fonts then 404 in production
+   (works only in dev, where Vite serves node_modules). Importing the package
+   CSS from JS lets Vite bundle the woff2/woff files and rewrite the urls.
+   Faces: Fraunces (display) · Newsreader (read) · DM Sans (UI) · Lora (read alt).
+   Use the weight-level entry (`<face>/<weight>.css`) so every subset ships a
+   real `unicode-range` and Vietnamese diacritics compose correctly. */
 
 @import "tailwindcss";
 @config "../tailwind.config.ts";
@@ -434,6 +417,13 @@ body {
   line-height: 1.75;
   font-size: var(--fs-lg);
 }
+
+/* Reading-font picker previews — static stacks so each option can be shown in
+   its own face at once (they must NOT track the live --font-read variable). */
+.preview-font-newsreader { font-family: 'Newsreader', Georgia, serif; }
+.preview-font-lora { font-family: 'Lora', Georgia, serif; }
+.preview-font-georgia { font-family: Georgia, 'Times New Roman', serif; }
+.preview-font-system { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 /* Smooth theme transition */
 body,

@@ -66,6 +66,7 @@ The experience is structured around a **playthrough**: a single journey through 
 | 👥 **Social** | Friends, blocking, privacy controls, friends/global leaderboards |
 | 🌐 **i18n** | Full English + Vietnamese, typed per namespace |
 | 🎨 **Theming** | 4 themes (`mist`, `dusk`, `library`, `moon`), 34 semantic tokens each |
+| 🔤 **Typography** | User-customizable reading face (Newsreader / Lora / Georgia / System), local-first, correct Vietnamese diacritics |
 
 ---
 
@@ -309,7 +310,7 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 | Package | Tests | Tooling |
 |---------|-------|---------|
 | Backend | **665** (57 files) | Vitest + MongoDB Memory Server |
-| Frontend | **880** (111 files) | Vitest + Testing Library |
+| Frontend | **891** (112 files) | Vitest + Testing Library |
 
 Both packages are **TypeScript strict**, **ESLint clean**, and the frontend **production build** succeeds.
 
