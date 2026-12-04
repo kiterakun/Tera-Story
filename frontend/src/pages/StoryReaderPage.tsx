@@ -106,6 +106,12 @@ export default function StoryReaderPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [isLoadingState, setIsLoadingState] = useState(true);
+  // Whether the backend is actively generating (from GET /story/:id/state,
+  // backed by the server's in-memory activeGenerations set). This survives a
+  // page refresh / network drop: the backend keeps generating even after the
+  // SSE client disconnects, so on F5 we can still detect and show the
+  // "generating" state instead of losing the flow.
+  const [backendGenerating, setBackendGenerating] = useState(false);
   const [isNewGame, setIsNewGame] = useState(false);
   const [currentChapterIdx, setCurrentChapterIdx] = useState(-1); // -1 = latest
   const [rpgTab, setRpgTab] = useState<'stats' | 'inventory' | 'abilities' | 'relations'>('stats');
@@ -136,6 +142,15 @@ export default function StoryReaderPage() {
   });
   
   const { isGenerating, isRetryingTools, isStreaming, streamingText, streamPhase, error, generationState, isAwaitingUser, generateChapterStream, retryChapter, retryTools, resumeChapter, setGenerationState, clearError } = useChapterGeneration();
+
+  // Effective generating state: a local stream may be running (isGenerating)
+  // OR the backend may still be generating after a refresh / dropped stream
+  // (backendGenerating). Either way the reader must show the generating
+  // overlay and keep polling until the chapter is persisted.
+  const isGeneratingEffective = isGenerating || backendGenerating;
+  // Prefer the live stream phase; fall back to the persisted phase so a
+  // reconnected reader still shows a meaningful phase label.
+  const effectiveStreamPhase = streamPhase || generationState?.currentPhase || 'writing';
   
   const characters = useStoryStore(s => s.characters);
   const items = useStoryStore(s => s.items);
@@ -185,8 +200,8 @@ export default function StoryReaderPage() {
   const requestIdRef = useRef(0);
 
   useEffect(() => {
-    isGeneratingRef.current = isGenerating;
-  }, [isGenerating]);
+    isGeneratingRef.current = isGeneratingEffective;
+  }, [isGeneratingEffective]);
 
   // Single source of truth for the game panel: the URL hash. The ContextBar
   // "Game" tab links to `#section-game`, the floating button writes the hash,
@@ -221,7 +236,7 @@ export default function StoryReaderPage() {
   const isLatestFailed = latestChapter?.status === 'failed';
   const isLatestToolsFailed = latestChapter?.status === 'completed' && latestChapter?.toolsStatus === 'failed';
   const isToolsRunning = latestChapter?.toolsStatus === 'running' || latestChapter?.toolsStatus === 'pending';
-  const showChoices = isOnLatest && !isGenerating && !isLatestFailed && !isLatestToolsFailed && choices.length > 0;
+  const showChoices = isOnLatest && !isGeneratingEffective && !isLatestFailed && !isLatestToolsFailed && choices.length > 0;
 
   const goToChapter = useCallback((idx: number) => {
     if (idx >= 0 && idx < totalChapters) {
@@ -234,10 +249,10 @@ export default function StoryReaderPage() {
   }, []);
 
   useEffect(() => {
-    if (isGenerating) {
+    if (isGeneratingEffective) {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [isGenerating]);
+  }, [isGeneratingEffective]);
 
   useEffect(() => {
     if (playthroughId) {
@@ -260,7 +275,7 @@ export default function StoryReaderPage() {
   }, [playthroughId]);
 
   useEffect(() => {
-    if (!isGenerating || !playthroughId) return;
+    if (!isGeneratingEffective || !playthroughId) return;
 
     const pollInterval = setInterval(async () => {
       if (!isGeneratingRef.current) return;
@@ -269,7 +284,22 @@ export default function StoryReaderPage() {
         const state = await storyApi.getStoryState(playthroughId);
         if (!isGeneratingRef.current) return;
 
+        const backendBusy = Boolean(state.isGenerating);
+        setBackendGenerating(backendBusy);
+
         const stateChapters: Chapter[] = state.chapters || (state.latestChapter ? [state.latestChapter] : []);
+
+        if (!backendBusy) {
+          // Backend is no longer generating — the chapter is persisted (or the
+          // generation ended). Reload everything to show the result / final
+          // status (completed, failed, or awaiting-user).
+          clearError();
+          await reloadAfterGeneration();
+          return;
+        }
+
+        // Still generating: surface any partial content that has been written
+        // and refresh the persisted phase/status for the overlay label.
         if (stateChapters.length > 0) {
           const latest = stateChapters[stateChapters.length - 1];
           if (latest?.content) {
@@ -277,11 +307,12 @@ export default function StoryReaderPage() {
             setChoices(state.choices || []);
           }
         }
+        await refreshGenerationState();
       } catch { /* polling error is non-critical */ }
     }, 3000);
 
     return () => clearInterval(pollInterval);
-  }, [isGenerating, playthroughId]);
+  }, [isGeneratingEffective, playthroughId]);
 
   const loadStoryState = async (requestId?: number) => {
     try {
@@ -306,6 +337,7 @@ export default function StoryReaderPage() {
       
       setChoices(state.choices || []);
       setIsNewGame(state.isNewGame || false);
+      setBackendGenerating(Boolean(state.isGenerating));
     } catch (error) {
       if (requestId !== undefined && requestId !== requestIdRef.current) return;
       console.error('Failed to load story state:', error);
@@ -624,7 +656,7 @@ export default function StoryReaderPage() {
           contextTokens={contextTokens}
           handleSummarizeArc={handleSummarizeArc}
           isSummarizingArc={isSummarizingArc}
-          isGenerating={isGenerating}
+          isGenerating={isGeneratingEffective}
           t={t}
           activeChapter={activeChapter}
           isLatestFailed={isLatestFailed}
@@ -659,10 +691,10 @@ export default function StoryReaderPage() {
           chapters={chapters}
           activeChapter={activeChapter ?? null}
           latestChapter={latestChapter ?? null}
-          isGenerating={isGenerating}
+          isGenerating={isGeneratingEffective}
           isStreaming={isStreaming}
           streamingText={streamingText}
-          streamPhase={streamPhase}
+          streamPhase={effectiveStreamPhase}
           isOnLatest={isOnLatest}
           isLatestFailed={isLatestFailed}
           isLatestToolsFailed={isLatestToolsFailed}
@@ -759,7 +791,7 @@ export default function StoryReaderPage() {
         contextTokens={contextTokens}
         handleSummarizeArc={handleSummarizeArc}
         isSummarizingArc={isSummarizingArc}
-        isGenerating={isGenerating}
+        isGenerating={isGeneratingEffective}
         activeChapter={activeChapter}
         isLatestFailed={isLatestFailed}
         isLatestToolsFailed={isLatestToolsFailed}

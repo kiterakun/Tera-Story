@@ -21,6 +21,7 @@ export default {
     chapterOf: 'Chương {current} / {total}',
     generatingChapter: 'Đang tạo chương...',
     generatingHint: 'AI đang viết phần tiếp theo của câu chuyện. Quá trình này có thể mất một lúc.',
+    generatingBackgroundHint: 'Bạn có thể tải lại trang an toàn — quá trình vẫn chạy nền và chương mới sẽ tự hiện ở đây.',
     generationFailed: 'Tạo chương thất bại',
     generationFailedHint: 'Đã xảy ra lỗi khi tạo chương này. Bạn có thể thử lại với cùng lựa chọn.',
     retryGeneration: 'Thử lại',

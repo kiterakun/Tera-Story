@@ -21,9 +21,15 @@ interface ChapterStatusOverlayProps {
   onEntityClick?: (ref: EntityRef) => void;
 }
 
-type StoryReaderKey = keyof ReturnType<typeof useTranslation>['storyReader'];
+type PhaseLabelKey =
+  | 'phaseContext'
+  | 'phaseWriting'
+  | 'phaseTools'
+  | 'phasePostEffects'
+  | 'phaseTravel'
+  | 'phaseComplete';
 
-function phaseLabelKey(phase?: string): StoryReaderKey {
+function phaseLabelKey(phase?: string): PhaseLabelKey {
   switch (phase) {
     case 'context': return 'phaseContext';
     case 'writing': return 'phaseWriting';
@@ -58,6 +64,12 @@ export function ChapterStatusOverlay({
     // Screen-reader users get the phase change announced (W2-S05):
     // the spinner alone is invisible to them.
     const liveLabel = t.storyReader[phaseLabelKey(streamPhase)];
+
+    // Ordered pipeline so the reader can see how far along generation is,
+    // including after a refresh (phase falls back to the persisted phase).
+    const phaseOrder = ['context', 'writing', 'tools', 'post_effects', 'travel'] as const;
+    const activeIdx = Math.max(0, phaseOrder.indexOf((streamPhase as (typeof phaseOrder)[number]) ?? 'writing'));
+
     return (
       <div
         role="status"
@@ -87,6 +99,41 @@ export function ChapterStatusOverlay({
             </div>
           </div>
         )}
+
+        {/* Phase pipeline — gives the wait a visible sense of progress. */}
+        <ol className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5" aria-hidden="true">
+          {phaseOrder.map((phase, idx) => {
+            const state = idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : 'todo';
+            return (
+              <li key={phase} className="flex items-center gap-1.5">
+                <span
+                  className={
+                    state === 'active'
+                      ? 'w-2 h-2 rounded-full bg-accent animate-pulse'
+                      : state === 'done'
+                        ? 'w-2 h-2 rounded-full bg-accent/50'
+                        : 'w-2 h-2 rounded-full bg-line'
+                  }
+                />
+                <span
+                  className={
+                    state === 'active'
+                      ? 'text-xs font-sans font-medium text-accent'
+                      : state === 'done'
+                        ? 'text-xs font-sans text-ink-2/50'
+                        : 'text-xs font-sans text-ink-2/30'
+                  }
+                >
+                  {t.storyReader[phaseLabelKey(phase)]}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+
+        <p className="mt-3 text-xs font-sans text-ink-2/40">
+          {t.storyReader.generatingBackgroundHint}
+        </p>
       </div>
     );
   }

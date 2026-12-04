@@ -21,6 +21,7 @@ export default {
     chapterOf: 'Chapter {current} of {total}',
     generatingChapter: 'Generating chapter...',
     generatingHint: 'The AI is crafting the next part of your story. This may take a moment.',
+    generatingBackgroundHint: 'You can safely refresh the page — generation continues in the background and the new chapter will appear here automatically.',
     generationFailed: 'Chapter generation failed',
     generationFailedHint: 'Something went wrong while generating this chapter. You can retry with the same choice.',
     retryGeneration: 'Retry Generation',
