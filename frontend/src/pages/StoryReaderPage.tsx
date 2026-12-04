@@ -155,9 +155,11 @@ export default function StoryReaderPage() {
   const characters = useStoryStore(s => s.characters);
   const items = useStoryStore(s => s.items);
   const specialItems = useStoryStore(s => s.specialItems);
+  const organizations = useStoryStore(s => s.organizations);
   const fetchCharacters = useStoryStore(s => s.fetchCharacters);
   const fetchItems = useStoryStore(s => s.fetchItems);
   const fetchSpecialItems = useStoryStore(s => s.fetchSpecialItems);
+  const fetchOrganizations = useStoryStore(s => s.fetchOrganizations);
   const fetchPlaythrough = useStoryStore(s => s.fetchPlaythrough);
   const playthrough = useStoryStore(s => s.currentPlaythrough);
   const invalidateCharacters = useStoryStore(s => s.invalidateCharacters);
@@ -273,6 +275,14 @@ export default function StoryReaderPage() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playthroughId]);
+
+  // Load organizations once the owning world id is known, so clicking an
+  // [[org:Name]] highlight in the prose can open its detail modal.
+  useEffect(() => {
+    if (resolvedWorldId && playthroughId) {
+      fetchOrganizations(resolvedWorldId, playthroughId).catch(console.error);
+    }
+  }, [resolvedWorldId, playthroughId, fetchOrganizations]);
 
   useEffect(() => {
     if (!isGeneratingEffective || !playthroughId) return;
@@ -614,8 +624,11 @@ export default function StoryReaderPage() {
     } else if (entity.type === 'special') {
       const si = specialItems.find(s => s.name === entity.name);
       if (si) setDetailEntity({ type: 'special', data: si });
+    } else if (entity.type === 'org') {
+      const org = organizations.find(o => o.name === entity.name);
+      if (org) setDetailEntity({ type: 'organization', data: org });
     }
-  }, [characters, items, specialItems]);
+  }, [characters, items, specialItems, organizations]);
 
   if (isLoadingState && chapters.length === 0) {
     return <div className="max-w-7xl mx-auto p-8"><LoadingSkeleton variant="story" /></div>;
