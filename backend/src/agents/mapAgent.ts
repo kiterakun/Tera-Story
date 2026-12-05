@@ -30,6 +30,7 @@ interface LLMLocationOutput {
   description: string;
   type: 'town' | 'dungeon' | 'wilderness' | 'ruin' | 'sanctuary' | 'crossroad';
   area: number;
+  areaUnit?: string;
   pos: { x: number; y: number };
 }
 
@@ -39,6 +40,7 @@ interface LLMRegionOutput {
   terrainType: string;
   dangerLevel: number;
   area: number;
+  areaUnit?: string;
   center: { x: number; y: number };
   neighborRegions: string[];
   seedLocations: LLMLocationOutput[];
@@ -51,6 +53,7 @@ interface LLMContinentOutput {
   climate: string;
   dominantCulture: string;
   area: number;
+  areaUnit?: string;
   center: { x: number; y: number };
   neighborContinents: string[];
   regions: LLMRegionOutput[];
@@ -98,7 +101,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
     );
   }
 
-  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalArea} ${areaUnit}.${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Every area is an estimated magnitude expressed in ${areaUnit} (no percentages). Make the numbers add up: all continents' area should sum to about ${totalArea}; within each continent, its regions' area should sum to about that continent's area; within each region, its seed locations' area should sum to about that region's area. Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
+  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalArea} ${areaUnit}.${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Every area is an estimated magnitude (no percentages). Each continent, region and seed location also has its own "areaUnit" (the unit its area is expressed in) — use "${areaUnit}" by default, but you may pick a more fitting unit for a given level or place (e.g. m², ha, km², AU). Make the numbers add up: all continents' area should sum to about ${totalArea}; within each continent, its regions' area should sum to about that continent's area; within each region, its seed locations' area should sum to about that region's area (convert units sensibly when they differ). Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
 
   const result = streamText({
     model,
@@ -129,6 +132,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
       climate: contData.climate,
       dominantCulture: contData.dominantCulture,
       area: Number(contData.area) || 0,
+      areaUnit: contData.areaUnit || areaUnit,
       center: clampPoint(contData.center),
     });
     createdContinents.push(continent);
@@ -146,6 +150,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
         terrainType: regData.terrainType,
         dangerLevel: regData.dangerLevel,
         area: Number(regData.area) || 0,
+        areaUnit: regData.areaUnit || areaUnit,
         center: clampPoint(regData.center),
       });
       createdRegions.push(region);
@@ -169,6 +174,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
             dynamicStats: seedStats,
             pos: clampPoint(seed.pos ?? jitterPoint(li, seeds.length)),
             area: Number(seed.area) || 0,
+            areaUnit: seed.areaUnit || areaUnit,
             status: 'undiscovered',
             autoConnect: true,
           });
@@ -247,6 +253,7 @@ export interface AddLocationParams {
   dynamicStats?: Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>;
   pos?: { x: number; y: number };
   area?: number;
+  areaUnit?: string;
   status?: 'undiscovered' | 'known' | 'visited' | 'cleared';
   /** When true, connect the new location to the nearest existing location in the region. */
   autoConnect?: boolean;
@@ -263,6 +270,7 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
     dynamicStats,
     pos,
     area,
+    areaUnit,
     status,
     autoConnect,
   } = params;
@@ -309,6 +317,7 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
     connectedLocations,
     pos: clampPoint(pos),
     area: typeof area === 'number' ? area : 0,
+    areaUnit: areaUnit || region.areaUnit || 'km²',
     dynamicStats: stats,
   });
 

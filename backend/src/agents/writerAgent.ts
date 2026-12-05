@@ -74,7 +74,7 @@ function getToolsSystemPrompt(language: string): string {
 // ────────────────────────────────────────────────────────────────────────────
 
 function locLine(l: ILocationNode, unit: string): string {
-  return `${l.name} (${l.type}, ${l.status}, ${Math.round(l.area)} ${unit}) [id:${l.id}]`;
+  return `${l.name} (${l.type}, ${l.status}, ${Math.round(l.area)} ${l.areaUnit || unit}) [id:${l.id}]`;
 }
 
 /** Geography block for Pass 1 (prose grounding). */
@@ -85,8 +85,8 @@ function buildGeographyBlock(
 ): string {
   if (!geo && !map) return '';
   const lines: string[] = ['=== GEOGRAPHY (ground the scene in these real places) ==='];
-  if (map?.currentContinent) lines.push(`Continent: ${map.currentContinent.name} (${Math.round(map.currentContinent.area)} ${unit})`);
-  if (map?.currentRegion) lines.push(`Region: ${map.currentRegion.name} — terrain ${map.currentRegion.terrainType}, danger ${map.currentRegion.dangerLevel}, ${Math.round(map.currentRegion.area)} ${unit}`);
+  if (map?.currentContinent) lines.push(`Continent: ${map.currentContinent.name} (${Math.round(map.currentContinent.area)} ${map.currentContinent.areaUnit || unit})`);
+  if (map?.currentRegion) lines.push(`Region: ${map.currentRegion.name} — terrain ${map.currentRegion.terrainType}, danger ${map.currentRegion.dangerLevel}, ${Math.round(map.currentRegion.area)} ${map.currentRegion.areaUnit || unit}`);
   if (geo?.currentLocation) lines.push(`Current Location: ${locLine(geo.currentLocation, unit)}`);
   if (geo && geo.reachableLocations.length > 0) lines.push(`Reachable now: ${geo.reachableLocations.map((l) => locLine(l, unit)).join('; ')}`);
   if (geo && geo.nearbyLocations.length > 0) lines.push(`Nearby (same region): ${geo.nearbyLocations.map((l) => locLine(l, unit)).join('; ')}`);

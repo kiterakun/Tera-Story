@@ -259,14 +259,14 @@ function buildGeographyInfo(snapshot: IWorldSnapshot): string {
   const unit = snapshot.world.areaUnit || 'km²';
   const lines: string[] = ['=== GEOGRAPHY ==='];
   if (map.currentContinent) {
-    lines.push(`Current Continent: ${map.currentContinent.name} (${map.currentContinent.area} ${unit})`);
+    lines.push(`Current Continent: ${map.currentContinent.name} (${map.currentContinent.area} ${map.currentContinent.areaUnit || unit})`);
   }
   if (map.currentRegion) {
-    lines.push(`Current Region: ${map.currentRegion.name} — terrain: ${map.currentRegion.terrainType}, danger: ${map.currentRegion.dangerLevel}, ${map.currentRegion.area} ${unit}`);
+    lines.push(`Current Region: ${map.currentRegion.name} — terrain: ${map.currentRegion.terrainType}, danger: ${map.currentRegion.dangerLevel}, ${map.currentRegion.area} ${map.currentRegion.areaUnit || unit}`);
   }
   if (geography.currentLocation) {
     const l = geography.currentLocation;
-    lines.push(`Current Location: ${l.name} (${l.type}) — ${l.description} [${l.status}] (${l.area} ${unit})`);
+    lines.push(`Current Location: ${l.name} (${l.type}) — ${l.description} [${l.status}] (${l.area} ${l.areaUnit || unit})`);
   }
   if (geography.reachableLocations.length > 0) {
     lines.push(`Reachable: ${geography.reachableLocations.map((l) => `${l.name} (${l.type}) [id:${l.id}]`).join(', ')}`);
@@ -278,7 +278,7 @@ function buildGeographyInfo(snapshot: IWorldSnapshot): string {
     lines.push(`Adjacent Regions: ${map.adjacentRegions.map((r) => `${r.name} (danger ${r.dangerLevel})`).join(', ')}`);
   }
   if (map.continents.length > 0) {
-    lines.push(`World Map: ${map.continents.map((c) => `${c.name} (${c.area} ${unit})`).join(', ')}`);
+    lines.push(`World Map: ${map.continents.map((c) => `${c.name} (${c.area} ${c.areaUnit || unit})`).join(', ')}`);
   }
   if (geography.undiscoveredCount > 0) {
     lines.push(`There are ${geography.undiscoveredCount} undiscovered location(s) in this region.`);

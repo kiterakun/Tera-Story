@@ -85,7 +85,7 @@ export function LocationCard({ location, isCurrent, isExpanded, onToggle, templa
             </span>
             {location.area != null && (
               <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-2 text-ink-2 border border-line">
-                {t.map.areaLabel}: {formatArea(location.area, areaUnit)}
+                {t.map.areaLabel}: {formatArea(location.area, location.areaUnit || areaUnit)}
               </span>
             )}
             {direction !== 'C' && (

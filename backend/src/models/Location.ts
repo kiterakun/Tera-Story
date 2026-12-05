@@ -21,8 +21,10 @@ export interface ILocationDocument extends Document {
   discoveredAt: number;
   status: 'undiscovered' | 'known' | 'visited' | 'cleared';
   connectedLocations: mongoose.Types.ObjectId[];
-  /** Estimated area of the location, in the world's area unit. */
+  /** Estimated area of the location. */
   area: number;
+  /** Display unit for this location's area (e.g. 'km²', 'ha'). */
+  areaUnit: string;
   /** Normalised position within the region frame [0,1]. */
   pos: { x: number; y: number };
   dynamicStats: IDynamicStat[];
@@ -75,6 +77,10 @@ const LocationSchema = new Schema<ILocationDocument>(
       type: Number,
       min: 0,
       default: 0,
+    },
+    areaUnit: {
+      type: String,
+      default: 'km²',
     },
     pos: {
       x: { type: Number, min: 0, max: 1, default: 0.5 },

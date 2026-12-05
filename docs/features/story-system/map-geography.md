@@ -3,8 +3,8 @@
 ## Định lượng diện tích
 
 - `World.totalArea` (magnitude trong đơn vị `World.areaUnit`; mapAgent tự sinh nếu trống, theo genre).
-- Continent/Region/Location: `area` — **diện tích ước lượng tự nhập**, cùng đơn vị với world (không còn phần trăm).
-- Không dẫn xuất km²: mỗi cấp lưu thẳng `area`; agent sinh map được prompt để các số **khớp** xuống theo tầng (lục địa ~ tổng; vùng ~ lục địa; location ~ vùng).
+- Continent/Region/Location: `area` + `areaUnit` riêng — **diện tích ước lượng tự nhập**, mỗi thực thể có đơn vị riêng (mặc định theo world, có thể khác).
+- Không dẫn xuất km²: mỗi cấp lưu thẳng `area`/`areaUnit`; agent sinh map được prompt để các số **khớp** xuống theo tầng (lục địa ~ tổng; vùng ~ lục địa; location ~ vùng), quy đổi đơn vị hợp lý khi khác nhau.
 - Áp dụng cho **world mới** (world cũ không migrate).
 
 ## Vị trí tương đối

@@ -121,6 +121,7 @@ export default function MapCustomizePage() {
         climate: c.climate,
         dominantCulture: c.dominantCulture,
         area: c.area,
+        areaUnit: c.areaUnit,
         center: c.center,
         neighborContinents: c.neighborContinents,
       });
@@ -142,6 +143,7 @@ export default function MapCustomizePage() {
         terrainType: r.terrainType,
         dangerLevel: r.dangerLevel,
         area: r.area,
+        areaUnit: r.areaUnit,
         center: r.center,
         neighborRegions: r.neighborRegions,
         resources: r.resources,
@@ -346,11 +348,17 @@ export default function MapCustomizePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input label={t.map.fieldName} value={c.name} onChange={(e) => patchContinent(c._id, { name: e.target.value })} />
               <Input
-                label={t.map.areaLabel + (areaUnit ? ` (${areaUnit})` : '')}
+                label={t.map.areaLabel}
                 type="number"
                 min={0}
                 value={c.area ?? ''}
                 onChange={(e) => patchContinent(c._id, { area: e.target.value.trim() === '' ? undefined : Number(e.target.value) })}
+              />
+              <Input
+                label={t.worldCreate.areaUnit}
+                placeholder={t.worldCreate.areaUnitPlaceholder}
+                value={c.areaUnit ?? ''}
+                onChange={(e) => patchContinent(c._id, { areaUnit: e.target.value })}
               />
               <Input label={t.map.terrainLabel} value={c.terrainType ?? ''} onChange={(e) => patchContinent(c._id, { terrainType: e.target.value })} />
               <Input label={t.map.climateLabel} value={c.climate ?? ''} onChange={(e) => patchContinent(c._id, { climate: e.target.value })} />
@@ -389,11 +397,17 @@ export default function MapCustomizePage() {
                       onChange={(e) => patchRegion(c._id, r._id, { dangerLevel: Number(e.target.value) })}
                     />
                     <Input
-                      label={t.map.areaLabel + (areaUnit ? ` (${areaUnit})` : '')}
+                      label={t.map.areaLabel}
                       type="number"
                       min={0}
                       value={r.area ?? ''}
                       onChange={(e) => patchRegion(c._id, r._id, { area: e.target.value.trim() === '' ? undefined : Number(e.target.value) })}
+                    />
+                    <Input
+                      label={t.worldCreate.areaUnit}
+                      placeholder={t.worldCreate.areaUnitPlaceholder}
+                      value={r.areaUnit ?? ''}
+                      onChange={(e) => patchRegion(c._id, r._id, { areaUnit: e.target.value })}
                     />
                     <Input label={t.map.terrainLabel} value={r.terrainType ?? ''} onChange={(e) => patchRegion(c._id, r._id, { terrainType: e.target.value })} />
                   </div>

@@ -43,6 +43,7 @@ type LocDoc = {
   description: string;
   status: string;
   area?: number;
+  areaUnit?: string;
   pos?: { x: number; y: number };
   connectedLocations?: Array<{ toString(): string }>;
   dynamicStats?: Array<{ k: string; v: string | number | boolean }>;
@@ -55,6 +56,7 @@ type RegionDoc = {
   terrainType: string;
   dangerLevel: number;
   area?: number;
+  areaUnit?: string;
   center?: { x: number; y: number };
   neighborRegions?: Array<{ toString(): string }>;
 };
@@ -64,6 +66,7 @@ type ContinentDoc = {
   name: string;
   terrainType: string;
   area?: number;
+  areaUnit?: string;
 };
 
 function toLocNode(
@@ -76,6 +79,7 @@ function toLocNode(
     description: loc.description,
     status: loc.status,
     area: loc.area ?? 0,
+    areaUnit: loc.areaUnit,
     pos: clampPoint(loc.pos),
     connectedLocationIds: (loc.connectedLocations ?? []).map((id) => id.toString()),
     dynamicStats: Object.fromEntries((loc.dynamicStats ?? []).map((s) => [s.k, s.v])),
@@ -196,6 +200,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       name: continentDoc.name,
       terrainType: continentDoc.terrainType,
       area: continentDoc.area ?? 0,
+      areaUnit: continentDoc.areaUnit,
     };
   }
   if (regionDoc) {
@@ -205,6 +210,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       terrainType: regionDoc.terrainType,
       dangerLevel: regionDoc.dangerLevel,
       area: regionDoc.area ?? 0,
+      areaUnit: regionDoc.areaUnit,
       center: clampPoint(regionDoc.center),
       neighborRegionIds: (regionDoc.neighborRegions ?? []).map((id) => id.toString()),
     };
@@ -217,6 +223,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
         terrainType: string;
         dangerLevel: number;
         area?: number;
+        areaUnit?: string;
       }>;
       adjacentRegions = adj.map((r) => ({
         id: r._id.toString(),
@@ -224,6 +231,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
         terrainType: r.terrainType,
         dangerLevel: r.dangerLevel,
         area: r.area ?? 0,
+        areaUnit: r.areaUnit,
       }));
     }
   }
@@ -347,6 +355,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       climate: c.climate,
       dominantCulture: c.dominantCulture,
       area: c.area ?? 0,
+      areaUnit: c.areaUnit,
       center: clampPoint(c.center as { x: number; y: number } | undefined),
       neighborIds: ((c as { neighborContinents?: Array<{ toString(): string }> }).neighborContinents ?? []).map((id) =>
         id.toString(),

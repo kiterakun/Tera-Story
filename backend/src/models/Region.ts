@@ -9,8 +9,10 @@ export interface IRegionDocument extends Document {
   locations: mongoose.Types.ObjectId[];
   dangerLevel: number;
   resources: string[];
-  /** Estimated area of the region, in the world's area unit. */
+  /** Estimated area of the region. */
   area: number;
+  /** Display unit for this region's area (e.g. 'km²', 'mi²'). */
+  areaUnit: string;
   /** Normalised centre within the continent frame [0,1]. */
   center: { x: number; y: number };
   createdAt: Date;
@@ -60,6 +62,10 @@ const RegionSchema = new Schema<IRegionDocument>(
       type: Number,
       min: 0,
       default: 0,
+    },
+    areaUnit: {
+      type: String,
+      default: 'km²',
     },
     center: {
       x: { type: Number, min: 0, max: 1, default: 0.5 },

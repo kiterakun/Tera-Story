@@ -8,8 +8,10 @@ export interface IContinentDocument extends Document {
   climate: string;
   dominantCulture: string;
   regions: mongoose.Types.ObjectId[];
-  /** Estimated area of the continent, in the world's area unit. */
+  /** Estimated area of the continent. */
   area: number;
+  /** Display unit for this continent's area (e.g. 'km²', 'mi²'). */
+  areaUnit: string;
   /** Normalised centre within the world frame [0,1]. */
   center: { x: number; y: number };
   /** Optional normalised radius for drawing the continent's footprint. */
@@ -57,6 +59,10 @@ const ContinentSchema = new Schema<IContinentDocument>(
       type: Number,
       min: 0,
       default: 0,
+    },
+    areaUnit: {
+      type: String,
+      default: 'km²',
     },
     center: {
       x: { type: Number, min: 0, max: 1, default: 0.5 },

@@ -18,7 +18,7 @@ Một nguồn sự thật **tất định** (không qua LLM), build 1 lần cho 
 
 ```
 world: { name, genre, description, totalArea, areaUnit }
-map: { continents[], currentContinent, currentRegion, adjacentRegions[] }
+map: { continents[], currentContinent, currentRegion, adjacentRegions[] }   // mỗi node có area + areaUnit riêng
 geography: { currentLocation, reachableLocations[], nearbyLocations[], undiscoveredCount }
 characters: ICharacterRef[]        // kèm status
 items: IEntityRef[]                // kèm status
@@ -35,5 +35,5 @@ premise?, directorSettings?, playerChoice, language, currentRegionId
 ## Ghi chú
 - `recentChapterLimit` chỉ dùng cho test; mặc định đọc **toàn arc**.
 - `undiscoveredCount` chỉ là số đếm (không lộ tên/chi tiết) → chống lộ location chưa biết.
-- `area` là diện tích ước lượng lưu thẳng trên mỗi thực thể (cùng đơn vị `world.areaUnit`), không còn %/dẫn xuất.
+- `area` là diện tích ước lượng lưu thẳng trên mỗi thực thể, kèm `areaUnit` riêng (mặc định theo world); không còn %/dẫn xuất.
 - Nếu chưa có `currentLocationId` → fallback lấy continent/region đầu tiên.

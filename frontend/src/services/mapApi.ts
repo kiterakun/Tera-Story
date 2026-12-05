@@ -14,8 +14,10 @@ export interface Continent {
   position?: MapPosition;
   /** Normalised centre within the world frame [0,1]. */
   center?: MapPosition;
-  /** Estimated area in the world's area unit. */
+  /** Estimated area. */
   area?: number;
+  /** Unit of `area` (e.g. 'km²', 'mi²'). */
+  areaUnit?: string;
   /** Optional normalised radius for drawing the footprint. */
   radius?: number;
   /** Symmetric adjacency: continents sharing a border. */
@@ -33,8 +35,10 @@ export interface Region {
   position?: MapPosition;
   /** Normalised centre within the continent frame [0,1]. */
   center?: MapPosition;
-  /** Estimated area in the world's area unit. */
+  /** Estimated area. */
   area?: number;
+  /** Unit of `area` (e.g. 'km²', 'mi²'). */
+  areaUnit?: string;
   neighborRegions: string[];
   locations: Location[];
   dangerLevel: number;
@@ -51,8 +55,10 @@ export interface Location {
   position?: MapPosition;
   /** Normalised position within the region frame [0,1]. */
   pos?: MapPosition;
-  /** Estimated area in the world's area unit. */
+  /** Estimated area. */
   area?: number;
+  /** Unit of `area` (e.g. 'km²', 'ha'). */
+  areaUnit?: string;
   discoveredAt: number;
   status: string;
   connectedLocations: string[];
@@ -128,6 +134,7 @@ export interface ContinentUpdate {
   climate?: string;
   dominantCulture?: string;
   area?: number;
+  areaUnit?: string;
   center?: MapPosition;
   neighborContinents?: string[];
 }
@@ -138,6 +145,7 @@ export interface RegionUpdate {
   terrainType?: string;
   dangerLevel?: number;
   area?: number;
+  areaUnit?: string;
   center?: MapPosition;
   neighborRegions?: string[];
   resources?: string[];

@@ -300,6 +300,7 @@ const continentUpdateSchema = z.object({
   climate: z.string().optional(),
   dominantCulture: z.string().optional(),
   area: z.number().min(0).optional(),
+  areaUnit: z.string().min(1).optional(),
   center: centerSchema.optional(),
   neighborContinents: z.array(z.string()).optional(),
 });
@@ -310,6 +311,7 @@ const regionUpdateSchema = z.object({
   terrainType: z.string().optional(),
   dangerLevel: z.number().min(1).max(10).optional(),
   area: z.number().min(0).optional(),
+  areaUnit: z.string().min(1).optional(),
   center: centerSchema.optional(),
   neighborRegions: z.array(z.string()).optional(),
   resources: z.array(z.string()).optional(),
@@ -322,6 +324,7 @@ const continentCreateSchema = z.object({
   climate: z.string().optional(),
   dominantCulture: z.string().optional(),
   area: z.number().min(0).optional(),
+  areaUnit: z.string().min(1).optional(),
   center: centerSchema.optional(),
 });
 
@@ -331,6 +334,7 @@ const regionCreateSchema = z.object({
   terrainType: z.string().optional(),
   dangerLevel: z.number().min(1).max(10).optional(),
   area: z.number().min(0).optional(),
+  areaUnit: z.string().min(1).optional(),
   center: centerSchema.optional(),
 });
 

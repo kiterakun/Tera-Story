@@ -78,7 +78,7 @@ export function ContinentList({ mapData }: ContinentListProps) {
 
           {continent.area != null && (
             <p className="px-5 sm:px-6 pt-3 text-xs text-ink-2">
-              {t.map.areaLabel}: {formatArea(continent.area, areaUnit)}
+              {t.map.areaLabel}: {formatArea(continent.area, continent.areaUnit || areaUnit)}
             </p>
           )}
 
@@ -124,7 +124,7 @@ export function ContinentList({ mapData }: ContinentListProps) {
                         </span>
                         {region.area != null && (
                           <span className="px-2 py-0.5 bg-surface rounded-md border border-line">
-                            {t.map.areaLabel}: {formatArea(region.area, areaUnit)}
+                            {t.map.areaLabel}: {formatArea(region.area, region.areaUnit || areaUnit)}
                           </span>
                         )}
                         {region.neighborRegions && region.neighborRegions.length > 0 && (
