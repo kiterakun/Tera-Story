@@ -19,6 +19,7 @@ export interface WizardFormState {
   name: string;
   description: string;
   genre: World['genre'];
+  totalAreaKm2?: number;
   resources: ResourceTemplate[];
   locationResources: ResourceTemplate[];
   specialItemTemplates: SpecialItemTemplate[];
@@ -132,6 +133,10 @@ export function WorldCreateWizard({
               }
               genre={state.genre}
               setGenre={(v) => setState((s) => ({ ...s, genre: typeof v === 'function' ? v(s.genre) : v }))}
+              totalAreaKm2={state.totalAreaKm2}
+              setTotalAreaKm2={(v) =>
+                setState((s) => ({ ...s, totalAreaKm2: typeof v === 'function' ? v(s.totalAreaKm2) : v }))
+              }
               aiPrompt={state.aiPrompt}
               setAiPrompt={(v) => setState((s) => ({ ...s, aiPrompt: typeof v === 'function' ? v(s.aiPrompt) : v }))}
               onAiGenerate={aiGenerate}

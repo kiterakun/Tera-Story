@@ -7,6 +7,8 @@ interface WorldBasicInfoFormProps {
   onNameChange: (value: string) => void;
   genre: World['genre'];
   onGenreChange: (value: World['genre']) => void;
+  totalAreaKm2?: number;
+  onTotalAreaChange: (value: number | undefined) => void;
   description: string;
   onDescriptionChange: (value: string) => void;
 }
@@ -24,6 +26,8 @@ export function WorldBasicInfoForm({
   onNameChange,
   genre,
   onGenreChange,
+  totalAreaKm2,
+  onTotalAreaChange,
   description,
   onDescriptionChange,
 }: WorldBasicInfoFormProps) {
@@ -61,6 +65,19 @@ export function WorldBasicInfoForm({
           ))}
         </select>
       </div>
+
+      <Input
+        label={t.worldCreate.totalArea}
+        placeholder={t.worldCreate.totalAreaPlaceholder}
+        type="number"
+        min={0}
+        value={totalAreaKm2 ?? ''}
+        onChange={(e) => {
+          const raw = e.target.value;
+          onTotalAreaChange(raw.trim() === '' ? undefined : Number(raw));
+        }}
+      />
+      <p className="text-xs text-ink-2 -mt-2">{t.worldCreate.totalAreaHint}</p>
 
       <Textarea
         label={t.worldCreate.description}

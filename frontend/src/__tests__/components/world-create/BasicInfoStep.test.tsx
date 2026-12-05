@@ -10,6 +10,8 @@ describe('BasicInfoStep', () => {
     setDescription: vi.fn(),
     genre: 'fantasy' as const,
     setGenre: vi.fn(),
+    totalAreaKm2: undefined,
+    setTotalAreaKm2: vi.fn(),
     aiPrompt: '',
     setAiPrompt: vi.fn(),
     onAiGenerate: vi.fn(),

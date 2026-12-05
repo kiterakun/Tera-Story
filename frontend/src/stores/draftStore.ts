@@ -22,6 +22,8 @@ export interface WorldDraft {
   name: string;
   description: string;
   genre: string;
+  /** Total world area in km² (optional; map agent fills a default when blank). */
+  totalAreaKm2?: number;
   /** @deprecated legacy alias kept for older persisted drafts */
   resourceTemplates?: unknown[];
   organizationTemplates: unknown[];
