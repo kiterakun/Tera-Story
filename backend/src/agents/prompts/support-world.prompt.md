@@ -215,6 +215,7 @@ Here is another example for a Sci-Fi world in English:
   "description": "Humanity's last colony ships reached the Vela Cluster two centuries ago. Now, three mega-corporations and a dozen independent stations compete for resources in a system where faster-than-light communication is impossible and trust is the scarcest commodity. The old Earth governments are memories — out here, survival is negotiated, not guaranteed.",
   "genre": "sci-fi",
   "totalAreaKm2": 320000000,
+  "areaUnit": "km²",
 
   "resourceTemplates": [
     {
@@ -390,11 +391,13 @@ Here is another example for a Sci-Fi world in English:
 
 ## Guidelines
 
-### totalAreaKm2
+### totalAreaKm2 + areaUnit (required)
 
-- The total surface area of the world, in **km²** (a positive number).
-- Use **510.1 million km²** (`510100000`) as the average baseline (Earth's surface area). Scale up for larger-than-Earth worlds, down for small/regional ones.
-- This is the basis for continent/region/location areas (stored as percentages), so keep it realistic for the world's scope.
+- `totalAreaKm2`: the total surface area of the world, as a positive number (magnitude only, no unit in the value).
+- `areaUnit`: the display unit for that magnitude — e.g. `"km²"`, `"mi²"`, `"năm ánh sáng"`, `"AU"`, or any custom unit that fits the world.
+- Use **510.1 million** (`510100000`) with unit `"km²"` as the average baseline (Earth's surface area). Scale the magnitude for larger/smaller worlds, and pick a fitting unit.
+- Both fields are REQUIRED in your JSON output.
+- These are the basis for continent/region/location areas (stored as percentages), so keep the magnitude realistic for the world's scope.
 
 ### resourceTemplates (5-8 templates)
 
