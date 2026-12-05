@@ -95,5 +95,8 @@ export default {
       NE: 'Đông Bắc',
     },
     legendAreaHint: 'Kích thước node ∝ diện tích; đường nối các vùng lân cận',
+    mapPromptLabel: 'Prompt AI tạo bản đồ (tùy chọn)',
+    mapPromptPlaceholder: 'VD: 6 lục địa, một lục địa nổi trên các đảo bay, một sa mạc trung tâm, mỗi lục địa 3-5 vùng...',
+    mapPromptHint: 'Mô tả bản đồ bạn muốn — số lục địa/vùng, chủ đề, bố cục. Để trống = bản đồ tự động.',
   },
 };

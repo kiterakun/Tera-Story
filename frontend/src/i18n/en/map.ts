@@ -95,5 +95,8 @@ export default {
       NE: 'Northeast',
     },
     legendAreaHint: 'Node size ∝ area; lines connect neighbours',
+    mapPromptLabel: 'AI map prompt (optional)',
+    mapPromptPlaceholder: 'e.g. 6 continents, one dominated by floating islands, a central desert, 3-5 regions each...',
+    mapPromptHint: 'Describe the map you want — number of continents/regions, themes, layout. Leave blank for an automatic map.',
   },
 };

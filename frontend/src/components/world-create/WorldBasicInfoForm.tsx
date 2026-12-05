@@ -9,6 +9,8 @@ interface WorldBasicInfoFormProps {
   onGenreChange: (value: World['genre']) => void;
   totalAreaKm2?: number;
   onTotalAreaChange: (value: number | undefined) => void;
+  areaUnit?: string;
+  onAreaUnitChange: (value: string | undefined) => void;
   description: string;
   onDescriptionChange: (value: string) => void;
 }
@@ -28,10 +30,13 @@ export function WorldBasicInfoForm({
   onGenreChange,
   totalAreaKm2,
   onTotalAreaChange,
+  areaUnit,
+  onAreaUnitChange,
   description,
   onDescriptionChange,
 }: WorldBasicInfoFormProps) {
   const t = useTranslation();
+  const UNIT_PRESETS = ['km²', 'mi²', 'năm ánh sáng', 'AU'];
 
   return (
     <div className="bg-surface border border-line rounded-2xl p-6 space-y-5">
@@ -78,6 +83,37 @@ export function WorldBasicInfoForm({
         }}
       />
       <p className="text-xs text-ink-2 -mt-2">{t.worldCreate.totalAreaHint}</p>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="world-area-unit" className="text-sm font-medium text-ink">
+          {t.worldCreate.areaUnit}
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="world-area-unit"
+            className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            placeholder={t.worldCreate.areaUnitPlaceholder}
+            value={areaUnit ?? ''}
+            onChange={(e) => onAreaUnitChange(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {UNIT_PRESETS.map((u) => (
+            <button
+              key={u}
+              type="button"
+              onClick={() => onAreaUnitChange(u)}
+              className={`px-2 py-1 rounded-md text-[10px] border transition-colors duration-fast ${
+                areaUnit === u
+                  ? 'bg-accent-soft border-accent text-accent'
+                  : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
+              }`}
+            >
+              {u}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <Textarea
         label={t.worldCreate.description}

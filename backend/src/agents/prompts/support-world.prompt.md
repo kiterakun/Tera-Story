@@ -28,6 +28,7 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
   "description": "A vivid 3-4 sentence description that captures the world's soul. What makes it unique? What is the central tension or mystery? What does daily life feel like for ordinary people?",
   "genre": "fantasy | sci-fi | wuxia | modern | custom",
   "totalAreaKm2": 510100000,
+  "areaUnit": "km²",
 
   "resourceTemplates": [
     {

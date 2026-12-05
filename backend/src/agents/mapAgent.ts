@@ -22,6 +22,8 @@ export interface MapAgentParams {
   worldDescription: string;
   genre: string;
   model: LanguageModel;
+  /** Optional free-form user hint steering the map (counts, themes, layout…). */
+  hint?: string;
 }
 
 interface LLMLocationOutput {
@@ -82,7 +84,7 @@ function jitterPoint(index: number, total: number): { x: number; y: number } {
 }
 
 export async function generateWorldMap(params: MapAgentParams): Promise<GeneratedMapResult> {
-  const { worldId, worldDescription, genre, model } = params;
+  const { worldId, worldDescription, genre, model, hint } = params;
 
   // Resolve total world area — auto-generate when the world has none.
   const world = await World.findById(worldId).lean();
@@ -96,7 +98,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
     );
   }
 
-  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalAreaKm2} km².\n\nGenerate a world map with continents and regions that fit this world. Distribute area percentages so each continent's regions sum to 100%% and all continents sum to 100%%. Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
+  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalAreaKm2} km².${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Distribute area percentages so each continent's regions sum to 100%% and all continents sum to 100%%. Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
 
   const result = streamText({
     model,

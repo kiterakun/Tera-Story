@@ -18,6 +18,7 @@ describe('geoLayout', () => {
 
   it('formats area and percent', () => {
     expect(formatArea(1234.6)).toBe('1,235 km²');
+    expect(formatArea(1234.6, 'năm ánh sáng')).toBe('1,235 năm ánh sáng');
     expect(formatArea(null)).toBe('');
     expect(formatPercent(12.34)).toBe('12.3%');
     expect(formatPercent(undefined)).toBe('');

@@ -9,8 +9,10 @@ interface EnrichWorldResult {
   name: string;
   description: string;
   genre: string;
-  /** Total world surface area in km² (Earth surface ≈ 510.1M is the average baseline). */
+  /** Total world surface area (magnitude; Earth surface ≈ 510.1M is the average baseline). */
   totalAreaKm2?: number;
+  /** Display unit for the area (e.g. 'km²', 'năm ánh sáng', 'AU'). */
+  areaUnit?: string;
   resourceTemplates: IResourceTemplate[];
   locationResourceTemplates?: IResourceTemplate[];
   specialItemTemplates?: Array<{

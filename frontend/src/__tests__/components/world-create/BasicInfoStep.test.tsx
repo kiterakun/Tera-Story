@@ -12,6 +12,8 @@ describe('BasicInfoStep', () => {
     setGenre: vi.fn(),
     totalAreaKm2: undefined,
     setTotalAreaKm2: vi.fn(),
+    areaUnit: 'km²',
+    setAreaUnit: vi.fn(),
     aiPrompt: '',
     setAiPrompt: vi.fn(),
     onAiGenerate: vi.fn(),

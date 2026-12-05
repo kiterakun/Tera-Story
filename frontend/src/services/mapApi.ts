@@ -63,8 +63,10 @@ export interface Location {
 export interface MapData {
   continents: Continent[];
   regions?: Region[];
-  /** Total world surface area in km² (world map only). */
+  /** Total world surface area (magnitude; world map only). */
   totalAreaKm2?: number | null;
+  /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
+  areaUnit?: string | null;
 }
 
 export interface LocationWithContext extends Location {
@@ -111,7 +113,8 @@ export async function getCurrentLocationContext(playthroughId: string): Promise<
 export async function generateWorldMap(
   worldId: string,
   modelProvider: 'writer' | 'context' | 'support' = 'writer',
+  prompt?: string,
 ): Promise<MapData> {
-  const res = await api.post<{ status: string; data: MapData }>(`/map/${worldId}/generate`, { modelProvider });
+  const res = await api.post<{ status: string; data: MapData }>(`/map/${worldId}/generate`, { modelProvider, prompt });
   return res.data.data;
 }

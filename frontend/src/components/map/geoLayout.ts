@@ -37,10 +37,10 @@ export function nodeRadius(areaPercent: number | undefined | null, maxR = 8, min
   return minR + (maxR - minR) * Math.sqrt(a / 100);
 }
 
-/** Format a km² value for display (empty string when unknown). */
-export function formatArea(km2: number | undefined | null): string {
-  if (km2 == null || Number.isNaN(km2)) return '';
-  return `${Math.round(km2).toLocaleString('en-US')} km²`;
+/** Format an area value with its unit (empty string when unknown). */
+export function formatArea(value: number | undefined | null, unit = 'km²'): string {
+  if (value == null || Number.isNaN(value)) return '';
+  return `${Math.round(value).toLocaleString('en-US')} ${unit}`;
 }
 
 /** Format an area percentage for display. */

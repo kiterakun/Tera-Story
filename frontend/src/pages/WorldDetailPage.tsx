@@ -403,7 +403,7 @@ export default function WorldDetailPage() {
             </p>
             {currentWorld.totalAreaKm2 != null && (
               <p className="mt-3 text-xs text-ink-2">
-                {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalAreaKm2).toLocaleString('en-US')} km²
+                {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalAreaKm2).toLocaleString('en-US')} {currentWorld.areaUnit || 'km²'}
               </p>
             )}
           </div>

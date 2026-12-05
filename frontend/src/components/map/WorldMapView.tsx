@@ -2,7 +2,7 @@ import { useTranslation } from '../../i18n';
 import { Link } from 'react-router-dom';
 import { Compass, MapPin, RefreshCw } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
-import { Button } from '../../design-system';
+import { Button, Textarea } from '../../design-system';
 import { useMapViewState } from '../../hooks/useMapViewState';
 import { generateWorldMap } from '../../services/mapApi';
 import { showSuccess, showError } from '../../lib/toast';
@@ -26,11 +26,12 @@ export function WorldMapView({ worldId }: WorldMapViewProps) {
   const t = useTranslation();
   const { mapData, isLoadingMap, mapError, handleRetryMap } = useMapViewState({ worldId });
   const [isGenerating, setIsGenerating] = useState(false);
+  const [mapPrompt, setMapPrompt] = useState('');
 
   const handleRegenerate = async () => {
     setIsGenerating(true);
     try {
-      await generateWorldMap(worldId);
+      await generateWorldMap(worldId, 'writer', mapPrompt.trim() || undefined);
       showSuccess(t.map.regenerateSuccess);
       handleRetryMap();
     } catch {
@@ -101,6 +102,18 @@ export function WorldMapView({ worldId }: WorldMapViewProps) {
           <span>{t.map.worldMapScopeNote}</span>
         </p>
       </header>
+
+      {/* AI map prompt — steer the regenerated map (counts, themes, layout). */}
+      <div className="mb-6 rounded-2xl border border-line bg-surface p-4 space-y-2">
+        <Textarea
+          label={t.map.mapPromptLabel}
+          rows={2}
+          value={mapPrompt}
+          onChange={(e) => setMapPrompt(e.target.value)}
+          placeholder={t.map.mapPromptPlaceholder}
+        />
+        <p className="text-xs text-ink-2">{t.map.mapPromptHint}</p>
+      </div>
 
       {/* ContinentList owns the empty state (t.map.noContinentData); do not
           render a second "no regions" message here. */}

@@ -33,6 +33,7 @@ export function ContinentList({ mapData }: ContinentListProps) {
   }
 
   const totalArea = mapData.totalAreaKm2 ?? null;
+  const areaUnit = mapData.areaUnit ?? 'km²';
   const nameById = new Map(mapData.continents.map((c) => [c._id, c.name]));
 
   return (
@@ -79,7 +80,7 @@ export function ContinentList({ mapData }: ContinentListProps) {
           {continent.areaPercent != null && (
             <p className="px-5 sm:px-6 pt-3 text-xs text-ink-2">
               {t.map.areaLabel}: {formatPercent(continent.areaPercent)}
-              {totalArea != null && ` · ${formatArea((totalArea * continent.areaPercent) / 100)}`}
+              {totalArea != null && ` · ${formatArea((totalArea * continent.areaPercent) / 100, areaUnit)}`}
             </p>
           )}
 

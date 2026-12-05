@@ -30,7 +30,9 @@ Generate a detailed world map skeleton with continents, regions, and a few seed 
 
 Top-level: `totalAreaKm2` (number, omit if not provided by the caller).
 
-For each continent (generate 2-4 total):
+If a **User map hint** is provided, follow it closely (continent/region counts, themes, names, layout) — do NOT force 2-4 of anything when the hint asks for a different count. Fall back to the defaults below only when no hint is given.
+
+For each continent (follow the hint; default 2-4 total):
 
 - **name**: Evocative and fitting the world's genre. Specific, not generic ("Ashenveil", not "The Northern Continent").
 - **description**: 3-4 vivid sentences — geography, atmosphere, what travelers notice first, what dangers lurk.
@@ -40,7 +42,7 @@ For each continent (generate 2-4 total):
 - **areaPercent**: number (Σ across continents = 100).
 - **center**: `{ "x": 0..1, "y": 0..1 }` in the world frame.
 - **neighborContinents**: array of continent **names** sharing a border (symmetric).
-- **regions**: 2-4 regions (see below).
+- **regions**: follow the hint (default 2-4) regions (see below).
 
 For each region:
 
@@ -71,6 +73,6 @@ For each seed location:
 ## Critical Rules
 
 - Do NOT generate the player's starting location — only `undiscovered` seed locations.
-- Generate 2-4 continents total.
+- Follow the user map hint for counts; default 2-4 continents total when no hint is given.
 - Respond ONLY with valid JSON (no markdown fences, no explanation).
 - Each continent should feel thematically distinct from the others.

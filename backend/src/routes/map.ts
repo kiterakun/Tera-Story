@@ -71,7 +71,7 @@ router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) 
   const worldId = getParam(req, res, 'worldId');
   if (!worldId) return;
 
-  const world = await World.findOne({ _id: worldId, userId }).select('_id totalAreaKm2').lean();
+  const world = await World.findOne({ _id: worldId, userId }).select('_id totalAreaKm2 areaUnit').lean();
   if (!world) {
     notFound(res, 'World not found');
     return;
@@ -85,7 +85,7 @@ router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) 
     })
   );
 
-  res.json({ status: 'success', data: { continents: continentsWithRegions, totalAreaKm2: world.totalAreaKm2 ?? null } });
+  res.json({ status: 'success', data: { continents: continentsWithRegions, totalAreaKm2: world.totalAreaKm2 ?? null, areaUnit: world.areaUnit ?? null } });
 });
 
 router.get('/continent/:continentId', authMiddleware, async (req: AuthRequest, res: Response) => {
@@ -247,13 +247,14 @@ router.get('/playthrough/:playthroughId/current', authMiddleware, async (req: Au
 
 const generateMapSchema = z.object({
   modelProvider: z.enum(['writer', 'context', 'support']).default('writer'),
+  prompt: z.string().optional(),
 });
 
 router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), async (req: AuthRequest, res: Response) => {
   const worldId = getParam(req, res, 'worldId');
   if (!worldId) return;
 
-  const { modelProvider } = req.body as z.infer<typeof generateMapSchema>;
+  const { modelProvider, prompt } = req.body as z.infer<typeof generateMapSchema>;
   const userId = getUserId(req, res);
   if (!userId) return;
 
@@ -282,6 +283,7 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
     worldDescription: world.description,
     genre: world.genre,
     model,
+    hint: prompt,
   });
 
   res.json({ status: 'success', data: result });

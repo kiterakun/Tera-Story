@@ -7,8 +7,12 @@ export interface WorldDraftState {
   name: string;
   description: string;
   genre: World['genre'];
-  /** Total world area in km² (optional; map agent fills a default when blank). */
+  /** Total world area (magnitude; optional; map agent fills a default when blank). */
   totalAreaKm2?: number;
+  /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
+  areaUnit?: string;
+  /** Free-form hint steering AI map generation at world creation. */
+  mapPrompt?: string;
   resources: ResourceTemplate[];
   locationResources: ResourceTemplate[];
   specialItemTemplates: SpecialItemTemplate[];
@@ -21,6 +25,8 @@ export const INITIAL_WORLD_DRAFT: WorldDraftState = {
   description: '',
   genre: 'fantasy',
   totalAreaKm2: undefined,
+  areaUnit: 'km²',
+  mapPrompt: '',
   resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
   locationResources: [{ key: 'danger_level', type: 'number', min: 0, max: 10, defaultValue: 1 }],
   specialItemTemplates: [],
@@ -33,6 +39,8 @@ const DRAFT_FIELDS: Array<keyof WorldDraftState> = [
   'description',
   'genre',
   'totalAreaKm2',
+  'areaUnit',
+  'mapPrompt',
   'resources',
   'locationResources',
   'specialItemTemplates',
@@ -48,6 +56,8 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['wor
     description: d.description ?? '',
     genre: d.genre ?? 'fantasy',
     totalAreaKm2: d.totalAreaKm2,
+    areaUnit: d.areaUnit ?? INITIAL_WORLD_DRAFT.areaUnit,
+    mapPrompt: d.mapPrompt ?? '',
     resources: d.resources ?? INITIAL_WORLD_DRAFT.resources,
     locationResources: d.locationResources ?? INITIAL_WORLD_DRAFT.locationResources,
     specialItemTemplates: d.specialItemTemplates ?? [],
@@ -87,6 +97,8 @@ export function useWorldDraft() {
       description: state.description,
       genre: state.genre,
       totalAreaKm2: state.totalAreaKm2,
+      areaUnit: state.areaUnit,
+      mapPrompt: state.mapPrompt,
       resources: state.resources,
       locationResources: state.locationResources,
       specialItemTemplates: state.specialItemTemplates,
