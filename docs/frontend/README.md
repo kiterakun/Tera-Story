@@ -19,7 +19,8 @@ frontend/src/
 ```
 
 ## Điểm quan trọng
-- **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích/hướng/lân cận (visualization đã bỏ).
+- **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`, `WorldMapView`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận; AI map prompt khi regenerate.
+- **World area**: `World.totalAreaKm2` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form; hiển thị ở WorldDetailPage.
 - **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
