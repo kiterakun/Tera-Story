@@ -1,6 +1,5 @@
 import { streamText } from 'ai';
 import type { LanguageModel } from 'ai';
-import mongoose from 'mongoose';
 import { extractJson } from '../utils/jsonExtractor';
 import { Continent, type IContinentDocument } from '../models/Continent';
 import { Region, type IRegionDocument } from '../models/Region';
@@ -68,7 +67,7 @@ export interface GeneratedMapResult {
 }
 
 /** Default world area (km²) — Earth's surface (510.1M km²) is the average baseline. */
-function defaultWorldArea(_genre: string): number {
+function defaultWorldArea(): number {
   return 510_100_000;
 }
 
@@ -89,7 +88,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
   const world = await World.findById(worldId).lean();
   let totalAreaKm2 = world?.totalAreaKm2;
   if (!totalAreaKm2 || totalAreaKm2 <= 0) {
-    totalAreaKm2 = defaultWorldArea(genre);
+    totalAreaKm2 = defaultWorldArea();
     await World.findByIdAndUpdate(
       worldId,
       { $set: { totalAreaKm2 } },

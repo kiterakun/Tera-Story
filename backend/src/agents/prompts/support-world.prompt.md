@@ -27,6 +27,7 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
   "name": "World name (evocative, memorable — not generic like 'Fantasy World')",
   "description": "A vivid 3-4 sentence description that captures the world's soul. What makes it unique? What is the central tension or mystery? What does daily life feel like for ordinary people?",
   "genre": "fantasy | sci-fi | wuxia | modern | custom",
+  "totalAreaKm2": 510100000,
 
   "resourceTemplates": [
     {
@@ -212,6 +213,7 @@ Here is another example for a Sci-Fi world in English:
   "name": "Exodus Frontier",
   "description": "Humanity's last colony ships reached the Vela Cluster two centuries ago. Now, three mega-corporations and a dozen independent stations compete for resources in a system where faster-than-light communication is impossible and trust is the scarcest commodity. The old Earth governments are memories — out here, survival is negotiated, not guaranteed.",
   "genre": "sci-fi",
+  "totalAreaKm2": 320000000,
 
   "resourceTemplates": [
     {
@@ -386,6 +388,12 @@ Here is another example for a Sci-Fi world in English:
 ```
 
 ## Guidelines
+
+### totalAreaKm2
+
+- The total surface area of the world, in **km²** (a positive number).
+- Use **510.1 million km²** (`510100000`) as the average baseline (Earth's surface area). Scale up for larger-than-Earth worlds, down for small/regional ones.
+- This is the basis for continent/region/location areas (stored as percentages), so keep it realistic for the world's scope.
 
 ### resourceTemplates (5-8 templates)
 

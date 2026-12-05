@@ -4,6 +4,8 @@ export interface EnrichWorldResult {
   name: string;
   description: string;
   genre: string;
+  /** Total world surface area in km² (Earth surface ≈ 510.1M is the average baseline). */
+  totalAreaKm2?: number;
   resourceTemplates: Array<{
     key: string;
     type: 'number' | 'text' | 'progress' | 'enum' | 'pool';
