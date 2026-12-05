@@ -56,6 +56,85 @@ export interface IOrganizationRef {
   memberCount: number;
 }
 
+export interface ILocationNode {
+  id: string;
+  name: string;
+  type: string;
+  description: string;
+  status: string;
+  areaPercent: number;
+  areaKm2: number;
+  pos: { x: number; y: number };
+  connectedLocationIds: string[];
+  dynamicStats?: Record<string, string | number | boolean>;
+}
+
+export interface IWorldSnapshot {
+  world: { name: string; genre: string; description: string; totalAreaKm2?: number };
+  map: {
+    continents: Array<{
+      id: string;
+      name: string;
+      terrainType: string;
+      climate: string;
+      dominantCulture: string;
+      areaPercent: number;
+      areaKm2: number;
+      center: { x: number; y: number };
+      neighborIds: string[];
+    }>;
+    currentContinent: {
+      id: string;
+      name: string;
+      terrainType: string;
+      areaPercent: number;
+      areaKm2: number;
+    } | null;
+    currentRegion: {
+      id: string;
+      name: string;
+      terrainType: string;
+      dangerLevel: number;
+      areaPercent: number;
+      areaKm2: number;
+      center: { x: number; y: number };
+      neighborRegionIds: string[];
+    } | null;
+    adjacentRegions: Array<{ id: string; name: string; terrainType: string; dangerLevel: number; areaKm2: number }>;
+  };
+  geography: {
+    currentLocation: ILocationNode | null;
+    reachableLocations: ILocationNode[];
+    nearbyLocations: ILocationNode[];
+    undiscoveredCount: number;
+  };
+  characters: ICharacterRef[];
+  items: IEntityRef[];
+  specialItems: IEntityRef[];
+  organizations: IOrganizationRef[];
+  relationships: IRelationshipRef[];
+  matureConsequences: IConsequenceSeedRef[];
+  activeCombat: ICombatRef | null;
+  templates: {
+    resource: IResourceTemplate[];
+    locationResource: IResourceTemplate[];
+    specialItemCategories: Array<{ category: string; description: string; fields: Array<{ name: string; type: string; options?: string[]; required?: boolean }> }>;
+  };
+  arc: {
+    currentArcId?: string;
+    chapterCount: number;
+    recentChapters: Array<{ content: string; chapterIndex: number }>;
+    bridgeChapter?: { content: string; chapterIndex: number } | null;
+    previousArcSummaries: Array<{ title: string; summary?: string; arcIndex: number }>;
+  };
+  premise?: string;
+  directorSettings?: { tone: string; pacing: string; narrativeStyle: string };
+  playerChoice: string;
+  language: string;
+  currentRegionId?: string;
+  usage?: { inputTokens: number; outputTokens: number };
+}
+
 export interface IContextOutput {
   outline: string;
   filteredContext: string;

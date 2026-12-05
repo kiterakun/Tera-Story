@@ -108,14 +108,13 @@
 
     <rule number="11" tool="discoverLocation">discoverLocation — When the chapter introduces a NEW, SIGNIFICANT location that the characters visit for the first time:</rule>
     <detail>Provide name, description, and type (town, dungeon, wilderness, ruin, sanctuary, crossroad)</detail>
-    <detail>Write location descriptions that make them feel real and lived-in: Instead of "A dangerous cave" → "A network of tunnels carved by an underground river, now dry. Bioluminescent moss clings to the ceiling like frozen starlight. The walls are scratched with tally marks — someone was counting days down here."</detail>
-    <detail>Use connectedTo to link to an existing location if the characters traveled from a known place</detail>
+    <detail>Use the LOCATION GRAPH block: pass connectedTo with an existing location ID, and pass regionId only to place it in a listed adjacent region (defaults to the current region)</detail>
     <detail>Only call this for locations important to the story — NOT for generic places mentioned in passing</detail>
 
     <rule number="12" tool="generateChoices">generateChoices — You MUST call this with 3-4 meaningful choices for the reader in the SAME step as the other tools, UNLESS you called initiateCombat or an active combat is continuing.</rule>
     <detail>Each choice should represent a genuinely different path — not just "go left/go right" but choices that reveal character values, have real stakes, and lead to different story consequences.</detail>
     <detail>Example choices: "Confront the captain publicly, risking the crew's loyalty" vs "Gather evidence in secret, risking discovery" vs "Accept the captain's deal, gaining safety but losing an ally's trust"</detail>
-    <detail>One or more choices MAY include a travelTo field with a location ID — use this when the choice involves traveling to a specific nearby location.</detail>
+    <detail>One or more choices MAY include a travelTo field with a location ID — use an ID from the LOCATION GRAPH block (reachable locations, or an adjacent region ID). Never invent IDs.</detail>
     <detail>If combat is active or just initiated, DO NOT call generateChoices.</detail>
 
     <rule number="13" tool="archiveEntity">archiveEntity — When a character dies permanently, an item is fully consumed/destroyed beyond recovery, or a location becomes completely irrelevant to future story:</rule>

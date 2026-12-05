@@ -9,6 +9,10 @@ export interface IRegionDocument extends Document {
   locations: mongoose.Types.ObjectId[];
   dangerLevel: number;
   resources: string[];
+  /** Share of the parent continent's area (Σ across regions = 100). */
+  areaPercent: number;
+  /** Normalised centre within the continent frame [0,1]. */
+  center: { x: number; y: number };
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -52,6 +56,16 @@ const RegionSchema = new Schema<IRegionDocument>(
       default: 1,
     },
     resources: [{ type: String }],
+    areaPercent: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+    center: {
+      x: { type: Number, min: 0, max: 1, default: 0.5 },
+      y: { type: Number, min: 0, max: 1, default: 0.5 },
+    },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true }

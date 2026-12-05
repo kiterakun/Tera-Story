@@ -11,6 +11,10 @@ interface BasicInfoStepProps {
   setDescription: Dispatch<SetStateAction<string>>;
   genre: World['genre'];
   setGenre: Dispatch<SetStateAction<World['genre']>>;
+  totalAreaKm2?: number;
+  setTotalAreaKm2: Dispatch<SetStateAction<number | undefined>>;
+  areaUnit?: string;
+  setAreaUnit: Dispatch<SetStateAction<string | undefined>>;
   aiPrompt: string;
   setAiPrompt: Dispatch<SetStateAction<string>>;
   onAiGenerate: () => void;
@@ -26,6 +30,10 @@ export function BasicInfoStep({
   setDescription,
   genre,
   setGenre,
+  totalAreaKm2,
+  setTotalAreaKm2,
+  areaUnit,
+  setAreaUnit,
   aiPrompt,
   setAiPrompt,
   onAiGenerate,
@@ -49,6 +57,10 @@ export function BasicInfoStep({
         onNameChange={setName}
         genre={genre}
         onGenreChange={setGenre}
+        totalAreaKm2={totalAreaKm2}
+        onTotalAreaChange={setTotalAreaKm2}
+        areaUnit={areaUnit}
+        onAreaUnitChange={setAreaUnit}
         description={description}
         onDescriptionChange={setDescription}
       />

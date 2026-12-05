@@ -27,6 +27,7 @@ import { extractJson } from '../utils/jsonExtractor';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
+import type { IWorldSnapshot, ILocationNode } from '../types/agent.types';
 
 type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
 
@@ -50,6 +51,8 @@ export interface WriterAgentParams {
   onToolsComplete?: () => void;
   /** Optional callback to log every tool call for audit/event log */
   onToolCall?: (toolName: string, result: unknown) => void;
+  /** Pre-built deterministic snapshot (shared with the context agent). */
+  snapshot?: IWorldSnapshot;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -66,6 +69,47 @@ function getWriterSystemPrompt(language: string): string {
 
 function getToolsSystemPrompt(language: string): string {
   return renderPrompt('writer-tools.prompt.xml', { language });
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+
+function locLine(l: ILocationNode): string {
+  return `${l.name} (${l.type}, ${l.status}, ${Math.round(l.areaKm2)} km²) [id:${l.id}]`;
+}
+
+/** Geography block for Pass 1 (prose grounding). */
+function buildGeographyBlock(
+  geo: IWorldSnapshot['geography'] | undefined,
+  map: IWorldSnapshot['map'] | undefined,
+): string {
+  if (!geo && !map) return '';
+  const lines: string[] = ['=== GEOGRAPHY (ground the scene in these real places) ==='];
+  if (map?.currentContinent) lines.push(`Continent: ${map.currentContinent.name} (${Math.round(map.currentContinent.areaKm2)} km²)`);
+  if (map?.currentRegion) lines.push(`Region: ${map.currentRegion.name} — terrain ${map.currentRegion.terrainType}, danger ${map.currentRegion.dangerLevel}, ${Math.round(map.currentRegion.areaKm2)} km²`);
+  if (geo?.currentLocation) lines.push(`Current Location: ${locLine(geo.currentLocation)}`);
+  if (geo && geo.reachableLocations.length > 0) lines.push(`Reachable now: ${geo.reachableLocations.map(locLine).join('; ')}`);
+  if (geo && geo.nearbyLocations.length > 0) lines.push(`Nearby (same region): ${geo.nearbyLocations.map(locLine).join('; ')}`);
+  if (map && map.adjacentRegions.length > 0) lines.push(`Adjacent regions: ${map.adjacentRegions.map((r) => `${r.name} (danger ${r.dangerLevel})`).join(', ')}`);
+  return lines.join('\n');
+}
+
+/** Location graph block for Pass 2 (valid IDs for travelTo / connectedTo). */
+function buildLocationGraphBlock(
+  geo: IWorldSnapshot['geography'] | undefined,
+  map: IWorldSnapshot['map'] | undefined,
+): string {
+  if (!geo && !map) return '';
+  const lines: string[] = ['=== LOCATION GRAPH (use these IDs for travelTo / connectedTo) ==='];
+  if (geo?.currentLocation) lines.push(`current: ${geo.currentLocation.id} "${geo.currentLocation.name}"`);
+  if (geo && geo.reachableLocations.length > 0) {
+    lines.push(`reachable: ${geo.reachableLocations.map((l) => `${l.id} "${l.name}"`).join(', ')}`);
+  }
+  if (map?.currentRegion) lines.push(`currentRegionId: ${map.currentRegion.id}`);
+  if (map && map.adjacentRegions.length > 0) {
+    lines.push(`adjacentRegionIds: ${map.adjacentRegions.map((r) => `${r.id} "${r.name}"`).join(', ')}`);
+  }
+  if (geo && geo.undiscoveredCount > 0) lines.push(`note: ${geo.undiscoveredCount} undiscovered location(s) exist in this region.`);
+  return lines.join('\n');
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -94,6 +138,7 @@ export async function runWriterAgent(
     onToolsStart,
     onToolsComplete,
     onToolCall,
+    snapshot,
   } = params;
 
   // ── Shared context blocks ──
@@ -127,11 +172,17 @@ export async function runWriterAgent(
     : 'No characters yet — you may create new ones.';
 
   const existingItemsBlock = contextOutput.existingItems.length > 0
-    ? contextOutput.existingItems.map(i => `- ${i.name} (${i.rarity})`).join('\n')
+    ? contextOutput.existingItems.map(i => {
+        const statusTag = i.status && i.status !== 'active' ? ` [STATUS: ${i.status.toUpperCase()}]` : '';
+        return `- ${i.name} (${i.rarity})${statusTag}`;
+      }).join('\n')
     : 'No items yet.';
 
   const existingSpecialItemsBlock = contextOutput.existingSpecialItems.length > 0
-    ? contextOutput.existingSpecialItems.map(si => `- ${si.name} [${si.category}] (${si.rarity})`).join('\n')
+    ? contextOutput.existingSpecialItems.map(si => {
+        const statusTag = si.status && si.status !== 'active' ? ` [STATUS: ${si.status.toUpperCase()}]` : '';
+        return `- ${si.name} [${si.category}] (${si.rarity})${statusTag}`;
+      }).join('\n')
     : 'No special items yet.';
 
   const templateCategoriesBlock = contextOutput.specialItemTemplateCategories.length > 0
@@ -200,6 +251,12 @@ export async function runWriterAgent(
       }).join('\n')
     : '';
 
+  // --- Geography (L0/L1/L2/L3) + location graph (IDs for travel) ---
+  const geo = snapshot?.geography;
+  const mapInfo = snapshot?.map;
+  const geographyBlock = buildGeographyBlock(geo, mapInfo);
+  const locationGraphBlock = buildLocationGraphBlock(geo, mapInfo);
+
   // --- Opening phase (gradual onboarding across the first chapters) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
@@ -251,7 +308,7 @@ ${existingItemsBlock}
 === EXISTING SPECIAL ITEMS (USE EXACT rarity in [[special:Name:rarity]] markup) ===
 ${existingSpecialItemsBlock}
 
-${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
+${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}${geographyBlock ? `${geographyBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
 ${consequencesBlock}
 
 ${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
@@ -308,6 +365,8 @@ ${cleanProseInstruction}`.trim();
 
   const choicesTool = makeGenerateChoicesTool(chapterId);
 
+  const regionIdForDiscover = contextOutput.currentRegionId ?? snapshot?.currentRegionId;
+
   const tools = {
     createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId),
     createItem: makeCreateItemTool(playthroughId, worldId, userId, chapterId),
@@ -323,9 +382,7 @@ ${cleanProseInstruction}`.trim();
     initiateCombat: makeInitiateCombatTool(playthroughId, chapterId),
     summarizeArc: makeSummarizeArcTool(),
     generateChoices: choicesTool,
-    ...(contextOutput.currentRegionId
-      ? { discoverLocation: makeDiscoverLocationTool({ playthroughId, regionId: contextOutput.currentRegionId, worldId }) }
-      : {}),
+    discoverLocation: makeDiscoverLocationTool({ playthroughId, regionId: regionIdForDiscover, worldId }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
     updateLocationStats: makeUpdateLocationStatsTool(playthroughId),
     createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
@@ -377,7 +434,7 @@ ${resourceTemplatesBlock}
 
 === LOCATION RESOURCE TEMPLATES (use when calling updateLocationStats or discoverLocation) ===
 ${locationResourceTemplatesBlock}
-
+${locationGraphBlock ? `\n${locationGraphBlock}\n` : ''}
 === MATURE CONSEQUENCES (mark as activated if woven into this chapter) ===
 ${consequencesBlock}
 

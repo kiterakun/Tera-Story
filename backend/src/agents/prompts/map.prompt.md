@@ -10,35 +10,69 @@ All string values in your JSON output MUST be written in **{{language}}**.
 
 ## Your Task
 
-Generate a detailed world map skeleton with continents and regions that feel geographically and culturally coherent.
+Generate a detailed world map skeleton with continents, regions, and a few seed locations per region. The map is quantitative and spatial: areas are percentages, positions live on a normalised [0,1] grid, and neighbours are symmetric.
+
+## Quantitative model (follow exactly)
+
+- **Total world area**: use the caller-provided `totalAreaKm2` if present. Otherwise use **510.1 million km²** (Earth's surface area) as the average baseline for a world.
+- Areas are stored as **percentages** at each level:
+  - All continents' `areaPercent` MUST sum to **100**.
+  - Within each continent, its regions' `areaPercent` MUST sum to **100**.
+  - Within each region, its seed locations' `areaPercent` MUST sum to **100**.
+- Positions are normalised **[0,1]** coordinates within the parent frame:
+  - Continent `center` is in the **world** frame.
+  - Region `center` is in its **continent** frame.
+  - Location `pos` is in its **region** frame.
+- Neighbours are **symmetric** adjacency lists (names). If A lists B, B must list A.
+- (x grows East, y grows South — screen convention.)
 
 ## Output Requirements
 
-For each continent (generate 2-4 total), provide:
+Top-level: `totalAreaKm2` (number, omit if not provided by the caller).
 
-- **name**: Evocative and fitting the world's genre. Not generic ("The Northern Continent") but specific ("Ashenveil" or "Thiên Lục Châu").
-- **description**: 3-4 sentences that paint a vivid picture. Include geography, atmosphere, what travelers notice first, and what dangers lurk. Example: "A vast, mist-shrouded landmass where ancient forests grow so dense that entire civilizations exist in the canopy, never touching the corrupted ground below. Rivers of luminescent water snake between root systems the size of cathedrals. The air smells of wet bark and old magic. Those who venture below the treeline rarely return, and those who do speak of eyes watching from the dark."
-- **terrainType**: A short, evocative descriptor of the terrain type. Instead of generic terms, make it fit the world's specific genre and setting (e.g., "floating islands", "neon cityscape", "nebula drift", "crystal plains", "cyber-waste", "ancient ruin-jungle", "spectral woodland", etc.).
-- **climate**: Descriptive and specific (e.g., "Perpetual twilight with warm, humid air and sudden monsoons" — not just "tropical").
-- **dominantCulture**: 2-3 sentences about the people who live here — their values, economy, social structure, and relationship with the land. Example: "The Canopy Dwellers are master architects who build entire cities on interconnected platforms of living wood. Their society is matriarchal, governed by Grove Speakers who claim to hear the forest's memories. They view the ground-walkers with a mixture of pity and religious horror."
+If a **User map hint** is provided, follow it closely (continent/region counts, themes, names, layout) — do NOT force 2-4 of anything when the hint asks for a different count. Fall back to the defaults below only when no hint is given.
 
-For each continent, define 2-4 **regions**:
+For each continent (follow the hint; default 2-4 total):
 
-- **name**: Distinct and memorable region name.
-- **description**: 3-4 sentences about what makes this region unique — its landscape, who lives there, what happens there, what it's known for. Example: "The Singing Dunes — a region of shifting red sand where the wind produces eerie harmonics through crystal formations buried beneath the surface. Nomadic glass-smiths travel between oases, crafting lenses and instruments from the desert's crystals. Sandstorms can bury a caravan in minutes, but the greatest danger is the Silence — sudden dead-calm zones where sound ceases entirely and travelers lose all sense of direction."
-- **terrainType**: A short, evocative descriptor of the terrain type. Instead of generic terms, make it fit the world's specific genre and setting (e.g., "singing glass dunes", "toxic swamp", "subterranean cavern", "frozen void", "magma vents", "elderwood canopy", "techno-rubble", etc.).
-- **dangerLevel**: An integer from 1 to 10 reflecting how dangerous the region is. 1 represents a safe, peaceful area with virtually no threats (e.g., a serene farming region or secure capital outskirts). 10 represents a highly hazardous, lethal wasteland or cursed zone filled with deadly monsters, extreme environmental hazards, or dark magic. Each region must have a danger level that accurately matches its description.
+- **name**: Evocative and fitting the world's genre. Specific, not generic ("Ashenveil", not "The Northern Continent").
+- **description**: 3-4 vivid sentences — geography, atmosphere, what travelers notice first, what dangers lurk.
+- **terrainType**: Short, genre-specific descriptor (e.g. "floating islands", "neon cityscape", "crystal plains").
+- **climate**: Descriptive and specific.
+- **dominantCulture**: 2-3 sentences about the people — values, economy, social structure, relationship with the land.
+- **areaPercent**: number (Σ across continents = 100).
+- **center**: `{ "x": 0..1, "y": 0..1 }` in the world frame.
+- **neighborContinents**: array of continent **names** sharing a border (symmetric).
+- **regions**: follow the hint (default 2-4) regions (see below).
+
+For each region:
+
+- **name**: Distinct and memorable.
+- **description**: 3-4 sentences — landscape, who lives there, what it is known for.
+- **terrainType**: Short, genre-specific descriptor.
+- **dangerLevel**: Integer 1-10 (1 peaceful, 10 lethal).
+- **areaPercent**: number (Σ within the continent = 100).
+- **center**: `{ "x": 0..1, "y": 0..1 }` in the continent frame.
+- **neighborRegions**: array of region **names** in the same continent sharing a border (symmetric).
+- **seedLocations**: 2-4 locations that already exist but are **undiscovered** by the player yet (see below).
+
+For each seed location:
+
+- **name**: Specific place name in {{language}}.
+- **description**: 2-3 sentences that make it feel real and lived-in.
+- **type**: one of `town | dungeon | wilderness | ruin | sanctuary | crossroad`.
+- **areaPercent**: number (Σ within the region = 100).
+- **pos**: `{ "x": 0..1, "y": 0..1 }` in the region frame.
 
 ## Design Principles
 
-- **Geographic logic**: Mountains should create rain shadows (desert on one side, lush land on the other). Rivers flow from highlands to coasts. Coastal regions have ports and trade.
-- **Cultural variety**: Different regions within a continent should have distinct identities. A mountain mining region feels different from a coastal trading hub, even on the same continent.
-- **Story potential**: Each region should suggest adventures. A "Forbidden Zone" invites exploration. A "Border March" suggests military tension. A "Sacred Grove" promises spiritual encounters.
-- **Connections**: Think about how regions relate — trade routes between them, borders disputed between cultures, pilgrimage paths, migration patterns.
+- **Geographic logic**: Mountains create rain shadows; rivers flow from highlands to coasts; coastal regions have ports.
+- **Cultural variety**: Regions within a continent have distinct identities.
+- **Story potential**: Each region suggests adventures; seed locations hint at places worth discovering.
+- **Spatial coherence**: Place centres so neighbours actually touch; area roughly matches visual footprint.
 
 ## Critical Rules
 
-- Do NOT generate locations. Locations are discovered during gameplay.
-- Generate 2-4 continents total.
+- Do NOT generate the player's starting location — only `undiscovered` seed locations.
+- Follow the user map hint for counts; default 2-4 continents total when no hint is given.
 - Respond ONLY with valid JSON (no markdown fences, no explanation).
 - Each continent should feel thematically distinct from the others.

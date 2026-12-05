@@ -93,7 +93,7 @@ export async function forkWorld(
   for (const c of continents) {
     const newId = new mongoose.Types.ObjectId();
     continentIdMap.set(String(c._id), newId);
-    await loose(Continent).create({ ...strip(c), _id: newId, worldId: newWorldId, regions: [] });
+    await loose(Continent).create({ ...strip(c), _id: newId, worldId: newWorldId, regions: [], neighborContinents: [] });
   }
 
   const regions = await leanAll(Region, { continentId: { $in: [...continentIdMap.keys()] } });
@@ -127,14 +127,20 @@ export async function forkWorld(
   }
   for (const c of continents) {
     const regionIds = (c.regions as mongoose.Types.ObjectId[] | undefined) ?? [];
-    if (regionIds.length > 0) {
+    const neighborIds = (c.neighborContinents as mongoose.Types.ObjectId[] | undefined) ?? [];
+    const newRegionIds = regionIds
+      .map((id) => regionIdMap.get(String(id)))
+      .filter((v): v is mongoose.Types.ObjectId => Boolean(v));
+    const newNeighborIds = neighborIds
+      .map((id) => continentIdMap.get(String(id)))
+      .filter((v): v is mongoose.Types.ObjectId => Boolean(v));
+    if (newRegionIds.length > 0 || newNeighborIds.length > 0) {
       await loose(Continent).updateOne(
         { _id: continentIdMap.get(String(c._id)) },
         {
           $set: {
-            regions: regionIds
-              .map((id) => regionIdMap.get(String(id)))
-              .filter((v): v is mongoose.Types.ObjectId => Boolean(v)),
+            regions: newRegionIds,
+            neighborContinents: newNeighborIds,
           },
         },
       );

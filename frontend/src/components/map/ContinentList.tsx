@@ -1,6 +1,7 @@
 import { useTranslation } from '../../i18n';
 import { Globe, Mountain } from 'lucide-react';
 import { regionDangerChip } from './locationStyles';
+import { formatArea, formatPercent } from './geoLayout';
 import type { MapData } from '../../services/mapApi';
 
 interface ContinentListProps {
@@ -30,6 +31,10 @@ export function ContinentList({ mapData }: ContinentListProps) {
       </div>
     );
   }
+
+  const totalArea = mapData.totalAreaKm2 ?? null;
+  const areaUnit = mapData.areaUnit ?? 'km²';
+  const nameById = new Map(mapData.continents.map((c) => [c._id, c.name]));
 
   return (
     <div className="space-y-8">
@@ -72,6 +77,13 @@ export function ContinentList({ mapData }: ContinentListProps) {
             </span>
           </header>
 
+          {continent.areaPercent != null && (
+            <p className="px-5 sm:px-6 pt-3 text-xs text-ink-2">
+              {t.map.areaLabel}: {formatPercent(continent.areaPercent)}
+              {totalArea != null && ` · ${formatArea((totalArea * continent.areaPercent) / 100, areaUnit)}`}
+            </p>
+          )}
+
           <div className="p-5 sm:p-6 space-y-6">
             <p className="text-ink-2 leading-relaxed text-sm border-l-2 border-accent/40 pl-4 bg-accent-soft/40 py-2.5 rounded-r-lg">
               {continent.description}
@@ -112,6 +124,19 @@ export function ContinentList({ mapData }: ContinentListProps) {
                         <span className="px-2 py-0.5 bg-surface rounded-md border border-line capitalize">
                           {region.terrainType}
                         </span>
+                        {region.areaPercent != null && (
+                          <span className="px-2 py-0.5 bg-surface rounded-md border border-line">
+                            {t.map.areaLabel}: {formatPercent(region.areaPercent)}
+                          </span>
+                        )}
+                        {region.neighborRegions && region.neighborRegions.length > 0 && (
+                          <span className="px-2 py-0.5 bg-surface rounded-md border border-line">
+                            {t.map.neighborsLabel}: {region.neighborRegions
+                              .map((id) => nameById.get(id) ?? continent.regions?.find((r) => r._id === id)?.name ?? '')
+                              .filter(Boolean)
+                              .join(', ')}
+                          </span>
+                        )}
                         {region.resources && region.resources.length > 0 && (
                           <div className="flex items-center gap-1 flex-wrap">
                             <span aria-hidden="true">•</span>

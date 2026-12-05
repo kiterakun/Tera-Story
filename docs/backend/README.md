@@ -1,0 +1,36 @@
+# Backend
+
+Express + MongoDB/Mongoose + TypeScript REST API. AI agent qua Vercel AI SDK. 31 route modules mount dưới `/api`; `/api/v1` mount trước router auth rộng để endpoint public (share) vẫn public.
+
+## Cấu trúc
+```
+backend/src/
+├── agents/          # writer, context, support, map, image (+ prompts/)
+├── config/          # DB + app config
+├── middleware/      # auth, errorHandler, validate, rateLimiter
+├── models/          # 30+ Mongoose models
+├── providers/       # OpenAI/Gemini/Anthropic registry
+├── routes/          # 31 route modules
+├── services/        # business logic (story/, mapGeometry, forkService, …)
+├── tools/           # 16+ AI SDK tools
+├── types/           # shared types
+├── utils/           # ownership, logger, jsonExtractor, AppError, entityStats
+├── v1/              # share tokens + response envelope
+└── __tests__/       # Vitest + MongoDB Memory Server
+```
+
+## Điểm quan trọng
+- **Story System** (agent/tool/workflow/context/snapshot/map): xem [docs/features/story-system](../features/story-system/README.md).
+- **Response**: `{status, data?, message?}`; `/api/v1` JSON bọc `responseEnvelope`, binary `res.send()` passthrough.
+- **Auth**: JWT httpOnly cookie; `authLimiter`/`apiLimiter`/`storyLimiter`.
+- **Ownership**: mọi resource theo playthrough verify qua `utils/ownership.ts`.
+- **Models**: `returnDocument:'after'`, `.lean()` cho read; soft-delete pre-hooks (`deletedAt`/`archivedAt`).
+- **LLM sanitization**: ObjectId fields (vd whispers `relatedEntityId`) sanitize slug trước khi persist.
+- **Per-user keys**: provider key từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`), không dùng env server.
+- **Image**: queue in-memory; provider openai/custom/nvidia.
+
+## Testing
+Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **695 test / 61 files** (sau rework map/snapshot). `tsc`, `eslint`, `build` phải sạch.
+
+## Khi thay đổi
+Cập nhật docs/features/story-system nếu đụng agent/tool/workflow/map. Giữ `AGENTS.md` (backend) đồng bộ.

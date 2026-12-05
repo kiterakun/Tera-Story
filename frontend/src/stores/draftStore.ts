@@ -22,6 +22,12 @@ export interface WorldDraft {
   name: string;
   description: string;
   genre: string;
+  /** Total world area (magnitude; optional; map agent fills a default when blank). */
+  totalAreaKm2?: number;
+  /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
+  areaUnit?: string;
+  /** Free-form hint steering AI map generation at world creation. */
+  mapPrompt?: string;
   /** @deprecated legacy alias kept for older persisted drafts */
   resourceTemplates?: unknown[];
   organizationTemplates: unknown[];

@@ -86,10 +86,13 @@ const createWorldSchema = z.object({
   description: z.string().optional(),
   genre: z.enum(['fantasy', 'sci-fi', 'wuxia', 'modern', 'custom']),
   imageUrl: z.string().url().optional(),
+  totalAreaKm2: z.number().positive().optional(),
+  areaUnit: z.string().min(1).optional(),
   resourceTemplates: z.array(resourceTemplateSchema).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
   generateMap: z.boolean().optional().default(true),
+  mapPrompt: z.string().optional(),
 });
 
 const updateWorldSchema = z.object({
@@ -97,6 +100,8 @@ const updateWorldSchema = z.object({
   description: z.string().optional(),
   genre: z.enum(['fantasy', 'sci-fi', 'wuxia', 'modern', 'custom']).optional(),
   imageUrl: z.string().url().nullable().optional(),
+  totalAreaKm2: z.number().positive().nullable().optional(),
+  areaUnit: z.string().min(1).nullable().optional(),
   resourceTemplates: z.array(resourceTemplateSchema).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
@@ -246,7 +251,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     }
 
     const { specialItemTemplates: sitData } = req.body;
-    const { generateMap, ...worldData } = parsed.data;
+    const { generateMap, mapPrompt, ...worldData } = parsed.data;
     const world = await World.create({
       ...worldData,
       userId,
@@ -288,6 +293,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
             worldDescription: world.description,
             genre: world.genre,
             model: registry.getSupportModel(),
+            hint: mapPrompt,
           });
         }
       } catch (err) {

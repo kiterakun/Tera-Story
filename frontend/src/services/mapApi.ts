@@ -12,6 +12,14 @@ export interface Continent {
   climate: string;
   dominantCulture: string;
   position?: MapPosition;
+  /** Normalised centre within the world frame [0,1]. */
+  center?: MapPosition;
+  /** Share of the world's area (Σ = 100 across continents). */
+  areaPercent?: number;
+  /** Optional normalised radius for drawing the footprint. */
+  radius?: number;
+  /** Symmetric adjacency: continents sharing a border. */
+  neighborContinents?: string[];
   regions: Region[];
   imageUrl?: string;
 }
@@ -23,6 +31,10 @@ export interface Region {
   description: string;
   terrainType: string;
   position?: MapPosition;
+  /** Normalised centre within the continent frame [0,1]. */
+  center?: MapPosition;
+  /** Share of the continent's area (Σ = 100 across regions). */
+  areaPercent?: number;
   neighborRegions: string[];
   locations: Location[];
   dangerLevel: number;
@@ -37,6 +49,10 @@ export interface Location {
   description: string;
   type: 'town' | 'dungeon' | 'wilderness' | 'ruin' | 'sanctuary' | 'crossroad';
   position?: MapPosition;
+  /** Normalised position within the region frame [0,1]. */
+  pos?: MapPosition;
+  /** Share of the region's area (Σ = 100 across locations). */
+  areaPercent?: number;
   discoveredAt: number;
   status: string;
   connectedLocations: string[];
@@ -47,6 +63,10 @@ export interface Location {
 export interface MapData {
   continents: Continent[];
   regions?: Region[];
+  /** Total world surface area (magnitude; world map only). */
+  totalAreaKm2?: number | null;
+  /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
+  areaUnit?: string | null;
 }
 
 export interface LocationWithContext extends Location {
@@ -93,7 +113,8 @@ export async function getCurrentLocationContext(playthroughId: string): Promise<
 export async function generateWorldMap(
   worldId: string,
   modelProvider: 'writer' | 'context' | 'support' = 'writer',
+  prompt?: string,
 ): Promise<MapData> {
-  const res = await api.post<{ status: string; data: MapData }>(`/map/${worldId}/generate`, { modelProvider });
+  const res = await api.post<{ status: string; data: MapData }>(`/map/${worldId}/generate`, { modelProvider, prompt });
   return res.data.data;
 }
