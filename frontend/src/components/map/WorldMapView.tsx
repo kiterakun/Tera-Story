@@ -1,6 +1,6 @@
 import { useTranslation } from '../../i18n';
 import { Link } from 'react-router-dom';
-import { Compass, MapPin, RefreshCw } from 'lucide-react';
+import { Compass, MapPin, RefreshCw, Settings } from 'lucide-react';
 import { Spinner } from '../../design-system/Spinner';
 import { Button, Textarea } from '../../design-system';
 import { useMapViewState } from '../../hooks/useMapViewState';
@@ -86,6 +86,16 @@ export function WorldMapView({ worldId }: WorldMapViewProps) {
             variant="secondary"
             size="sm"
             className="ml-auto shrink-0"
+            href={`/worlds/${worldId}/map/customize`}
+            leftIcon={<Settings size={14} />}
+            title={t.map.customizeTitle}
+          >
+            {t.map.customize}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
             onClick={handleRegenerate}
             loading={isGenerating}
             leftIcon={<RefreshCw size={14} />}

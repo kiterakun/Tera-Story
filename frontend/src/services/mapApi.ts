@@ -118,3 +118,55 @@ export async function generateWorldMap(
   const res = await api.post<{ status: string; data: MapData }>(`/map/${worldId}/generate`, { modelProvider, prompt });
   return res.data.data;
 }
+
+// ── Continent / Region editing (map customiser) ────────────────────────
+
+export interface ContinentUpdate {
+  name?: string;
+  description?: string;
+  terrainType?: string;
+  climate?: string;
+  dominantCulture?: string;
+  areaPercent?: number;
+  center?: MapPosition;
+  neighborContinents?: string[];
+}
+
+export interface RegionUpdate {
+  name?: string;
+  description?: string;
+  terrainType?: string;
+  dangerLevel?: number;
+  areaPercent?: number;
+  center?: MapPosition;
+  neighborRegions?: string[];
+  resources?: string[];
+}
+
+export async function updateContinent(continentId: string, payload: ContinentUpdate): Promise<Continent> {
+  const res = await api.patch<{ status: string; data: { continent: Continent } }>(`/map/continent/${continentId}`, payload);
+  return res.data.data.continent;
+}
+
+export async function deleteContinent(continentId: string): Promise<void> {
+  await api.delete(`/map/continent/${continentId}`);
+}
+
+export async function createContinent(worldId: string, payload: ContinentUpdate & { name: string }): Promise<Continent> {
+  const res = await api.post<{ status: string; data: { continent: Continent } }>(`/map/${worldId}/continents`, payload);
+  return res.data.data.continent;
+}
+
+export async function updateRegion(regionId: string, payload: RegionUpdate): Promise<Region> {
+  const res = await api.patch<{ status: string; data: { region: Region } }>(`/map/region/${regionId}`, payload);
+  return res.data.data.region;
+}
+
+export async function deleteRegion(regionId: string): Promise<void> {
+  await api.delete(`/map/region/${regionId}`);
+}
+
+export async function createRegion(continentId: string, payload: RegionUpdate & { name: string }): Promise<Region> {
+  const res = await api.post<{ status: string; data: { region: Region } }>(`/map/continent/${continentId}/regions`, payload);
+  return res.data.data.region;
+}

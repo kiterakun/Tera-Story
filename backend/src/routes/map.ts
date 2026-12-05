@@ -289,4 +289,136 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
   res.json({ status: 'success', data: result });
 });
 
+// ── Continent / Region editing (map customiser) ────────────────────────
+
+const centerSchema = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
+
+const continentUpdateSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  terrainType: z.string().optional(),
+  climate: z.string().optional(),
+  dominantCulture: z.string().optional(),
+  areaPercent: z.number().min(0).max(100).optional(),
+  center: centerSchema.optional(),
+  neighborContinents: z.array(z.string()).optional(),
+});
+
+const regionUpdateSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  terrainType: z.string().optional(),
+  dangerLevel: z.number().min(1).max(10).optional(),
+  areaPercent: z.number().min(0).max(100).optional(),
+  center: centerSchema.optional(),
+  neighborRegions: z.array(z.string()).optional(),
+  resources: z.array(z.string()).optional(),
+});
+
+const continentCreateSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  terrainType: z.string().optional(),
+  climate: z.string().optional(),
+  dominantCulture: z.string().optional(),
+  areaPercent: z.number().min(0).max(100).optional(),
+  center: centerSchema.optional(),
+});
+
+const regionCreateSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  terrainType: z.string().optional(),
+  dangerLevel: z.number().min(1).max(10).optional(),
+  areaPercent: z.number().min(0).max(100).optional(),
+  center: centerSchema.optional(),
+});
+
+router.patch('/continent/:continentId', authMiddleware, validate(continentUpdateSchema), async (req: AuthRequest, res: Response) => {
+  const userId = getUserId(req, res);
+  if (!userId) return;
+  const continentId = getParam(req, res, 'continentId');
+  if (!continentId) return;
+  if (!await userOwnsContinent(continentId, userId)) {
+    notFound(res, 'Continent not found');
+    return;
+  }
+  const continent = await Continent.findByIdAndUpdate(continentId, { $set: req.body }, { returnDocument: 'after' }).lean();
+  res.json({ status: 'success', data: { continent } });
+});
+
+router.delete('/continent/:continentId', authMiddleware, async (req: AuthRequest, res: Response) => {
+  const userId = getUserId(req, res);
+  if (!userId) return;
+  const continentId = getParam(req, res, 'continentId');
+  if (!continentId) return;
+  if (!await userOwnsContinent(continentId, userId)) {
+    notFound(res, 'Continent not found');
+    return;
+  }
+  const regions = await Region.find({ continentId }).select('_id').lean();
+  await Region.deleteMany({ continentId });
+  await Continent.findByIdAndUpdate(continentId, { $set: { regions: [], deletedAt: new Date() } });
+  void regions;
+  res.json({ status: 'success', data: { deleted: true } });
+});
+
+router.post('/:worldId/continents', authMiddleware, validate(continentCreateSchema), async (req: AuthRequest, res: Response) => {
+  const userId = getUserId(req, res);
+  if (!userId) return;
+  const worldId = getParam(req, res, 'worldId');
+  if (!worldId) return;
+  if (!await userOwnsWorld(worldId, userId)) {
+    notFound(res, 'World not found');
+    return;
+  }
+  const continent = await Continent.create({ ...req.body, worldId, regions: [] });
+  res.status(201).json({ status: 'success', data: { continent } });
+});
+
+router.patch('/region/:regionId', authMiddleware, validate(regionUpdateSchema), async (req: AuthRequest, res: Response) => {
+  const userId = getUserId(req, res);
+  if (!userId) return;
+  const regionId = getParam(req, res, 'regionId');
+  if (!regionId) return;
+  if (!await userOwnsRegion(regionId, userId)) {
+    notFound(res, 'Region not found');
+    return;
+  }
+  const region = await Region.findByIdAndUpdate(regionId, { $set: req.body }, { returnDocument: 'after' }).lean();
+  res.json({ status: 'success', data: { region } });
+});
+
+router.delete('/region/:regionId', authMiddleware, async (req: AuthRequest, res: Response) => {
+  const userId = getUserId(req, res);
+  if (!userId) return;
+  const regionId = getParam(req, res, 'regionId');
+  if (!regionId) return;
+  if (!await userOwnsRegion(regionId, userId)) {
+    notFound(res, 'Region not found');
+    return;
+  }
+  const region = await Region.findById(regionId).select('continentId').lean();
+  await Location.deleteMany({ regionId });
+  await Region.findByIdAndUpdate(regionId, { $set: { deletedAt: new Date() } });
+  if (region?.continentId) {
+    await Continent.findByIdAndUpdate(region.continentId, { $pull: { regions: regionId } });
+  }
+  res.json({ status: 'success', data: { deleted: true } });
+});
+
+router.post('/continent/:continentId/regions', authMiddleware, validate(regionCreateSchema), async (req: AuthRequest, res: Response) => {
+  const userId = getUserId(req, res);
+  if (!userId) return;
+  const continentId = getParam(req, res, 'continentId');
+  if (!continentId) return;
+  if (!await userOwnsContinent(continentId, userId)) {
+    notFound(res, 'Continent not found');
+    return;
+  }
+  const region = await Region.create({ ...req.body, continentId, neighborRegions: [], locations: [] });
+  await Continent.findByIdAndUpdate(continentId, { $addToSet: { regions: region._id } });
+  res.status(201).json({ status: 'success', data: { region } });
+});
+
 export default router;
