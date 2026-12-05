@@ -353,5 +353,5 @@ npm test           # Run tests
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion). Providers: OpenAI-compatible `/images/generations` (openai/custom) and NVIDIA NIM (`nvidia` → `POST {baseUrl}/{model}`, default base `https://ai.api.nvidia.com/v1/genai`, e.g. model `black-forest-labs/flux-3-image-klein`); NVIDIA responses parsed from `artifacts[].base64` / `image` / `b64_json` / `url`.
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- Backend: 672 tests across 57 files; Frontend: 902 tests across 115 files
+- Backend: 677 tests across 58 files; Frontend: 902 tests across 115 files
 - Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService

@@ -1,46 +1,120 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import { Card, CardBody } from '../../design-system';
-import { Users, Package, Sparkles, Building2, MapPin, ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  Users,
+  Package,
+  Sparkles,
+  Building2,
+  MapPin,
+  Globe2,
+  BookOpen,
+  ScrollText,
+  Link2,
+  GitBranch,
+  ChevronDown,
+  ChevronRight,
+} from 'lucide-react';
 import { api } from '../../services/api';
 
 /**
- * MemoryInspector — fetches the AI-known entity snapshot for a
- * playthrough from /api/v1/playthroughs/:id/memory and renders it as
- * expandable groups. Read-only; refreshes on playthroughId change.
+ * MemoryInspector — fetches everything the context agent loads into memory for
+ * a playthrough from /api/v1/playthroughs/:id/memory and renders it as
+ * expandable groups: world & resource templates, arcs & chapters, characters
+ * (with resources), items, special items, organizations, relationships,
+ * consequences, and the current location. Read-only; refreshes on
+ * playthroughId change.
  */
 
+export interface MemoryResourceTemplate {
+  key: string;
+  type: string;
+  displayFormat?: string;
+  min?: number;
+  max?: number;
+  defaultValue?: string | number;
+  options?: string[];
+}
+export interface MemoryDynamicStat {
+  k: string;
+  v: string | number | boolean;
+  t?: string;
+}
 export interface MemoryCharacter {
   _id: string;
   name: string;
   role: string;
   status: string;
+  dynamicStats?: MemoryDynamicStat[];
 }
 export interface MemoryItem {
   _id: string;
   name: string;
   rarity: string;
+  status?: string;
 }
 export interface MemorySpecialItem {
   _id: string;
   name: string;
   category: string;
+  rarity?: string;
 }
 export interface MemoryOrganization {
   _id: string;
   name: string;
+  type?: string;
   status: string;
 }
 export interface MemoryLocation {
   _id: string;
   name: string;
   description: string;
+  type?: string;
+}
+export interface MemoryWorld {
+  name: string;
+  genre: string;
+  description: string;
+  resourceTemplates: MemoryResourceTemplate[];
+  locationResourceTemplates: MemoryResourceTemplate[];
+}
+export interface MemoryArc {
+  arcIndex: number;
+  title: string;
+  summary: string;
+  status: string;
+  chapterCount: number;
+}
+export interface MemoryChapter {
+  chapterIndex: number;
+  status: string;
+  contextTokens: number | null;
+}
+export interface MemoryRelationship {
+  characterA: string;
+  characterB: string;
+  type: string;
+  intensity: number;
+}
+export interface MemoryConsequence {
+  description: string;
+  impact: string;
+  tags: string[];
+  triggerChapterIndex: number;
 }
 export interface MemorySnapshot {
+  world: MemoryWorld | null;
+  premise: string | null;
+  directorSettings: unknown;
+  arcs: MemoryArc[];
+  currentArc: { arcIndex: number; title: string; status: string } | null;
+  chapters: MemoryChapter[];
   characters: MemoryCharacter[];
   items: MemoryItem[];
   specialItems: MemorySpecialItem[];
   organizations: MemoryOrganization[];
+  relationships: MemoryRelationship[];
+  consequences: MemoryConsequence[];
   currentLocation: MemoryLocation | null;
 }
 
@@ -138,6 +212,9 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
   }
 
   const empty = t.director.memoryEmpty;
+  const tmplLabel = (tpl: MemoryResourceTemplate) =>
+    tpl.displayFormat || tpl.type;
+
   return (
     <Card variant="panel" className="border-rar-legendary/20 bg-surface-2/60">
       <CardBody>
@@ -151,21 +228,128 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
         </header>
 
         <div className="space-y-2">
-          <Group title={t.characterPanel.characters} icon={Users} count={data.characters.length} defaultOpen>
-            {data.characters.length === 0 ? (
+          {/* World + resource templates */}
+          <Group title={t.director.memoryWorld} icon={Globe2} count={data.world ? 1 : 0}>
+            {data.world ? (
+              <div className="text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-ink font-medium">{data.world.name}</span>
+                  <span className="text-ink-2/50">{data.world.genre}</span>
+                </div>
+                {data.world.description && (
+                  <p className="text-ink-2/60 line-clamp-3">{data.world.description}</p>
+                )}
+                {data.world.resourceTemplates.length > 0 && (
+                  <div>
+                    <p className="text-ink-2/70 mb-1">{t.director.memoryResourceTemplates}</p>
+                    <ul className="space-y-1" role="list">
+                      {data.world.resourceTemplates.map((tpl) => (
+                        <li key={tpl.key} className="flex items-center justify-between">
+                          <span className="text-ink">{tpl.key}</span>
+                          <span className="text-ink-2/50">{tmplLabel(tpl)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {data.world.locationResourceTemplates.length > 0 && (
+                  <div>
+                    <p className="text-ink-2/70 mb-1">{t.director.memoryLocationResourceTemplates}</p>
+                    <ul className="space-y-1" role="list">
+                      {data.world.locationResourceTemplates.map((tpl) => (
+                        <li key={tpl.key} className="flex items-center justify-between">
+                          <span className="text-ink">{tpl.key}</span>
+                          <span className="text-ink-2/50">{tmplLabel(tpl)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {data.premise && (
+                  <p className="text-ink-2/60">
+                    <span className="text-ink-2/70">{t.director.memoryPremise}: </span>
+                    {data.premise}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-ink-2/50">{empty}</p>
+            )}
+          </Group>
+
+          {/* Arcs */}
+          <Group title={t.director.memoryArcs} icon={BookOpen} count={data.arcs.length}>
+            {data.arcs.length === 0 ? (
               <p className="text-xs text-ink-2/50">{empty}</p>
             ) : (
-              <ul className="space-y-1" role="list">
-                {data.characters.map((c) => (
-                  <li key={c._id} className="flex items-center justify-between text-xs">
-                    <span className="text-ink">{c.name}</span>
-                    <span className="text-ink-2/50">{c.role} · {c.status}</span>
+              <ul className="space-y-2" role="list">
+                {data.arcs.map((a) => (
+                  <li key={a.arcIndex} className="text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-ink">
+                        {t.director.memoryArcLabel.replace('{n}', String(a.arcIndex))}: {a.title}
+                        {data.currentArc?.arcIndex === a.arcIndex ? (
+                          <span className="ml-1 text-rar-legendary">·</span>
+                        ) : null}
+                      </span>
+                      <span className="text-ink-2/50">
+                        {t.director.memoryChapterCount.replace('{n}', String(a.chapterCount))}
+                      </span>
+                    </div>
+                    {a.summary && <p className="text-ink-2/60 mt-0.5 line-clamp-2">{a.summary}</p>}
                   </li>
                 ))}
               </ul>
             )}
           </Group>
 
+          {/* Chapters of the current arc */}
+          <Group title={t.director.memoryChapters} icon={ScrollText} count={data.chapters.length}>
+            {data.chapters.length === 0 ? (
+              <p className="text-xs text-ink-2/50">{empty}</p>
+            ) : (
+              <ul className="space-y-1" role="list">
+                {data.chapters.map((ch) => (
+                  <li key={ch.chapterIndex} className="flex items-center justify-between text-xs">
+                    <span className="text-ink">
+                      {t.director.memoryChapterLabel.replace('{n}', String(ch.chapterIndex + 1))}
+                    </span>
+                    <span className="text-ink-2/50">
+                      {ch.status}
+                      {ch.contextTokens != null
+                        ? ` · ${t.director.memoryTokens.replace('{n}', String(ch.contextTokens))}`
+                        : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Group>
+
+          {/* Characters (with resources) */}
+          <Group title={t.characterPanel.characters} icon={Users} count={data.characters.length} defaultOpen>
+            {data.characters.length === 0 ? (
+              <p className="text-xs text-ink-2/50">{empty}</p>
+            ) : (
+              <ul className="space-y-2" role="list">
+                {data.characters.map((c) => (
+                  <li key={c._id} className="text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-ink">{c.name}</span>
+                      <span className="text-ink-2/50">{c.role} · {c.status}</span>
+                    </div>
+                    {c.dynamicStats && c.dynamicStats.length > 0 && (
+                      <p className="text-ink-2/60 mt-0.5">
+                        {c.dynamicStats.map((s) => `${s.k}: ${s.v}`).join(' · ')}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Group>
+
+          {/* Items */}
           <Group title={t.characterPanel.items} icon={Package} count={data.items.length}>
             {data.items.length === 0 ? (
               <p className="text-xs text-ink-2/50">{empty}</p>
@@ -181,6 +365,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
             )}
           </Group>
 
+          {/* Special items */}
           <Group title={t.characterPanel.specialItems} icon={Sparkles} count={data.specialItems.length}>
             {data.specialItems.length === 0 ? (
               <p className="text-xs text-ink-2/50">{empty}</p>
@@ -196,6 +381,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
             )}
           </Group>
 
+          {/* Organizations */}
           <Group title={t.characterPanel.organizations} icon={Building2} count={data.organizations.length}>
             {data.organizations.length === 0 ? (
               <p className="text-xs text-ink-2/50">{empty}</p>
@@ -204,13 +390,48 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
                 {data.organizations.map((o) => (
                   <li key={o._id} className="flex items-center justify-between text-xs">
                     <span className="text-ink">{o.name}</span>
-                    <span className="text-ink-2/50">{o.status}</span>
+                    <span className="text-ink-2/50">{o.type ? `${o.type} · ` : ''}{o.status}</span>
                   </li>
                 ))}
               </ul>
             )}
           </Group>
 
+          {/* Relationships */}
+          <Group title={t.director.memoryRelationships} icon={Link2} count={data.relationships.length}>
+            {data.relationships.length === 0 ? (
+              <p className="text-xs text-ink-2/50">{empty}</p>
+            ) : (
+              <ul className="space-y-1" role="list">
+                {data.relationships.map((r, idx) => (
+                  <li key={`${r.characterA}-${r.characterB}-${idx}`} className="flex items-center justify-between text-xs">
+                    <span className="text-ink">{r.characterA} ↔ {r.characterB}</span>
+                    <span className="text-ink-2/50">{r.type} ({r.intensity})</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Group>
+
+          {/* Mature consequences */}
+          <Group title={t.director.memoryConsequences} icon={GitBranch} count={data.consequences.length}>
+            {data.consequences.length === 0 ? (
+              <p className="text-xs text-ink-2/50">{empty}</p>
+            ) : (
+              <ul className="space-y-1" role="list">
+                {data.consequences.map((c, idx) => (
+                  <li key={`${c.triggerChapterIndex}-${idx}`} className="text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-ink line-clamp-2">{c.description}</span>
+                      <span className="text-ink-2/50 ml-2 shrink-0">[{c.impact}]</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Group>
+
+          {/* Current location */}
           <Group title={t.map.currentLocation} icon={MapPin} count={data.currentLocation ? 1 : 0}>
             {data.currentLocation ? (
               <div className="text-xs">
