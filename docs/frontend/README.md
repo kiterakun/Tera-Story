@@ -1,0 +1,34 @@
+# Frontend
+
+React SPA: Vite + TailwindCSS v4 + Zustand + d3 (SVG maps). Consume REST API backend.
+
+## Cấu trúc
+```
+frontend/src/
+├── components/      # Layout, game (8 tabs), story-reader, social, daily, whispers, echoes, fate, world-create, map
+├── pages/           # route pages (lazy)
+├── stores/          # Zustand: auth, story, settings, ui, draft, world
+├── services/        # axios API clients (api.ts, mapApi, storyApi, discoverApi, …)
+├── hooks/           # useMap, useChapterGeneration, useWhispers, …
+├── types/           # entity/story/combat/theme types
+├── utils/           # themeBridge, url
+├── i18n/            # en/, vi/ (TS modules per namespace)
+├── design-system/   # tokens/themes (4×37), primitives, colors.ts
+├── lib/             # toast
+└── __tests__/       # Vitest + Testing Library
+```
+
+## Điểm quan trọng
+- **Map UI**: `components/map/`, `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. (Plan trực quan hoá theo toạ độ/area: `Plan/map-frontend-visualization.md` — chưa implement.)
+- **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
+- **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
+- **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
+- **i18n**: keys, không inline; VI khớp EN shape (`LocaleShape`/`DeepLocale`).
+- **Fonts**: `@fontsource/*` weight-level CSS import từ `src/main.tsx` (không `index.css`).
+- **Modal**: luôn truyền `title`.
+
+## Testing
+Vitest + Testing Library. Full suite hiện **911 test / 119 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+
+## Khi thay đổi
+Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

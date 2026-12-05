@@ -10,10 +10,11 @@ import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { UserSettings } from '../../models/UserSettings';
 import { World } from '../../models/World';
-import { addLocation } from '../../agents/mapAgent';
+import { addLocation, revealLocation } from '../../agents/mapAgent';
 import { createUserProviderRegistry } from '../../providers/registry';
 import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
+import { buildWorldSnapshot } from './worldSnapshot';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
 import { prepareChapterGeneration } from './chapterPreparation';
@@ -69,12 +70,12 @@ async function ensureMapExists(
     const world = await World.findById(playthrough.worldId).lean();
     if (world) {
       const { generateWorldMap } = await import('../../agents/mapAgent');
-      generateWorldMap({
+      await generateWorldMap({
         worldId: playthrough.worldId.toString(),
         worldDescription: world.description,
         genre: world.genre,
         model: registry.getSupportModel(),
-      }).catch((err: unknown) => console.error('[MapGen] Background map generation failed:', err));
+      });
     }
   }
 }
@@ -127,18 +128,11 @@ async function runContextPhase(
   state: IChapterGenerationStateDocument,
   chapter: IChapterDocument,
   registry: ReturnType<typeof createUserProviderRegistry>,
-  settings: { language: string }
+  settings: { language: string },
+  snapshot: import('../../types/agent.types').IWorldSnapshot,
 ): Promise<import('../../types/agent.types').IContextOutput> {
   if (state.contextOutput) {
     return state.contextOutput;
-  }
-
-  // Ensure map exists before context agent runs — the geography context
-  // depends on continents/regions being present. This covers both the
-  // streaming and non-streaming generation paths.
-  const playthrough = await Playthrough.findById(state.playthroughId);
-  if (playthrough) {
-    await ensureMapExists(playthrough, registry);
   }
 
   const result = await withAgentRetry(
@@ -150,6 +144,7 @@ async function runContextPhase(
         userId: state.userId.toString(),
         model: registry.getContextModel(),
         language: settings.language,
+        snapshot,
       });
       return output;
     },
@@ -190,7 +185,8 @@ async function runWritingPhase(
   registry: ReturnType<typeof createUserProviderRegistry>,
   settings: { language: string },
   callbacks: GenerationCallbacks,
-  playthroughWorldId: string
+  playthroughWorldId: string,
+  snapshot: import('../../types/agent.types').IWorldSnapshot,
 ): Promise<{ text: string; usage?: { totalTokens: number; promptTokens: number; completionTokens: number } }> {
   // Reset chapter if resuming a failed writing phase
   if (chapter.content) {
@@ -205,6 +201,7 @@ async function runWritingPhase(
     async () => {
       const output = await runWriterAgent({
         contextOutput,
+        snapshot,
         playthroughId: state.playthroughId.toString(),
         arcId: state.arcId.toString(),
         chapterId: chapter._id.toString(),
@@ -247,7 +244,8 @@ async function runToolsPhase(
   registry: ReturnType<typeof createUserProviderRegistry>,
   settings: { language: string },
   callbacks: GenerationCallbacks,
-  playthroughWorldId: string
+  playthroughWorldId: string,
+  snapshot: import('../../types/agent.types').IWorldSnapshot,
 ): Promise<void> {
   // Idempotency: clean entities created in this chapter and clear old choices.
   // Covers ALL tool-created entity types so retries/resumes don't accumulate duplicates.
@@ -290,6 +288,7 @@ async function runToolsPhase(
     async () => {
       await runWriterAgent({
         contextOutput,
+        snapshot,
         playthroughId: state.playthroughId.toString(),
         arcId: state.arcId.toString(),
         chapterId,
@@ -400,19 +399,44 @@ async function runTravelPhase(
       let locationDoc = await Location.findById(travelTo).lean();
 
       if (!locationDoc) {
-        const createdLocation = await addLocation({
+        // travelTo is a regionId → create (or reuse) a gateway location there.
+        const existing = await Location.findOne({
           regionId: travelTo,
-          playthroughId: state.playthroughId.toString(),
-          name: 'New Destination',
-          description: 'Discovered during travel',
-          type: 'wilderness',
-          ...(oldLocationId ? { connectedTo: oldLocationId } : {}),
+          playthroughId: state.playthroughId,
+          archivedAt: null,
+        }).lean();
+        if (existing) {
+          locationDoc = existing;
+        } else {
+          const createdLocation = await addLocation({
+            regionId: travelTo,
+            playthroughId: state.playthroughId.toString(),
+            name: 'New Destination',
+            description: 'Discovered during travel',
+            type: 'wilderness',
+            ...(oldLocationId ? { connectedTo: oldLocationId } : {}),
+            autoConnect: !oldLocationId,
+          });
+          locationDoc = createdLocation.toObject();
+        }
+      } else if (oldLocationId && locationDoc._id.toString() !== oldLocationId) {
+        // Symmetric link between the old and new location.
+        await Location.findByIdAndUpdate(oldLocationId, {
+          $addToSet: { connectedLocations: locationDoc._id },
         });
-        locationDoc = createdLocation.toObject();
+        await Location.findByIdAndUpdate(locationDoc._id, {
+          $addToSet: { connectedLocations: oldLocationId },
+        });
       }
 
       if (!locationDoc) {
         throw new Error('Failed to resolve location for travel: ' + travelTo);
+      }
+
+      // Reveal the destination if it was undiscovered (exists, player now knows it).
+      if (locationDoc.status === 'undiscovered') {
+        await revealLocation(locationDoc._id.toString());
+        locationDoc = (await Location.findById(locationDoc._id).lean()) ?? locationDoc;
       }
 
       const newLocationId = locationDoc._id.toString();
@@ -456,6 +480,15 @@ async function runGenerationFromState(
 
   const registry = createUserProviderRegistry(settings.aiSettings);
   const language = settings.language;
+
+  // Build the deterministic snapshot once for this chapter (shared by context +
+  // both writer passes). Ensure the map exists first (synchronously).
+  await ensureMapExists(playthrough, registry);
+  const snapshot = await buildWorldSnapshot({
+    playthroughId: state.playthroughId.toString(),
+    playerChoice: state.playerChoice,
+    language,
+  });
 
   // Update running state snapshot for manual retries
   if (reloadSettings) {
@@ -504,13 +537,13 @@ async function runGenerationFromState(
     }
 
     if (phase === 'context') {
-      contextOutput = await runContextPhase(state, chapter, registry, { language });
+      contextOutput = await runContextPhase(state, chapter, registry, { language }, snapshot);
     } else if (phase === 'writing') {
       if (!contextOutput) throw new Error('Missing context output before writing phase');
-      writerResult = await runWritingPhase(state, chapter, contextOutput, registry, { language }, callbacks, playthrough.worldId.toString());
+      writerResult = await runWritingPhase(state, chapter, contextOutput, registry, { language }, callbacks, playthrough.worldId.toString(), snapshot);
     } else if (phase === 'tools') {
       if (!contextOutput) throw new Error('Missing context output before tools phase');
-      await runToolsPhase(state, chapter, contextOutput, registry, { language }, callbacks, playthrough.worldId.toString());
+      await runToolsPhase(state, chapter, contextOutput, registry, { language }, callbacks, playthrough.worldId.toString(), snapshot);
     } else if (phase === 'post_effects') {
       const content = writerResult?.text ?? chapter.content;
       if (!content) throw new Error('Missing chapter content before post effects');

@@ -8,6 +8,14 @@ export interface IContinentDocument extends Document {
   climate: string;
   dominantCulture: string;
   regions: mongoose.Types.ObjectId[];
+  /** Share of the world's total area (Σ across continents = 100). */
+  areaPercent: number;
+  /** Normalised centre within the world frame [0,1]. */
+  center: { x: number; y: number };
+  /** Optional normalised radius for drawing the continent's footprint. */
+  radius?: number;
+  /** Symmetric adjacency: continents that share a border. */
+  neighborContinents: mongoose.Types.ObjectId[];
   imageUrl?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -43,6 +51,26 @@ const ContinentSchema = new Schema<IContinentDocument>(
       {
         type: Schema.Types.ObjectId,
         ref: 'Region',
+      },
+    ],
+    areaPercent: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+    center: {
+      x: { type: Number, min: 0, max: 1, default: 0.5 },
+      y: { type: Number, min: 0, max: 1, default: 0.5 },
+    },
+    radius: {
+      type: Number,
+      min: 0,
+    },
+    neighborContinents: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'Continent',
       },
     ],
     imageUrl: {

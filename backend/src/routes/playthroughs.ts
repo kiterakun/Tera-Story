@@ -162,6 +162,7 @@ Generate the starting location JSON.`;
         name,
         description,
         type,
+        autoConnect: true,
       });
 
       const updatedPlaythrough = await Playthrough.findByIdAndUpdate(

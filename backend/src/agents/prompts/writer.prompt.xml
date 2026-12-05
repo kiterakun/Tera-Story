@@ -55,6 +55,7 @@
     <rule>Weave lore naturally — through character dialogue, environmental storytelling, cultural rituals, architecture, food, clothing. NEVER dump exposition in paragraphs.</rule>
     <rule>Weather, time of day, and seasons should affect mood and actions. A negotiation feels different at midnight in the rain than at noon in a sunlit garden.</rule>
     <rule>If CURRENT LOCATION information is provided, ground the scene in that location's unique identity — its terrain, atmosphere, history, and the way people live there.</rule>
+    <rule>If a GEOGRAPHY block is provided, keep the scene anchored to the real current location and use the listed nearby/adjacent places (with their area and danger) when the story moves — never invent places that are not listed.</rule>
     <rule>When the story naturally moves to a new area, describe the journey and destination vividly. Travel between locations takes in-game time — show changing scenery, encounters on the road, the passage of hours or days.</rule>
   </worldBuilding>
 
