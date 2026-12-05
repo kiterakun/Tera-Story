@@ -363,6 +363,27 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(secondPrompt.length).toBeLessThan(firstPrompt.length);
   });
 
+  it('nvidia provider: falls back to a generic prompt when the minimal one is also filtered', async () => {
+    const pngB64 = Buffer.from('fake-png-bytes').toString('base64');
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ artifacts: [{ base64: '', finishReason: 'CONTENT_FILTERED' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ artifacts: [{ base64: '', finishReason: 'CONTENT_FILTERED' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ artifacts: [{ base64: pngB64 }] }) });
+
+    await expect(generateImage(
+      { ...baseDetails, name: 'Secret Name' },
+      'character',
+      '507f1f77bcf86cd7994fd011',
+      baseWorld,
+      fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
+    )).resolves.toBeUndefined();
+
+    // The third (generic) attempt must not include the entity name.
+    const thirdPrompt = (JSON.parse(mockFetch.mock.calls[2]![1]!.body as string) as { prompt: string }).prompt;
+    expect(thirdPrompt).toContain('game art asset');
+    expect(thirdPrompt).not.toContain('Secret Name');
+  });
+
   it('nvidia provider: decodes OpenAI-style data[].b64_json responses', async () => {
     const pngB64 = Buffer.from('fake-png-bytes').toString('base64');
     mockFetch.mockResolvedValueOnce({

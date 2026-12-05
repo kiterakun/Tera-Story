@@ -208,6 +208,38 @@ function buildMinimalImagePrompt(
   return `${subject}. ${genreStyle}. Consistent game art asset, no text, no watermark, no letters, no title, no UI.`;
 }
 
+// ── Generic fallback prompt (no entity name/description) ──────────────
+// Last resort when even the minimal prompt is filtered — the entity's name or
+// description is likely tripping the safety filter (or the account is being
+// rate-limited). Uses only a generic subject + genre so nothing entity-specific
+// can be flagged.
+function buildGenericImagePrompt(
+  entityType: EntityType,
+  worldContext: WorldContext,
+): string {
+  const genreStyle =
+    GENRE_STYLE_MAP[worldContext.genre] || GENRE_STYLE_MAP.custom;
+  let subject: string;
+  switch (entityType) {
+    case "world":
+      subject = "A sweeping panoramic landscape";
+      break;
+    case "item":
+      subject = "A single magical item";
+      break;
+    case "special-item":
+      subject = "A glowing magical ability icon";
+      break;
+    case "organization":
+      subject = "An organization crest";
+      break;
+    default:
+      subject = "A character portrait";
+      break;
+  }
+  return `${subject}. ${genreStyle}. Consistent game art asset, no text, no watermark, no letters.`;
+}
+
 async function derivePlaythroughId(entityType: EntityType, entityId: string): Promise<string | undefined> {
   if (entityType === "character") {
     const { Character } = await import("../models/Character");
@@ -321,6 +353,7 @@ async function generateNvidiaImage(
   model: string,
   prompt: string,
   fallbackPrompt: string,
+  genericPrompt: string,
   size: string,
   apiKey: string,
 ): Promise<Buffer> {
@@ -339,40 +372,45 @@ async function generateNvidiaImage(
       body: JSON.stringify(body),
     });
 
-  const response = await request({ prompt, width, height, steps: 50 });
-
-  if (!response.ok) {
-    const errBody = await response.text().catch(() => "");
-    const errorMsg = `NVIDIA image error (${response.status}): ${errBody.slice(0, 200)}`;
-    console.error(`[Image] ${errorMsg}`);
-    throw new Error(errorMsg);
-  }
-
-  let result = (await response.json()) as Record<string, unknown>;
-
-  let b64 = extractNvidiaBase64(result);
-  let url = extractNvidiaUrl(result);
-
-  // The safety filter can return an empty artifact (finishReason=CONTENT_FILTERED)
-  // for a long/complex prompt. Retry once with a short, safe prompt.
-  if (!b64 && !url) {
-    const artifacts = result.artifacts;
-    const finishReason =
-      Array.isArray(artifacts) && artifacts[0]
-        ? (artifacts[0] as { finishReason?: unknown }).finishReason
-        : undefined;
-    console.warn(
-      `[Image] NVIDIA returned no image (finishReason=${String(finishReason ?? "none")}); retrying with a minimal prompt`,
-    );
-
-    const retryResponse = await request({ prompt: fallbackPrompt, width, height, steps: 50 });
-    if (!retryResponse.ok) {
-      const errBody = await retryResponse.text().catch(() => "");
-      const errorMsg = `NVIDIA image error on retry (${retryResponse.status}): ${errBody.slice(0, 200)}`;
+  const baseBody: Record<string, unknown> = { width, height, steps: 50 };
+  const run = async (body: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const resp = await request(body);
+    if (!resp.ok) {
+      const errBody = await resp.text().catch(() => "");
+      const errorMsg = `NVIDIA image error (${resp.status}): ${errBody.slice(0, 200)}`;
       console.error(`[Image] ${errorMsg}`);
       throw new Error(errorMsg);
     }
-    result = (await retryResponse.json()) as Record<string, unknown>;
+    return (await resp.json()) as Record<string, unknown>;
+  };
+  const finishReasonOf = (r: Record<string, unknown>): string | undefined => {
+    const artifacts = r.artifacts;
+    return Array.isArray(artifacts) && artifacts[0]
+      ? ((artifacts[0] as { finishReason?: unknown }).finishReason as string | undefined)
+      : undefined;
+  };
+
+  let result = await run({ ...baseBody, prompt });
+  let b64 = extractNvidiaBase64(result);
+  let url = extractNvidiaUrl(result);
+
+  // Tier 2: short minimal prompt (still names the entity).
+  if (!b64 && !url) {
+    console.warn(
+      `[Image] NVIDIA returned no image (finishReason=${String(finishReasonOf(result) ?? "none")}); retrying with a minimal prompt`,
+    );
+    result = await run({ ...baseBody, prompt: fallbackPrompt });
+    b64 = extractNvidiaBase64(result);
+    url = extractNvidiaUrl(result);
+  }
+
+  // Tier 3: generic prompt (no entity name/description) — last resort when the
+  // name/description trips the filter or the account is being rate-limited.
+  if (!b64 && !url) {
+    console.warn(
+      `[Image] minimal prompt also filtered (finishReason=${String(finishReasonOf(result) ?? "none")}); retrying with a generic prompt`,
+    );
+    result = await run({ ...baseBody, prompt: genericPrompt });
     b64 = extractNvidiaBase64(result);
     url = extractNvidiaUrl(result);
   }
@@ -430,7 +468,8 @@ export async function generateImage(
 
     if (imageConfig.provider === "nvidia") {
       const fallbackPrompt = buildMinimalImagePrompt(entityDetails, entityType, worldContext);
-      buffer = await generateNvidiaImage(imageConfig, model, prompt, fallbackPrompt, size, apiKey);
+      const genericPrompt = buildGenericImagePrompt(entityType, worldContext);
+      buffer = await generateNvidiaImage(imageConfig, model, prompt, fallbackPrompt, genericPrompt, size, apiKey);
     } else {
       const baseUrl = imageConfig.baseUrl || "https://api.openai.com/v1";
       const endpoint = `${baseUrl.replace(/\/+$/, "")}/images/generations`;
@@ -537,7 +576,7 @@ export async function generateImage(
     }
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error(`[Image] Generation failed for ${entityType}/${entityId}: ${errorMsg}`);
+    console.error(`[Image] Generation failed for ${entityType}/${entityId} (name="${entityDetails.name}"): ${errorMsg}`);
 
     const payload: ImageErrorPayload = {
       entityType,
