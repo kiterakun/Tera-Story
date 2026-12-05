@@ -287,7 +287,11 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
     onChange(children.filter((_, i) => i !== index));
   };
 
-  const handleChange = (index: number, field: keyof ResourceTemplate, value: string | ResourceTemplate[]) => {
+  const handleChange = (
+    index: number,
+    field: keyof ResourceTemplate,
+    value: string | string[] | ResourceTemplate[],
+  ) => {
     const updated = [...children];
     const item = updated[index];
     if (!item) return;
@@ -306,9 +310,40 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
       item.displayFormat = value as string;
     } else if (field === 'children') {
       item.children = value as ResourceTemplate[];
+    } else if (field === 'options') {
+      item.options = value as string[];
+    } else if (field === 'defaultValue') {
+      item.defaultValue =
+        item.type !== 'text' && item.type !== 'enum' && value !== '' ? Number(value) : (value as string);
+    } else if (field === 'min' || field === 'max') {
+      item[field] = value !== '' ? Number(value) : undefined;
     }
 
     onChange(updated);
+  };
+
+  const setOption = (childIdx: number, optIdx: number, next: string) => {
+    const child = children[childIdx];
+    if (!child) return;
+    const newOptions = [...(child.options ?? [])];
+    newOptions[optIdx] = next;
+    handleChange(childIdx, 'options', newOptions);
+  };
+
+  const addOption = (childIdx: number) => {
+    const child = children[childIdx];
+    if (!child) return;
+    handleChange(childIdx, 'options', [...(child.options ?? []), '']);
+  };
+
+  const removeOption = (childIdx: number, optIdx: number) => {
+    const child = children[childIdx];
+    if (!child) return;
+    handleChange(
+      childIdx,
+      'options',
+      (child.options ?? []).filter((_, i) => i !== optIdx),
+    );
   };
 
   return (
@@ -341,6 +376,101 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
                   <option value="pool">{t.worldCreate.typePool}</option>
                   {depth < maxDepth && <option value="object">{t.worldCreate.typeObject}</option>}
                 </select>
+
+                {(child.type === 'number' || child.type === 'progress' || child.type === 'pool') && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <Input
+                      type="number"
+                      label={t.worldCreate.defaultVal}
+                      value={child.defaultValue ?? ''}
+                      onChange={(e) => handleChange(childIdx, 'defaultValue', e.target.value)}
+                    />
+                    {child.type === 'pool' ? (
+                      <Input
+                        type="number"
+                        label={t.worldCreate.max}
+                        value={child.max ?? ''}
+                        onChange={(e) => handleChange(childIdx, 'max', e.target.value)}
+                      />
+                    ) : (
+                      <>
+                        <Input
+                          type="number"
+                          label={t.worldCreate.min}
+                          value={child.min ?? ''}
+                          onChange={(e) => handleChange(childIdx, 'min', e.target.value)}
+                        />
+                        <Input
+                          type="number"
+                          label={t.worldCreate.max}
+                          value={child.max ?? ''}
+                          onChange={(e) => handleChange(childIdx, 'max', e.target.value)}
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {child.type === 'text' && (
+                  <Input
+                    label={t.worldCreate.defaultVal}
+                    value={(child.defaultValue as string) ?? ''}
+                    onChange={(e) => handleChange(childIdx, 'defaultValue', e.target.value)}
+                  />
+                )}
+
+                {child.type === 'enum' && (
+                  <div className="space-y-2">
+                    <Input
+                      label={t.worldCreate.defaultVal}
+                      value={(child.defaultValue as string) ?? ''}
+                      onChange={(e) => handleChange(childIdx, 'defaultValue', e.target.value)}
+                    />
+                    <fieldset>
+                      <legend className="text-xs font-medium text-ink mb-1.5">
+                        {t.worldCreate.options}
+                      </legend>
+                      <div className="space-y-2">
+                        {(child.options ?? []).map((opt, optIdx) => (
+                          <div key={optIdx} className="flex gap-2 items-center">
+                            <Input
+                              label={`${t.worldCreate.options} ${optIdx + 1}`}
+                              placeholder={t.worldCreate.optionsPlaceholder}
+                              value={opt}
+                              onChange={(e) => setOption(childIdx, optIdx, e.target.value)}
+                              wrapperClassName="flex-1"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeOption(childIdx, optIdx)}
+                              aria-label={`${t.worldCreate.remove} option ${optIdx + 1}`}
+                              className="text-ink-2 hover:text-danger p-1.5 rounded-lg hover:bg-danger/10 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => addOption(childIdx)}
+                          className="text-sm text-accent hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-2 py-1"
+                        >
+                          + {t.worldCreate.addOption}
+                        </button>
+                      </div>
+                    </fieldset>
+                  </div>
+                )}
+
+                <Input
+                  label={t.worldCreate.displayFormat}
+                  placeholder={t.worldCreate.displayFormatPlaceholder}
+                  value={child.displayFormat ?? ''}
+                  onChange={(e) => handleChange(childIdx, 'displayFormat', e.target.value)}
+                />
+
                 {child.type === 'object' && depth < maxDepth && (
                   <ObjectChildrenEditor
                     children={child.children ?? []}

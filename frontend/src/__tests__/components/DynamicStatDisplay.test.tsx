@@ -163,6 +163,18 @@ describe('DynamicStatDisplay — object nesting', () => {
     // nestedChild is the template for `weapon` — keep the reference used.
     expect(nestedChild.key).toBe('weapon');
   });
+
+  it('renders an empty object group with a count of 0', () => {
+    const stat: DynamicStat = { k: 'empty', v: '', t: 'object', children: [] };
+    render(<DynamicStatDisplay stat={stat} />);
+    expect(screen.getByText('empty')).toBeInTheDocument();
+    expect(screen.getByText('(0)')).toBeInTheDocument();
+  });
+
+  it('shows a child count badge on non-empty object groups', () => {
+    render(<DynamicStatDisplay stat={objectStat} />);
+    expect(screen.getByText('(2)')).toBeInTheDocument();
+  });
 });
 
 describe('DynamicStatList', () => {

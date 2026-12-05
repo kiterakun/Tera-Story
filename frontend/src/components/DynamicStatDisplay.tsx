@@ -28,31 +28,40 @@ function formatPoolValue(current: number, max: number, displayFormat?: string): 
 export function DynamicStatDisplay({ stat, template, compact = false }: DynamicStatDisplayProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
-  // Object type: collapsible group with children
-  if (stat.t === 'object' && stat.children && stat.children.length > 0) {
+  // Object type: collapsible group with children (always rendered, even when empty)
+  if (stat.t === 'object') {
+    const children = stat.children ?? [];
+    const count = children.length;
+
     return (
       <div className="space-y-1">
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
           className="flex items-center gap-1.5 text-xs font-medium text-ink-2 hover:text-ink transition-colors w-full"
+          aria-expanded={isExpanded}
         >
           {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          <span>{stat.k}</span>
+          <span className="break-words">{stat.k}</span>
+          <span className="text-[10px] text-ink-2/60">({count})</span>
         </button>
         {isExpanded && (
           <div className="ml-4 space-y-1.5 border-l border-line pl-3">
-            {stat.children.map((child, idx) => {
-              const childTemplate = template?.children?.find((t) => t.key === child.k);
-              return (
-                <DynamicStatDisplay
-                  key={idx}
-                  stat={child}
-                  template={childTemplate}
-                  compact={compact}
-                />
-              );
-            })}
+            {count > 0 ? (
+              children.map((child, idx) => {
+                const childTemplate = template?.children?.find((t) => t.key === child.k);
+                return (
+                  <DynamicStatDisplay
+                    key={idx}
+                    stat={child}
+                    template={childTemplate}
+                    compact={compact}
+                  />
+                );
+              })
+            ) : (
+              <p className="text-xs text-ink-2/60 italic">—</p>
+            )}
           </div>
         )}
       </div>

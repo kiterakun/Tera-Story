@@ -18,6 +18,7 @@ import {
 import { isShareToken, shareUrlFor } from '../components/share/share.contract';
 import { RetryImageButton } from '../components/RetryImageButton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { ResourceTemplateSummary } from '../components/ResourceTemplateSummary';
 import { getImageUrl } from '../utils/url';
 import { getWorldMap } from '../services/mapApi';
 import type { Region } from '../services/mapApi';
@@ -526,40 +527,7 @@ export default function WorldDetailPage() {
             <ul className="space-y-3">
               {currentWorld.resourceTemplates?.map((res, i) => (
                 <li key={i} className="bg-surface-2 p-3 rounded-xl border border-line text-sm">
-                  <div className="font-semibold text-ink flex justify-between items-center gap-2">
-                    <span>{res.key}</span>
-                    <span className="text-xs font-normal text-ink-2 bg-surface px-2 py-0.5 rounded-lg shrink-0">
-                      {res.type}
-                    </span>
-                  </div>
-
-                  {(res.type === 'number' || res.type === 'progress') && (
-                    <div className="text-xs text-ink-2 mt-2 flex gap-4">
-                      <span>{t.worldDetail.defaultLabel} {res.defaultValue ?? '-'}</span>
-                      <span>[ {res.min ?? '-∞'} ... {res.max ?? '∞'} ]</span>
-                    </div>
-                  )}
-
-                  {res.type === 'text' && (
-                    <div className="text-xs text-ink-2 mt-2 truncate">
-                      {t.worldDetail.defaultLabel} "{res.defaultValue || ''}"
-                    </div>
-                  )}
-
-                  {res.type === 'enum' && (
-                    <div className="text-xs text-ink-2 mt-2">
-                      <span className="block mb-1">{t.worldDetail.defaultLabel} {res.defaultValue || '-'}</span>
-                      {res.options && res.options.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {res.options.map((opt, oi) => (
-                            <span key={oi} className="bg-surface px-1.5 py-0.5 rounded border border-line">
-                              {opt}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <ResourceTemplateSummary template={res} />
                 </li>
               ))}
             </ul>
