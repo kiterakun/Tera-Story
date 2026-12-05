@@ -65,7 +65,7 @@ The experience is structured around a **playthrough**: a single journey through 
 | 🕸️ **Fate Threads** | Branch visualization with "what if" peeks into untaken paths |
 | 👥 **Social** | Friends, blocking, privacy controls, friends/global leaderboards |
 | 🌐 **i18n** | Full English + Vietnamese, typed per namespace |
-| 🎨 **Theming** | 4 themes (`mist`, `dusk`, `library`, `moon`), 34 semantic tokens each |
+| 🎨 **Theming** | 4 themes (`mist`, `dusk`, `library`, `moon`), 37 semantic tokens each (incl. arcane/nature/ember/frost context hues) |
 | 🔤 **Typography** | User-customizable reading face (Newsreader / Lora / Georgia / System), local-first, correct Vietnamese diacritics |
 
 ---

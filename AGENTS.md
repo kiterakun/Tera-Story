@@ -52,7 +52,7 @@ Tera-Story/
 │       │   ├── ChapterStatusOverlay.tsx # Chapter status UI states
 │       │   └── MobileDrawer.tsx        # Reusable mobile drawer
 │       ├── design-system/ # Design tokens + primitives
-│       │   ├── tokens/         # themes.ts (4 themes × 34 tokens), contract.ts (TOKEN_KEYS, contrast helpers)
+│       │   ├── tokens/         # themes/ (one file per theme + template.ts + README.md; 4 themes × 37 tokens), contract.ts (TOKEN_KEYS, contrast helpers)
 │       │   ├── colors.ts       # Rarity/status/relationship/fate/node palettes (all CSS var() or token classes)
 │       │   ├── Modal.tsx       # Accessible dialog primitive (focus trap, ESC, scrim)
 │       │   ├── Button.tsx, Card.tsx, Badge.tsx, EntityCard.tsx, Drawer.tsx, Spinner.tsx
@@ -146,17 +146,20 @@ User language is stored in `UserSettings.language` (default `'en'`). Injected in
 ### 4-Level Geography
 World > Continent > Region > Location. Top 3 levels are world-level (shared). Location is playthrough-specific. Player position tracked via `playthrough.currentLocationId`.
 
-### Theme System (v2 — 4 themes × 34 tokens)
+### Theme System (v2 — 4 themes × 37 tokens)
 The frontend ships 4 themes: `mist` (default, light) | `dusk` (warm dark) | `library` (aged paper) | `moon` (cool dark). Switched via `data-theme` attribute on `<html>`. The backend `UserSettings.theme` enum is FROZEN at 5 legacy values (light/dark/cyberpunk/sepia/abyssal); `frontend/src/utils/themeBridge.ts` maps between them.
 
-Each theme defines 34 tokens (enforced by contract test in `__tests__/design-system/tokens.test.ts`):
+Themes live in `design-system/tokens/themes/` — one file per theme (`mist.ts`/`dusk.ts`/`library.ts`/`moon.ts`) + `template.ts` (copy-paste starter) + `README.md` (how to add a color/theme) + `index.ts` (registry). `tokens/themes.ts` is a re-export shim.
+
+Each theme defines 37 tokens (enforced by contract test in `__tests__/design-system/tokens.test.ts`):
 - **Surfaces**: `bg`, `surface`, `surface-2`
 - **Text**: `ink`, `ink-2`, `line`
-- **Accent**: `accent`, `accent-ink`, `accent-soft`
+- **Accent**: `accent`, `accent-ink`, `accent-soft`, `secondary`
 - **Semantic**: `success`/`success-soft`, `warning`/`warning-soft`, `danger`/`danger-soft`, `info`/`info-soft`
 - **Highlight**: `highlight`/`highlight-soft` (romance/mentor/epic)
 - **Muted**: `muted`/`muted-soft` (placeholder/inactive)
 - **Overlay**: `overlay` (scrim base)
+- **Context hues**: `arcane`/`nature`/`ember`/`frost` (+ `-soft`) — extra hues to color-match narrative contexts (magic/wild/fire/ice) without reusing a semantic status color
 - **Rarity**: `rar-common`/`rar-uncommon`/`rar-rare`/`rar-epic`/`rar-legendary` + soft variants
 
 **Rules:**
@@ -268,7 +271,7 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 | `ShareMenu` | Component | `frontend/src/components/social/ShareMenu.tsx` | Generates `/share/:token` share links (v1 tokens only) |
 | `LeaderboardWidget` | Component | `frontend/src/components/social/LeaderboardWidget.tsx` | Social leaderboard UI with friends/global and weekly/all-time toggles |
 | `Modal` | Primitive | `frontend/src/design-system/Modal.tsx` | Accessible dialog (focus trap, ESC, scrim, portal). Always pass `title` prop. |
-| `THEME_TOKENS` | Contract | `frontend/src/design-system/tokens/themes.ts` | 4 themes × 34 tokens; single source of truth for theme values |
+| `THEME_TOKENS` | Contract | `frontend/src/design-system/tokens/themes/` | 4 themes × 37 tokens (one file per theme + template + README); single source of truth for theme values |
 | `TOKEN_KEYS` | Contract | `frontend/src/design-system/tokens/contract.ts` | Enumerates all 34 token keys; used by parity test |
 | `RARITY_STYLES` | Palette | `frontend/src/design-system/colors.ts` | Rarity/status/relationship/fate/node color maps (all CSS var() or token classes) |
 | `themeBridge` | Utils | `frontend/src/utils/themeBridge.ts` | Maps 4 UI themes ↔ frozen backend enum; clamps unknown values |
@@ -283,7 +286,7 @@ Each theme defines 34 tokens (enforced by contract test in `__tests__/design-sys
 - **Error handling**: Backend uses custom error classes (AppError, NotFoundError, etc.) via errorHandler middleware
 - **API responses**: Consistent JSON shape `{ status, data, message }`; `/api/v1` uses `responseEnvelope` for JSON and keeps file/binary `res.send()` responses passthrough
 - **State management**: Zustand with `persist` middleware for settings/auth
-- **Styling**: TailwindCSS v4 utility classes; 4 themes × 34 tokens. NEVER hardcode colors — use semantic token classes.
+- **Styling**: TailwindCSS v4 utility classes; 4 themes × 37 tokens. NEVER hardcode colors — use semantic token classes.
 - **Git commits**: `type: description` format (feat, fix, refactor, chore)
 - **AI Tools**: Factory pattern `makeXxxTool(params)` returning Vercel AI SDK `tool()` with Zod schemas
 - **Soft delete**: Pre-query hooks auto-filter `deletedAt: null` and `archivedAt: null`
@@ -353,5 +356,5 @@ npm test           # Run tests
 - Image generation uses an in-memory queue system (single iterative drainer, no recursion). Providers: OpenAI-compatible `/images/generations` (openai/custom) and NVIDIA NIM (`nvidia` → `POST {baseUrl}/{model}`, default base `https://ai.api.nvidia.com/v1/genai`, e.g. model `black-forest-labs/flux-3-image-klein`); NVIDIA responses parsed from `artifacts[].base64` / `image` / `b64_json` / `url`.
 - i18n supports English and Vietnamese via custom `useTranslation()` hook (no external lib)
 - Writer agent uses `{{language}}` template variable for language-aware prompt rendering
-- Backend: 680 tests across 58 files; Frontend: 904 tests across 116 files
+- Backend: 680 tests across 58 files; Frontend: 909 tests across 118 files
 - Leaderboard weekly windows use UTC (Monday 00:00 UTC) to match dailyService

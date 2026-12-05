@@ -25,7 +25,7 @@ frontend/src/
 ├── types/           # TypeScript type definitions (entities, story, combat, theme)
 ├── utils/           # Utility functions (themeBridge, url)
 ├── i18n/            # Translation files (en/, vi/ — TypeScript modules per namespace)
-├── design-system/   # Design tokens (themes.ts, contract.ts), primitives (Modal, Button, Card, Badge, EntityCard, Drawer), colors.ts
+├── design-system/   # Design tokens (tokens/themes/ = one file per theme + template + README, contract.ts), primitives (Modal, Button, Card, Badge, EntityCard, Drawer), colors.ts
 ├── lib/             # Toast notification utility
 └── __tests__/       # Test setup + test-utils
 ```
@@ -40,7 +40,7 @@ frontend/src/
 | Debug auth state | `stores/authStore.ts` | JWT cookie-based auth |
 | Debug routing | `App.tsx` | Lazy-loaded route config; `/worlds/:id/map` for MapPage; public share page is `/share/:token`; `/play/:id` for reader; `/drafts` for draft listing |
 | Social UI | `pages/FriendsPage.tsx`, `components/social/` | Friends/blocked users, leaderboards, share menu, privacy settings |
-| Theme tokens | `design-system/tokens/themes.ts` + `index.css` | 4 themes × 34 tokens; contract test enforces parity |
+| Theme tokens | `design-system/tokens/themes/` (one file per theme + template.ts + README.md) + `index.css` | 4 themes × 37 tokens; contract test enforces parity |
 | Theme bridge | `utils/themeBridge.ts` | Maps 4 UI themes ↔ frozen backend enum (light/dark/cyberpunk/sepia/abyssal) |
 | Hardcoded colors | `design-system/colors.ts` | Rarity/status/relationship/fate/node palettes — all use CSS `var()` or token classes |
 | Game panel tabs | `components/game/tabs/` | 8 tab components (special items shown in Inventory); GameShell provides tab nav |
@@ -94,7 +94,7 @@ Rules for these additions:
 - Vite proxy forwards `/api` to `http://localhost:3001` in dev
 - Environment variables prefixed with `VITE_`
 - 4 themes: `mist` (default, light) | `dusk` (warm dark) | `library` (aged paper) | `moon` (cool dark). Switched via `data-theme` on `<html>`. Backend enum is frozen at 5 legacy values; `utils/themeBridge.ts` maps between them.
-- Each theme defines 34 tokens: surfaces (bg/surface/surface-2), text (ink/ink-2/line), accent (accent/accent-ink/accent-soft), semantic (success/warning/danger/info + soft variants), highlight (+soft), muted (+soft), overlay, rarity (5 levels + soft variants). Contract test in `__tests__/design-system/tokens.test.ts` enforces parity across all 4 themes.
+- Each theme defines 37 tokens: surfaces (bg/surface/surface-2), text (ink/ink-2/line), accent (accent/accent-ink/accent-soft/secondary), semantic (success/warning/danger/info + soft variants), highlight (+soft), muted (+soft), overlay, context hues (arcane/nature/ember/frost + soft), rarity (5 levels + soft variants). Contract test in `__tests__/design-system/tokens.test.ts` enforces parity across all 4 themes.
 - Mobile-responsive with Tailwind responsive prefixes
 - All page components rendered in `<Suspense fallback={...}>`
 - Toast notifications centralized in `lib/toast.ts` (wraps sonner)
@@ -104,4 +104,4 @@ Rules for these additions:
 - Whispers backend sanitizes non-ObjectId `relatedEntityId` values (LLM sometimes returns slugs) before caching — see `backend/src/routes/whispers.ts`.
 - **All API calls go through the shared axios `api` client** (`services/api.ts`) so a 401 transparently refreshes the access token and retries. The only intentional raw-`fetch` exceptions: (1) SSE streaming in `services/storyApi.ts` (`generateChapterStream`/`resumeChapterStream`) — the browser axios/XHR adapter cannot stream `response.body`; (2) `ShareMenu` image download — a media asset URL (Cloudinary/CDN), not a backend `/api` route. Do not reintroduce raw `fetch` for ordinary API calls (e.g. director/memory used to fail with "Không tải được …" after the 15-min cookie expired because they bypassed the refresh interceptor).
 - World detail image: `WorldDetailPage` polls `fetchWorld` (every 5s, up to ~2 min) while the world has no `imageUrl`, so a freshly generated image appears without a manual refresh — otherwise the placeholder's "Regenerate" button stays visible and gets clicked repeatedly (duplicate generations).
-- Tests: 904 across 116 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.
+- Tests: 909 across 118 files (Vitest + Testing Library). Production `tsc` (tsconfig.app.json) and ESLint both clean.
