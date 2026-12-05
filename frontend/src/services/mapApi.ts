@@ -14,8 +14,8 @@ export interface Continent {
   position?: MapPosition;
   /** Normalised centre within the world frame [0,1]. */
   center?: MapPosition;
-  /** Share of the world's area (Σ = 100 across continents). */
-  areaPercent?: number;
+  /** Estimated area in the world's area unit. */
+  area?: number;
   /** Optional normalised radius for drawing the footprint. */
   radius?: number;
   /** Symmetric adjacency: continents sharing a border. */
@@ -33,8 +33,8 @@ export interface Region {
   position?: MapPosition;
   /** Normalised centre within the continent frame [0,1]. */
   center?: MapPosition;
-  /** Share of the continent's area (Σ = 100 across regions). */
-  areaPercent?: number;
+  /** Estimated area in the world's area unit. */
+  area?: number;
   neighborRegions: string[];
   locations: Location[];
   dangerLevel: number;
@@ -51,8 +51,8 @@ export interface Location {
   position?: MapPosition;
   /** Normalised position within the region frame [0,1]. */
   pos?: MapPosition;
-  /** Share of the region's area (Σ = 100 across locations). */
-  areaPercent?: number;
+  /** Estimated area in the world's area unit. */
+  area?: number;
   discoveredAt: number;
   status: string;
   connectedLocations: string[];
@@ -63,8 +63,8 @@ export interface Location {
 export interface MapData {
   continents: Continent[];
   regions?: Region[];
-  /** Total world surface area (magnitude; world map only). */
-  totalAreaKm2?: number | null;
+  /** Total world surface area (magnitude in `areaUnit`; world map only). */
+  totalArea?: number | null;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
   areaUnit?: string | null;
 }
@@ -127,7 +127,7 @@ export interface ContinentUpdate {
   terrainType?: string;
   climate?: string;
   dominantCulture?: string;
-  areaPercent?: number;
+  area?: number;
   center?: MapPosition;
   neighborContinents?: string[];
 }
@@ -137,7 +137,7 @@ export interface RegionUpdate {
   description?: string;
   terrainType?: string;
   dangerLevel?: number;
-  areaPercent?: number;
+  area?: number;
   center?: MapPosition;
   neighborRegions?: string[];
   resources?: string[];

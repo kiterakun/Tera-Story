@@ -8,7 +8,7 @@ import {
   getLocationTypeStyle,
   getLocationStatusStyle,
 } from './locationStyles';
-import { formatPercent, compassDirection } from './geoLayout';
+import { formatArea, compassDirection } from './geoLayout';
 
 interface LocationCardProps {
   location: Location;
@@ -18,6 +18,8 @@ interface LocationCardProps {
   templates?: ResourceTemplate[];
   /** Names of connected locations (resolved by the parent). */
   neighborNames?: string[];
+  /** Display unit for the location's area (e.g. 'km²'). */
+  areaUnit?: string;
 }
 
 /**
@@ -27,7 +29,7 @@ interface LocationCardProps {
  * accent). The card is only used by the **playthrough** map; the world map
  * lists regions, not locations (DESIGN.md §3).
  */
-export function LocationCard({ location, isCurrent, isExpanded, onToggle, templates, neighborNames }: LocationCardProps) {
+export function LocationCard({ location, isCurrent, isExpanded, onToggle, templates, neighborNames, areaUnit }: LocationCardProps) {
   const t = useTranslation();
   const typeStyle = getLocationTypeStyle(location.type);
   const Icon = typeStyle.icon;
@@ -81,9 +83,9 @@ export function LocationCard({ location, isCurrent, isExpanded, onToggle, templa
             >
               {statusLabel}
             </span>
-            {location.areaPercent != null && (
+            {location.area != null && (
               <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-2 text-ink-2 border border-line">
-                {t.map.areaLabel}: {formatPercent(location.areaPercent)}
+                {t.map.areaLabel}: {formatArea(location.area, areaUnit)}
               </span>
             )}
             {direction !== 'C' && (

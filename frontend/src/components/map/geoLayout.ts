@@ -1,9 +1,9 @@
 /**
- * Pure geometry helpers for the spatial map visualisation.
+ * Pure geometry helpers for the map visualisation.
  *
  * The map frame is a 0..100 SVG viewBox. Normalised [0,1] coordinates are
- * projected into that frame with a padding, and node radius scales with the
- * square root of the area percentage (so visual area ∝ real area).
+ * projected into that frame with a padding. Areas are estimated magnitudes in
+ * the world's display unit and are formatted for display only.
  */
 
 export interface XY {
@@ -31,23 +31,10 @@ export function project(point: XY | undefined | null, pad = 10): Projected {
   return { cx: pad + x * span, cy: pad + y * span };
 }
 
-/** Node radius from an area percentage (visual area ∝ real area). */
-export function nodeRadius(areaPercent: number | undefined | null, maxR = 8, minR = 3): number {
-  const a = Math.max(0, Math.min(100, areaPercent ?? 0));
-  return minR + (maxR - minR) * Math.sqrt(a / 100);
-}
-
 /** Format an area value with its unit (empty string when unknown). */
 export function formatArea(value: number | undefined | null, unit = 'km²'): string {
   if (value == null || Number.isNaN(value)) return '';
   return `${Math.round(value).toLocaleString('en-US')} ${unit}`;
-}
-
-/** Format an area percentage for display. */
-export function formatPercent(areaPercent: number | undefined | null): string {
-  if (areaPercent == null || Number.isNaN(areaPercent)) return '';
-  const rounded = Math.round(areaPercent * 10) / 10;
-  return `${rounded}%`;
 }
 
 const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'] as const;

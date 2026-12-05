@@ -56,7 +56,7 @@ export async function runContextAgent(
     `World: ${world.name}`,
     `Genre: ${world.genre}`,
     `Description: ${world.description}`,
-    world.totalAreaKm2 ? `Total area: ${world.totalAreaKm2} km²` : '',
+    world.totalArea ? `Total area: ${world.totalArea} ${world.areaUnit || 'km²'}` : '',
     snapshot.templates.resource.length > 0
       ? `Resource Templates: ${snapshot.templates.resource.map((t) => `${t.key} (${t.type})`).join(', ')}`
       : '',
@@ -256,16 +256,17 @@ Based on the player's choice and the FULL story state above, produce the JSON co
 /** Compact geography block for the context prompt (L0/L1/L2/L3). */
 function buildGeographyInfo(snapshot: IWorldSnapshot): string {
   const { map, geography } = snapshot;
+  const unit = snapshot.world.areaUnit || 'km²';
   const lines: string[] = ['=== GEOGRAPHY ==='];
   if (map.currentContinent) {
-    lines.push(`Current Continent: ${map.currentContinent.name} (${map.currentContinent.areaKm2} km²)`);
+    lines.push(`Current Continent: ${map.currentContinent.name} (${map.currentContinent.area} ${unit})`);
   }
   if (map.currentRegion) {
-    lines.push(`Current Region: ${map.currentRegion.name} — terrain: ${map.currentRegion.terrainType}, danger: ${map.currentRegion.dangerLevel}, ${map.currentRegion.areaKm2} km²`);
+    lines.push(`Current Region: ${map.currentRegion.name} — terrain: ${map.currentRegion.terrainType}, danger: ${map.currentRegion.dangerLevel}, ${map.currentRegion.area} ${unit}`);
   }
   if (geography.currentLocation) {
     const l = geography.currentLocation;
-    lines.push(`Current Location: ${l.name} (${l.type}) — ${l.description} [${l.status}] (${l.areaKm2} km²)`);
+    lines.push(`Current Location: ${l.name} (${l.type}) — ${l.description} [${l.status}] (${l.area} ${unit})`);
   }
   if (geography.reachableLocations.length > 0) {
     lines.push(`Reachable: ${geography.reachableLocations.map((l) => `${l.name} (${l.type}) [id:${l.id}]`).join(', ')}`);
@@ -277,7 +278,7 @@ function buildGeographyInfo(snapshot: IWorldSnapshot): string {
     lines.push(`Adjacent Regions: ${map.adjacentRegions.map((r) => `${r.name} (danger ${r.dangerLevel})`).join(', ')}`);
   }
   if (map.continents.length > 0) {
-    lines.push(`World Map: ${map.continents.map((c) => `${c.name} (${c.areaPercent}%)`).join(', ')}`);
+    lines.push(`World Map: ${map.continents.map((c) => `${c.name} (${c.area} ${unit})`).join(', ')}`);
   }
   if (geography.undiscoveredCount > 0) {
     lines.push(`There are ${geography.undiscoveredCount} undiscovered location(s) in this region.`);

@@ -35,8 +35,8 @@ export interface IWorld {
   genre: 'fantasy' | 'sci-fi' | 'wuxia' | 'modern' | 'custom';
   userId: string;
   imageUrl?: string;
-  /** Total world surface area in km² (map agent fills this in when omitted). */
-  totalAreaKm2?: number;
+  /** Total world surface area (magnitude in `areaUnit`; map agent fills this in when omitted). */
+  totalArea?: number;
   resourceTemplates: IResourceTemplate[];
   locationResourceTemplates: IResourceTemplate[];
   organizationTemplates: IOrganizationTemplate[];

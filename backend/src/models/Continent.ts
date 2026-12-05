@@ -8,8 +8,8 @@ export interface IContinentDocument extends Document {
   climate: string;
   dominantCulture: string;
   regions: mongoose.Types.ObjectId[];
-  /** Share of the world's total area (Σ across continents = 100). */
-  areaPercent: number;
+  /** Estimated area of the continent, in the world's area unit. */
+  area: number;
   /** Normalised centre within the world frame [0,1]. */
   center: { x: number; y: number };
   /** Optional normalised radius for drawing the continent's footprint. */
@@ -53,10 +53,9 @@ const ContinentSchema = new Schema<IContinentDocument>(
         ref: 'Region',
       },
     ],
-    areaPercent: {
+    area: {
       type: Number,
       min: 0,
-      max: 100,
       default: 0,
     },
     center: {

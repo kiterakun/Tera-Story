@@ -13,7 +13,6 @@ import { renderPrompt } from './prompts/renderPrompt';
 import {
   clampPoint,
   clampUnit,
-  normalizePercents,
   validateMapInvariants,
 } from '../services/story/mapGeometry';
 
@@ -30,7 +29,7 @@ interface LLMLocationOutput {
   name: string;
   description: string;
   type: 'town' | 'dungeon' | 'wilderness' | 'ruin' | 'sanctuary' | 'crossroad';
-  areaPercent: number;
+  area: number;
   pos: { x: number; y: number };
 }
 
@@ -39,7 +38,7 @@ interface LLMRegionOutput {
   description: string;
   terrainType: string;
   dangerLevel: number;
-  areaPercent: number;
+  area: number;
   center: { x: number; y: number };
   neighborRegions: string[];
   seedLocations: LLMLocationOutput[];
@@ -51,24 +50,24 @@ interface LLMContinentOutput {
   terrainType: string;
   climate: string;
   dominantCulture: string;
-  areaPercent: number;
+  area: number;
   center: { x: number; y: number };
   neighborContinents: string[];
   regions: LLMRegionOutput[];
 }
 
 interface WorldMapOutput {
-  totalAreaKm2?: number;
+  totalArea?: number;
   continents: LLMContinentOutput[];
 }
 
 export interface GeneratedMapResult {
   continents: IContinentDocument[];
   regions: IRegionDocument[];
-  totalAreaKm2: number;
+  totalArea: number;
 }
 
-/** Default world area (km²) — Earth's surface (510.1M km²) is the average baseline. */
+/** Default world area — Earth's surface (510.1M) is the average baseline. */
 function defaultWorldArea(): number {
   return 510_100_000;
 }
@@ -86,19 +85,20 @@ function jitterPoint(index: number, total: number): { x: number; y: number } {
 export async function generateWorldMap(params: MapAgentParams): Promise<GeneratedMapResult> {
   const { worldId, worldDescription, genre, model, hint } = params;
 
-  // Resolve total world area — auto-generate when the world has none.
+  // Resolve total world area + unit — auto-generate the area when the world has none.
   const world = await World.findById(worldId).lean();
-  let totalAreaKm2 = world?.totalAreaKm2;
-  if (!totalAreaKm2 || totalAreaKm2 <= 0) {
-    totalAreaKm2 = defaultWorldArea();
+  const areaUnit = world?.areaUnit || 'km²';
+  let totalArea = world?.totalArea;
+  if (!totalArea || totalArea <= 0) {
+    totalArea = defaultWorldArea();
     await World.findByIdAndUpdate(
       worldId,
-      { $set: { totalAreaKm2 } },
+      { $set: { totalArea } },
       { returnDocument: 'after' },
     );
   }
 
-  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalAreaKm2} km².${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Distribute area percentages so each continent's regions sum to 100%% and all continents sum to 100%%. Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
+  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalArea} ${areaUnit}.${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Every area is an estimated magnitude expressed in ${areaUnit} (no percentages). Make the numbers add up: all continents' area should sum to about ${totalArea}; within each continent, its regions' area should sum to about that continent's area; within each region, its seed locations' area should sum to about that region's area. Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
 
   const result = streamText({
     model,
@@ -114,9 +114,6 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
     throw new Error('Invalid map data structure: missing continents array');
   }
 
-  // Normalise continent percentages to sum to 100.
-  const continentPercents = normalizePercents(mapData.continents.map((c) => Number(c.areaPercent) || 0));
-
   const createdContinents: IContinentDocument[] = [];
   const createdRegions: IRegionDocument[] = [];
   const continentByName = new Map<string, IContinentDocument>();
@@ -131,14 +128,13 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
       terrainType: contData.terrainType,
       climate: contData.climate,
       dominantCulture: contData.dominantCulture,
-      areaPercent: continentPercents[ci]!,
+      area: Number(contData.area) || 0,
       center: clampPoint(contData.center),
     });
     createdContinents.push(continent);
     continentByName.set(continent.name, continent);
 
     const regions = Array.isArray(contData.regions) ? contData.regions : [];
-    const regionPercents = normalizePercents(regions.map((r) => Number(r.areaPercent) || 0));
     const regionIds: string[] = [];
 
     for (let ri = 0; ri < regions.length; ri += 1) {
@@ -149,7 +145,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
         description: regData.description,
         terrainType: regData.terrainType,
         dangerLevel: regData.dangerLevel,
-        areaPercent: regionPercents[ri]!,
+        area: Number(regData.area) || 0,
         center: clampPoint(regData.center),
       });
       createdRegions.push(region);
@@ -159,7 +155,6 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
       // Seed undiscovered locations (exist but the player does not know them yet).
       const seeds = Array.isArray(regData.seedLocations) ? regData.seedLocations : [];
       if (seeds.length > 0) {
-        const locPercents = normalizePercents(seeds.map((s) => Number(s.areaPercent) || 0));
         // Seed locations are world-level (playthroughId null) until a playthrough reveals them.
         // Pre-initialise stats from the world templates so they are complete from the start.
         const seedStats = await initializeLocationDynamicStats(worldId);
@@ -173,7 +168,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
             type: seed.type,
             dynamicStats: seedStats,
             pos: clampPoint(seed.pos ?? jitterPoint(li, seeds.length)),
-            areaPercent: locPercents[li]!,
+            area: Number(seed.area) || 0,
             status: 'undiscovered',
             autoConnect: true,
           });
@@ -230,17 +225,8 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
     }
   }
 
-  // Validate invariants (log-only; generation already normalised the values).
+  // Validate invariants (log-only): coordinates in range, symmetric edges.
   const issues = validateMapInvariants({
-    continentPercents,
-    regionPercentsByContinent: mapData.continents.map((c) =>
-      normalizePercents((c.regions ?? []).map((r) => Number(r.areaPercent) || 0)),
-    ),
-    locationPercentsByRegion: mapData.continents.flatMap((c) =>
-      (c.regions ?? []).map((r) =>
-        normalizePercents((r.seedLocations ?? []).map((s) => Number(s.areaPercent) || 0)),
-      ),
-    ),
     points: createdContinents.map((c) => c.center as { x: number; y: number }),
     edges: [],
   });
@@ -248,7 +234,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
     console.warn('[MapGen] map invariants warning:', issues);
   }
 
-  return { continents: createdContinents, regions: createdRegions, totalAreaKm2 };
+  return { continents: createdContinents, regions: createdRegions, totalArea };
 }
 
 export interface AddLocationParams {
@@ -260,7 +246,7 @@ export interface AddLocationParams {
   connectedTo?: string;
   dynamicStats?: Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>;
   pos?: { x: number; y: number };
-  areaPercent?: number;
+  area?: number;
   status?: 'undiscovered' | 'known' | 'visited' | 'cleared';
   /** When true, connect the new location to the nearest existing location in the region. */
   autoConnect?: boolean;
@@ -276,7 +262,7 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
     connectedTo,
     dynamicStats,
     pos,
-    areaPercent,
+    area,
     status,
     autoConnect,
   } = params;
@@ -322,7 +308,7 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
     status: status ?? 'known',
     connectedLocations,
     pos: clampPoint(pos),
-    areaPercent: typeof areaPercent === 'number' ? areaPercent : 0,
+    area: typeof area === 'number' ? area : 0,
     dynamicStats: stats,
   });
 
@@ -335,9 +321,6 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
     );
   }
 
-  // Keep the region's location area percentages summing to ~100.
-  await rebalanceRegionArea(regionId);
-
   if (playthroughId) {
     emit(playthroughId, 'location:discovered', {
       location: location.toObject(),
@@ -346,22 +329,6 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
   }
 
   return location;
-}
-
-/**
- * Renormalise the areaPercent of all locations in a region so they sum to 100.
- * Keeps the map invariant true as locations are added during play.
- */
-export async function rebalanceRegionArea(regionId: string): Promise<void> {
-  const locations = await Location.find({ regionId }).select('_id areaPercent').lean();
-  if (locations.length === 0) return;
-  const percents = normalizePercents(locations.map((l) => Number(l.areaPercent) || 0));
-  for (let i = 0; i < locations.length; i += 1) {
-    const loc = locations[i]!;
-    if (Math.abs((loc.areaPercent ?? 0) - percents[i]!) > 0.001) {
-      await Location.findByIdAndUpdate(loc._id, { $set: { areaPercent: percents[i] } });
-    }
-  }
 }
 
 /**

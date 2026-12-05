@@ -4,10 +4,11 @@ import type { Types } from 'mongoose';
  * Deterministic geometry helpers for the 4-level world map
  * (World > Continent > Region > Location).
  *
- * Area is stored as a percentage at each level and converted to km² on demand:
- *   continentKm2 = worldKm2        × continent.areaPercent / 100
- *   regionKm2    = continentKm2    × region.areaPercent    / 100
- *   locationKm2  = regionKm2       × location.areaPercent  / 100
+ * Area is stored directly as an estimated magnitude in the world's display
+ * unit (`areaUnit`) at every level — there is no percentage. The map agent is
+ * prompted to produce areas that roughly sum up the hierarchy (continents →
+ * world, regions → continent, locations → region), but values are estimates,
+ * not a normalised invariant.
  *
  * Positions are nested, normalised [0,1] coordinates within the parent frame.
  * Adjacency is stored as symmetric arrays (neighbour ids) at every level.
@@ -16,35 +17,6 @@ import type { Types } from 'mongoose';
 export interface Point {
   x: number;
   y: number;
-}
-
-/** Share of a parent's area, in the same unit as the parent. */
-export function areaFromPercent(parentArea: number, areaPercent: number): number {
-  return (parentArea * areaPercent) / 100;
-}
-
-export function continentAreaKm2(totalAreaKm2: number | undefined | null, areaPercent: number): number {
-  return areaFromPercent(totalAreaKm2 ?? 0, areaPercent);
-}
-
-export function regionAreaKm2(
-  totalAreaKm2: number | undefined | null,
-  continentAreaPercent: number,
-  regionAreaPercent: number,
-): number {
-  return areaFromPercent(continentAreaKm2(totalAreaKm2, continentAreaPercent), regionAreaPercent);
-}
-
-export function locationAreaKm2(
-  totalAreaKm2: number | undefined | null,
-  continentAreaPercent: number,
-  regionAreaPercent: number,
-  locationAreaPercent: number,
-): number {
-  return areaFromPercent(
-    regionAreaKm2(totalAreaKm2, continentAreaPercent, regionAreaPercent),
-    locationAreaPercent,
-  );
 }
 
 /** Clamp a coordinate into the [0,1] unit interval. */
@@ -60,31 +32,6 @@ export function clampPoint(point: Point | undefined | null): Point {
     x: clampUnit(point?.x ?? 0.5),
     y: clampUnit(point?.y ?? 0.5),
   };
-}
-
-/**
- * Rescale an array of percentages so they sum to exactly 100 (within tolerance).
- * Non-negative; all-zero input is distributed evenly.
- */
-export function normalizePercents(values: number[]): number[] {
-  const clean = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
-  const sum = clean.reduce((a, b) => a + b, 0);
-  if (sum === 0) {
-    const even = 100 / clean.length;
-    return clean.map(() => even);
-  }
-  const scaled = clean.map((v) => (v / sum) * 100);
-  // Correct rounding drift on the largest bucket.
-  const rounded = scaled.map((v) => Math.round(v * 100) / 100);
-  const drift = 100 - rounded.reduce((a, b) => a + b, 0);
-  if (Math.abs(drift) > 0 && rounded.length > 0) {
-    let maxIdx = 0;
-    for (let i = 1; i < rounded.length; i += 1) {
-      if (rounded[i]! > rounded[maxIdx]!) maxIdx = i;
-    }
-    rounded[maxIdx] = Math.round((rounded[maxIdx]! + drift) * 100) / 100;
-  }
-  return rounded;
 }
 
 const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'] as const;
@@ -138,35 +85,14 @@ export interface InvariantIssue {
 
 /**
  * Validate map invariants:
- *  - area percentages sum to ~100 at each level
  *  - coordinates are within [0,1]
  *  - adjacency is symmetric
  */
 export function validateMapInvariants(params: {
-  continentPercents: number[];
-  regionPercentsByContinent: number[][];
-  locationPercentsByRegion: number[][];
   points: Point[];
   edges: Array<{ from: string; to: string }>;
-  tolerance?: number;
 }): InvariantIssue[] {
   const issues: InvariantIssue[] = [];
-  const tol = params.tolerance ?? 0.5;
-
-  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-  if (params.continentPercents.length > 0 && Math.abs(sum(params.continentPercents) - 100) > tol) {
-    issues.push({ level: 'world', message: `continent areaPercent sum = ${sum(params.continentPercents)}` });
-  }
-  params.regionPercentsByContinent.forEach((pcts, i) => {
-    if (pcts.length > 0 && Math.abs(sum(pcts) - 100) > tol) {
-      issues.push({ level: `continent[${i}]`, message: `region areaPercent sum = ${sum(pcts)}` });
-    }
-  });
-  params.locationPercentsByRegion.forEach((pcts, i) => {
-    if (pcts.length > 0 && Math.abs(sum(pcts) - 100) > tol) {
-      issues.push({ level: `region[${i}]`, message: `location areaPercent sum = ${sum(pcts)}` });
-    }
-  });
 
   params.points.forEach((p, i) => {
     if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) {

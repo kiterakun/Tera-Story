@@ -71,7 +71,7 @@ router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) 
   const worldId = getParam(req, res, 'worldId');
   if (!worldId) return;
 
-  const world = await World.findOne({ _id: worldId, userId }).select('_id totalAreaKm2 areaUnit').lean();
+  const world = await World.findOne({ _id: worldId, userId }).select('_id totalArea areaUnit').lean();
   if (!world) {
     notFound(res, 'World not found');
     return;
@@ -85,7 +85,7 @@ router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) 
     })
   );
 
-  res.json({ status: 'success', data: { continents: continentsWithRegions, totalAreaKm2: world.totalAreaKm2 ?? null, areaUnit: world.areaUnit ?? null } });
+  res.json({ status: 'success', data: { continents: continentsWithRegions, totalArea: world.totalArea ?? null, areaUnit: world.areaUnit ?? null } });
 });
 
 router.get('/continent/:continentId', authMiddleware, async (req: AuthRequest, res: Response) => {
@@ -299,7 +299,7 @@ const continentUpdateSchema = z.object({
   terrainType: z.string().optional(),
   climate: z.string().optional(),
   dominantCulture: z.string().optional(),
-  areaPercent: z.number().min(0).max(100).optional(),
+  area: z.number().min(0).optional(),
   center: centerSchema.optional(),
   neighborContinents: z.array(z.string()).optional(),
 });
@@ -309,7 +309,7 @@ const regionUpdateSchema = z.object({
   description: z.string().optional(),
   terrainType: z.string().optional(),
   dangerLevel: z.number().min(1).max(10).optional(),
-  areaPercent: z.number().min(0).max(100).optional(),
+  area: z.number().min(0).optional(),
   center: centerSchema.optional(),
   neighborRegions: z.array(z.string()).optional(),
   resources: z.array(z.string()).optional(),
@@ -321,7 +321,7 @@ const continentCreateSchema = z.object({
   terrainType: z.string().optional(),
   climate: z.string().optional(),
   dominantCulture: z.string().optional(),
-  areaPercent: z.number().min(0).max(100).optional(),
+  area: z.number().min(0).optional(),
   center: centerSchema.optional(),
 });
 
@@ -330,7 +330,7 @@ const regionCreateSchema = z.object({
   description: z.string().optional(),
   terrainType: z.string().optional(),
   dangerLevel: z.number().min(1).max(10).optional(),
-  areaPercent: z.number().min(0).max(100).optional(),
+  area: z.number().min(0).optional(),
   center: centerSchema.optional(),
 });
 

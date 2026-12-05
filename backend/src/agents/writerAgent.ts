@@ -73,22 +73,23 @@ function getToolsSystemPrompt(language: string): string {
 
 // ────────────────────────────────────────────────────────────────────────────
 
-function locLine(l: ILocationNode): string {
-  return `${l.name} (${l.type}, ${l.status}, ${Math.round(l.areaKm2)} km²) [id:${l.id}]`;
+function locLine(l: ILocationNode, unit: string): string {
+  return `${l.name} (${l.type}, ${l.status}, ${Math.round(l.area)} ${unit}) [id:${l.id}]`;
 }
 
 /** Geography block for Pass 1 (prose grounding). */
 function buildGeographyBlock(
   geo: IWorldSnapshot['geography'] | undefined,
   map: IWorldSnapshot['map'] | undefined,
+  unit: string,
 ): string {
   if (!geo && !map) return '';
   const lines: string[] = ['=== GEOGRAPHY (ground the scene in these real places) ==='];
-  if (map?.currentContinent) lines.push(`Continent: ${map.currentContinent.name} (${Math.round(map.currentContinent.areaKm2)} km²)`);
-  if (map?.currentRegion) lines.push(`Region: ${map.currentRegion.name} — terrain ${map.currentRegion.terrainType}, danger ${map.currentRegion.dangerLevel}, ${Math.round(map.currentRegion.areaKm2)} km²`);
-  if (geo?.currentLocation) lines.push(`Current Location: ${locLine(geo.currentLocation)}`);
-  if (geo && geo.reachableLocations.length > 0) lines.push(`Reachable now: ${geo.reachableLocations.map(locLine).join('; ')}`);
-  if (geo && geo.nearbyLocations.length > 0) lines.push(`Nearby (same region): ${geo.nearbyLocations.map(locLine).join('; ')}`);
+  if (map?.currentContinent) lines.push(`Continent: ${map.currentContinent.name} (${Math.round(map.currentContinent.area)} ${unit})`);
+  if (map?.currentRegion) lines.push(`Region: ${map.currentRegion.name} — terrain ${map.currentRegion.terrainType}, danger ${map.currentRegion.dangerLevel}, ${Math.round(map.currentRegion.area)} ${unit}`);
+  if (geo?.currentLocation) lines.push(`Current Location: ${locLine(geo.currentLocation, unit)}`);
+  if (geo && geo.reachableLocations.length > 0) lines.push(`Reachable now: ${geo.reachableLocations.map((l) => locLine(l, unit)).join('; ')}`);
+  if (geo && geo.nearbyLocations.length > 0) lines.push(`Nearby (same region): ${geo.nearbyLocations.map((l) => locLine(l, unit)).join('; ')}`);
   if (map && map.adjacentRegions.length > 0) lines.push(`Adjacent regions: ${map.adjacentRegions.map((r) => `${r.name} (danger ${r.dangerLevel})`).join(', ')}`);
   return lines.join('\n');
 }
@@ -254,7 +255,8 @@ export async function runWriterAgent(
   // --- Geography (L0/L1/L2/L3) + location graph (IDs for travel) ---
   const geo = snapshot?.geography;
   const mapInfo = snapshot?.map;
-  const geographyBlock = buildGeographyBlock(geo, mapInfo);
+  const areaUnit = snapshot?.world.areaUnit || 'km²';
+  const geographyBlock = buildGeographyBlock(geo, mapInfo, areaUnit);
   const locationGraphBlock = buildLocationGraphBlock(geo, mapInfo);
 
   // --- Opening phase (gradual onboarding across the first chapters) ---

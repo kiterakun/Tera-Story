@@ -1,33 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  normalizePercents,
   directionBetween,
   buildAdjacencyMatrix,
   validateMapInvariants,
-  continentAreaKm2,
-  regionAreaKm2,
-  locationAreaKm2,
   clampPoint,
 } from '../../services/story/mapGeometry';
 
 describe('mapGeometry', () => {
-  it('normalizes percentages to sum to 100', () => {
-    const p = normalizePercents([1, 1, 1]);
-    expect(Math.round(p.reduce((a, b) => a + b, 0))).toBe(100);
-  });
-
-  it('distributes evenly when all zero', () => {
-    const p = normalizePercents([0, 0, 0, 0]);
-    expect(p.every((v) => Math.round(v) === 25)).toBe(true);
-    expect(Math.round(p.reduce((a, b) => a + b, 0))).toBe(100);
-  });
-
-  it('computes nested areas', () => {
-    expect(continentAreaKm2(1000, 50)).toBe(500);
-    expect(regionAreaKm2(1000, 50, 40)).toBe(200);
-    expect(locationAreaKm2(1000, 50, 40, 25)).toBe(50);
-  });
-
   it('clamps points into [0,1]', () => {
     expect(clampPoint({ x: -1, y: 2 })).toEqual({ x: 0, y: 1 });
     expect(clampPoint(undefined)).toEqual({ x: 0.5, y: 0.5 });
@@ -46,24 +25,26 @@ describe('mapGeometry', () => {
     expect(m[0]![2]).toBe(false);
   });
 
-  it('flags asymmetric edges and bad sums', () => {
+  it('flags asymmetric edges', () => {
     const issues = validateMapInvariants({
-      continentPercents: [60, 60],
-      regionPercentsByContinent: [],
-      locationPercentsByRegion: [],
       points: [{ x: 0.5, y: 0.5 }],
       edges: [{ from: 'a', to: 'b' }],
     });
     const messages = issues.map((i) => i.message).join('|');
-    expect(messages).toContain('continent areaPercent sum');
     expect(messages).toContain('asymmetric');
+  });
+
+  it('flags out-of-range points', () => {
+    const issues = validateMapInvariants({
+      points: [{ x: -0.2, y: 1.4 }],
+      edges: [],
+    });
+    expect(issues.length).toBe(1);
+    expect(issues[0]!.message).toContain('out of [0,1]');
   });
 
   it('passes a well-formed map', () => {
     const issues = validateMapInvariants({
-      continentPercents: [50, 50],
-      regionPercentsByContinent: [[100]],
-      locationPercentsByRegion: [[100]],
       points: [{ x: 0.2, y: 0.2 }],
       edges: [{ from: 'a', to: 'b' }, { from: 'b', to: 'a' }],
     });

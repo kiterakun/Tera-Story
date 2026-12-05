@@ -55,7 +55,7 @@ export default function MapCustomizePage() {
       .then(({ world: w }) => {
         if (!active) return;
         setWorld(w);
-        setTotalArea(w.totalAreaKm2);
+        setTotalArea(w.totalArea);
         setAreaUnit(w.areaUnit || 'km²');
         setIsLoading(false);
       })
@@ -76,7 +76,7 @@ export default function MapCustomizePage() {
     setIsSavingArea(true);
     try {
       const updated = await updateWorld(worldId, {
-        totalAreaKm2: totalArea,
+        totalArea: totalArea,
         areaUnit: areaUnit.trim() || 'km²',
       });
       setWorld(updated);
@@ -120,7 +120,7 @@ export default function MapCustomizePage() {
         terrainType: c.terrainType,
         climate: c.climate,
         dominantCulture: c.dominantCulture,
-        areaPercent: c.areaPercent,
+        area: c.area,
         center: c.center,
         neighborContinents: c.neighborContinents,
       });
@@ -141,7 +141,7 @@ export default function MapCustomizePage() {
         description: r.description,
         terrainType: r.terrainType,
         dangerLevel: r.dangerLevel,
-        areaPercent: r.areaPercent,
+        area: r.area,
         center: r.center,
         neighborRegions: r.neighborRegions,
         resources: r.resources,
@@ -346,11 +346,11 @@ export default function MapCustomizePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input label={t.map.fieldName} value={c.name} onChange={(e) => patchContinent(c._id, { name: e.target.value })} />
               <Input
-                label={t.worldCreate.totalArea + ' (%)'}
+                label={t.map.areaLabel + (areaUnit ? ` (${areaUnit})` : '')}
                 type="number"
                 min={0}
-                value={c.areaPercent ?? ''}
-                onChange={(e) => patchContinent(c._id, { areaPercent: e.target.value.trim() === '' ? undefined : Number(e.target.value) })}
+                value={c.area ?? ''}
+                onChange={(e) => patchContinent(c._id, { area: e.target.value.trim() === '' ? undefined : Number(e.target.value) })}
               />
               <Input label={t.map.terrainLabel} value={c.terrainType ?? ''} onChange={(e) => patchContinent(c._id, { terrainType: e.target.value })} />
               <Input label={t.map.climateLabel} value={c.climate ?? ''} onChange={(e) => patchContinent(c._id, { climate: e.target.value })} />
@@ -389,11 +389,11 @@ export default function MapCustomizePage() {
                       onChange={(e) => patchRegion(c._id, r._id, { dangerLevel: Number(e.target.value) })}
                     />
                     <Input
-                      label={t.worldCreate.totalArea + ' (%)'}
+                      label={t.map.areaLabel + (areaUnit ? ` (${areaUnit})` : '')}
                       type="number"
                       min={0}
-                      value={r.areaPercent ?? ''}
-                      onChange={(e) => patchRegion(c._id, r._id, { areaPercent: e.target.value.trim() === '' ? undefined : Number(e.target.value) })}
+                      value={r.area ?? ''}
+                      onChange={(e) => patchRegion(c._id, r._id, { area: e.target.value.trim() === '' ? undefined : Number(e.target.value) })}
                     />
                     <Input label={t.map.terrainLabel} value={r.terrainType ?? ''} onChange={(e) => patchRegion(c._id, r._id, { terrainType: e.target.value })} />
                   </div>

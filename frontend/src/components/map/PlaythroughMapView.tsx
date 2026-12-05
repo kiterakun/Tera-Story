@@ -122,6 +122,7 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
                 isCurrent
                 isExpanded
                 templates={world?.locationResourceTemplates}
+                areaUnit={world?.areaUnit}
               />
 
               {travelDestinations.length > 0 && (
@@ -172,6 +173,7 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
                     expandedId={expandedId}
                     onToggleLocation={setExpandedId}
                     templates={world?.locationResourceTemplates}
+                    areaUnit={world?.areaUnit}
                   />
                 ))}
               </div>

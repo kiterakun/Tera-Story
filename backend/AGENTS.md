@@ -28,7 +28,7 @@ backend/src/
 | Task | Location | Notes |
 |------|----------|-------|
 | Story system | `services/story/`, `agents/` | Xem `docs/features/story-system/` |
-| Map/Geography | `routes/map.ts`, `agents/mapAgent.ts`, `services/story/mapGeometry.ts` | area %, toạ độ [0,1], cạnh đối xứng |
+| Map/Geography | `routes/map.ts`, `agents/mapAgent.ts`, `services/story/mapGeometry.ts` | area ước lượng theo `areaUnit`, toạ độ [0,1], cạnh đối xứng |
 | Add route | `routes/` | mount `src/index.ts`; `/api/v1` trước router auth rộng |
 | Add agent | `agents/` | prompt ở `prompts/` |
 | Add tool | `tools/` | factory `makeXxxTool()` + `execute()` |
@@ -63,5 +63,5 @@ backend/src/
 - **Memory inspector**: `GET /api/v1/playthroughs/:id/memory`.
 - **Chapter changes**: `GET /api/playthroughs/:pid/chapters/:cid/changes`.
 - **Items & special items thuộc protagonist**; context không còn `ownerName`/`owner`.
-- **Tests: 695 / 61 files.** tsc/lint/build sạch.
+- **Tests: 693 / 61 files.** tsc/lint/build sạch.
 - **Khi đổi code: cập nhật docs/backend + docs/features/story-system.**

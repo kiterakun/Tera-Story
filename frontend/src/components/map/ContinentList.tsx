@@ -1,7 +1,7 @@
 import { useTranslation } from '../../i18n';
 import { Globe, Mountain } from 'lucide-react';
 import { regionDangerChip } from './locationStyles';
-import { formatArea, formatPercent } from './geoLayout';
+import { formatArea } from './geoLayout';
 import type { MapData } from '../../services/mapApi';
 
 interface ContinentListProps {
@@ -32,7 +32,6 @@ export function ContinentList({ mapData }: ContinentListProps) {
     );
   }
 
-  const totalArea = mapData.totalAreaKm2 ?? null;
   const areaUnit = mapData.areaUnit ?? 'km²';
   const nameById = new Map(mapData.continents.map((c) => [c._id, c.name]));
 
@@ -77,10 +76,9 @@ export function ContinentList({ mapData }: ContinentListProps) {
             </span>
           </header>
 
-          {continent.areaPercent != null && (
+          {continent.area != null && (
             <p className="px-5 sm:px-6 pt-3 text-xs text-ink-2">
-              {t.map.areaLabel}: {formatPercent(continent.areaPercent)}
-              {totalArea != null && ` · ${formatArea((totalArea * continent.areaPercent) / 100, areaUnit)}`}
+              {t.map.areaLabel}: {formatArea(continent.area, areaUnit)}
             </p>
           )}
 
@@ -124,9 +122,9 @@ export function ContinentList({ mapData }: ContinentListProps) {
                         <span className="px-2 py-0.5 bg-surface rounded-md border border-line capitalize">
                           {region.terrainType}
                         </span>
-                        {region.areaPercent != null && (
+                        {region.area != null && (
                           <span className="px-2 py-0.5 bg-surface rounded-md border border-line">
-                            {t.map.areaLabel}: {formatPercent(region.areaPercent)}
+                            {t.map.areaLabel}: {formatArea(region.area, areaUnit)}
                           </span>
                         )}
                         {region.neighborRegions && region.neighborRegions.length > 0 && (

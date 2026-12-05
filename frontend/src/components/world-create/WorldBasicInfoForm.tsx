@@ -7,7 +7,7 @@ interface WorldBasicInfoFormProps {
   onNameChange: (value: string) => void;
   genre: World['genre'];
   onGenreChange: (value: World['genre']) => void;
-  totalAreaKm2?: number;
+  totalArea?: number;
   onTotalAreaChange: (value: number | undefined) => void;
   areaUnit?: string;
   onAreaUnitChange: (value: string | undefined) => void;
@@ -28,7 +28,7 @@ export function WorldBasicInfoForm({
   onNameChange,
   genre,
   onGenreChange,
-  totalAreaKm2,
+  totalArea,
   onTotalAreaChange,
   areaUnit,
   onAreaUnitChange,
@@ -76,7 +76,7 @@ export function WorldBasicInfoForm({
         placeholder={t.worldCreate.totalAreaPlaceholder}
         type="number"
         min={0}
-        value={totalAreaKm2 ?? ''}
+        value={totalArea ?? ''}
         onChange={(e) => {
           const raw = e.target.value;
           onTotalAreaChange(raw.trim() === '' ? undefined : Number(raw));

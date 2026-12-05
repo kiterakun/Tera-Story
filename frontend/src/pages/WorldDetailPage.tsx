@@ -401,9 +401,9 @@ export default function WorldDetailPage() {
             <p className="text-ink-2 leading-relaxed text-base whitespace-pre-wrap">
               {currentWorld.description || t.worldDetail.noDescription}
             </p>
-            {currentWorld.totalAreaKm2 != null && (
+            {currentWorld.totalArea != null && (
               <p className="mt-3 text-xs text-ink-2">
-                {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalAreaKm2).toLocaleString('en-US')} {currentWorld.areaUnit || 'km²'}
+                {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalArea).toLocaleString('en-US')} {currentWorld.areaUnit || 'km²'}
               </p>
             )}
           </div>

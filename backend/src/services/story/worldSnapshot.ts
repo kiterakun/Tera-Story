@@ -24,9 +24,6 @@ import type {
   IOrganizationRef,
 } from '../../types/agent.types';
 import {
-  continentAreaKm2,
-  regionAreaKm2,
-  locationAreaKm2,
   clampPoint,
 } from './mapGeometry';
 
@@ -45,7 +42,7 @@ type LocDoc = {
   type: string;
   description: string;
   status: string;
-  areaPercent?: number;
+  area?: number;
   pos?: { x: number; y: number };
   connectedLocations?: Array<{ toString(): string }>;
   dynamicStats?: Array<{ k: string; v: string | number | boolean }>;
@@ -57,7 +54,7 @@ type RegionDoc = {
   name: string;
   terrainType: string;
   dangerLevel: number;
-  areaPercent?: number;
+  area?: number;
   center?: { x: number; y: number };
   neighborRegions?: Array<{ toString(): string }>;
 };
@@ -66,12 +63,11 @@ type ContinentDoc = {
   _id: { toString(): string };
   name: string;
   terrainType: string;
-  areaPercent?: number;
+  area?: number;
 };
 
 function toLocNode(
   loc: LocDoc,
-  areaKm2: number,
 ): ILocationNode {
   return {
     id: loc._id.toString(),
@@ -79,8 +75,7 @@ function toLocNode(
     type: loc.type,
     description: loc.description,
     status: loc.status,
-    areaPercent: loc.areaPercent ?? 0,
-    areaKm2,
+    area: loc.area ?? 0,
     pos: clampPoint(loc.pos),
     connectedLocationIds: (loc.connectedLocations ?? []).map((id) => id.toString()),
     dynamicStats: Object.fromEntries((loc.dynamicStats ?? []).map((s) => [s.k, s.v])),
@@ -101,7 +96,8 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
 
   const world = await World.findById(playthrough.worldId).lean();
   if (!world) throw new Error('World not found');
-  const totalAreaKm2 = world.totalAreaKm2;
+  const totalArea = world.totalArea;
+  const areaUnit = world.areaUnit;
 
   const [
     characters,
@@ -146,24 +142,13 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       if (regionDoc) {
         continentDoc = (contById.get(regionDoc.continentId.toString()) as unknown as ContinentDoc) ?? null;
       }
-      const areaKm2 = locationAreaKm2(
-        totalAreaKm2,
-        continentDoc?.areaPercent ?? 0,
-        regionDoc?.areaPercent ?? 0,
-        current.areaPercent ?? 0,
-      );
-      currentLocationNode = toLocNode(current, areaKm2);
+      currentLocationNode = toLocNode(current);
 
       // Reachable (L0): connectedLocations of the current location.
       const connectedIds = (current.connectedLocations ?? []).map((id) => id.toString());
       if (connectedIds.length > 0) {
         const reach = (await Location.find({ _id: { $in: connectedIds } }).lean()) as unknown as LocDoc[];
-        reachableLocations = reach.map((l) =>
-          toLocNode(
-            l,
-            locationAreaKm2(totalAreaKm2, continentDoc?.areaPercent ?? 0, regionDoc?.areaPercent ?? 0, l.areaPercent ?? 0),
-          ),
-        );
+        reachableLocations = reach.map((l) => toLocNode(l));
       }
 
       // Nearby (L1): same region, known/visited, excluding current.
@@ -174,12 +159,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
         _id: { $ne: current._id as unknown as import('mongoose').Types.ObjectId },
         archivedAt: null,
       }).lean()) as unknown as LocDoc[];
-      nearbyLocations = near.map((l) =>
-        toLocNode(
-          l,
-          locationAreaKm2(totalAreaKm2, continentDoc?.areaPercent ?? 0, regionDoc?.areaPercent ?? 0, l.areaPercent ?? 0),
-        ),
-      );
+      nearbyLocations = near.map((l) => toLocNode(l));
 
       undiscoveredCount = await Location.countDocuments({
         regionId: current.regionId,
@@ -200,12 +180,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
         status: { $in: ['known', 'visited'] },
         archivedAt: null,
       }).lean()) as unknown as LocDoc[];
-      nearbyLocations = near.map((l) =>
-        toLocNode(
-          l,
-          locationAreaKm2(totalAreaKm2, continentDoc?.areaPercent ?? 0, regionDoc?.areaPercent ?? 0, l.areaPercent ?? 0),
-        ),
-      );
+      nearbyLocations = near.map((l) => toLocNode(l));
       undiscoveredCount = await Location.countDocuments({
         regionId: firstRegion._id,
         playthroughId,
@@ -220,8 +195,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       id: continentDoc._id.toString(),
       name: continentDoc.name,
       terrainType: continentDoc.terrainType,
-      areaPercent: continentDoc.areaPercent ?? 0,
-      areaKm2: continentAreaKm2(totalAreaKm2, continentDoc.areaPercent ?? 0),
+      area: continentDoc.area ?? 0,
     };
   }
   if (regionDoc) {
@@ -230,8 +204,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       name: regionDoc.name,
       terrainType: regionDoc.terrainType,
       dangerLevel: regionDoc.dangerLevel,
-      areaPercent: regionDoc.areaPercent ?? 0,
-      areaKm2: regionAreaKm2(totalAreaKm2, continentDoc?.areaPercent ?? 0, regionDoc.areaPercent ?? 0),
+      area: regionDoc.area ?? 0,
       center: clampPoint(regionDoc.center),
       neighborRegionIds: (regionDoc.neighborRegions ?? []).map((id) => id.toString()),
     };
@@ -243,14 +216,14 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
         name: string;
         terrainType: string;
         dangerLevel: number;
-        areaPercent?: number;
+        area?: number;
       }>;
       adjacentRegions = adj.map((r) => ({
         id: r._id.toString(),
         name: r.name,
         terrainType: r.terrainType,
         dangerLevel: r.dangerLevel,
-        areaKm2: regionAreaKm2(totalAreaKm2, continentDoc?.areaPercent ?? 0, r.areaPercent ?? 0),
+        area: r.area ?? 0,
       }));
     }
   }
@@ -367,15 +340,13 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   }));
 
   const continentsSkeleton = continents.map((c) => {
-    const areaPercent = c.areaPercent ?? 0;
     return {
       id: c._id.toString(),
       name: c.name,
       terrainType: c.terrainType,
       climate: c.climate,
       dominantCulture: c.dominantCulture,
-      areaPercent,
-      areaKm2: continentAreaKm2(totalAreaKm2, areaPercent),
+      area: c.area ?? 0,
       center: clampPoint(c.center as { x: number; y: number } | undefined),
       neighborIds: ((c as { neighborContinents?: Array<{ toString(): string }> }).neighborContinents ?? []).map((id) =>
         id.toString(),
@@ -386,7 +357,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   const director = playthrough.directorSettings ?? { tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' };
 
   return {
-    world: { name: world.name, genre: world.genre, description: world.description, totalAreaKm2 },
+    world: { name: world.name, genre: world.genre, description: world.description, totalArea, areaUnit },
     map: {
       continents: continentsSkeleton,
       currentContinent,

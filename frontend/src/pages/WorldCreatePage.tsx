@@ -66,7 +66,7 @@ export default function WorldCreatePage() {
             if (result.name) next.name = result.name;
             if (result.description) next.description = result.description;
             if (result.genre) next.genre = result.genre as typeof s.genre;
-            if (typeof result.totalAreaKm2 === 'number' && result.totalAreaKm2 > 0) next.totalAreaKm2 = result.totalAreaKm2;
+            if (typeof result.totalArea === 'number' && result.totalArea > 0) next.totalArea = result.totalArea;
             if (result.areaUnit) next.areaUnit = result.areaUnit;
             if (result.resourceTemplates?.length) next.resources = result.resourceTemplates as typeof s.resources;
             if (result.locationResourceTemplates?.length) next.locationResources = result.locationResourceTemplates as typeof s.locationResources;

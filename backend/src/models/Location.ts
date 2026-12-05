@@ -21,8 +21,8 @@ export interface ILocationDocument extends Document {
   discoveredAt: number;
   status: 'undiscovered' | 'known' | 'visited' | 'cleared';
   connectedLocations: mongoose.Types.ObjectId[];
-  /** Share of the parent region's area (Σ across locations = 100). */
-  areaPercent: number;
+  /** Estimated area of the location, in the world's area unit. */
+  area: number;
   /** Normalised position within the region frame [0,1]. */
   pos: { x: number; y: number };
   dynamicStats: IDynamicStat[];
@@ -71,10 +71,9 @@ const LocationSchema = new Schema<ILocationDocument>(
         ref: 'Location',
       },
     ],
-    areaPercent: {
+    area: {
       type: Number,
       min: 0,
-      max: 100,
       default: 0,
     },
     pos: {

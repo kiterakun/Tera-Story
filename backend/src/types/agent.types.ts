@@ -62,15 +62,15 @@ export interface ILocationNode {
   type: string;
   description: string;
   status: string;
-  areaPercent: number;
-  areaKm2: number;
+  /** Estimated area in the world's area unit. */
+  area: number;
   pos: { x: number; y: number };
   connectedLocationIds: string[];
   dynamicStats?: Record<string, string | number | boolean>;
 }
 
 export interface IWorldSnapshot {
-  world: { name: string; genre: string; description: string; totalAreaKm2?: number };
+  world: { name: string; genre: string; description: string; totalArea?: number; areaUnit?: string };
   map: {
     continents: Array<{
       id: string;
@@ -78,8 +78,7 @@ export interface IWorldSnapshot {
       terrainType: string;
       climate: string;
       dominantCulture: string;
-      areaPercent: number;
-      areaKm2: number;
+      area: number;
       center: { x: number; y: number };
       neighborIds: string[];
     }>;
@@ -87,20 +86,18 @@ export interface IWorldSnapshot {
       id: string;
       name: string;
       terrainType: string;
-      areaPercent: number;
-      areaKm2: number;
+      area: number;
     } | null;
     currentRegion: {
       id: string;
       name: string;
       terrainType: string;
       dangerLevel: number;
-      areaPercent: number;
-      areaKm2: number;
+      area: number;
       center: { x: number; y: number };
       neighborRegionIds: string[];
     } | null;
-    adjacentRegions: Array<{ id: string; name: string; terrainType: string; dangerLevel: number; areaKm2: number }>;
+    adjacentRegions: Array<{ id: string; name: string; terrainType: string; dangerLevel: number; area: number }>;
   };
   geography: {
     currentLocation: ILocationNode | null;

@@ -15,6 +15,8 @@ interface RegionGroupProps {
   templates?: ResourceTemplate[];
   /** Danger level of the region (0–10) when known. */
   dangerLevel?: number;
+  /** Display unit for location areas (e.g. 'km²'). */
+  areaUnit?: string;
 }
 
 /**
@@ -33,6 +35,7 @@ export function RegionGroup({
   onToggleLocation,
   templates,
   dangerLevel,
+  areaUnit,
 }: RegionGroupProps) {
   const t = useTranslation();
   const nameById = new Map(locations.map((l) => [l._id, l.name]));
@@ -62,6 +65,7 @@ export function RegionGroup({
             isExpanded={expandedId === loc._id}
             onToggle={onToggleLocation ? () => onToggleLocation(loc._id) : undefined}
             templates={templates}
+            areaUnit={areaUnit}
             neighborNames={(loc.connectedLocations ?? [])
               .map((id) => nameById.get(id))
               .filter((n): n is string => Boolean(n))}

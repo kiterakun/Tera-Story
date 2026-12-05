@@ -5,7 +5,7 @@
 > Chi tiết kiến trúc & tính năng nằm ở `docs/`. **Mỗi thay đổi code phải cập nhật docs tương ứng trong cùng commit.** Xem [docs/README.md](docs/README.md).
 
 ## OVERVIEW
-Tera-Story — nền tảng truyện tương tác AI. Backend (Express + MongoDB/Mongoose + TS) phục vụ React SPA (Vite + TailwindCSS v4 + Zustand). AI agent (writer, context, support, map, image) qua Vercel AI SDK. Địa lý 4 tầng World > Continent > Region > Location (area %, toạ độ lồng [0,1], cạnh đối xứng).
+Tera-Story — nền tảng truyện tương tác AI. Backend (Express + MongoDB/Mongoose + TS) phục vụ React SPA (Vite + TailwindCSS v4 + Zustand). AI agent (writer, context, support, map, image) qua Vercel AI SDK. Địa lý 4 tầng World > Continent > Region > Location (area ước lượng theo đơn vị tuỳ chỉnh, toạ độ lồng [0,1], cạnh đối xứng).
 
 ## STRUCTURE
 ```
@@ -28,7 +28,7 @@ Tera-Story/
 ## CORE SYSTEMS (tóm tắt — chi tiết ở docs/features/story-system/)
 - **WorldSnapshot**: nguồn sự thật tất định, build 1 lần/chương, LOD L0–L3, dùng chung Context + Writer P1/P2.
 - **Luồng**: prepare → ensureMapExists(await) → buildSnapshot → context → writing → tools → post_effects → travel → complete.
-- **Map**: areaPercent (Σ=100), center/pos [0,1] lồng, neighbor arrays đối xứng; undiscovered = tồn tại nhưng player chưa biết; di chuyển 3 tầng.
+- **Map**: `area` (diện tích ước lượng, cùng đơn vị `areaUnit`; prompt agent yêu cầu khớp tổng), center/pos [0,1] lồng, neighbor arrays đối xứng; undiscovered = tồn tại nhưng player chưa biết; di chuyển 3 tầng.
 - **Context/Writer**: Context diễn giải; Writer P1 viết prose (có GEOGRAPHY + status); Writer P2 tools + choices (có LOCATION GRAPH ID).
 - **Dynamic stats**: number/text/progress/enum/pool/object; init từ resourceTemplates/locationResourceTemplates/organizationTemplates.
 - **Entity archive**: archivedAt null (pre-hooks); archive/restore.
@@ -75,7 +75,7 @@ cd frontend && npm run dev | build | lint | test
 
 ## NOTES
 - CI: GitHub Actions (lint+test+build, Node 22).
-- Backend tests: MongoDB Memory Server. **Backend 695 test / 61 files; Frontend 915 test / 120 files.**
+- Backend tests: MongoDB Memory Server. **Backend 693 test / 61 files; Frontend 914 test / 120 files.**
 - Per-user provider keys từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`).
 - i18n EN/VI custom hook.
 - **Khi đổi code: cập nhật docs/ + AGENTS.md; docs và codebase luôn khớp.**

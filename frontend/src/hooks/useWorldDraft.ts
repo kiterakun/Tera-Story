@@ -8,7 +8,7 @@ export interface WorldDraftState {
   description: string;
   genre: World['genre'];
   /** Total world area (magnitude; optional; map agent fills a default when blank). */
-  totalAreaKm2?: number;
+  totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
   areaUnit?: string;
   /** Free-form hint steering AI map generation at world creation. */
@@ -24,7 +24,7 @@ export const INITIAL_WORLD_DRAFT: WorldDraftState = {
   name: '',
   description: '',
   genre: 'fantasy',
-  totalAreaKm2: undefined,
+  totalArea: undefined,
   areaUnit: 'km²',
   mapPrompt: '',
   resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
@@ -38,7 +38,7 @@ const DRAFT_FIELDS: Array<keyof WorldDraftState> = [
   'name',
   'description',
   'genre',
-  'totalAreaKm2',
+  'totalArea',
   'areaUnit',
   'mapPrompt',
   'resources',
@@ -55,7 +55,7 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['wor
     name: d.name ?? '',
     description: d.description ?? '',
     genre: d.genre ?? 'fantasy',
-    totalAreaKm2: d.totalAreaKm2,
+    totalArea: d.totalArea,
     areaUnit: d.areaUnit ?? INITIAL_WORLD_DRAFT.areaUnit,
     mapPrompt: d.mapPrompt ?? '',
     resources: d.resources ?? INITIAL_WORLD_DRAFT.resources,
@@ -96,7 +96,7 @@ export function useWorldDraft() {
       name: state.name,
       description: state.description,
       genre: state.genre,
-      totalAreaKm2: state.totalAreaKm2,
+      totalArea: state.totalArea,
       areaUnit: state.areaUnit,
       mapPrompt: state.mapPrompt,
       resources: state.resources,

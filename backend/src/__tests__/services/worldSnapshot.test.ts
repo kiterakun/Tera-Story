@@ -23,7 +23,7 @@ describe('buildWorldSnapshot', () => {
       description: 'A world for snapshot tests',
       genre: 'fantasy',
       userId: user._id,
-      totalAreaKm2: 1000,
+      totalArea: 1000,
     });
 
     const continent = await Continent.create({
@@ -32,7 +32,7 @@ describe('buildWorldSnapshot', () => {
       terrainType: 'temperate',
       climate: 'mild',
       dominantCulture: 'none',
-      areaPercent: 100,
+      area: 1000,
       center: { x: 0.5, y: 0.5 },
     });
     const region = await Region.create({
@@ -40,7 +40,7 @@ describe('buildWorldSnapshot', () => {
       name: 'Greenfields',
       terrainType: 'plains',
       dangerLevel: 2,
-      areaPercent: 100,
+      area: 1000,
       center: { x: 0.5, y: 0.5 },
     });
     regionId = String(region._id);
@@ -60,7 +60,7 @@ describe('buildWorldSnapshot', () => {
       name: 'Haven',
       type: 'town',
       status: 'known',
-      areaPercent: 60,
+      area: 600,
       pos: { x: 0.4, y: 0.4 },
     });
     currentLocationId = String(current._id);
@@ -70,7 +70,7 @@ describe('buildWorldSnapshot', () => {
       name: 'Hidden Cave',
       type: 'dungeon',
       status: 'undiscovered',
-      areaPercent: 40,
+      area: 400,
       pos: { x: 0.8, y: 0.8 },
     });
     await Playthrough.updateOne({ _id: pt._id }, { $set: { currentLocationId: current._id } });
@@ -83,12 +83,12 @@ describe('buildWorldSnapshot', () => {
       language: 'en',
     });
 
-    expect(snap.world.totalAreaKm2).toBe(1000);
+    expect(snap.world.totalArea).toBe(1000);
     expect(snap.map.currentRegion?.id).toBe(regionId);
-    expect(snap.map.currentRegion?.areaKm2).toBe(1000);
+    expect(snap.map.currentRegion?.area).toBe(1000);
     expect(snap.map.continents).toHaveLength(1);
     expect(snap.geography.currentLocation?.id).toBe(currentLocationId);
-    expect(snap.geography.currentLocation?.areaKm2).toBe(600);
+    expect(snap.geography.currentLocation?.area).toBe(600);
     expect(snap.geography.undiscoveredCount).toBe(1);
     expect(snap.currentRegionId).toBe(regionId);
   });

@@ -8,10 +8,10 @@ Tera-Story là nền tảng truyện tương tác AI. Monorepo gồm 2 package:
 ## Phân cấp địa lý (4 tầng)
 
 ```
-World  (totalAreaKm2)
- └─ Continent  (areaPercent Σ=100, center[0,1], neighborContinents[])
-     └─ Region  (areaPercent Σ=100, center[0,1], neighborRegions[])
-         └─ Location  (areaPercent Σ=100, pos[0,1], connectedLocations[], status)
+World  (totalArea, areaUnit)
+ └─ Continent  (area ước lượng, center[0,1], neighborContinents[])
+     └─ Region  (area ước lượng, center[0,1], neighborRegions[])
+         └─ Location  (area ước lượng, pos[0,1], connectedLocations[], status)
 ```
 
 - Diện tích lưu dạng **%**, km² **tự tính** (xem `backend/src/services/story/mapGeometry.ts`).

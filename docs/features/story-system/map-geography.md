@@ -2,10 +2,10 @@
 
 ## Định lượng diện tích
 
-- `World.totalAreaKm2` (mapAgent tự sinh nếu trống, theo genre).
-- Continent/Region/Location: `areaPercent` — **Σ = 100** mỗi cấp.
-- km² dẫn xuất: `continentKm2 = worldKm2 × %/100`; `regionKm2 = continentKm2 × %/100`; `locationKm2 = regionKm2 × %/100` (`mapGeometry.ts`).
-- `rebalanceRegionArea()` giữ Σ=100 khi location được thêm lúc chơi.
+- `World.totalArea` (magnitude trong đơn vị `World.areaUnit`; mapAgent tự sinh nếu trống, theo genre).
+- Continent/Region/Location: `area` — **diện tích ước lượng tự nhập**, cùng đơn vị với world (không còn phần trăm).
+- Không dẫn xuất km²: mỗi cấp lưu thẳng `area`; agent sinh map được prompt để các số **khớp** xuống theo tầng (lục địa ~ tổng; vùng ~ lục địa; location ~ vùng).
+- Áp dụng cho **world mới** (world cũ không migrate).
 
 ## Vị trí tương đối
 
@@ -24,9 +24,9 @@
 ## Sinh bản đồ (`mapAgent.generateWorldMap`)
 
 1. `ensureMapExists` **await** (đồng bộ) trước snapshot.
-2. LLM sinh continent/region + `seedLocations` (undiscovered) theo `map.prompt.md`.
-3. `normalizePercents` ép Σ=100; `clampPoint` kẹp [0,1]; wire cạnh đối xứng.
-4. `validateMapInvariants` (log-only) — Σ=100, toạ độ, đối xứng.
+2. LLM sinh continent/region + `seedLocations` (undiscovered) theo `map.prompt.md` (area ước lượng theo `areaUnit`, prompt yêu cầu khớp tổng).
+3. `clampPoint` kẹp [0,1]; wire cạnh đối xứng.
+4. `validateMapInvariants` (log-only) — toạ độ ∈ [0,1], cạnh đối xứng.
 
 ## Location: tạo & trạng thái
 
@@ -45,4 +45,4 @@
 
 ## Invariants
 
-`validateMapInvariants`: Σ areaPercent = 100 ± 0.5 mỗi cấp; toạ độ ∈ [0,1]; cạnh đối xứng. Áp dụng cho **world mới** (world cũ không migrate).
+`validateMapInvariants`: toạ độ ∈ [0,1]; cạnh đối xứng. (Area là ước lượng, không ép tổng — việc khớp tổng do prompt agent đảm bảo.) Áp dụng cho **world mới** (world cũ không migrate).

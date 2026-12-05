@@ -6,7 +6,7 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 
 | Nhóm dữ liệu | Context Agent | Writer Pass 1 (prose) | Writer Pass 2 (tools) |
 |---|---|---|---|
-| Thế giới (name/genre/desc/totalAreaKm2) | ✅ | ✅ | 🟡 gián tiếp |
+| Thế giới (name/genre/desc/totalArea/areaUnit) | ✅ | ✅ | 🟡 gián tiếp |
 | Resource templates (character stats) | ✅ | ❌ | ✅ |
 | Location resource templates | ✅ | ❌ | ✅ |
 | Special item categories | ✅ | ❌ | ✅ |

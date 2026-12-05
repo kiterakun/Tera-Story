@@ -63,5 +63,5 @@ frontend/src/
 - Reading font custom (Settings → Typography): `uiStore.readingFont` → `--font-read`.
 - Game panel mở qua `#section-game`, floating action bar, hoặc `setGamePanelOpen(true)`.
 - **Map**: text-based (không visualization) + thông tin diện tích/hướng/lân cận; `geoLayout.ts` (project/compassDirection/format), `LocationCard`, `RegionGroup`, `ContinentList`.
-- **Tests: 915 / 120 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
+- **Tests: 914 / 120 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
 - **Khi đổi code: cập nhật docs/frontend (và docs/features/story-system nếu ảnh hưởng hiển thị story/map).**

@@ -9,7 +9,7 @@
 | Orchestrator | `backend/src/services/story/statefulOrchestrator.ts` | State machine: context→writing→tools→post_effects→travel→complete; retry/resume; ensureMapExists; buildWorldSnapshot |
 | Chuẩn bị chương | `backend/src/services/story/chapterPreparation.ts` | Validate ownership, protagonist, settings, arc, tạo placeholder chapter |
 | WorldSnapshot | `backend/src/services/story/worldSnapshot.ts` | Lắp ráp dữ liệu tất định (LOD L0–L3) từ DB |
-| Map geometry | `backend/src/services/story/mapGeometry.ts` | areaKm2, direction, adjacency matrix, invariants |
+| Map geometry | `backend/src/services/story/mapGeometry.ts` | direction, adjacency matrix, invariants (area là ước lượng) |
 | Context agent | `backend/src/agents/contextAgent.ts` + `prompts/context.prompt.md` | Diễn giải trạng thái → outline/scene/activeChars |
 | Writer agent | `backend/src/agents/writerAgent.ts` + `prompts/writer.prompt.xml`, `writer-tools.prompt.xml` | Pass 1 prose; Pass 2 tools + choices |
 | Map agent | `backend/src/agents/mapAgent.ts` + `prompts/map.prompt.md` | Sinh continent/region + seed undiscovered locations; addLocation/reveal |
@@ -33,7 +33,7 @@
 
 - Protagonist phải tồn tại trước khi sinh chương.
 - Map phải tồn tại (đồng bộ) trước context.
-- Σ areaPercent = 100 mỗi cấp; cạnh đối xứng; toạ độ ∈ [0,1].
+- Area là diện tích ước lượng (cùng đơn vị `areaUnit`), prompt agent yêu cầu khớp tổng; cạnh đối xứng; toạ độ ∈ [0,1].
 - `generateChoices` phải có 3–4 lựa chọn (retry → LLM → static fallback).
 - Item/special item luôn thuộc protagonist; status hiển thị cho writer.
 - `undiscovered` location được reveal khi player tới.
