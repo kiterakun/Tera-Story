@@ -116,6 +116,51 @@ describe('imageService – queueImageGeneration', () => {
     expect(generateImage).toHaveBeenCalledTimes(2);
   });
 
+  it('dedupes rapid re-queue of the same entity (cooldown) but honors force', async () => {
+    queueImageGeneration(
+      { name: 'Solo', description: 'Only once' },
+      'character',
+      'char-cool',
+      worldId,
+      userId,
+    );
+
+    await vi.waitFor(
+      async () => {
+        const task = await ImageTask.findOne({ entityId: 'char-cool' }).lean();
+        expect(task?.status).toBe('completed');
+      },
+      { timeout: 5000 },
+    );
+
+    // Immediate auto re-queue is suppressed by the cooldown.
+    queueImageGeneration(
+      { name: 'Solo', description: 'Only once' },
+      'character',
+      'char-cool',
+      worldId,
+      userId,
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await ImageTask.countDocuments({ entityId: 'char-cool' })).toBe(1);
+
+    // A forced (manual Regenerate) queue is allowed through.
+    queueImageGeneration(
+      { name: 'Solo', description: 'Forced' },
+      'character',
+      'char-cool',
+      worldId,
+      userId,
+      true,
+    );
+    await vi.waitFor(
+      async () => {
+        expect(await ImageTask.countDocuments({ entityId: 'char-cool' })).toBe(2);
+      },
+      { timeout: 5000 },
+    );
+  });
+
   it('uses entity details as world context when world document is missing', async () => {
     const fakeWorldId = new mongoose.Types.ObjectId().toString();
 

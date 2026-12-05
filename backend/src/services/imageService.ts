@@ -17,9 +17,18 @@ const MAX_RETRIES = 3;
 // loops (from many queueImageGeneration calls) from piling up.
 let draining = false;
 
+// A completed job blocks a new auto-queue for the same entity for this long,
+// so a burst of triggers (e.g. a re-render/retry storm) can't loop generations.
+const DUPLICATE_COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes
+
 /**
  * Queue an image generation job. Non-blocking — returns immediately.
  * Prompt is built internally by imageAgent from entity details + world context.
+ *
+ * Dedupe: unless `force` is true (the manual Regenerate button), a new job is
+ * skipped when one is already pending/processing for the entity, or one
+ * completed within DUPLICATE_COOLDOWN_MS — preventing duplicate/looping
+ * generations for the same entity.
  */
 export function queueImageGeneration(
   entityDetails: ImageJobDetails,
@@ -27,15 +36,34 @@ export function queueImageGeneration(
   entityId: string,
   worldId: string,
   userId: string,
+  force = false,
 ): void {
-  ImageTask.create({
-    entityDetails,
-    entityType,
-    entityId,
-    worldId,
-    userId,
-    status: "pending",
-  })
+  const guard = force
+    ? Promise.resolve(false)
+    : ImageTask.exists({
+        entityType,
+        entityId,
+        $or: [
+          { status: { $in: ["pending", "processing"] } },
+          {
+            status: "completed",
+            updatedAt: { $gte: new Date(Date.now() - DUPLICATE_COOLDOWN_MS) },
+          },
+        ],
+      }).then((existing) => Boolean(existing));
+
+  guard
+    .then((skip) => {
+      if (skip) return;
+      return ImageTask.create({
+        entityDetails,
+        entityType,
+        entityId,
+        worldId,
+        userId,
+        status: "pending",
+      });
+    })
     .then(() => processQueue())
     .catch((error: unknown) => {
       console.error("Image queue: failed to create task:", error);

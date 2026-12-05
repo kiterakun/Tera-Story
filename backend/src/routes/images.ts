@@ -37,7 +37,8 @@ router.post(
           'character',
           entityId,
           char.worldId.toString(),
-          userId
+          userId,
+          true
         );
       } else if (entityType === 'item') {
         const item = await Item.findById(entityId).lean();
@@ -49,7 +50,8 @@ router.post(
           'item',
           entityId,
           pt.worldId.toString(),
-          userId
+          userId,
+          true
         );
       } else if (entityType === 'world') {
         const world = await World.findById(entityId).lean();
@@ -60,7 +62,8 @@ router.post(
           'world',
           entityId,
           entityId, // world IS the worldId
-          userId
+          userId,
+          true
         );
       } else if (entityType === 'organization') {
         const org = await Organization.findById(entityId).lean();
@@ -71,7 +74,8 @@ router.post(
           'organization',
           entityId,
           org.worldId.toString(),
-          userId
+          userId,
+          true
         );
       } else {
         // special-item
@@ -84,7 +88,8 @@ router.post(
           'special-item',
           entityId,
           pt.worldId.toString(),
-          userId
+          userId,
+          true
         );
       }
 
