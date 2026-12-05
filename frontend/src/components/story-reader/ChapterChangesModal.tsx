@@ -83,14 +83,27 @@ export function ChapterChangesModal({
         if (cancelled) return;
         setLoading(true);
         setError(false);
-        return api.get<{ status?: string; data?: ChapterChanges }>(
-          `/playthroughs/${playthroughId}/chapters/${chapterId}/changes`,
-        );
+        return api.get<
+          | (ChapterChanges & { status?: 'success'; data?: ChapterChanges })
+          | ChapterChanges
+        >(`/playthroughs/${playthroughId}/chapters/${chapterId}/changes`);
       })
       .then((resp) => {
         if (cancelled) return;
-        if (resp?.data?.status === 'success' && resp.data.data) {
-          setData(resp.data.data);
+        const body = resp?.data as
+          | (ChapterChanges & { status?: 'success'; data?: ChapterChanges })
+          | undefined;
+        if (!body) {
+          setError(true);
+          return;
+        }
+        // This is a non-v1 route, so it returns the flat ChapterChanges object
+        // directly (no { status, data } envelope). Still tolerate an envelope
+        // shape in case the route is ever moved under /api/v1.
+        const changes =
+          body.status === 'success' && body.data ? body.data : (body as ChapterChanges);
+        if (Array.isArray(changes.newCharacters)) {
+          setData(changes);
         } else {
           setError(true);
         }

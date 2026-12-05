@@ -10,16 +10,13 @@ vi.mock('../../../services/api', () => ({
 const mockedGet = vi.mocked(api.get);
 
 const SAMPLE = {
-  status: 'success',
-  data: {
-    chapterIndex: 3,
-    playerChoice: 'Head into the woods',
-    newCharacters: [{ name: 'New NPC', description: 'A stranger', role: 'npc' }],
-    newItems: [{ name: 'New Sword', description: 'Sharp', rarity: 'rare' }],
-    newSpecialItems: [{ name: 'New Skill', description: 'Learned', category: 'abilities', rarity: 'rare' }],
-    newOrganizations: [{ name: 'New Guild', type: 'guild', description: '' }],
-    travel: { to: 'Whispering Woods', toId: 'loc1' },
-  },
+  chapterIndex: 3,
+  playerChoice: 'Head into the woods',
+  newCharacters: [{ name: 'New NPC', description: 'A stranger', role: 'npc' }],
+  newItems: [{ name: 'New Sword', description: 'Sharp', rarity: 'rare' }],
+  newSpecialItems: [{ name: 'New Skill', description: 'Learned', category: 'abilities', rarity: 'rare' }],
+  newOrganizations: [{ name: 'New Guild', type: 'guild', description: '' }],
+  travel: { to: 'Whispering Woods', toId: 'loc1' },
 };
 
 describe('ChapterChangesModal', () => {
