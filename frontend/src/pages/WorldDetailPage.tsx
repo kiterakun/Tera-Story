@@ -5,9 +5,17 @@ import { useWorldStore } from '../stores/worldStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon } from 'lucide-react';
+import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon, Share2, Copy, Globe, Lock } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import type { Playthrough } from '../services/playthroughApi';
+import {
+  createShareToken,
+  createWorldShare,
+  deleteWorldShare,
+  getWorldShare,
+  type WorldShareInfo,
+} from '../services/shareApi';
+import { isShareToken, shareUrlFor } from '../components/share/share.contract';
 import { RetryImageButton } from '../components/RetryImageButton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { getImageUrl } from '../utils/url';
@@ -55,6 +63,14 @@ export default function WorldDetailPage() {
   // (replaces the native window.confirm used previously).
   const [pendingDeletePlaythrough, setPendingDeletePlaythrough] = useState<{ id: string; name: string } | null>(null);
   const [confirmDeleteWorld, setConfirmDeleteWorld] = useState(false);
+  // World sharing (public/discoverable) + per-playthrough share links.
+  const [shareInfo, setShareInfo] = useState<WorldShareInfo | null>(null);
+  const [isShareBusy, setIsShareBusy] = useState(false);
+  const isWorldPublic = shareInfo?.visibility === 'public';
+  const worldShareUrl =
+    isWorldPublic && shareInfo?.token && isShareToken(shareInfo.token)
+      ? shareUrlFor(shareInfo.token, window.location.origin)
+      : '';
 
   // W3-S03: the WorldContextBar tabs live in the shell, the panels live
   // here. They used to share only a `#section-*` anchor that this page never
@@ -84,8 +100,50 @@ export default function WorldDetailPage() {
       fetchWorld(id).catch(console.error);
       loadPlaythroughs(id);
       loadRegions(id);
+      getWorldShare(id)
+        .then(setShareInfo)
+        .catch(() => setShareInfo(null));
     }
   }, [id, fetchWorld]);
+
+  const handleToggleWorldShare = async () => {
+    if (!id) return;
+    setIsShareBusy(true);
+    try {
+      const info = isWorldPublic ? await deleteWorldShare(id) : await createWorldShare(id);
+      setShareInfo(info);
+      showSuccess(isWorldPublic ? t.worldDetail.worldShare.unshared : t.worldDetail.worldShare.shared);
+    } catch {
+      showError(t.worldDetail.worldShare.shareFailed);
+    } finally {
+      setIsShareBusy(false);
+    }
+  };
+
+  const handleCopyWorldLink = async () => {
+    if (!worldShareUrl) return;
+    try {
+      await navigator.clipboard.writeText(worldShareUrl);
+      showSuccess(t.worldDetail.worldShare.copied);
+    } catch {
+      showError(t.worldDetail.worldShare.shareFailed);
+    }
+  };
+
+  const handleSharePlaythrough = async (ptId: string) => {
+    if (!isWorldPublic) {
+      showError(t.worldDetail.worldShare.shareFirst);
+      return;
+    }
+    try {
+      const { token } = await createShareToken(ptId);
+      if (!isShareToken(token)) throw new Error('bad token');
+      await navigator.clipboard.writeText(shareUrlFor(token, window.location.origin));
+      showSuccess(t.worldDetail.worldShare.playthroughShared);
+    } catch {
+      showError(t.worldDetail.worldShare.playthroughShareFailed);
+    }
+  };
 
   // If the world has no image yet (generation queued/in progress), poll a few
   // times so the freshly generated image appears without a manual refresh.
@@ -281,6 +339,17 @@ export default function WorldDetailPage() {
               </Link>
               <button
                 type="button"
+                onClick={() => handleSharePlaythrough(pt._id)}
+                disabled={!isWorldPublic}
+                aria-disabled={!isWorldPublic}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-ink-2 hover:text-accent hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-ink-2 disabled:hover:bg-transparent"
+                title={isWorldPublic ? t.worldDetail.worldShare.sharePlaythrough : t.worldDetail.worldShare.shareFirst}
+                aria-label={`${t.worldDetail.worldShare.sharePlaythrough} — ${pt.name}`}
+              >
+                <Share2 size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setPendingDeletePlaythrough({ id: pt._id, name: pt.name })}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-ink-2 hover:text-danger hover:bg-danger/10 transition-colors"
                 title={t.worldDetail.deletePlaythroughBtn}
@@ -371,6 +440,59 @@ export default function WorldDetailPage() {
 
       {/* Sidebar — world-level only */}
       <div className="space-y-6">
+        <Card variant="panel" className="p-6">
+          <h3 className="text-base font-display text-ink border-b border-line pb-4 mb-4 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <Share2 size={16} className="text-accent" aria-hidden="true" />
+              {t.worldDetail.worldShare.title}
+            </span>
+            <span
+              className={cn(
+                'text-[10px] uppercase tracking-wider font-medium px-2 py-0.5 rounded-lg border shrink-0',
+                isWorldPublic
+                  ? 'border-success/40 bg-success/10 text-success'
+                  : 'border-line bg-surface-2 text-ink-2',
+              )}
+            >
+              {isWorldPublic ? t.worldDetail.worldShare.statusPublic : t.worldDetail.worldShare.statusPrivate}
+            </span>
+          </h3>
+          <p className="text-xs text-ink-2 mb-4 leading-relaxed">{t.worldDetail.worldShare.hint}</p>
+          <Button
+            variant={isWorldPublic ? 'ghost' : 'primary'}
+            size="sm"
+            className="w-full"
+            onClick={handleToggleWorldShare}
+            loading={isShareBusy}
+            leftIcon={
+              isWorldPublic ? <Lock size={14} aria-hidden="true" /> : <Globe size={14} aria-hidden="true" />
+            }
+          >
+            {isWorldPublic ? t.worldDetail.worldShare.makePrivate : t.worldDetail.worldShare.shareWorld}
+          </Button>
+          {worldShareUrl && (
+            <div className="mt-3">
+              <label className="text-xs text-ink-2 mb-1 block">{t.worldDetail.worldShare.linkLabel}</label>
+              <div className="flex gap-2">
+                <input
+                  readOnly
+                  value={worldShareUrl}
+                  onFocus={(e) => e.target.select()}
+                  aria-label={t.worldDetail.worldShare.linkLabel}
+                  className="min-h-[44px] w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink"
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleCopyWorldLink}
+                  leftIcon={<Copy size={14} aria-hidden="true" />}
+                  aria-label={t.worldDetail.worldShare.copyLink}
+                />
+              </div>
+            </div>
+          )}
+        </Card>
+
         <Card variant="panel" className="p-6">
           <h3 className="text-base font-display text-ink border-b border-line pb-4 mb-4">{t.worldDetail.worldManagement}</h3>
           <p className="text-xs text-ink-2 mb-5 flex items-center gap-1.5">

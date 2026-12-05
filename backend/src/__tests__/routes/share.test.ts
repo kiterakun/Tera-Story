@@ -41,6 +41,8 @@ describe('v1 share routes', () => {
       description: 'A world for sharing',
       genre: 'fantasy',
       userId,
+      // A playthrough can be shared only once its world is public.
+      visibility: 'public',
     });
     const playthrough = await Playthrough.create({
       name: 'Shared Tale',

@@ -34,6 +34,8 @@ const ChroniclePage = React.lazy(() => import('./pages/ChroniclePage'))
 const FateThreadsPage = React.lazy(() => import('./pages/FateThreadsPage'))
 const FriendsPage = React.lazy(() => import('./pages/FriendsPage'))
 const MapPage = React.lazy(() => import('./pages/MapPage'))
+const DiscoverPage = React.lazy(() => import('./pages/DiscoverPage'))
+const DiscoverWorldPage = React.lazy(() => import('./pages/DiscoverWorldPage'))
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'))
 
 function App() {
@@ -103,6 +105,8 @@ function App() {
                 <Route path="/achievements" element={<ProtectedRoute><AchievementsPage /></ProtectedRoute>} />
                 <Route path="/chronicle/:playthroughId" element={<ProtectedRoute><ChroniclePage /></ProtectedRoute>} />
                 <Route path="/friends" element={<ProtectedRoute><FriendsPage /></ProtectedRoute>} />
+                <Route path="/discover" element={<ProtectedRoute><DiscoverPage /></ProtectedRoute>} />
+                <Route path="/discover/worlds/:id" element={<ProtectedRoute><DiscoverWorldPage /></ProtectedRoute>} />
                 <Route path="/worlds/:worldId/map" element={<ProtectedRoute><MapPage /></ProtectedRoute>} />
                 <Route path="/playthroughs/:playthroughId/map" element={<ProtectedRoute><MapPage /></ProtectedRoute>} />
                 <Route path="/worlds/:worldId/playthroughs/:playthroughId/characters/create" element={<ProtectedRoute><CharacterCreatePage /></ProtectedRoute>} />

@@ -14,6 +14,7 @@ import landing from './landing';
 import eventLog from './eventLog';
 import drafts from './drafts';
 import sharePage from './sharePage';
+import discover from './discover';
 
 const en = {
   ...ui,
@@ -32,6 +33,7 @@ const en = {
   ...eventLog,
   ...drafts,
   ...sharePage,
+  ...discover,
 };
 
 export type Translations = typeof en;

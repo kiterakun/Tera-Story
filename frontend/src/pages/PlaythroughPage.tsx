@@ -183,7 +183,7 @@ export default function PlaythroughPage() {
   const characterCreateHref = `/worlds/${worldId}/playthroughs/${id}/characters/create`;
   const premise = currentPlaythrough.premise?.trim();
   const statusBadge = STATUS_BADGE[currentPlaythrough.status] ?? DEFAULT_STATUS_BADGE;
-  const statusLabel = (t.worldDetail as Record<string, string>)[statusBadge.labelKey] ?? currentPlaythrough.status;
+  const statusLabel = (t.worldDetail as unknown as Record<string, string>)[statusBadge.labelKey] ?? currentPlaythrough.status;
 
   const premiseLabel = t.playthrough.premise ?? t.worldCreate.premiseLabel;
   const castLabel = t.playthrough.currentCharacters ?? t.playthrough.keyNPCs;

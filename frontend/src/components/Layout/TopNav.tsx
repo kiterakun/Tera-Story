@@ -11,7 +11,7 @@
  */
 
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutGrid, Trophy, Users, Globe, Settings as SettingsIcon } from 'lucide-react';
+import { LayoutGrid, Trophy, Users, Globe, Compass, Settings as SettingsIcon } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { NavLink } from './NavLink';
 import { ThemeToggle } from './ThemeToggle';
@@ -41,6 +41,9 @@ export function TopNav() {
         <nav aria-label={t.layout.primaryNavigation} className="hidden md:flex items-center gap-1">
           <NavLink to="/worlds" icon={<Globe className="w-4 h-4" aria-hidden="true" />}>
             {t.layout.worlds}
+          </NavLink>
+          <NavLink to="/discover" icon={<Compass className="w-4 h-4" aria-hidden="true" />}>
+            {t.layout.discover}
           </NavLink>
           <NavLink to="/gallery" icon={<LayoutGrid className="w-4 h-4" aria-hidden="true" />}>
             {t.layout.gallery}

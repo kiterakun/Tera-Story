@@ -8,6 +8,7 @@ export default {
     worlds: 'Thế giới',
     gallery: 'Bộ sưu tập',
     achievements: 'Thành tựu',
+    discover: 'Khám phá',
     more: 'Thêm',
     chronicle: 'Biên niên sử',
     fateThreads: 'Sợi định mệnh',

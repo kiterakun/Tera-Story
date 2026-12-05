@@ -153,6 +153,8 @@ export interface World {
   description: string;
   genre: 'fantasy' | 'sci-fi' | 'wuxia' | 'modern' | 'custom';
   imageUrl?: string;
+  visibility?: 'private' | 'public';
+  shareToken?: string;
   resourceTemplates: ResourceTemplate[];
   locationResourceTemplates: ResourceTemplate[];
   organizationTemplates: OrganizationTemplate[];
