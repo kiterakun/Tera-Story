@@ -5,6 +5,7 @@ import { cn } from './cn';
 import {
   getCharacterStatusStyle,
   getOrganizationStatusStyle,
+  getRarityStyle,
   ITEM_STATUS_STYLES,
   SPECIAL_STATUS_STYLES,
   type ItemStatusKind,
@@ -87,12 +88,16 @@ export const EntityCard = forwardRef<HTMLButtonElement | HTMLDivElement, EntityC
 ) {
   const Icon = IconOverride ?? VARIANT_ICON[variant];
   const statusClasses = getStatusClasses(variant, status);
+  // Rarity drives a colored accent bar + icon ring so a card reads its quality
+  // at a glance (item/special-item). Characters/organizations fall back to accent.
+  const rarityStyle = rarity ? getRarityStyle(rarity) : null;
+  const accentBarClass = rarityStyle ? rarityStyle.text : 'text-accent';
 
   const isInteractive = Boolean(onClick);
   const classes = cn(
-    'group flex min-h-[88px] w-full items-start gap-3 rounded-xl border p-3 text-left',
+    'group relative flex min-h-[88px] w-full items-start gap-3 overflow-hidden rounded-xl border p-3 pl-4 text-left',
     'bg-surface-2/50 border-line transition-all duration-fast ease-standard',
-    isInteractive && 'hover:bg-surface-2 hover:border-accent/30 hover:-translate-y-0.5',
+    isInteractive && 'hover:bg-surface-2 hover:border-accent/30 hover:-translate-y-0.5 hover:shadow-[var(--shadow-1)]',
     isInteractive && 'active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
     isInteractive && 'focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     selected && 'border-accent bg-accent/10',
@@ -102,7 +107,13 @@ export const EntityCard = forwardRef<HTMLButtonElement | HTMLDivElement, EntityC
 
   const content = (
     <>
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-2">
+      {/* Rarity accent bar (left edge) */}
+      <span
+        aria-hidden="true"
+        className={cn('pointer-events-none absolute inset-y-0 left-0 w-1 bg-current opacity-60', accentBarClass)}
+      />
+
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-gradient-to-br from-surface-2 to-bg">
         {imageUrl ? (
           <img src={imageUrl} alt={imageAlt ?? name} className="h-full w-full object-cover" />
         ) : imageFallback ? (

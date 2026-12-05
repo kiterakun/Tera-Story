@@ -4,6 +4,7 @@ import { AlertCircle, LogIn } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
 import { Button, Input } from '../design-system';
+import logo from '../assets/logo.png';
 
 /**
  * Login — controlled form with an accessible error association.
@@ -12,6 +13,9 @@ import { Button, Input } from '../design-system';
  * association, `aria-invalid`, focus ring and 44px touch target all match
  * the rest of the app (DESIGN.md §4). The server error message stays a
  * single `role="alert"` region tied to the form via `aria-describedby`.
+ *
+ * The card carries the product logo + wordmark and sits on a soft material
+ * wash so the entry point feels like the same premium product as the app.
  */
 export default function LoginPage() {
   const t = useTranslation();
@@ -41,11 +45,27 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg p-4">
-      <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 sm:p-8 shadow-[var(--shadow-2)]">
-        <div className="text-center mb-8">
-          <h1 className="font-display text-3xl sm:text-4xl text-ink mb-2">{t.login.title}</h1>
-          <p className="text-ink-2 text-sm">{t.login.subtitle}</p>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg p-4">
+      {/* Soft material wash — never a hard gradient. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-accent-soft via-bg to-highlight-soft"
+      />
+      <div className="relative w-full max-w-md rounded-3xl border border-line bg-surface/90 p-6 shadow-[var(--shadow-2)] backdrop-blur sm:p-8">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <img
+            src={logo}
+            alt="Tera-Story"
+            className="h-14 w-14 rounded-2xl shadow-[var(--shadow-1)]"
+          />
+          <Link
+            to="/"
+            className="mt-3 rounded font-display text-lg text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Tera·Story
+          </Link>
+          <h1 className="mt-4 font-display text-3xl text-ink sm:text-4xl">{t.login.title}</h1>
+          <p className="mt-2 text-sm text-ink-2">{t.login.subtitle}</p>
         </div>
 
         {error && (
@@ -53,7 +73,7 @@ export default function LoginPage() {
             role="alert"
             className="mb-6 flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
