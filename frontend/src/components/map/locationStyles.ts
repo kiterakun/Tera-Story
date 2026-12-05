@@ -32,12 +32,12 @@ export interface LocationTypeStyle {
 }
 
 export const LOCATION_TYPE_STYLES: Record<string, LocationTypeStyle> = {
-  town:       { icon: Home,          text: 'text-secondary', chip: 'bg-secondary/10 border-secondary/30' },
-  dungeon:    { icon: AlertTriangle, text: 'text-danger',    chip: 'bg-danger/10 border-danger/30' },
-  wilderness: { icon: TreePine,      text: 'text-success',   chip: 'bg-success/10 border-success/30' },
-  ruin:       { icon: Eye,           text: 'text-ink-2',     chip: 'bg-ink-2/10 border-line' },
-  sanctuary:  { icon: Shield,        text: 'text-info',      chip: 'bg-info/10 border-info/30' },
-  crossroad:  { icon: Crosshair,     text: 'text-warning',   chip: 'bg-warning/10 border-warning/30' },
+  town:       { icon: Home,          text: 'text-ember',    chip: 'bg-ember/10 border-ember/30' },
+  dungeon:    { icon: AlertTriangle, text: 'text-danger',   chip: 'bg-danger/10 border-danger/30' },
+  wilderness: { icon: TreePine,      text: 'text-nature',   chip: 'bg-nature/10 border-nature/30' },
+  ruin:       { icon: Eye,           text: 'text-arcane',   chip: 'bg-arcane/10 border-arcane/30' },
+  sanctuary:  { icon: Shield,        text: 'text-info',     chip: 'bg-info/10 border-info/30' },
+  crossroad:  { icon: Crosshair,     text: 'text-warning',  chip: 'bg-warning/10 border-warning/30' },
 };
 
 const FALLBACK_TYPE_STYLE: LocationTypeStyle = {

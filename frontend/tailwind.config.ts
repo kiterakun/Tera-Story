@@ -130,6 +130,11 @@ export default {
         muted: 'var(--muted)',
         'muted-soft': 'var(--muted-soft)',
         overlay: 'var(--overlay)',
+        // Context hues — arcane / nature / ember / frost (+ soft fills)
+        arcane: { DEFAULT: 'var(--arcane)', soft: 'var(--arcane-soft)' },
+        nature: { DEFAULT: 'var(--nature)', soft: 'var(--nature-soft)' },
+        ember: { DEFAULT: 'var(--ember)', soft: 'var(--ember-soft)' },
+        frost: { DEFAULT: 'var(--frost)', soft: 'var(--frost-soft)' },
         // Rarity soft fills
         'rar-common-soft':    'var(--rar-common-soft)',
         'rar-uncommon-soft':  'var(--rar-uncommon-soft)',

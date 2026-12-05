@@ -65,6 +65,8 @@ export default {
     noTravelDestinations: 'Chưa có điểm nào có thể đi từ vị trí hiện tại.',
     travelError: 'Không tải được danh sách điểm đến.',
     legendLabel: 'Chú giải bản đồ',
+    legendTypes: 'Loại địa điểm',
+    legendStatus: 'Trạng thái khám phá',
     climateLabel: 'Khí hậu',
     cultureLabel: 'Văn hóa',
     terrainLabel: 'Địa hình',

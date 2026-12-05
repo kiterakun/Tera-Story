@@ -12,6 +12,8 @@ import {
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
 import { Button } from '../design-system';
+import { ScrollReveal } from '../components/landing/ScrollReveal';
+import { AgentPipeline } from '../components/landing/AgentPipeline';
 import logo from '../assets/logo.png';
 
 const FEATURE_ICONS = [Map, Clock, GitBranch, ImageIcon, Activity, Users] as const;
@@ -107,11 +109,13 @@ export default function LandingPage() {
             <p className="mt-2 text-ink-2">{t.how.subtitle}</p>
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {t.how.items.map((step, i) => (
-                <article key={i} className="rounded-2xl border border-line bg-surface p-5">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent">{i + 1}</span>
-                  <h3 className="mt-3 font-display text-lg text-ink">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-ink-2">{step.description}</p>
-                </article>
+                <ScrollReveal key={i} delay={i === 1 ? 100 : i === 2 ? 200 : 0}>
+                  <article className="h-full rounded-2xl border border-line bg-surface p-5">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent">{i + 1}</span>
+                    <h3 className="mt-3 font-display text-lg text-ink">{step.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-ink-2">{step.description}</p>
+                  </article>
+                </ScrollReveal>
               ))}
             </div>
           </div>
@@ -127,16 +131,25 @@ export default function LandingPage() {
                 const Icon = FEATURE_ICONS[i];
                 if (!Icon) return null;
                 return (
-                  <article key={i} className="rounded-2xl border border-line bg-surface p-5 transition-all duration-base ease-standard hover:-translate-y-1 hover:border-accent/40 hover:shadow-[var(--shadow-1)]">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-3 font-display text-lg text-ink">{item.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-ink-2">{item.description}</p>
-                  </article>
+                  <ScrollReveal key={i} delay={i % 3 === 1 ? 100 : i % 3 === 2 ? 200 : 0}>
+                    <article className="h-full rounded-2xl border border-line bg-surface p-5 transition-all duration-base ease-standard hover:-translate-y-1 hover:border-accent/40 hover:shadow-[var(--shadow-1)]">
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <h3 className="mt-3 font-display text-lg text-ink">{item.title}</h3>
+                      <p className="mt-2 text-sm leading-6 text-ink-2">{item.description}</p>
+                    </article>
+                  </ScrollReveal>
                 );
               })}
             </div>
+          </div>
+        </section>
+
+        {/* Agent pipeline — scroll-driven motion through the generation phases */}
+        <section id="pipeline" className="border-t border-line bg-surface-2/40 py-16" aria-label={t.pipeline.title}>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <AgentPipeline />
           </div>
         </section>
 

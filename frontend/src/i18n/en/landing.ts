@@ -43,6 +43,19 @@ export default {
     title: 'Traces of choice',
     quote: 'Every choice leaves a trace.',
   },
+  pipeline: {
+    eyebrow: 'Behind the scenes',
+    title: 'Every chapter runs through an agent pipeline',
+    subtitle: 'Scroll to see how Tera-Story builds the next chapter — from reading context to updating state and travel.',
+    phases: [
+      { title: 'Read context', description: 'The context agent loads the whole arc, characters, items and saved memory.' },
+      { title: 'Write prose', description: 'The writer agent drafts cinematic prose with no tools yet.' },
+      { title: 'Update state', description: 'The tools pass runs 16 tools: stats, items, organizations and choices.' },
+      { title: 'Consequences & progress', description: 'XP, quests, echoes and story cards are applied.' },
+      { title: 'Travel', description: 'If the choice has a destination, the character moves to a new location.' },
+      { title: 'Chapter complete', description: 'The chapter unlocks with 3–4 choices for the reader.' },
+    ],
+  },
   mediaPanel: {
     badge: 'Hero preview',
     chapterLabel: 'Live chapter',

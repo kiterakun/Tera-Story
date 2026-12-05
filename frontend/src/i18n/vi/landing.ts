@@ -43,6 +43,19 @@ export default {
     title: 'Dấu vết của lựa chọn',
     quote: 'Mọi lựa chọn đều có dấu vết.',
   },
+  pipeline: {
+    eyebrow: 'Hậu trường',
+    title: 'Mỗi chương đi qua một chuỗi tác nhân',
+    subtitle: 'Cuộn để xem cách Tera-Story dựng chương tiếp theo — từ đọc bối cảnh đến cập nhật trạng thái và di chuyển.',
+    phases: [
+      { title: 'Đọc bối cảnh', description: 'Tác nhân bối cảnh nạp cả arc, nhân vật, vật phẩm và ký ức đã lưu.' },
+      { title: 'Viết văn xuôi', description: 'Tác nhân người viết dựng đoạn văn điện ảnh thuần, chưa dùng công cụ.' },
+      { title: 'Cập nhật trạng thái', description: 'Bước công cụ chạy 16 tool: chỉ số, vật phẩm, tổ chức và lựa chọn.' },
+      { title: 'Hậu quả & tiến độ', description: 'XP, nhiệm vụ, Echo và thẻ cốt truyện được áp dụng.' },
+      { title: 'Di chuyển', description: 'Nếu lựa chọn có điểm đến, nhân vật dịch chuyển tới địa điểm mới.' },
+      { title: 'Hoàn tất chương', description: 'Chương mở khoá với 3–4 lựa chọn cho người đọc.' },
+    ],
+  },
   mediaPanel: {
     badge: 'Xem trước trang chủ',
     chapterLabel: 'Chương đang diễn',
