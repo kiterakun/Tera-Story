@@ -3,6 +3,11 @@ import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { Arc } from '../models/Arc';
 import { Chapter } from '../models/Chapter';
+import { Character } from '../models/Character';
+import { Item } from '../models/Item';
+import { SpecialItem } from '../models/SpecialItem';
+import { Organization } from '../models/Organization';
+import { Location } from '../models/Location';
 import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
@@ -124,6 +129,78 @@ router.get(
       res.json({ chapter });
     } catch (err) {
       console.error('Get chapter error:', err);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
+// GET /api/playthroughs/:playthroughId/chapters/:chapterId/changes
+// Summarizes what the chapter introduced/changed vs. the previous chapter:
+// new characters, items, special items, organizations, and travel (the
+// destination the player moved to, derived from the chosen choice's travelTo).
+router.get(
+  '/playthroughs/:playthroughId/chapters/:chapterId/changes',
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const playthroughId = req.params.playthroughId;
+      const chapterId = String(req.params.chapterId ?? '');
+
+      if (!mongoose.Types.ObjectId.isValid(chapterId)) {
+        res.status(400).json({ error: 'Invalid chapterId' });
+        return;
+      }
+
+      const ownership = await verifyPlaythroughOwnership(playthroughId, userId);
+      if (!ownership.ok) {
+        res.status(ownership.reason === 'not_found' ? 404 : 403).json({ error: ownership.reason === 'not_found' ? 'Playthrough not found' : 'Forbidden' });
+        return;
+      }
+
+      const chapter = await Chapter.findOne({ _id: chapterId, playthroughId }).lean();
+      if (!chapter) {
+        res.status(404).json({ error: 'Chapter not found' });
+        return;
+      }
+
+      const [newCharacters, newItems, newSpecialItems, newOrganizations] = await Promise.all([
+        Character.find({ playthroughId, createdInChapterId: chapterId })
+          .select('name description role')
+          .lean(),
+        Item.find({ playthroughId, createdInChapterId: chapterId })
+          .select('name description rarity')
+          .lean(),
+        SpecialItem.find({ playthroughId, createdInChapterId: chapterId })
+          .select('name description category rarity')
+          .lean(),
+        Organization.find({ playthroughId, createdInChapterId: chapterId })
+          .select('name type description')
+          .lean(),
+      ]);
+
+      // Travel mirrors runTravelPhase: the player's choice (chapter.playerChoice)
+      // matched against this chapter's choices yields a travelTo destination.
+      let travel: { to: string; toId: string } | null = null;
+      const selectedChoice = chapter.choices?.find(
+        (c: { text: string; travelTo?: string }) => c.text === chapter.playerChoice,
+      );
+      const travelTo = selectedChoice?.travelTo;
+      if (travelTo && typeof travelTo === 'string') {
+        const loc = await Location.findById(travelTo).select('name').lean();
+        travel = { to: loc?.name ?? 'New Destination', toId: travelTo };
+      }
+
+      res.json({
+        chapterIndex: chapter.chapterIndex,
+        playerChoice: chapter.playerChoice ?? '',
+        newCharacters,
+        newItems,
+        newSpecialItems,
+        newOrganizations,
+        travel,
+      });
+    } catch (err) {
+      console.error('Get chapter changes error:', err);
       res.status(500).json({ error: 'Internal server error' });
     }
   }

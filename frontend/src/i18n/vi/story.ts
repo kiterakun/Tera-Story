@@ -40,6 +40,20 @@ export default {
     summarizingArc: 'Đang tóm tắt arc...',
     confirmSummarize: 'Thao tác này sẽ tóm tắt tất cả chương trong arc hiện tại và bắt đầu arc mới. Tiếp tục?',
 
+    changesButton: 'Điều gì đã thay đổi ở chương này?',
+    changesTitle: 'Thay đổi ở',
+    changesLoading: 'Đang tải tổng hợp thay đổi…',
+    changesLoadFailed: 'Không tải được tổng hợp thay đổi',
+    changesChoice: 'Lựa chọn của bạn',
+    changesCharacters: 'Nhân vật mới',
+    changesItems: 'Vật phẩm mới',
+    changesSpecialItems: 'Vật phẩm đặc biệt mới',
+    changesOrganizations: 'Tổ chức mới',
+    changesTravel: 'Di chuyển',
+    changesTravelTo: 'Đã di chuyển đến {place}',
+    changesNone: 'Không có thay đổi',
+    changesHint: 'So với chương trước.',
+
     beginStoryPrompt: 'Bắt đầu câu chuyện',
     toast: {
       imageReady: 'Hình ảnh sẵn sàng',

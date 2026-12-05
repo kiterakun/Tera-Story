@@ -1,10 +1,11 @@
-import React from 'react';
-import { BookOpen } from 'lucide-react';
+import React, { useState } from 'react';
+import { BookOpen, GitCompareArrows } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { StoryContent, type EntityRef } from '../StoryContent';
 import { ChapterStatusOverlay } from '../ChapterStatusOverlay';
 import { CombatPanel } from '../CombatPanel';
 import { ChoiceCards } from '../ChoiceCards';
+import { ChapterChangesModal } from './ChapterChangesModal';
 import type { Chapter, Choice } from '../../types/story';
 import type { CombatEncounter } from '../../services/playthroughApi';
 import type { GenerationState, EventLogEntry } from '../../services/storyApi';
@@ -79,6 +80,12 @@ export function ReaderContent({
   bottomRef
 }: ReaderContentProps) {
   const t = useTranslation();
+  const [showChanges, setShowChanges] = useState(false);
+  // "What changed" is available for any readable (non-failed, non-generating)
+  // chapter — it diffs the chapter against the previous one.
+  const canShowChanges = Boolean(
+    activeChapter?.content && activeChapter.status !== 'failed' && !isGenerating,
+  );
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -108,6 +115,29 @@ export function ReaderContent({
               onEntityClick={onEntityClick}
             />
           </div>
+        )}
+
+        {/* What changed this chapter — button at the end of the chapter */}
+        {canShowChanges && activeChapter && (
+          <div className="mt-8 flex justify-center animate-fade-in">
+            <button
+              type="button"
+              onClick={() => setShowChanges(true)}
+              className="inline-flex items-center gap-2 rounded-2xl border border-line bg-surface-2 px-5 py-2.5 text-sm font-medium text-ink hover:border-rar-legendary/50 hover:bg-surface transition-colors"
+            >
+              <GitCompareArrows className="h-4 w-4 text-rar-legendary" aria-hidden="true" />
+              {t.storyReader.changesButton}
+            </button>
+          </div>
+        )}
+        {activeChapter && (
+          <ChapterChangesModal
+            open={showChanges}
+            onClose={() => setShowChanges(false)}
+            playthroughId={playthroughId}
+            chapterId={activeChapter._id}
+            title={`${t.storyReader.changesTitle} ${activeChapter.chapterIndex + 1}`}
+          />
         )}
 
         {/* Chapter status overlays */}

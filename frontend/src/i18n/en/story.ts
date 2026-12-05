@@ -40,6 +40,19 @@ export default {
     summarizingArc: 'Summarizing...',
     confirmSummarize: 'This will summarize all chapters in the current arc and start a new arc. Continue?',
 
+    changesButton: 'What changed this chapter?',
+    changesTitle: 'Changes in',
+    changesLoading: 'Loading chapter changes…',
+    changesLoadFailed: 'Failed to load chapter changes',
+    changesChoice: 'Your choice',
+    changesCharacters: 'New characters',
+    changesItems: 'New items',
+    changesSpecialItems: 'New special items',
+    changesOrganizations: 'New organizations',
+    changesTravel: 'Travel',
+    changesTravelTo: 'Traveled to {place}',
+    changesNone: 'No changes',
+    changesHint: 'Compared to the previous chapter.',
 
     beginStoryPrompt: 'Begin the story',
     toast: {
