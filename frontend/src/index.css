@@ -85,6 +85,16 @@
   --muted-soft: #F0EFEA;
   --overlay: #23282A;
 
+  /* Context hues */
+  --arcane: #6A5B96;
+  --arcane-soft: #ECE8F3;
+  --nature: #4F7A56;
+  --nature-soft: #E6EFE7;
+  --ember: #A9603A;
+  --ember-soft: #F4E7DE;
+  --frost: #4E7C8A;
+  --frost-soft: #E4EEF1;
+
   /* Rarity — 5 levels, border + soft fill (no glow) */
   --rar-common: #7A8180;
   --rar-uncommon: #4F7A56;
@@ -144,6 +154,15 @@
   --muted-soft: #2E2725;
   --overlay: #1A1514;
 
+  --arcane: #B8A6DE;
+  --arcane-soft: #2E2838;
+  --nature: #A5C49A;
+  --nature-soft: #26301F;
+  --ember: #E89A6A;
+  --ember-soft: #3A2A1F;
+  --frost: #A6C6D2;
+  --frost-soft: #212C31;
+
   --rar-common: #B6AC9F;
   --rar-uncommon: #9FC0A8;
   --rar-rare: #A9C1D0;
@@ -200,6 +219,15 @@
   --muted-soft: #E8E2D5;
   --overlay: #3A3229;
 
+  --arcane: #6E5A86;
+  --arcane-soft: #EAE3EF;
+  --nature: #4F7259;
+  --nature-soft: #E0E8E2;
+  --ember: #9C5A34;
+  --ember-soft: #F0E4DA;
+  --frost: #456E7A;
+  --frost-soft: #DCE7EA;
+
   --rar-common: #817768;
   --rar-uncommon: #4F7259;
   --rar-rare: #456770;
@@ -255,6 +283,15 @@
   --muted: #5A6E6A;
   --muted-soft: #182528;
   --overlay: #0A1214;
+
+  --arcane: #B4A8DE;
+  --arcane-soft: #272538;
+  --nature: #9BCBA6;
+  --nature-soft: #1B3327;
+  --ember: #E3A98A;
+  --ember-soft: #34251F;
+  --frost: #A3CBDA;
+  --frost-soft: #1B2A31;
 
   --rar-common: #A7B6B3;
   --rar-uncommon: #9FCBB6;

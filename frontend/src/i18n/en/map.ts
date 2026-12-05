@@ -65,6 +65,8 @@ export default {
     noTravelDestinations: 'No destinations reachable from here yet.',
     travelError: 'Could not load travel destinations.',
     legendLabel: 'Map legend',
+    legendTypes: 'Location types',
+    legendStatus: 'Discovery status',
     climateLabel: 'Climate',
     cultureLabel: 'Culture',
     terrainLabel: 'Terrain',

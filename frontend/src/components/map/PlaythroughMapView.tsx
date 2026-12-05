@@ -180,9 +180,11 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
         </>
       )}
 
-      <aside className="mt-8" aria-label={t.map.legendLabel}>
-        <MapLegend />
-      </aside>
+      {playthroughLocations.length > 0 && (
+        <aside className="mt-8" aria-label={t.map.legendLabel}>
+          <MapLegend locations={playthroughLocations} />
+        </aside>
+      )}
     </div>
   );
 }
