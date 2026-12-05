@@ -75,7 +75,7 @@ cd frontend && npm run dev | build | lint | test
 
 ## NOTES
 - CI: GitHub Actions (lint+test+build, Node 22).
-- Backend tests: MongoDB Memory Server. **Backend 695 test / 61 files; Frontend 911 test / 119 files.**
+- Backend tests: MongoDB Memory Server. **Backend 695 test / 61 files; Frontend 914 test / 120 files.**
 - Per-user provider keys từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`).
 - i18n EN/VI custom hook.
 - **Khi đổi code: cập nhật docs/ + AGENTS.md; docs và codebase luôn khớp.**

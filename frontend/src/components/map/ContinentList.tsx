@@ -1,6 +1,7 @@
 import { useTranslation } from '../../i18n';
 import { Globe, Mountain } from 'lucide-react';
 import { regionDangerChip } from './locationStyles';
+import { WorldSpatialMap } from './WorldSpatialMap';
 import type { MapData } from '../../services/mapApi';
 
 interface ContinentListProps {
@@ -33,6 +34,7 @@ export function ContinentList({ mapData }: ContinentListProps) {
 
   return (
     <div className="space-y-8">
+      <WorldSpatialMap mapData={mapData} />
       {mapData.continents.map((continent) => (
         <article
           key={continent._id}

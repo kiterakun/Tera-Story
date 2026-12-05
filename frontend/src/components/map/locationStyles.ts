@@ -51,6 +51,24 @@ export function getLocationTypeStyle(type: string | undefined | null): LocationT
   return LOCATION_TYPE_STYLES[type] ?? FALLBACK_TYPE_STYLE;
 }
 
+/**
+ * CSS custom-property colour per location type, for SVG/canvas node fills
+ * (the Tailwind `text-*` classes above cannot be used as an SVG `fill`).
+ */
+export const LOCATION_TYPE_VAR: Record<string, string> = {
+  town: 'var(--ember)',
+  dungeon: 'var(--danger)',
+  wilderness: 'var(--nature)',
+  ruin: 'var(--arcane)',
+  sanctuary: 'var(--info)',
+  crossroad: 'var(--warning)',
+};
+
+export function locationTypeVar(type: string | undefined | null): string {
+  if (!type) return 'var(--ink-2)';
+  return LOCATION_TYPE_VAR[type] ?? 'var(--ink-2)';
+}
+
 /** Location discovery status — labels live in the `map.status` i18n namespace. */
 export interface LocationStatusStyle {
   /** i18n key under `map.status`. */

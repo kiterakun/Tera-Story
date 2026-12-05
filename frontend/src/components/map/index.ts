@@ -18,6 +18,9 @@ export { HierarchicalMap, type HierarchicalContinent } from './HierarchicalMap';
 export { ContinentList } from './ContinentList';
 export { WorldMapView } from './WorldMapView';
 export { PlaythroughMapView } from './PlaythroughMapView';
+export { WorldSpatialMap } from './WorldSpatialMap';
+export { RegionSpatialMap } from './RegionSpatialMap';
+export { project, nodeRadius, formatArea, formatPercent } from './geoLayout';
 export {
   MAP_VARIANT_WORLD,
   MAP_VARIANT_PLAYTHROUGH,

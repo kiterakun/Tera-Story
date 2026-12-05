@@ -79,5 +79,9 @@ export default {
     regenerateSuccess: 'Đã tạo lại bản đồ thế giới thành công',
     regenerateFailed: 'Tạo lại bản đồ thế giới thất bại',
     regenerateNoRegions: 'Chưa có dữ liệu bản đồ. Hãy tạo một bản đồ để bắt đầu.',
+    totalAreaLabel: 'Tổng diện tích thế giới: {area}',
+    areaLabel: 'Diện tích',
+    undiscoveredFog: 'Vùng chưa biết — địa điểm chưa khám phá bị che trong sương mù',
+    legendAreaHint: 'Kích thước node ∝ diện tích; đường nối các vùng lân cận',
   },
 };

@@ -1,0 +1,51 @@
+/**
+ * Pure geometry helpers for the spatial map visualisation.
+ *
+ * The map frame is a 0..100 SVG viewBox. Normalised [0,1] coordinates are
+ * projected into that frame with a padding, and node radius scales with the
+ * square root of the area percentage (so visual area ∝ real area).
+ */
+
+export interface XY {
+  x: number;
+  y: number;
+}
+
+export interface Projected {
+  cx: number;
+  cy: number;
+}
+
+function clamp01(v: number): number {
+  if (Number.isNaN(v)) return 0.5;
+  if (v < 0) return 0;
+  if (v > 1) return 1;
+  return v;
+}
+
+/** Project a normalised [0,1] point into the 0..100 viewBox with padding. */
+export function project(point: XY | undefined | null, pad = 10): Projected {
+  const x = clamp01(point?.x ?? 0.5);
+  const y = clamp01(point?.y ?? 0.5);
+  const span = 100 - pad * 2;
+  return { cx: pad + x * span, cy: pad + y * span };
+}
+
+/** Node radius from an area percentage (visual area ∝ real area). */
+export function nodeRadius(areaPercent: number | undefined | null, maxR = 8, minR = 3): number {
+  const a = Math.max(0, Math.min(100, areaPercent ?? 0));
+  return minR + (maxR - minR) * Math.sqrt(a / 100);
+}
+
+/** Format a km² value for display (empty string when unknown). */
+export function formatArea(km2: number | undefined | null): string {
+  if (km2 == null || Number.isNaN(km2)) return '';
+  return `${Math.round(km2).toLocaleString('en-US')} km²`;
+}
+
+/** Format an area percentage for display. */
+export function formatPercent(areaPercent: number | undefined | null): string {
+  if (areaPercent == null || Number.isNaN(areaPercent)) return '';
+  const rounded = Math.round(areaPercent * 10) / 10;
+  return `${rounded}%`;
+}

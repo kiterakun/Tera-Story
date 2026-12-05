@@ -79,5 +79,9 @@ export default {
     regenerateSuccess: 'World map regenerated successfully',
     regenerateFailed: 'Failed to regenerate world map',
     regenerateNoRegions: 'No map data yet. Generate one to get started.',
+    totalAreaLabel: 'Total world area: {area}',
+    areaLabel: 'Area',
+    undiscoveredFog: 'Uncharted — undiscovered locations are hidden in fog',
+    legendAreaHint: 'Node size ∝ area; lines connect neighbours',
   },
 };

@@ -103,6 +103,17 @@ export function MapLegend({ locations }: MapLegendProps) {
           </dl>
         </div>
       )}
+
+      <div className="mt-3 pt-3 border-t border-line space-y-1">
+        <p className="text-[10px] text-ink-2/70 flex items-center gap-1.5">
+          <span className="inline-block w-2 h-2 rounded-full bg-accent/40 border border-accent" aria-hidden="true" />
+          {t.map.legendAreaHint}
+        </p>
+        <p className="text-[10px] text-ink-2/70 flex items-center gap-1.5">
+          <span className="inline-block w-2 h-2 rounded-full border border-dashed border-ink-2 bg-surface-2" aria-hidden="true" />
+          {t.map.undiscoveredFog}
+        </p>
+      </div>
     </div>
   );
 }

@@ -71,7 +71,7 @@ router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) 
   const worldId = getParam(req, res, 'worldId');
   if (!worldId) return;
 
-  const world = await World.findOne({ _id: worldId, userId }).select('_id').lean();
+  const world = await World.findOne({ _id: worldId, userId }).select('_id totalAreaKm2').lean();
   if (!world) {
     notFound(res, 'World not found');
     return;
@@ -85,7 +85,7 @@ router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) 
     })
   );
 
-  res.json({ status: 'success', data: { continents: continentsWithRegions } });
+  res.json({ status: 'success', data: { continents: continentsWithRegions, totalAreaKm2: world.totalAreaKm2 ?? null } });
 });
 
 router.get('/continent/:continentId', authMiddleware, async (req: AuthRequest, res: Response) => {

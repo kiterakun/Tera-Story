@@ -8,6 +8,7 @@ import {
   getLocationTypeStyle,
   getLocationStatusStyle,
 } from './locationStyles';
+import { formatPercent } from './geoLayout';
 
 interface LocationCardProps {
   location: Location;
@@ -76,6 +77,11 @@ export function LocationCard({ location, isCurrent, isExpanded, onToggle, templa
             >
               {statusLabel}
             </span>
+            {location.areaPercent != null && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-2 text-ink-2 border border-line">
+                {t.map.areaLabel}: {formatPercent(location.areaPercent)}
+              </span>
+            )}
           </div>
           {expanded && (
             <div className="mt-2 space-y-2">
