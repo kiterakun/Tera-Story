@@ -49,3 +49,20 @@ export function formatPercent(areaPercent: number | undefined | null): string {
   const rounded = Math.round(areaPercent * 10) / 10;
   return `${rounded}%`;
 }
+
+const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'] as const;
+export type Compass = (typeof COMPASS)[number] | 'C';
+
+/**
+ * Compass direction of a point relative to the centre of its frame
+ * (+x East, +y South). Returns 'C' when the point is at the centre.
+ */
+export function compassDirection(point: XY | undefined | null): Compass {
+  const p = point ?? { x: 0.5, y: 0.5 };
+  const dx = p.x - 0.5;
+  const dy = p.y - 0.5;
+  if (dx === 0 && dy === 0) return 'C';
+  const angle = Math.atan2(dy, dx);
+  const idx = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+  return COMPASS[idx]!;
+}

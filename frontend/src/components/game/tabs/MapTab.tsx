@@ -5,7 +5,6 @@ import { getWorldMap } from '../../../services/mapApi';
 import { useStoryStore } from '../../../stores/storyStore';
 import { useMap } from '../../../hooks/useMap';
 import { RegionGroup } from '../../map';
-import { RegionSpatialMap } from '../../map/RegionSpatialMap';
 import type { useTranslation } from '../../../i18n';
 import type { Location } from '../../../services/mapApi';
 
@@ -134,19 +133,6 @@ export function MapTab({ playthroughId, t }: MapTabProps) {
             )}
           </div>
           <h3 className="font-display text-lg text-ink">{currentContext.location.name}</h3>
-          {currentContext.region && playthroughLocations.some(
-            (l) => (l.region?._id ?? l.regionId) === currentContext.region?._id,
-          ) && (
-            <div className="mt-3">
-              <RegionSpatialMap
-                regionName={currentContext.region.name}
-                locations={playthroughLocations.filter(
-                  (l) => (l.region?._id ?? l.regionId) === currentContext.region?._id,
-                )}
-                currentLocationId={currentContext.location?._id}
-              />
-            </div>
-          )}
           <p className="text-sm text-ink-2 mt-1 line-clamp-2">{currentContext.location.description}</p>
         </div>
       ) : (

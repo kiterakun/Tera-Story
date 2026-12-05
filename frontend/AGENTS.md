@@ -62,6 +62,6 @@ frontend/src/
 - Fonts self-hosted `@fontsource/*`, weight-level từ `src/main.tsx`.
 - Reading font custom (Settings → Typography): `uiStore.readingFont` → `--font-read`.
 - Game panel mở qua `#section-game`, floating action bar, hoặc `setGamePanelOpen(true)`.
-- **Map spatial**: `components/map/WorldSpatialMap` (world), `RegionSpatialMap` (region), `geoLayout.ts`; toạ độ [0,1] + area% + sương mù undiscovered.
-- **Tests: 914 / 120 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
+- **Map**: text-based (không visualization) + thông tin diện tích/hướng/lân cận; `geoLayout.ts` (project/compassDirection/format), `LocationCard`, `RegionGroup`, `ContinentList`.
+- **Tests: 915 / 120 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
 - **Khi đổi code: cập nhật docs/frontend (và docs/features/story-system nếu ảnh hưởng hiển thị story/map).**

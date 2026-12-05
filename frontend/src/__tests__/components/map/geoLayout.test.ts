@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { project, nodeRadius, formatArea, formatPercent } from '../../../components/map/geoLayout';
+import { project, nodeRadius, formatArea, formatPercent, compassDirection } from '../../../components/map/geoLayout';
 
 describe('geoLayout', () => {
   it('projects normalised points into the 0..100 frame with padding', () => {
@@ -21,5 +21,13 @@ describe('geoLayout', () => {
     expect(formatArea(null)).toBe('');
     expect(formatPercent(12.34)).toBe('12.3%');
     expect(formatPercent(undefined)).toBe('');
+  });
+
+  it('derives compass direction from centre', () => {
+    expect(compassDirection({ x: 0.5, y: 0.5 })).toBe('C');
+    expect(compassDirection({ x: 0.9, y: 0.5 })).toBe('E');
+    expect(compassDirection({ x: 0.5, y: 0.1 })).toBe('N');
+    expect(compassDirection({ x: 0.1, y: 0.9 })).toBe('SW');
+    expect(compassDirection(undefined)).toBe('C');
   });
 });

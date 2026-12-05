@@ -14,6 +14,7 @@ Generate a detailed world map skeleton with continents, regions, and a few seed 
 
 ## Quantitative model (follow exactly)
 
+- **Total world area**: use the caller-provided `totalAreaKm2` if present. Otherwise use **510.1 million km²** (Earth's surface area) as the average baseline for a world.
 - Areas are stored as **percentages** at each level:
   - All continents' `areaPercent` MUST sum to **100**.
   - Within each continent, its regions' `areaPercent` MUST sum to **100**.

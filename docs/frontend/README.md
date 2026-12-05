@@ -19,7 +19,7 @@ frontend/src/
 ```
 
 ## Điểm quan trọng
-- **Map UI**: `components/map/` (`WorldSpatialMap`, `RegionSpatialMap`, `geoLayout`, `HierarchicalMap`, `LocationCard`, `MapLegend`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Spatial theo toạ độ [0,1] + area% + sương mù undiscovered (đã implement).
+- **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích/hướng/lân cận (visualization đã bỏ).
 - **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
@@ -28,7 +28,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **914 test / 120 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **915 test / 120 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

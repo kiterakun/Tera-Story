@@ -67,20 +67,9 @@ export interface GeneratedMapResult {
   totalAreaKm2: number;
 }
 
-/** Sensible default world area (km²) by genre, used when the world has none. */
-function defaultWorldArea(genre: string): number {
-  switch (genre) {
-    case 'fantasy':
-      return 120_000;
-    case 'sci-fi':
-      return 90_000;
-    case 'wuxia':
-      return 80_000;
-    case 'modern':
-      return 60_000;
-    default:
-      return 100_000;
-  }
+/** Default world area (km²) — Earth's surface (510.1M km²) is the average baseline. */
+function defaultWorldArea(_genre: string): number {
+  return 510_100_000;
 }
 
 /** Evenly spread a normalised position that avoids exact duplicates. */
@@ -170,15 +159,18 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
       const seeds = Array.isArray(regData.seedLocations) ? regData.seedLocations : [];
       if (seeds.length > 0) {
         const locPercents = normalizePercents(seeds.map((s) => Number(s.areaPercent) || 0));
+        // Seed locations are world-level (playthroughId null) until a playthrough reveals them.
+        // Pre-initialise stats from the world templates so they are complete from the start.
+        const seedStats = await initializeLocationDynamicStats(worldId);
         for (let li = 0; li < seeds.length; li += 1) {
           const seed = seeds[li]!;
           await addLocation({
             regionId: region._id.toString(),
-            playthroughId: new mongoose.Types.ObjectId().toString(),
+            playthroughId: undefined as unknown as string,
             name: seed.name,
             description: seed.description,
             type: seed.type,
-            dynamicStats: undefined,
+            dynamicStats: seedStats,
             pos: clampPoint(seed.pos ?? jitterPoint(li, seeds.length)),
             areaPercent: locPercents[li]!,
             status: 'undiscovered',
@@ -345,10 +337,12 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
   // Keep the region's location area percentages summing to ~100.
   await rebalanceRegionArea(regionId);
 
-  emit(playthroughId, 'location:discovered', {
-    location: location.toObject(),
-    regionId,
-  });
+  if (playthroughId) {
+    emit(playthroughId, 'location:discovered', {
+      location: location.toObject(),
+      regionId,
+    });
+  }
 
   return location;
 }

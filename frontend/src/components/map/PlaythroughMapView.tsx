@@ -10,7 +10,6 @@ import { RegionGroup } from './RegionGroup';
 import { HierarchicalMap } from './HierarchicalMap';
 import { MapViewToggle } from './MapViewToggle';
 import { MapLegend } from './MapLegend';
-import { RegionSpatialMap } from './RegionSpatialMap';
 
 interface PlaythroughMapViewProps {
   playthroughId: string;
@@ -118,19 +117,6 @@ export function PlaythroughMapView({ playthroughId }: PlaythroughMapViewProps) {
                 <Navigation size={14} className="text-accent shrink-0" aria-hidden="true" />
                 {t.map.currentLocation}
               </h2>
-              {currentContext.region && playthroughLocations.some(
-                (l) => (l.region?._id ?? l.regionId) === currentContext.region?._id,
-              ) && (
-                <div className="mb-4">
-                  <RegionSpatialMap
-                    regionName={currentContext.region.name}
-                    locations={playthroughLocations.filter(
-                      (l) => (l.region?._id ?? l.regionId) === currentContext.region?._id,
-                    )}
-                    currentLocationId={currentContext.location?._id}
-                  />
-                </div>
-              )}
               <LocationCard
                 location={currentContext.location}
                 isCurrent

@@ -35,6 +35,7 @@ export function RegionGroup({
   dangerLevel,
 }: RegionGroupProps) {
   const t = useTranslation();
+  const nameById = new Map(locations.map((l) => [l._id, l.name]));
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 px-1 flex-wrap">
@@ -61,6 +62,9 @@ export function RegionGroup({
             isExpanded={expandedId === loc._id}
             onToggle={onToggleLocation ? () => onToggleLocation(loc._id) : undefined}
             templates={templates}
+            neighborNames={(loc.connectedLocations ?? [])
+              .map((id) => nameById.get(id))
+              .filter((n): n is string => Boolean(n))}
           />
         ))}
       </div>

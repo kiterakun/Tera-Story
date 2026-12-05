@@ -8,7 +8,7 @@ import {
   getLocationTypeStyle,
   getLocationStatusStyle,
 } from './locationStyles';
-import { formatPercent } from './geoLayout';
+import { formatPercent, compassDirection } from './geoLayout';
 
 interface LocationCardProps {
   location: Location;
@@ -16,6 +16,8 @@ interface LocationCardProps {
   isExpanded?: boolean;
   onToggle?: () => void;
   templates?: ResourceTemplate[];
+  /** Names of connected locations (resolved by the parent). */
+  neighborNames?: string[];
 }
 
 /**
@@ -25,12 +27,14 @@ interface LocationCardProps {
  * accent). The card is only used by the **playthrough** map; the world map
  * lists regions, not locations (DESIGN.md §3).
  */
-export function LocationCard({ location, isCurrent, isExpanded, onToggle, templates }: LocationCardProps) {
+export function LocationCard({ location, isCurrent, isExpanded, onToggle, templates, neighborNames }: LocationCardProps) {
   const t = useTranslation();
   const typeStyle = getLocationTypeStyle(location.type);
   const Icon = typeStyle.icon;
   const statusInfo = getLocationStatusStyle(location.status);
   const statusLabel = t.map.status[statusInfo.labelKey as keyof typeof t.map.status];
+  const direction = compassDirection(location.pos);
+  const directionLabel = t.map.directions[direction];
   const [internalExpanded, setInternalExpanded] = useState(false);
   const expanded = isExpanded ?? internalExpanded;
   const handleClick = () => {
@@ -82,7 +86,17 @@ export function LocationCard({ location, isCurrent, isExpanded, onToggle, templa
                 {t.map.areaLabel}: {formatPercent(location.areaPercent)}
               </span>
             )}
+            {direction !== 'C' && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-2 text-ink-2 border border-line">
+                {t.map.directionLabel}: {directionLabel}
+              </span>
+            )}
           </div>
+          {neighborNames && neighborNames.length > 0 && (
+            <p className="mt-1 text-[10px] text-ink-2">
+              {t.map.neighborsLabel}: {neighborNames.join(', ')}
+            </p>
+          )}
           {expanded && (
             <div className="mt-2 space-y-2">
               <p className="text-sm text-ink-2 leading-relaxed break-words">{location.description}</p>

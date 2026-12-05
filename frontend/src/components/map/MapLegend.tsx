@@ -110,8 +110,8 @@ export function MapLegend({ locations }: MapLegendProps) {
           {t.map.legendAreaHint}
         </p>
         <p className="text-[10px] text-ink-2/70 flex items-center gap-1.5">
-          <span className="inline-block w-2 h-2 rounded-full border border-dashed border-ink-2 bg-surface-2" aria-hidden="true" />
-          {t.map.undiscoveredFog}
+          <span className="inline-block w-2 h-2 rounded-full border border-ink-2 bg-surface-2" aria-hidden="true" />
+          {t.map.directionLabel} · {t.map.neighborsLabel}
         </p>
       </div>
     </div>
