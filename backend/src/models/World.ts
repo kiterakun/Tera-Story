@@ -23,6 +23,10 @@ export interface IWorldDocument extends Document {
   genre: 'fantasy' | 'sci-fi' | 'wuxia' | 'modern' | 'custom';
   userId: mongoose.Types.ObjectId;
   imageUrl?: string;
+  /** 'private' (default) or 'public' (discoverable + forkable). */
+  visibility: 'private' | 'public';
+  /** Opaque token minted when the world is shared (unique, sparse). */
+  shareToken?: string;
   resourceTemplates: IResourceTemplateDocument[];
   locationResourceTemplates: IResourceTemplateDocument[];
   organizationTemplates: IOrganizationTemplateDocument[];
@@ -81,6 +85,17 @@ const WorldSchema = new Schema<IWorldDocument>(
     },
     imageUrl: {
       type: String,
+    },
+    visibility: {
+      type: String,
+      enum: ['private', 'public'],
+      default: 'private',
+      index: true,
+    },
+    shareToken: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
     deletedAt: { type: Date, default: null },
     resourceTemplates: {

@@ -8,6 +8,7 @@ export default {
     worlds: 'Worlds',
     gallery: 'Gallery',
     achievements: 'Achievements',
+    discover: 'Discover',
     more: 'More',
     chronicle: 'Chronicle',
     fateThreads: 'Fate Threads',

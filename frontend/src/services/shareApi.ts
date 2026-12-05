@@ -76,3 +76,25 @@ export function createShareToken(playthroughId: string, signal?: AbortSignal): P
 export function fetchSharedSnapshot(token: string, signal?: AbortSignal): Promise<SharedSnapshot> {
   return request<SharedSnapshot>(`/v1/share/token/${encodeURIComponent(token)}`, { signal });
 }
+
+// --- World sharing (non-v1 /api routes → plain JSON, not enveloped) ---
+
+export interface WorldShareInfo {
+  visibility: 'private' | 'public';
+  token: string | null;
+}
+
+export async function getWorldShare(worldId: string): Promise<WorldShareInfo> {
+  const { data } = await api.get<WorldShareInfo>(`/worlds/${worldId}/share`);
+  return data;
+}
+
+export async function createWorldShare(worldId: string): Promise<WorldShareInfo> {
+  const { data } = await api.post<WorldShareInfo>(`/worlds/${worldId}/share`);
+  return data;
+}
+
+export async function deleteWorldShare(worldId: string): Promise<WorldShareInfo> {
+  const { data } = await api.delete<WorldShareInfo>(`/worlds/${worldId}/share`);
+  return data;
+}

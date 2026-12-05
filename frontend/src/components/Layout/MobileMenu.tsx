@@ -12,7 +12,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Menu, X, LayoutGrid, Trophy, Users, Globe, Settings as SettingsIcon, FileText } from 'lucide-react';
+import { Menu, X, LayoutGrid, Trophy, Users, Globe, Compass, Settings as SettingsIcon, FileText } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useTranslation } from '../../i18n';
 import { cn, createFocusTrap, type FocusTrap } from '../../design-system';
@@ -96,6 +96,7 @@ export function MobileMenu() {
   // USER-LEVEL ONLY. Context tools live in MobileContextNav.
   const items = [
     { to: '/worlds', icon: Globe, label: t.layout.worlds },
+    { to: '/discover', icon: Compass, label: t.layout.discover },
     { to: '/gallery', icon: LayoutGrid, label: t.layout.gallery },
     { to: '/achievements', icon: Trophy, label: t.layout.achievements },
     { to: '/friends', icon: Users, label: t.layout.friends },

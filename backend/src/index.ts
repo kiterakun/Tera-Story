@@ -40,6 +40,7 @@ import shareRouter from './routes/share';
 import archiveRouter from './routes/archive';
 import organizationsRouter from './routes/organizations';
 import eventLogRouter from './routes/eventLog';
+import discoverRouter from './routes/discover';
 import { authMiddleware } from './middleware/auth';
 import v1Router from './v1/router';
 import { logger } from './utils/logger';
@@ -132,6 +133,9 @@ app.get('/api/health', (req, res) => {
 
 // Auth Routes
 app.use('/api/auth', authRouter);
+
+// Discover Routes (public reads + auth-on-fork) — BEFORE broad /api auth routers.
+app.use('/api/discover', discoverRouter);
 
 // Settings Routes
 app.use('/api/settings', authMiddleware, settingsRouter);

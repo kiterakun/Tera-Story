@@ -107,9 +107,16 @@ router.post(
     try {
       const { id } = req.params as z.infer<typeof playthroughIdParam>;
       const userId = req.user!.id;
-      const pt = await Playthrough.findOne({ _id: id, userId, deletedAt: null }).select('_id').lean();
+      const pt = await Playthrough.findOne({ _id: id, userId, deletedAt: null }).select('_id worldId').lean();
       if (!pt) {
         res.status(404).json({ error: 'Playthrough not found' });
+        return;
+      }
+      // A playthrough can be shared only once its world is shared (public),
+      // otherwise the shared snapshot would point at a private world.
+      const world = await World.findById(pt.worldId).select('visibility').lean();
+      if (!world || world.visibility !== 'public') {
+        res.status(403).json({ error: 'Share the world first before sharing a playthrough' });
         return;
       }
       const token = generateToken();

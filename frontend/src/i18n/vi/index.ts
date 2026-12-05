@@ -16,6 +16,7 @@ import landing from './landing';
 import eventLog from './eventLog';
 import drafts from './drafts';
 import sharePage from './sharePage';
+import discover from './discover';
 
 const vi: LocaleShape<typeof en> = {
   ...ui,
@@ -34,6 +35,7 @@ const vi: LocaleShape<typeof en> = {
   ...eventLog,
   ...drafts,
   ...sharePage,
+  ...discover,
 };
 
 export default vi;

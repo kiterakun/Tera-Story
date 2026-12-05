@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
@@ -434,6 +435,78 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
     res.json({ message: 'World deleted successfully' });
   } catch (err) {
     console.error('Delete world error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// --- World sharing (visibility + token) ---
+
+// GET /api/worlds/:id/share — current share state.
+router.get('/:id/share', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const world = await World.findById(id).select('userId visibility shareToken').lean();
+    if (!world) {
+      res.status(404).json({ error: 'World not found' });
+      return;
+    }
+    // Only the owner may read a world's share state.
+    if (world.userId.toString() !== userId) {
+      res.status(403).json({ error: 'Access denied' });
+      return;
+    }
+    res.json({ visibility: world.visibility, token: world.shareToken ?? null });
+  } catch (err) {
+    console.error('Get world share error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/worlds/:id/share — make the world public (idempotent), return its token.
+router.post('/:id/share', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const world = await World.findById(id).lean();
+    if (!world) {
+      res.status(404).json({ error: 'World not found' });
+      return;
+    }
+    if (world.userId.toString() !== userId) {
+      res.status(403).json({ error: 'Access denied' });
+      return;
+    }
+    const token = world.shareToken ?? randomBytes(32).toString('base64url');
+    await World.updateOne(
+      { _id: id },
+      { $set: { visibility: 'public', shareToken: token } },
+    );
+    res.json({ visibility: 'public', token });
+  } catch (err) {
+    console.error('Share world error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// DELETE /api/worlds/:id/share — make the world private again.
+router.delete('/:id/share', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const world = await World.findById(id).lean();
+    if (!world) {
+      res.status(404).json({ error: 'World not found' });
+      return;
+    }
+    if (world.userId.toString() !== userId) {
+      res.status(403).json({ error: 'Access denied' });
+      return;
+    }
+    await World.updateOne({ _id: id }, { $set: { visibility: 'private' }, $unset: { shareToken: '' } });
+    res.json({ visibility: 'private', token: null });
+  } catch (err) {
+    console.error('Unshare world error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
