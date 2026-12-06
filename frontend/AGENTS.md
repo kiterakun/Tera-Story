@@ -42,7 +42,7 @@ frontend/src/
 - Zustand; persist auth/settings. Theme local-first (`uiStore`).
 - API qua axios `api` (auto refresh). Raw fetch chỉ cho SSE (`storyApi`) + ShareMenu image.
 - Styling Tailwind v4; KHÔNG hardcode màu — semantic token; canvas/SVG dùng `var(--token)`.
-- Icons Lucide; forms controlled; i18n keys (VI khớp EN shape).
+- Icons Lucide; forms controlled; i18n keys (VI khớp EN shape). **BẮT BUỘC: mọi chuỗi hiển thị phải qua `t.*`; KHÔNG hardcode chuỗi (kể cả tiếng Việt) trong component. Thêm key ở `i18n/en/*` (chuẩn) + `i18n/vi/*` (khớp shape); placeholder `{x}` dùng `.replace('{x}', …)`.**
 - Modal luôn `title`. TypeScript strict, `@/`, no `any`.
 
 ## APPROVED ADDITIONS (2026)

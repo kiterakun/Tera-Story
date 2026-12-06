@@ -84,7 +84,7 @@ export function WorldBasicInfoForm({
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="world-map-scale" className="text-sm font-medium text-ink">
-          Quy mô thế giới
+          {t.worldCreate.mapScale}
         </label>
         <select
           id="world-map-scale"
@@ -92,16 +92,14 @@ export function WorldBasicInfoForm({
           value={mapScale ?? ''}
           onChange={(e) => onMapScaleChange((e.target.value || undefined) as World['mapScale'] | undefined)}
         >
-          <option value="">— Chọn quy mô (tạo map đa tầng) —</option>
+          <option value="">{t.worldCreate.mapScaleNone}</option>
           {MAP_SCALES.map((s) => (
             <option key={s.value} value={s.value}>
               {s.value} · {s.tiers}
             </option>
           ))}
         </select>
-        <p className="text-xs text-ink-2">
-          Chọn quy mô để dùng hệ thống map đa tầng (Multiverse). Bỏ trống = world 4 tầng cũ.
-        </p>
+        <p className="text-xs text-ink-2">{t.worldCreate.mapScaleHint}</p>
       </div>
 
       <Input

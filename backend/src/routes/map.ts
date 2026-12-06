@@ -66,6 +66,14 @@ async function userCanAccessLocation(locationId: mongoose.Types.ObjectId | strin
   return userOwnsRegion(location.regionId, userId);
 }
 
+/** True when the world has at least one playthrough — editing world/map is then locked. */
+async function worldHasPlaythrough(worldId: string): Promise<boolean> {
+  const count = await Playthrough.countDocuments({ worldId });
+  return count > 0;
+}
+
+const WORLD_LOCKED_MESSAGE = 'World cannot be edited while it has playthroughs.';
+
 router.get('/:worldId', authMiddleware, async (req: AuthRequest, res: Response) => {
   const userId = getUserId(req, res);
   if (!userId) return;
@@ -265,6 +273,11 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
     return;
   }
 
+  if (await worldHasPlaythrough(worldId)) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
+    return;
+  }
+
   const settings = await UserSettings.findOne({ userId }).lean();
   if (!settings?.aiSettings) {
     res.status(400).json({ status: 'error', message: 'AI settings not configured' });
@@ -356,6 +369,10 @@ router.patch('/node/:nodeId', authMiddleware, validate(nodeUpdateSchema), async 
     notFound(res, 'Node not found');
     return;
   }
+  if (await worldHasPlaythrough(node.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
+    return;
+  }
 
   const updated = await MapNode.findByIdAndUpdate(nodeId, { $set: req.body }, { returnDocument: 'after' }).lean();
   res.json({ status: 'success', data: { node: updated } });
@@ -375,6 +392,10 @@ router.delete('/node/:nodeId', authMiddleware, async (req: AuthRequest, res: Res
   const world = await World.findOne({ _id: node.worldId, userId }).select('_id').lean();
   if (!world) {
     notFound(res, 'Node not found');
+    return;
+  }
+  if (await worldHasPlaythrough(node.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
     return;
   }
 
@@ -417,6 +438,11 @@ router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async
   const world = await World.findOne({ _id: worldId, userId }).select('mapScale').lean();
   if (!world) {
     notFound(res, 'World not found');
+    return;
+  }
+
+  if (await worldHasPlaythrough(worldId)) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
     return;
   }
 
@@ -497,8 +523,13 @@ router.patch('/continent/:continentId', authMiddleware, validate(continentUpdate
     notFound(res, 'Continent not found');
     return;
   }
-  const continent = await Continent.findByIdAndUpdate(continentId, { $set: req.body }, { returnDocument: 'after' }).lean();
-  res.json({ status: 'success', data: { continent } });
+  const continent = await Continent.findById(continentId).select('worldId').lean();
+  if (continent && await worldHasPlaythrough(continent.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
+    return;
+  }
+  const updatedContinent = await Continent.findByIdAndUpdate(continentId, { $set: req.body }, { returnDocument: 'after' }).lean();
+  res.json({ status: 'success', data: { continent: updatedContinent } });
 });
 
 router.delete('/continent/:continentId', authMiddleware, async (req: AuthRequest, res: Response) => {
@@ -508,6 +539,11 @@ router.delete('/continent/:continentId', authMiddleware, async (req: AuthRequest
   if (!continentId) return;
   if (!await userOwnsContinent(continentId, userId)) {
     notFound(res, 'Continent not found');
+    return;
+  }
+  const continent = await Continent.findById(continentId).select('worldId').lean();
+  if (continent && await worldHasPlaythrough(continent.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
     return;
   }
   const regions = await Region.find({ continentId }).select('_id').lean();
@@ -539,8 +575,14 @@ router.patch('/region/:regionId', authMiddleware, validate(regionUpdateSchema), 
     notFound(res, 'Region not found');
     return;
   }
-  const region = await Region.findByIdAndUpdate(regionId, { $set: req.body }, { returnDocument: 'after' }).lean();
-  res.json({ status: 'success', data: { region } });
+  const region = await Region.findById(regionId).select('continentId').lean();
+  const regionContinent = region ? await Continent.findById(region.continentId).select('worldId').lean() : null;
+  if (regionContinent && await worldHasPlaythrough(regionContinent.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
+    return;
+  }
+  const updatedRegion = await Region.findByIdAndUpdate(regionId, { $set: req.body }, { returnDocument: 'after' }).lean();
+  res.json({ status: 'success', data: { region: updatedRegion } });
 });
 
 router.delete('/region/:regionId', authMiddleware, async (req: AuthRequest, res: Response) => {
@@ -553,6 +595,11 @@ router.delete('/region/:regionId', authMiddleware, async (req: AuthRequest, res:
     return;
   }
   const region = await Region.findById(regionId).select('continentId').lean();
+  const regionContinent = region ? await Continent.findById(region.continentId).select('worldId').lean() : null;
+  if (regionContinent && await worldHasPlaythrough(regionContinent.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
+    return;
+  }
   await Location.deleteMany({ regionId });
   await Region.findByIdAndUpdate(regionId, { $set: { deletedAt: new Date() } });
   if (region?.continentId) {
@@ -568,6 +615,11 @@ router.post('/continent/:continentId/regions', authMiddleware, validate(regionCr
   if (!continentId) return;
   if (!await userOwnsContinent(continentId, userId)) {
     notFound(res, 'Continent not found');
+    return;
+  }
+  const continent = await Continent.findById(continentId).select('worldId').lean();
+  if (continent && await worldHasPlaythrough(continent.worldId.toString())) {
+    res.status(409).json({ status: 'error', message: WORLD_LOCKED_MESSAGE });
     return;
   }
   const region = await Region.create({ ...req.body, continentId, neighborRegions: [], locations: [] });

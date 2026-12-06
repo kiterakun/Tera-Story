@@ -7,7 +7,8 @@ import { World } from '../models/World';
 import { generateChronicleCache } from '../services/chronicleService';
 import { checkAchievements } from '../services/achievementService';
 import { addXp, XP_REWARDS } from '../services/progressionService';
-import { addLocation } from '../agents/mapAgent';
+import { addLocation, upsertMapNodes } from '../agents/mapAgent';
+import { MapNode } from '../models/MapNode';
 import { Region } from '../models/Region';
 import { UserSettings } from '../models/UserSettings';
 import { createUserProviderRegistry } from '../providers/registry';
@@ -21,6 +22,7 @@ const router = Router({ mergeParams: true });
 const createPlaythroughSchema = z.object({
   name: z.string().min(1, 'Name is required').trim(),
   spawnRegionId: z.string().optional(),
+  spawnNodeId: z.string().optional(),
   premise: z.string().optional(),
 });
 
@@ -94,6 +96,35 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
       premise: req.body.premise || '',
     });
     let spawnLocation: Awaited<ReturnType<typeof addLocation>> | undefined;
+
+    // ── Multiverse spawn: create a starting location node and set currentNodeId ──
+    if (world.mapScale) {
+      const top = await MapNode.find({ worldId }).sort({ level: 1 }).limit(1).lean();
+      const parentId = (typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined) ?? top[0]?._id.toString() ?? null;
+      const { nodeIds } = await upsertMapNodes({
+        worldId: String(worldId),
+        playthroughId: playthrough._id.toString(),
+        nodes: [
+          {
+            parentId,
+            tierType: 'location',
+            name: 'Starting Point',
+            description: 'Where the journey begins.',
+            status: 'known',
+          },
+        ],
+      });
+      const spawnNodeId = nodeIds[0] ?? null;
+      if (spawnNodeId) {
+        playthrough = (await Playthrough.findByIdAndUpdate(
+          playthrough._id,
+          { $set: { currentNodeId: spawnNodeId } },
+          { returnDocument: 'after' },
+        )) as typeof playthrough;
+      }
+      res.status(201).json({ playthrough, spawnNodeId });
+      return;
+    }
 
     if (req.body.spawnRegionId) {
       let name = 'Starting Point';

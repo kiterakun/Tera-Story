@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
 import { Search, UserRound, Plus, Play, BookOpen, Trash2, ChevronRight } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
+import { getMapTree, type MapNode } from '../services/mapApi';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Badge, Button, Card, Input, Modal, ModalBody, ModalFooter } from '../design-system';
 import { EntityDetailModal, type EntityData } from '../components/EntityDetailModal';
@@ -54,6 +55,7 @@ export default function PlaythroughPage() {
   // Character details open in the shared modal (like the game panel) instead
   // of navigating to the create/edit form.
   const [detailEntity, setDetailEntity] = useState<EntityData | null>(null);
+  const [mapNodes, setMapNodes] = useState<MapNode[]>([]);
   // Format dates in the active UI language, not the browser default.
   const language = useSettingsStore((s) => s.settings?.language);
   const dateLocale = language === 'vi' ? 'vi-VN' : 'en-US';
@@ -90,6 +92,16 @@ export default function PlaythroughPage() {
     });
     return () => { cancelled = true; };
   }, [id, loadAttempt, fetchPlaythrough, fetchCharacters, fetchArcs, fetchItems, fetchSpecialItems]);
+
+  // Load the multiverse map tree (for the current-location card). Silent on failure.
+  useEffect(() => {
+    if (!worldId) return;
+    let cancelled = false;
+    void getMapTree(worldId)
+      .then((tree) => { if (!cancelled) setMapNodes(tree.nodes); })
+      .catch((error: unknown) => { if (!cancelled) console.error('Failed to load map tree:', error); });
+    return () => { cancelled = true; };
+  }, [worldId, loadAttempt]);
 
   const handleDeletePlaythrough = async () => {
     if (!id || !currentPlaythrough) return;
@@ -189,6 +201,12 @@ export default function PlaythroughPage() {
   const castLabel = t.playthrough.currentCharacters ?? t.playthrough.keyNPCs;
   const factsLabel = t.playthrough.quickFacts;
   const chaptersLabel = t.playthrough.chapters ?? t.playthrough.storyArcs;
+
+  const nodeById = new Map(mapNodes.map((n) => [n._id, n]));
+  const currentNode = currentPlaythrough.currentNodeId ? nodeById.get(currentPlaythrough.currentNodeId) : undefined;
+  const travel = currentPlaythrough.travelStatus;
+  const travelDest = travel?.toNodeId ? nodeById.get(travel.toNodeId) : undefined;
+  const hasMultiverseMap = mapNodes.length > 0;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
@@ -354,6 +372,50 @@ export default function PlaythroughPage() {
 
         {/* Right — quick facts + episode-style arc list. */}
         <div className="space-y-6">
+          {hasMultiverseMap && (currentNode || travelDest) && (
+            <section aria-labelledby="playthrough-location">
+              <h2 id="playthrough-location" className="text-lg font-display text-ink border-b border-line pb-3 mb-4">
+                {t.playthrough.currentLocation}
+              </h2>
+              <Card variant="panel" className="p-5 space-y-3">
+                {travelDest ? (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30">
+                      {t.playthrough.traveling}
+                    </span>
+                    <span className="text-sm text-ink">
+                      {t.playthrough.travelingTo.replace('{name}', travelDest.name)}{' '}
+                      <span className="text-xs text-ink-2">
+                        ({t.playthrough.tiers[travelDest.tierType as keyof typeof t.playthrough.tiers] ?? travelDest.tierType})
+                      </span>
+                    </span>
+                  </div>
+                ) : null}
+                {currentNode ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent">
+                        {t.playthrough.tiers[currentNode.tierType as keyof typeof t.playthrough.tiers] ?? currentNode.tierType}
+                      </span>
+                      <span className="text-sm font-medium text-ink">{currentNode.name}</span>
+                    </div>
+                    {currentNode.area ? (
+                      <p className="text-xs text-ink-2">
+                        {t.playthrough.areaLabel
+                          .replace('{area}', String(Math.round(currentNode.area)))
+                          .replace('{unit}', currentNode.areaUnit || 'km²')}
+                      </p>
+                    ) : null}
+                    {currentNode.description ? (
+                      <p className="text-xs text-ink-2 line-clamp-2 font-read">{currentNode.description}</p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-sm text-ink-2">{t.playthrough.locationUnknown}</p>
+                )}
+              </Card>
+            </section>
+          )}
           <section aria-labelledby="playthrough-facts">
             <h2 id="playthrough-facts" className="text-lg font-display text-ink border-b border-line pb-3 mb-4">
               {factsLabel}

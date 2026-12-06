@@ -58,8 +58,10 @@
 7. ✅ Context/Writer GEOGRAPHY block (mapTree + movement).
 8. ✅ Travel phase: arrive + depart + validate + traveling status.
 9. ✅ Routes: map tree CRUD, world create mapScale, generate→draft.
-10. ✅ UI (một phần): World create chọn quy mô; Map customizer editor cây đa tầng + AI draft.
-11. ⬜ Còn lại: Play/WorldDetail hiển thị currentNode + travel; map trực quan playthrough; docs frontend.
+10. ✅ UI: World create chọn quy mô; Map customizer editor cây đa tầng + AI draft; Play thẻ vị trí + badge đang di chuyển (i18n).
+11. ✅ Spawn đa tầng + khoá chỉnh sửa world/map khi có playthrough (409).
+12. ✅ i18n bắt buộc (en chuẩn + vi khớp shape) + docs/AGENTS cập nhật.
+13. ⬜ Còn lại: map trực quan playthrough (SVG) + WorldDetail spawn node picker (tùy chọn).
 
 ## Ghi chú tương thích
 - Additive trước, không xoá model cũ trong bước 1–2 để 701 test vẫn xanh.

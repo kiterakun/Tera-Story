@@ -39,6 +39,12 @@ export interface Arc {
   status: 'active' | 'completed'; 
 }
 
+export interface PlaythroughTravelStatus {
+  fromNodeId: string;
+  toNodeId: string;
+  mode: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
+}
+
 export interface Playthrough {
   _id: string;
   name: string;
@@ -46,6 +52,10 @@ export interface Playthrough {
   status: 'active' | 'paused' | 'completed';
   premise?: string;
   currentArcIndex: number;
+  /** Current map node (multiverse worlds). */
+  currentNodeId?: string | null;
+  /** Set while the protagonist is on the way to `toNodeId`. */
+  travelStatus?: PlaythroughTravelStatus | null;
   /** Updated on every chapter generation; gates the whispers modal. */
   lastActiveAt?: string;
   createdAt: string;

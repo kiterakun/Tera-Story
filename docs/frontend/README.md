@@ -27,7 +27,7 @@ frontend/src/
 - **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
-- **i18n**: keys, không inline; VI khớp EN shape (`LocaleShape`/`DeepLocale`).
+- **i18n**: keys, không inline; VI khớp EN shape (`LocaleShape`/`DeepLocale`). **Mọi chuỗi hiển thị phải qua `t.*`; KHÔNG hardcode (kể cả tiếng Việt). Key mới: thêm vào `i18n/en/*` (chuẩn) + `i18n/vi/*` (khớp shape); placeholder `{x}` dùng `.replace('{x}', …)`.**
 - **Fonts**: `@fontsource/*` weight-level CSS import từ `src/main.tsx` (không `index.css`).
 - **Modal**: luôn truyền `title`.
 

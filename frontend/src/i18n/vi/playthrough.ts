@@ -51,6 +51,18 @@ export default {
     appearance: 'Ngoại hình',
     viewDetails: 'Xem chi tiết',
     createProtagonistRequired: 'Bạn phải tạo nhân vật chính trước khi bắt đầu câu chuyện.',
+    currentLocation: 'Vị trí hiện tại',
+    traveling: 'Đang di chuyển',
+    travelingTo: 'Đến: {name}',
+    areaLabel: 'Diện tích: {area} {unit}',
+    locationUnknown: 'Chưa xác định vị trí.',
+    tiers: {
+      multiverse: 'Đa thế giới',
+      world: 'Thế giới/Vũ trụ',
+      planet: 'Hành tinh/Đại lục',
+      region: 'Khu vực/Vùng',
+      location: 'Địa điểm/Quốc gia',
+    },
   },
   characterCreate: {
     backToPlaythrough: 'Quay lại lượt chơi',

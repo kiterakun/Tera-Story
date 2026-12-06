@@ -327,6 +327,13 @@ router.put('/:id', validate(updateWorldSchema), async (req: AuthRequest, res: Re
       return;
     }
 
+    // Lock world editing once it has playthroughs (prevents breaking active stories).
+    const playthroughCount = await Playthrough.countDocuments({ worldId: id });
+    if (playthroughCount > 0) {
+      res.status(409).json({ error: 'World cannot be edited while it has playthroughs.' });
+      return;
+    }
+
     const updated = await World.findByIdAndUpdate(
       id,
       { $set: req.body },

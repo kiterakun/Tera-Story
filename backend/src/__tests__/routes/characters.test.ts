@@ -20,8 +20,9 @@ describe('Characters routes', () => {
   beforeEach(async () => {
     agent = await registerAndGetAgent({ username: 'chartester', email: 'char@test.com' });
     const w = await agent.post('/api/worlds').send({ name: 'CharWorld', genre: 'fantasy' });
+    const worldId = w.body.world._id;
     const pt = await agent
-      .post(`/api/worlds/${w.body.world._id}/playthroughs`)
+      .post(`/api/worlds/${worldId}/playthroughs`)
       .send({ name: 'CharPlaythrough' });
     playthroughId = pt.body.playthrough._id;
   });
@@ -64,18 +65,22 @@ describe('Characters routes', () => {
   });
 
   it('POST /api/playthroughs/:playthroughId/characters applies provided dynamicStats', async () => {
-    const worlds = (await agent.get('/api/worlds')).body.worlds;
-    const worldId = worlds[0]._id;
-    await agent.put(`/api/worlds/${worldId}`).send({
+    // World editing is locked once a playthrough exists, so set templates at creation.
+    const w = await agent.post('/api/worlds').send({
+      name: 'StatWorld',
+      genre: 'fantasy',
       resourceTemplates: [
         { key: 'HP', type: 'pool', defaultValue: 100, max: 100 },
         { key: 'Rank', type: 'enum', options: ['A', 'B', 'C'], defaultValue: 'A' },
         { key: 'Attributes', type: 'object', children: [{ key: 'Strength', type: 'number', defaultValue: 5, min: 0, max: 20 }] },
       ],
     });
+    const worldId = w.body.world._id;
+    const pt = await agent.post(`/api/worlds/${worldId}/playthroughs`).send({ name: 'StatPlaythrough' });
+    const statPlaythroughId = pt.body.playthrough._id;
 
     const res = await agent
-      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .post(`/api/playthroughs/${statPlaythroughId}/characters`)
       .send({
         name: 'CustomStatHero',
         role: 'protagonist',
@@ -95,14 +100,16 @@ describe('Characters routes', () => {
   });
 
   it('POST /api/playthroughs/:playthroughId/characters rejects out-of-range provided stats', async () => {
-    const worlds = (await agent.get('/api/worlds')).body.worlds;
-    const worldId = worlds[0]._id;
-    await agent.put(`/api/worlds/${worldId}`).send({
+    // World editing is locked once a playthrough exists, so set templates at creation.
+    const w = await agent.post('/api/worlds').send({
+      name: 'ManaWorld',
+      genre: 'fantasy',
       resourceTemplates: [{ key: 'Mana', type: 'number', defaultValue: 10, min: 0, max: 50 }],
     });
+    const manaPt = await agent.post(`/api/worlds/${w.body.world._id}/playthroughs`).send({ name: 'ManaPlaythrough' });
 
     const res = await agent
-      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .post(`/api/playthroughs/${manaPt.body.playthrough._id}/characters`)
       .send({
         name: 'BadStatHero',
         role: 'protagonist',

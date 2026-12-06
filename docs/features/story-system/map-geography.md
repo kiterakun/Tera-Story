@@ -1,5 +1,10 @@
 # Map & Geography
 
+## Spawn & khoá chỉnh sửa (world mới)
+- **Spawn đa tầng**: `POST /worlds/:worldId/playthroughs` — nếu world có `mapScale`, tạo node `location` "Starting Point" (parent = node top hoặc `spawnNodeId`), set `currentNodeId`; legacy world dùng `spawnRegionId` như cũ.
+- **Khoá chỉnh sửa**: khi world có ≥1 playthrough → `PUT /worlds/:id` và mọi CRUD map (`/map/:worldId/generate`, continent/region/node create/update/delete) trả **409** (không sửa được world/map để tránh lỗi lượt chơi).
+- **Play**: `PlaythroughPage` hiển thị thẻ "Vị trí hiện tại" (node hiện tại + tier + area) và badge "Đang di chuyển" (khi `travelStatus` set) — dùng i18n `t.playthrough.*`.
+
 ## Mô hình đa tầng (Multiverse — world mới)
 
 - **MapNode** (`models/MapNode.ts`): 1 collection đệ quy (parentId + level + tierType). `tierType ∈ {multiverse, world, planet, region, location}`; `level` = chỉ số tuyệt đối (0=multiverse … 4=location).

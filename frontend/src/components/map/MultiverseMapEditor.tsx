@@ -12,19 +12,12 @@ import {
   type WorldMapScale,
 } from '../../services/mapApi';
 import { showSuccess, showError } from '../../lib/toast';
+import { useTranslation } from '../../i18n';
 
 interface MultiverseMapEditorProps {
   worldId: string;
   scale: WorldMapScale;
 }
-
-const TIER_LABEL: Record<MapTierType, string> = {
-  multiverse: 'Đa thế giới',
-  world: 'Thế giới/Vũ trụ',
-  planet: 'Hành tinh/Đại lục',
-  region: 'Khu vực/Vùng',
-  location: 'Địa điểm/Quốc gia',
-};
 
 const TIER_ORDER: MapTierType[] = ['multiverse', 'world', 'planet', 'region', 'location'];
 
@@ -37,6 +30,7 @@ function childTier(tier: MapTierType): MapTierType | null {
 const AREA_UNIT_PRESETS = ['km²', 'ha', 'nghìn km²', 'triệu km²', 'tỷ km²', 'AU', 'năm ánh sáng'];
 
 export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps) {
+  const t = useTranslation();
   const [nodes, setNodes] = useState<MapNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -47,6 +41,9 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
   const [draft, setDraft] = useState<MapDraft | null>(null);
   const [applying, setApplying] = useState(false);
 
+  const tierLabel = (tier: string): string =>
+    t.playthrough.tiers[tier as keyof typeof t.playthrough.tiers] ?? tier;
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -55,11 +52,11 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       setNodes(tree.nodes);
     } catch (err) {
       console.error('Failed to load map tree:', err);
-      setError('Không tải được cây bản đồ.');
+      setError(t.map.multiverse.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [worldId]);
+  }, [worldId, t.map.multiverse.loadFailed]);
 
   useEffect(() => {
     void load();
@@ -72,7 +69,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       setNodes((prev) => prev.map((n) => (n._id === nodeId ? updated : n)));
     } catch (err) {
       console.error('Failed to update node:', err);
-      showError('Cập nhật thất bại.');
+      showError(t.map.multiverse.updateFailed);
     } finally {
       setBusyId(null);
     }
@@ -83,10 +80,10 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
     try {
       await deleteMapNode(nodeId);
       setNodes((prev) => prev.filter((n) => n._id !== nodeId && n.parentId !== nodeId));
-      showSuccess('Đã xoá.');
+      showSuccess(t.map.multiverse.deleteSuccess);
     } catch (err) {
       console.error('Failed to delete node:', err);
-      showError('Xoá thất bại.');
+      showError(t.map.multiverse.deleteFailed);
     } finally {
       setBusyId(null);
     }
@@ -98,13 +95,13 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       const { nodeIds } = await createMapNode(worldId, {
         parentId,
         tierType,
-        name: 'Địa điểm mới',
+        name: t.map.multiverse.newName,
       });
       await load();
       if (nodeIds[0]) setBusyId(nodeIds[0]);
     } catch (err) {
       console.error('Failed to create node:', err);
-      showError('Tạo thất bại.');
+      showError(t.map.multiverse.createFailed);
     } finally {
       setBusyId(null);
     }
@@ -118,7 +115,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       setDraft(result);
     } catch (err) {
       console.error('Failed to generate draft:', err);
-      showError('Sinh draft thất bại.');
+      showError(t.map.multiverse.draftFailed);
     } finally {
       setGenerating(false);
     }
@@ -150,16 +147,16 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       setDraft(null);
       setPrompt('');
       await load();
-      showSuccess('Đã áp dụng draft.');
+      showSuccess(t.map.multiverse.applySuccess);
     } catch (err) {
       console.error('Failed to apply draft:', err);
-      showError('Áp dụng thất bại.');
+      showError(t.map.multiverse.applyFailed);
     } finally {
       setApplying(false);
     }
   };
 
-  const topTier = TIER_ORDER.find((t) => t === scale) ?? 'world';
+  const topTier = TIER_ORDER.find((tr) => tr === scale) ?? 'world';
   const roots = nodes.filter((n) => !n.parentId);
   const childrenOf = (id: string) => nodes.filter((n) => n.parentId === id);
 
@@ -171,7 +168,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
         <div className="border border-line rounded-xl p-3 bg-surface space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent">
-              {TIER_LABEL[node.tierType]}
+              {tierLabel(node.tierType)}
             </span>
             <span className="text-[10px] text-ink-2">status: {node.status}</span>
           </div>
@@ -185,7 +182,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
           <textarea
             className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
             rows={2}
-            placeholder="Mô tả"
+            placeholder={t.map.multiverse.descriptionPlaceholder}
             value={node.description}
             disabled={busyId === node._id}
             onChange={(e) => setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, description: e.target.value } : n)))}
@@ -226,7 +223,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
                 onClick={() => void addNode(node._id, nextTier)}
                 className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-ink-2 hover:text-ink"
               >
-                + con ({TIER_LABEL[nextTier]})
+                {t.map.multiverse.addChild} ({tierLabel(nextTier)})
               </button>
             )}
             <button
@@ -235,7 +232,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
               onClick={() => void removeNode(node._id)}
               className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-danger hover:opacity-80"
             >
-              Xoá
+              {t.map.multiverse.delete}
             </button>
           </div>
         </div>
@@ -247,13 +244,13 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-display text-ink">Bản đồ đa tầng · quy mô {scale}</h2>
+        <h2 className="text-lg font-display text-ink">{t.map.multiverse.title.replace('{scale}', scale)}</h2>
         <button
           type="button"
           onClick={() => void load()}
           className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2 hover:text-ink"
         >
-          Tải lại
+          {t.map.multiverse.reload}
         </button>
       </div>
 
@@ -261,11 +258,11 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
 
       {/* AI draft */}
       <div className="border border-line rounded-xl p-3 bg-surface space-y-2">
-        <label className="text-sm font-medium text-ink">AI hỗ trợ sinh draft</label>
+        <label className="text-sm font-medium text-ink">{t.map.multiverse.aiDraftTitle}</label>
         <textarea
           className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
           rows={2}
-          placeholder="Gợi ý cho AI (chủ đề, số lượng, bố cục…)"
+          placeholder={t.map.multiverse.aiDraftPlaceholder}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
@@ -275,13 +272,11 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
           onClick={() => void handleGenerateDraft()}
           className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
         >
-          {generating ? 'Đang sinh…' : 'Sinh draft'}
+          {generating ? t.map.multiverse.generating : t.map.multiverse.generate}
         </button>
         {draft && (
           <div className="space-y-2 pt-2">
-            <p className="text-xs text-ink-2">
-              Draft: {draft.nodes.length} node gốc. Xem trước rồi áp dụng (thêm vào cây, không ghi đè).
-            </p>
+            <p className="text-xs text-ink-2">{t.map.multiverse.draftPreview.replace('{count}', String(draft.nodes.length))}</p>
             <pre className="text-[10px] text-ink-2 bg-bg border border-line rounded-md p-2 overflow-auto max-h-40">
               {JSON.stringify(draft.nodes, null, 2)}
             </pre>
@@ -292,14 +287,14 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
                 onClick={() => void handleApplyDraft()}
                 className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
               >
-                {applying ? 'Đang áp dụng…' : 'Áp dụng vào cây'}
+                {applying ? t.map.multiverse.applying : t.map.multiverse.apply}
               </button>
               <button
                 type="button"
                 onClick={() => setDraft(null)}
                 className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2"
               >
-                Bỏ
+                {t.map.multiverse.discard}
               </button>
             </div>
           </div>
@@ -308,16 +303,16 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
 
       {/* Tree */}
       {loading ? (
-        <p className="text-sm text-ink-2">Đang tải…</p>
+        <p className="text-sm text-ink-2">{t.map.loading}</p>
       ) : roots.length === 0 ? (
         <div className="border border-dashed border-line rounded-xl p-6 text-center space-y-2">
-          <p className="text-sm text-ink-2">Chưa có node nào. Tạo node gốc ({TIER_LABEL[topTier]}) hoặc để AI sinh draft.</p>
+          <p className="text-sm text-ink-2">{t.map.multiverse.empty}</p>
           <button
             type="button"
             onClick={() => void addNode(null, topTier)}
             className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground"
           >
-            + Tạo node gốc
+            {t.map.multiverse.createRoot}
           </button>
         </div>
       ) : (

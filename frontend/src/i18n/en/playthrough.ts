@@ -51,6 +51,18 @@ export default {
     appearance: 'Appearance',
     viewDetails: 'View Details',
     createProtagonistRequired: 'You must create a protagonist before starting the story.',
+    currentLocation: 'Current Location',
+    traveling: 'Traveling',
+    travelingTo: 'To: {name}',
+    areaLabel: 'Area: {area} {unit}',
+    locationUnknown: 'Location not determined yet.',
+    tiers: {
+      multiverse: 'Multiverse',
+      world: 'World/Universe',
+      planet: 'Planet/Continent',
+      region: 'Region/Territory',
+      location: 'Location/Country',
+    },
   },
   characterCreate: {
     backToPlaythrough: 'Back to Playthrough',
