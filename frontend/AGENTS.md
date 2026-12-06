@@ -62,6 +62,6 @@ frontend/src/
 - Fonts self-hosted `@fontsource/*`, weight-level từ `src/main.tsx`.
 - Reading font custom (Settings → Typography): `uiStore.readingFont` → `--font-read`.
 - Game panel mở qua `#section-game`, floating action bar, hoặc `setGamePanelOpen(true)`.
-- **Map**: cây đa tầng MapNode (`MultiverseMapEditor` + `MapCustomizePage`); text-based, hiển thị tier/diện tích/hướng/lân cận; di chuyển Dijkstra (`movementGraph`).
+- **Map**: cây đa tầng MapNode (`MultiverseMapEditor` + `MapCustomizePage`); text-based, hiển thị tier/diện tích/hướng/lân cận; di chuyển Dijkstra (`movementGraph`) + portal edge (giữa các world, cần teleport/sự kiện).
 - **Tests: 875 / 109 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
 - **Khi đổi code: cập nhật docs/frontend (và docs/features/story-system nếu ảnh hưởng hiển thị story/map).**

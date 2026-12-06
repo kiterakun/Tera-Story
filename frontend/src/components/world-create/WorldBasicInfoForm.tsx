@@ -29,7 +29,7 @@ const MAP_SCALES: ReadonlyArray<{ value: NonNullable<World['mapScale']>; tiers: 
   { value: 'multiverse', tiers: 'Đa thế giới → Thế giới → Hành tinh → Khu vực → Địa điểm' },
   { value: 'world', tiers: 'Thế giới → Hành tinh → Khu vực → Địa điểm' },
   { value: 'planet', tiers: 'Hành tinh → Khu vực → Địa điểm' },
-  { value: 'region', tiers: 'Siêu lục địa → Khu vực → Địa điểm' },
+  { value: 'super-continent', tiers: 'Siêu lục địa → Khu vực → Địa điểm' },
 ];
 
 export function WorldBasicInfoForm({

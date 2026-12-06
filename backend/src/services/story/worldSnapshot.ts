@@ -55,6 +55,7 @@ type MapNodeDoc = {
   pos?: { x: number; y: number };
   neighbors?: Array<{ toString(): string }>;
   connectedNodeIds?: Array<{ toString(): string }>;
+  portalEdgeIds?: Array<{ toString(): string }>;
   mandatory?: Record<string, unknown>;
   dynamicStats?: Array<{ k: string; v: string | number | boolean }>;
 };
@@ -79,6 +80,12 @@ function toMapNodeRef(n: MapNodeDoc): IMapNodeRef {
 }
 
 function toMovementNode(n: MapNodeDoc): MovementNode {
+  const portalSet = new Set((n.portalEdgeIds ?? []).map((id) => id.toString()));
+  const edgeMeta: Record<string, { portal?: boolean }> = {};
+  for (const id of n.connectedNodeIds ?? []) {
+    const key = id.toString();
+    if (portalSet.has(key)) edgeMeta[key] = { portal: true };
+  }
   return {
     id: n._id.toString(),
     name: n.name,
@@ -88,6 +95,7 @@ function toMovementNode(n: MapNodeDoc): MovementNode {
     area: n.area,
     areaUnit: n.areaUnit,
     connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+    edgeMeta,
   };
 }
 

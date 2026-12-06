@@ -18,15 +18,15 @@ export interface IOrganizationTemplateDocument {
 }
 
 /** World scale chosen at creation — fixes the TOP tier; the number of tiers varies. */
-export type WorldMapScale = 'multiverse' | 'world' | 'planet' | 'region';
+export type WorldMapScale = 'multiverse' | 'world' | 'planet' | 'super-continent';
 
 /** Tier types from the top down for each scale (index 0 = top tier). */
 export const MAP_SCALE_TIERS: Record<WorldMapScale, string[]> = {
   multiverse: ['multiverse', 'world', 'planet', 'region', 'location'],
   world: ['world', 'planet', 'region', 'location'],
   planet: ['planet', 'region', 'location'],
-  // Siêu lục địa: top tier is a super-continent (the planet/continent tier).
-  region: ['planet', 'region', 'location'],
+  // Siêu lục địa: top tier is the super-continent (same level as planet).
+  'super-continent': ['super-continent', 'region', 'location'],
 };
 
 export interface IWorldDocument extends Document {
@@ -125,7 +125,7 @@ const WorldSchema = new Schema<IWorldDocument>(
     },
     mapScale: {
       type: String,
-      enum: ['multiverse', 'world', 'planet', 'region'],
+      enum: ['multiverse', 'world', 'planet', 'super-continent'],
     },
     deletedAt: { type: Date, default: null },
     resourceTemplates: {

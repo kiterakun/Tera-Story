@@ -107,6 +107,8 @@ export default {
     worldSubtitle: 'One shared setting for every playthrough in this world.',
     regions: 'Regions',
     noRegions: 'No regions recorded yet.',
+    mapCardTitle: 'World map',
+    mapCardHint: 'Build and edit the multi-tier map (world / planet / region / location) in the customiser.',
     dangerLabel: 'Danger',
     openWorldMap: 'Open world map',
     openWorldMapHint: 'The interactive world map lives on its own page.',

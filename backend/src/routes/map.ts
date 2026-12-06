@@ -117,8 +117,9 @@ const nodeUpdateSchema = z.object({
   area: z.number().min(0).optional(),
   areaUnit: nodeAreaUnitSchema.optional(),
   pos: nodeCenterSchema.optional(),
-  neighborIds: z.array(z.string()).optional(),
+  neighbors: z.array(z.string()).optional(),
   connectedNodeIds: z.array(z.string()).optional(),
+  portalEdgeIds: z.array(z.string()).optional(),
   status: z.enum(['undiscovered', 'known', 'visited', 'cleared', 'traveling']).optional(),
   mandatory: z.record(z.string(), z.unknown()).optional(),
   dynamicStats: z
@@ -189,17 +190,25 @@ router.delete('/node/:nodeId', authMiddleware, async (req: AuthRequest, res: Res
   }
   await MapNode.updateMany({ neighbors: nodeId }, { $pull: { neighbors: nodeId } });
   await MapNode.updateMany({ connectedNodeIds: nodeId }, { $pull: { connectedNodeIds: nodeId } });
+  await MapNode.updateMany({ portalEdgeIds: nodeId }, { $pull: { portalEdgeIds: nodeId } });
   res.json({ status: 'success', data: { deleted: true, count: toDelete.length } });
 });
 
 const nodeCreateSchema = z.object({
   parentId: z.string().nullable().optional(),
-  tierType: z.enum(['multiverse', 'world', 'planet', 'region', 'location']),
+  tierType: z.enum(['multiverse', 'world', 'planet', 'super-continent', 'region', 'location']),
   name: z.string().min(1),
   description: z.string().optional(),
   area: z.number().min(0).optional(),
   areaUnit: nodeAreaUnitSchema.optional(),
   pos: nodeCenterSchema.optional(),
+  neighbors: z.array(z.string()).optional(),
+  connectedNodeIds: z.array(z.string()).optional(),
+  portalEdgeIds: z.array(z.string()).optional(),
+  mandatory: z.record(z.string(), z.unknown()).optional(),
+  dynamicStats: z
+    .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))
+    .optional(),
 });
 
 router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async (req: AuthRequest, res: Response) => {
@@ -232,6 +241,11 @@ router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async
         area: body.area,
         areaUnit: body.areaUnit,
         pos: body.pos,
+        neighborIds: body.neighbors,
+        connectedNodeIds: body.connectedNodeIds,
+        portalEdgeIds: body.portalEdgeIds,
+        mandatory: body.mandatory,
+        dynamicStats: body.dynamicStats,
       },
     ],
   });

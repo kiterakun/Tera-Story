@@ -5,11 +5,13 @@ import {
   updateMapNode,
   deleteMapNode,
   generateMapDraft,
+  MAP_SCALE_TIERS,
   type MapNode,
   type MapDraft,
   type MapDraftNode,
   type MapTierType,
   type WorldMapScale,
+  type MapDynamicStat,
 } from '../../services/mapApi';
 import { showSuccess, showError } from '../../lib/toast';
 import { useTranslation } from '../../i18n';
@@ -17,14 +19,6 @@ import { useTranslation } from '../../i18n';
 interface MultiverseMapEditorProps {
   worldId: string;
   scale: WorldMapScale;
-}
-
-const TIER_ORDER: MapTierType[] = ['multiverse', 'world', 'planet', 'region', 'location'];
-
-/** The tier directly below `tier` (null when already at the bottom). */
-function childTier(tier: MapTierType): MapTierType | null {
-  const i = TIER_ORDER.indexOf(tier);
-  return i >= 0 && i < TIER_ORDER.length - 1 ? TIER_ORDER[i + 1]! : null;
 }
 
 const AREA_UNIT_PRESETS = ['km²', 'ha', 'nghìn km²', 'triệu km²', 'tỷ km²', 'AU', 'năm ánh sáng'];
@@ -121,6 +115,11 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
     }
   };
 
+  const draftStats = (dyn?: Record<string, string | number>): MapDynamicStat[] | undefined =>
+    dyn && Object.keys(dyn).length > 0
+      ? Object.entries(dyn).map(([k, v]) => ({ k, v, t: typeof v === 'number' ? 'number' : 'text' }))
+      : undefined;
+
   const applyDraftNodes = async (list: MapDraftNode[], parentId: string | null) => {
     for (const n of list) {
       const { nodeIds } = await createMapNode(worldId, {
@@ -131,6 +130,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
         area: n.area,
         areaUnit: n.areaUnit,
         pos: n.pos,
+        dynamicStats: draftStats(n.dynamicStats),
       });
       const id = nodeIds[0] ?? null;
       if (n.children && n.children.length > 0 && id) {
@@ -156,7 +156,13 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
     }
   };
 
-  const topTier = TIER_ORDER.find((tr) => tr === scale) ?? 'world';
+  const topTier = MAP_SCALE_TIERS[scale][0] ?? 'world';
+  const scaleTiers = MAP_SCALE_TIERS[scale];
+  /** The tier directly below `tier` within this scale (null at the bottom). */
+  const childTier = (tier: MapTierType): MapTierType | null => {
+    const i = scaleTiers.indexOf(tier);
+    return i >= 0 && i < scaleTiers.length - 1 ? scaleTiers[i + 1]! : null;
+  };
   const roots = nodes.filter((n) => !n.parentId);
   const childrenOf = (id: string) => nodes.filter((n) => n.parentId === id);
 
@@ -170,7 +176,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent">
               {tierLabel(node.tierType)}
             </span>
-            <span className="text-[10px] text-ink-2">status: {node.status}</span>
+            <span className="text-[10px] text-ink-2">{t.map.multiverse.status.replace('{status}', node.status)}</span>
           </div>
           <input
             className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-sm"
@@ -215,6 +221,97 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
               ))}
             </select>
           </div>
+
+          {/* Locked mandatory metrics (system-defined per tier — read only) */}
+          {node.mandatory && Object.keys(node.mandatory).length > 0 && (
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase tracking-wider text-ink-2">{t.map.multiverse.mandatory}</span>
+              <div className="flex flex-wrap gap-1">
+                {Object.entries(node.mandatory).map(([k, v]) => (
+                  <span
+                    key={k}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 border border-line text-ink-2"
+                  >
+                    {k}: {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Custom dynamic stats (editable) */}
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-ink-2">{t.map.multiverse.dynamicStats}</span>
+            {(node.dynamicStats ?? []).map((s, si) => (
+              <div key={si} className="flex gap-1 items-center">
+                <input
+                  className="w-24 px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
+                  value={s.k}
+                  disabled={busyId === node._id}
+                  placeholder={t.map.multiverse.statKey}
+                  onChange={(e) => {
+                    const next = (node.dynamicStats ?? []).map((x, xi) => (xi === si ? { ...x, k: e.target.value } : x));
+                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
+                  }}
+                  onBlur={() => void patchNode(node._id, { dynamicStats: node.dynamicStats })}
+                />
+                <input
+                  className="flex-1 px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
+                  value={String(s.v)}
+                  disabled={busyId === node._id}
+                  placeholder={t.map.multiverse.statValue}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const val: string | number =
+                      s.t === 'number' && raw.trim() !== '' && !isNaN(Number(raw)) ? Number(raw) : raw;
+                    const next = (node.dynamicStats ?? []).map((x, xi) => (xi === si ? { ...x, v: val } : x));
+                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
+                  }}
+                  onBlur={() => void patchNode(node._id, { dynamicStats: node.dynamicStats })}
+                />
+                <select
+                  className="px-1 py-1 rounded-md bg-bg border border-line text-ink text-[10px]"
+                  value={s.t}
+                  disabled={busyId === node._id}
+                  onChange={(e) => {
+                    const next = (node.dynamicStats ?? []).map((x, xi) => (xi === si ? { ...x, t: e.target.value } : x));
+                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
+                  }}
+                  onBlur={() => void patchNode(node._id, { dynamicStats: node.dynamicStats })}
+                >
+                  <option value="text">text</option>
+                  <option value="number">number</option>
+                  <option value="progress">progress</option>
+                  <option value="enum">enum</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={busyId === node._id}
+                  onClick={() => {
+                    const next = (node.dynamicStats ?? []).filter((_, xi) => xi !== si);
+                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
+                    void patchNode(node._id, { dynamicStats: next });
+                  }}
+                  className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-danger hover:opacity-80"
+                >
+                  {t.map.multiverse.removeStat}
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              disabled={busyId === node._id}
+              onClick={() => {
+                const next: MapDynamicStat[] = [...(node.dynamicStats ?? []), { k: '', v: '', t: 'text' }];
+                setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
+                void patchNode(node._id, { dynamicStats: next });
+              }}
+              className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-ink-2 hover:text-ink"
+            >
+              {t.map.multiverse.addStat}
+            </button>
+          </div>
+
           <div className="flex gap-2 pt-1">
             {nextTier && (
               <button

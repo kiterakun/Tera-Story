@@ -1,4 +1,4 @@
-import { MapNode, type MapTierType, MAP_TIER_ORDER } from '../models/MapNode';
+import { MapNode, tierLevel, type MapTierType } from '../models/MapNode';
 import { clampPoint } from '../services/story/mapGeometry';
 
 // ── Multiverse map (MapNode) ────────────────────────────────────────────────
@@ -11,6 +11,8 @@ export function defaultMandatory(tierType: MapTierType): Record<string, unknown>
     case 'world':
       return {};
     case 'planet':
+      return { climate: '', environment: '', dangerLevel: 1, population: 0 };
+    case 'super-continent':
       return { climate: '', environment: '', dangerLevel: 1, population: 0 };
     case 'region':
       return { terrainType: '', dangerLevel: 1, resources: [], controllingFaction: '' };
@@ -29,6 +31,8 @@ export function defaultAreaUnit(tierType: MapTierType): string {
     case 'region':
       return 'nghìn km²';
     case 'planet':
+      return 'triệu km²';
+    case 'super-continent':
       return 'triệu km²';
     case 'world':
       return 'tỷ km²';
@@ -50,6 +54,8 @@ export interface UpsertNodeInput {
   pos?: { x: number; y: number };
   neighborIds?: string[];
   connectedNodeIds?: string[];
+  /** Edges (subset of connectedNodeIds) gated behind a special event / teleport-portal mode. */
+  portalEdgeIds?: string[];
   status?: 'undiscovered' | 'known' | 'visited' | 'cleared' | 'traveling';
   mandatory?: Record<string, unknown>;
   dynamicStats?: Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>;
@@ -58,7 +64,7 @@ export interface UpsertNodeInput {
 }
 
 function levelForTier(tierType: MapTierType): number {
-  return MAP_TIER_ORDER.indexOf(tierType);
+  return tierLevel(tierType);
 }
 
 async function createNodeTree(
@@ -84,6 +90,7 @@ async function createNodeTree(
     pos: clampPoint(input.pos),
     neighbors: [],
     connectedNodeIds: input.connectedNodeIds ?? [],
+    portalEdgeIds: input.portalEdgeIds ?? [],
     status: input.status ?? 'known',
     mandatory,
     dynamicStats: input.dynamicStats ?? [],
@@ -126,6 +133,7 @@ export async function upsertMapNodes(params: {
             ...(input.areaUnit ? { areaUnit: input.areaUnit } : {}),
             ...(input.pos ? { pos: clampPoint(input.pos) } : {}),
             ...(input.status ? { status: input.status } : {}),
+            ...(input.portalEdgeIds ? { portalEdgeIds: input.portalEdgeIds } : {}),
             ...(input.mandatory ? { mandatory: { ...defaultMandatory(input.tierType), ...input.mandatory } } : {}),
             ...(input.dynamicStats ? { dynamicStats: input.dynamicStats } : {}),
           },

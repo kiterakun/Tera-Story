@@ -12,14 +12,14 @@ All string values in your JSON output MUST be written in **{{language}}**.
 
 ## World scale (IMPORTANT)
 
-The chosen world scale is: **{{mapScale}}** (one of `multiverse`, `world`, `planet`, `region`, or `unspecified`).
+The chosen world scale is: **{{mapScale}}** (one of `multiverse`, `world`, `planet`, `super-continent`, or `unspecified`).
 
 This fixes the top tier of the map and whether a single "total world area" is meaningful:
 
 - `multiverse` → top tier is **Đa thế giới** (Multiverse). Area is **unbounded** at the top and defined per node later in the map customiser. **Do NOT output `totalArea`** (omit it). You may still suggest an `areaUnit`.
 - `world` → top tier is **Thế giới** (World). Area is **unbounded** at the top and defined per node later. **Do NOT output `totalArea`** (omit it). You may still suggest an `areaUnit`.
 - `planet` → top tier is **Hành tinh** (Planet). A finite total surface area makes sense — **output `totalArea`** + `areaUnit`.
-- `region` → top tier is **Siêu lục địa** (Region cluster). **Output `totalArea`** + `areaUnit`.
+- `super-continent` → top tier is **Siêu lục địa** (a super-continent, i.e. the planet tier). **Output `totalArea`** + `areaUnit`.
 - `unspecified` → default to outputting `totalArea` + `areaUnit` (legacy behaviour).
 
 The map itself (the multi-tier node tree) is built afterwards in a dedicated customiser, so you do NOT generate map nodes here — only the world's identity, stat/resource/item/organization templates, and (when meaningful) the total area.

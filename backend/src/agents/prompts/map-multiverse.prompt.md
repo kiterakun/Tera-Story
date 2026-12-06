@@ -15,7 +15,7 @@ The world scale is **{{scale}}**. The tiers from top to bottom are fixed:
 - `multiverse` → `world` → `planet` → `region` → `location`
 - `world` → `planet` → `region` → `location`
 - `planet` → `region` → `location`
-- `region` (siêu lục địa) → `region` → `location`
+- `super-continent` (siêu lục địa) → `region` → `location`
 
 Start at the TOP tier for this scale and nest downward. Do NOT add a tier above the top. The number of nodes per tier is up to you (there is no fixed count) — keep it modest for a draft (e.g. 1-3 children per node).
 
@@ -25,9 +25,8 @@ Start at the TOP tier for this scale and nest downward. Do NOT add a tier above 
   - `location`: default `km²` (allowed: `km²`, `ha`)
   - `region`: default `nghìn km²` (allowed: `km²`, `nghìn km²`)
   - `planet`: default `triệu km²` (allowed: `nghìn km²`, `triệu km²`)
-  - `world`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`, `AU`)
-  - `multiverse`: default `năm ánh sáng` (allowed: `tỷ km²`, `AU`, `năm ánh sáng`)
-- A child's area should be **≤ its parent's area** (convert units sensibly). The TOP tier (multiverse/world) is unbounded — do not worry about a total.
+  - `world`, `multiverse`, and `super-continent` are TOP tiers — **unbounded**: omit `area`/`areaUnit` (or leave them undefined). Do not assign a size to a world, multiverse, or super-continent.
+- A child's area should be **≤ its parent's area** (convert units sensibly). The TOP tier (multiverse/world/super-continent) is unbounded — do not worry about a total.
 - `pos` is a normalised `{ "x": 0..1, "y": 0..1 }` within the PARENT frame (x grows East, y grows South).
 - List `neighborNames` (names of same-tier siblings that share a border) — they must be symmetric.
 

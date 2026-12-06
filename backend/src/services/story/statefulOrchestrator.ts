@@ -411,6 +411,12 @@ async function runTravelPhase(
         const nodes = await MapNode.find({ worldId: playthrough.worldId }).lean();
         const graph: MovementGraph = new Map();
         for (const n of nodes) {
+          const portalSet = new Set((n.portalEdgeIds ?? []).map((id) => id.toString()));
+          const edgeMeta: Record<string, { portal?: boolean }> = {};
+          for (const id of n.connectedNodeIds ?? []) {
+            const key = id.toString();
+            if (portalSet.has(key)) edgeMeta[key] = { portal: true };
+          }
           graph.set(n._id.toString(), {
             id: n._id.toString(),
             name: n.name,
@@ -420,6 +426,7 @@ async function runTravelPhase(
             area: n.area,
             areaUnit: n.areaUnit,
             connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+            edgeMeta,
           } satisfies MovementNode);
         }
         const reach = reachableWithin(fromId, move, graph);

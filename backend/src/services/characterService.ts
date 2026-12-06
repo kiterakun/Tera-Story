@@ -167,9 +167,9 @@ export async function buildDynamicStatsFromInput(
 }
 
 /**
- * Initialize dynamicStats for a location from world locationResourceTemplates.
+ * Initialize dynamicStats for a map node from world locationResourceTemplates.
  */
-export async function initializeLocationDynamicStats(
+export async function initializeNodeDynamicStats(
   worldId: string
 ): Promise<IDynamicStat[]> {
   const world = await World.findById(worldId).lean();

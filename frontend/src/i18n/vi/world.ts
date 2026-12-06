@@ -107,6 +107,8 @@ export default {
     worldSubtitle: 'Một bối cảnh dùng chung cho mọi lượt chơi trong thế giới này.',
     regions: 'Vùng',
     noRegions: 'Chưa ghi nhận vùng nào.',
+    mapCardTitle: 'Bản đồ thế giới',
+    mapCardHint: 'Dựng và chỉnh sửa bản đồ đa tầng (thế giới / hành tinh / vùng / địa điểm) trong trình tuỳ chỉnh.',
     dangerLabel: 'Nguy hiểm',
     openWorldMap: 'Mở bản đồ thế giới',
     openWorldMapHint: 'Bản đồ tương tác nằm ở trang riêng.',

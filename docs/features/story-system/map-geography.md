@@ -2,12 +2,12 @@
 
 ## Mô hình đa tầng (Multiverse)
 
-- **MapNode** (`models/MapNode.ts`): 1 collection đệ quy (parentId + level + tierType). `tierType ∈ {multiverse, world, planet, region, location}`; `level` = chỉ số tuyệt đối (0=multiverse … 4=location).
-- **Quy mô** (`World.mapScale`): `multiverse` (5 tầng) / `world` (4) / `planet` (3) / `region`=siêu lục địa (3). Khoá tầng trên; số tầng biến thiên.
-- **Chỉ số**: `mandatory` (khoá theo tier, agent không tạo) + `dynamicStats` (agent chỉ sinh phần này). `defaultMandatory()`/`defaultAreaUnit()` trong `mapAgent.ts`.
-- **Diện tích**: thang đơn vị theo tầng (location km² → multiverse năm ánh sáng); con ≤ cha, tầng cao nhất không chặn. `totalArea` chỉ có nghĩa ở quy mô planet/region (multiverse/world để trống).
+- **MapNode** (`models/MapNode.ts`): 1 collection đệ quy (parentId + level + tierType). `tierType ∈ {multiverse, world, planet, super-continent, region, location}`; `level` tuyệt đối (0=multiverse … 4=location), `super-continent` cùng cấp planet (level 2) — `tierLevel()`.
+- **Quy mô** (`World.mapScale`): `multiverse` (5 tầng) / `world` (4) / `planet` (3) / `super-continent` (siêu lục địa, 3 tầng: super-continent → region → location). Khoá tầng trên; số tầng biến thiên. `MAP_SCALE_TIERS` (backend `models/World.ts`) là nguồn chuẩn, mirror ở frontend `services/mapApi.ts`.
+- **Chỉ số**: `mandatory` (khoá theo tier, agent không tạo) + `dynamicStats` (agent chỉ sinh phần này; customizer sửa được). `defaultMandatory()`/`defaultAreaUnit()` trong `mapAgent.ts`.
+- **Diện tích**: thang đơn vị theo tầng (location km² → region nghìn km² → planet triệu km²); top tier (multiverse/world/super-continent) **unbounded** (không `area`/`totalArea`). Con ≤ cha. `totalArea` chỉ có nghĩa ở quy mô planet (multiverse/world/super-continent để trống).
 - **Sinh map**: `mapDraftAgent.generateMapDraft()` → draft JSON cho customizer (không persist); `mapAgent.upsertMapNodes()` → tạo 1 node + con cháu trong 1 lần (không ép sâu).
-- **Di chuyển**: `services/story/movementGraph.ts` — Dijkstra trọng số (km) trên `connectedNodeIds`; `reachableWithin(start, movement, graph)`; portal/teleport gate; `toKm(range, unit)`. `Character.movement` (mode/range/unit/costPerKm/conditions).
+- **Di chuyển**: `services/story/movementGraph.ts` — Dijkstra trọng số (km) trên `connectedNodeIds`; `reachableWithin(start, movement, graph)`; **portal edge** (`portalEdgeIds`) chỉ đi được khi mode = teleport/portal/custom (dùng cho di chuyển giữa các world — cần sự kiện đặc biệt); `toKm(range, unit)`. `Character.movement` (mode/range/unit/costPerKm/conditions).
 - **Snapshot**: `worldSnapshot` điền `mapTree` (toàn node) + `movement.reachable[]` (kèm costKm, direction, path).
 - **Playthrough**: `currentNodeId` (node bất kỳ tầng) + `travelStatus {fromNodeId,toNodeId,mode}`; node `status='traveling'` = đang trên đường.
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { upsertMapNodes, type UpsertNodeInput } from '../agents/mapAgent';
 import { validateToolOutput } from './schemas';
 
-const tierTypeSchema = z.enum(['multiverse', 'world', 'planet', 'region', 'location']);
+const tierTypeSchema = z.enum(['multiverse', 'world', 'planet', 'super-continent', 'region', 'location']);
 
 /** Recursive node input for the LLM (children nest to the next tier down). */
 type NodeInput = {
@@ -16,6 +16,7 @@ type NodeInput = {
   parentId?: string | null;
   neighborIds?: string[];
   connectedNodeIds?: string[];
+  portalEdgeIds?: string[];
   status?: 'undiscovered' | 'known' | 'visited' | 'cleared' | 'traveling';
   dynamicStats?: Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>;
   children?: NodeInput[];
@@ -31,6 +32,10 @@ const nodeInputSchema: z.ZodType<NodeInput> = z.object({
   parentId: z.string().optional().nullable().describe('Parent node id (null for the top tier)'),
   neighborIds: z.array(z.string()).optional().describe('Symmetric same-tier neighbour ids'),
   connectedNodeIds: z.array(z.string()).optional().describe('Travel-graph neighbour ids (any tier)'),
+  portalEdgeIds: z
+    .array(z.string())
+    .optional()
+    .describe('Edges (subset of connectedNodeIds) that require a special event / teleport-portal mode — e.g. travel between worlds'),
   status: z.enum(['undiscovered', 'known', 'visited', 'cleared', 'traveling']).optional(),
   dynamicStats: z
     .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))

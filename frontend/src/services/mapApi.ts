@@ -5,8 +5,27 @@ export interface MapPosition { x: number; y: number; }
 
 // ── Multiverse map (MapNode tree) ──────────────────────────────────────
 
-export type MapTierType = 'multiverse' | 'world' | 'planet' | 'region' | 'location';
-export type WorldMapScale = 'multiverse' | 'world' | 'planet' | 'region';
+export type MapTierType = 'multiverse' | 'world' | 'planet' | 'super-continent' | 'region' | 'location';
+export type WorldMapScale = 'multiverse' | 'world' | 'planet' | 'super-continent';
+
+/**
+ * Tier types top → bottom for each world scale (index 0 = top tier).
+ * Mirrors `MAP_SCALE_TIERS` in backend/src/models/World.ts — single source of truth.
+ */
+export const MAP_SCALE_TIERS: Record<WorldMapScale, MapTierType[]> = {
+  multiverse: ['multiverse', 'world', 'planet', 'region', 'location'],
+  world: ['world', 'planet', 'region', 'location'],
+  planet: ['planet', 'region', 'location'],
+  // Siêu lục địa: top tier is the super-continent (same level as planet).
+  'super-continent': ['super-continent', 'region', 'location'],
+};
+
+export interface MapDynamicStat {
+  k: string;
+  v: string | number | boolean;
+  t: string;
+  maxV?: number;
+}
 
 export interface MapNode {
   _id: string;
@@ -22,6 +41,7 @@ export interface MapNode {
   pos: MapPosition;
   neighbors?: string[];
   connectedNodeIds?: string[];
+  portalEdgeIds?: string[];
   status: string;
   mandatory?: Record<string, unknown>;
   dynamicStats?: DynamicStat[];
@@ -51,7 +71,20 @@ export async function getMapTree(worldId: string): Promise<{ scale: WorldMapScal
 
 export async function createMapNode(
   worldId: string,
-  payload: { parentId?: string | null; tierType: MapTierType; name: string; description?: string; area?: number; areaUnit?: string; pos?: MapPosition },
+  payload: {
+    parentId?: string | null;
+    tierType: MapTierType;
+    name: string;
+    description?: string;
+    area?: number;
+    areaUnit?: string;
+    pos?: MapPosition;
+    neighbors?: string[];
+    connectedNodeIds?: string[];
+    portalEdgeIds?: string[];
+    mandatory?: Record<string, unknown>;
+    dynamicStats?: MapDynamicStat[];
+  },
 ): Promise<{ nodeIds: string[] }> {
   const res = await api.post<{ status: string; data: { nodeIds: string[] } }>(`/map/${worldId}/nodes`, payload);
   return res.data.data;

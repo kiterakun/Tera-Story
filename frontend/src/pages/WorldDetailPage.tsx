@@ -382,12 +382,12 @@ export default function WorldDetailPage() {
             /worlds/:worldId/map/customize. */}
         <Card variant="panel" className="p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-display text-ink">{t.worldDetail.regions}</h2>
+            <h2 className="text-base font-display text-ink">{t.worldDetail.mapCardTitle}</h2>
             <Button href={`/worlds/${currentWorld._id}/map/customize`} variant="secondary" size="sm">
               {t.worldDetail.openWorldMap}
             </Button>
           </div>
-          <p className="text-sm text-ink-2">{t.worldDetail.noRegions}</p>
+          <p className="text-sm text-ink-2">{t.worldDetail.mapCardHint}</p>
         </Card>
       </div>
 

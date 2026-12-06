@@ -22,7 +22,7 @@ const optionalLanguage = z.string().min(2).max(8).optional();
 const enrichWorldSchema = z.object({
   description: nonEmptyString,
   language: optionalLanguage,
-  mapScale: z.enum(['multiverse', 'world', 'planet', 'region']).optional(),
+  mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']).optional(),
 });
 
 const enrichCharacterSchema = z.object({

@@ -1,10 +1,24 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { IDynamicStat } from '../types/character.types';
 
-/** The five tier types, ordered top → bottom by `level` (0 = top). */
-export type MapTierType = 'multiverse' | 'world' | 'planet' | 'region' | 'location';
+/** The tier types, ordered top → bottom. `super-continent` shares the planet level. */
+export type MapTierType = 'multiverse' | 'world' | 'planet' | 'super-continent' | 'region' | 'location';
 
-export const MAP_TIER_ORDER: MapTierType[] = ['multiverse', 'world', 'planet', 'region', 'location'];
+export const MAP_TIER_ORDER: MapTierType[] = ['multiverse', 'world', 'planet', 'super-continent', 'region', 'location'];
+
+/** Absolute tier level (0 = top … 4 = location). `super-continent` is at the planet level (2). */
+const TIER_LEVEL: Record<MapTierType, number> = {
+  multiverse: 0,
+  world: 1,
+  planet: 2,
+  'super-continent': 2,
+  region: 3,
+  location: 4,
+};
+
+export function tierLevel(tier: MapTierType): number {
+  return TIER_LEVEL[tier];
+}
 
 /** Node lifecycle status. `traveling` = the protagonist is on the way (still at `fromNodeId`). */
 export type MapNodeStatus = 'undiscovered' | 'known' | 'visited' | 'cleared' | 'traveling';
@@ -29,6 +43,8 @@ export interface IMapNodeDocument extends Document {
   neighbors: mongoose.Types.ObjectId[];
   /** Travel graph edges (any tier), optionally weighted. */
   connectedNodeIds: mongoose.Types.ObjectId[];
+  /** Edges (subset of connectedNodeIds) that require a special event / teleport-portal mode. */
+  portalEdgeIds: mongoose.Types.ObjectId[];
   status: MapNodeStatus;
   /** Locked mandatory metrics for this tier (agent must NOT recreate). */
   mandatory: Record<string, unknown>;
@@ -108,6 +124,12 @@ const MapNodeSchema = new Schema<IMapNodeDocument>(
       },
     ],
     connectedNodeIds: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'MapNode',
+      },
+    ],
+    portalEdgeIds: [
       {
         type: Schema.Types.ObjectId,
         ref: 'MapNode',

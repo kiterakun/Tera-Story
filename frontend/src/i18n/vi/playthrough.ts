@@ -60,6 +60,7 @@ export default {
       multiverse: 'Đa thế giới',
       world: 'Thế giới/Vũ trụ',
       planet: 'Hành tinh/Đại lục',
+      'super-continent': 'Siêu lục địa',
       region: 'Khu vực/Vùng',
       location: 'Địa điểm/Quốc gia',
     },

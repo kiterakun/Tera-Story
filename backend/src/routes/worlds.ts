@@ -89,7 +89,7 @@ const createWorldSchema = z.object({
   resourceTemplates: z.array(resourceTemplateSchema).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
-  mapScale: z.enum(['multiverse', 'world', 'planet', 'region']).optional(),
+  mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']).optional(),
 });
 
 const updateWorldSchema = z.object({

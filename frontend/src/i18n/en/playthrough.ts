@@ -60,6 +60,7 @@ export default {
       multiverse: 'Multiverse',
       world: 'World/Universe',
       planet: 'Planet/Continent',
+      'super-continent': 'Super-continent',
       region: 'Region/Territory',
       location: 'Location/Country',
     },

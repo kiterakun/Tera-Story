@@ -20,7 +20,7 @@ frontend/src/
 
 ## Điểm quan trọng
 - **Map UI**: `components/map/MultiverseMapEditor.tsx` (cây MapNode đệ quy: thêm/sửa/xoá mọi tầng + AI draft), `services/mapApi.ts` (`getMapTree/createMapNode/updateMapNode/deleteMapNode/generateMapDraft`), `pages/MapCustomizePage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận.
-- **Multiverse map**: `World.mapScale` (multiverse|world|planet|region) → `MultiverseMapEditor`. World create có bước chọn quy mô; sau khi tạo world đa tầng → chuyển thẳng `/worlds/:id/map/customize`.
+- **Multiverse map**: `World.mapScale` (multiverse|world|planet|super-continent) → `MultiverseMapEditor`. World create có bước chọn quy mô; sau khi tạo world đa tầng → chuyển thẳng `/worlds/:id/map/customize`.
 - **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form (ẩn với multiverse/world); hiển thị ở WorldDetailPage.
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con.
 - **Character create stats**: `CharacterStatsEditor` (components/character) cho chỉnh chỉ số ban đầu (number/text/enum/pool/object đệ quy); `characterStats.ts` (`buildDefaultStats`/`mergeSuggestedStats`) mirror default backend; `CharacterCreatePage` gửi `dynamicStats` (backend `buildDynamicStatsFromInput` validate theo template); AI `enrichCharacter` merge `suggestedStats`.

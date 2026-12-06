@@ -62,8 +62,10 @@
 11. ✅ Spawn đa tầng + khoá chỉnh sửa world/map khi có playthrough (409).
 12. ✅ i18n bắt buộc (en chuẩn + vi khớp shape) + docs/AGENTS cập nhật.
 13. ✅ Dọn legacy 4 tầng: xoá model Continent/Region/Location + mapAgent.generateWorldMap/addLocation + tools discoverLocation/updateLocationStats + UI cũ (MapPage/MapTab/HierarchicalMap/...); fork copy MapNode; index unique MapNode thêm worldId.
-14. ⬜ Còn lại (tùy chọn): map trực quan playthrough (SVG).
+14. ✅ Audit toàn diện + fix mâu thuẫn: scale `region` → `super-continent` (tierType riêng, cùng cấp planet, chuỗi super-continent → region → location); `MAP_SCALE_TIERS` là nguồn chuẩn (backend + frontend mirror); ẩn `totalArea` ở customizer với multiverse/world; customizer sửa được `dynamicStats` + giữ dynamicStats khi apply draft; sửa PATCH `neighbors`; portal edge (`portalEdgeIds`) nối vào movement graph (world chỉ đi bằng teleport/sự kiện); dọn chuỗi hardcode + text map cũ + `mapPrompt` + tên `initializeNodeDynamicStats`.
+15. ⬜ Còn lại (tùy chọn): map trực quan playthrough (SVG); UI portal edge trong customizer; enforce con ≤ cha.
 
 ## Ghi chú tương thích
 - Đã xoá hoàn toàn code legacy 4 tầng (không còn nhánh `!world.mapScale`). Mọi world giờ dùng MapNode đa tầng.
-- `World.mapScale` là bắt buộc trên world mới; `totalArea` chỉ nhập cho planet/region.
+- `World.mapScale` là bắt buộc trên world mới; `totalArea` chỉ nhập cho planet (multiverse/world/super-continent để trống).
+- `super-continent` là tierType riêng (level 2, cùng planet); scale `super-continent` = siêu lục địa → region → location.

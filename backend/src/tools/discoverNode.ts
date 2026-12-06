@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { MapNode } from '../models/MapNode';
 import { Playthrough } from '../models/Playthrough';
 import { upsertMapNodes, type UpsertNodeInput } from '../agents/mapAgent';
-import { initializeLocationDynamicStats } from '../services/characterService';
+import { initializeNodeDynamicStats } from '../services/characterService';
 import { validateToolOutput } from './schemas';
 import { validateEntityStats } from '../utils/entityStats';
 
@@ -43,7 +43,7 @@ export interface DiscoverNodeToolParams {
   /** Default parent node when the model omits one. */
   parentId?: string | null;
   /** Default tier when the model omits one. */
-  tierType?: 'multiverse' | 'world' | 'planet' | 'region' | 'location';
+  tierType?: 'multiverse' | 'world' | 'planet' | 'super-continent' | 'region' | 'location';
 }
 
 /**
@@ -58,7 +58,7 @@ export function makeDiscoverNodeTool(params: DiscoverNodeToolParams) {
       name: z.string().describe('Node name'),
       description: z.string().describe('Brief description and significance'),
       tierType: z
-        .enum(['multiverse', 'world', 'planet', 'region', 'location'])
+        .enum(['multiverse', 'world', 'planet', 'super-continent', 'region', 'location'])
         .optional()
         .describe('Tier of the node (defaults to the current tier)'),
       parentId: z.string().optional().nullable().describe('Parent node id (defaults to current)'),
@@ -97,7 +97,7 @@ export function makeDiscoverNodeTool(params: DiscoverNodeToolParams) {
         );
       }
 
-      const defaultStats = await initializeLocationDynamicStats(params.worldId);
+      const defaultStats = await initializeNodeDynamicStats(params.worldId);
       if (aiStats && Object.keys(aiStats).length > 0) mergeAiStats(defaultStats, aiStats);
       validateEntityStats(defaultStats, 'mapNode', name);
 
