@@ -77,7 +77,7 @@ describe('mapAgent multiverse', () => {
       await World.deleteMany({ _id: world._id });
     });
 
-    it('does not force depth (a single location node is fine)', async () => {
+    it('creates a single top-tier node without forcing depth', async () => {
       const world = await World.create({
         name: 'Shallow',
         genre: 'modern',
@@ -86,7 +86,7 @@ describe('mapAgent multiverse', () => {
       });
       const { nodeIds } = await upsertMapNodes({
         worldId: world._id.toString(),
-        nodes: [{ tierType: 'location', name: 'Hanoi', area: 3, areaUnit: 'km²' }],
+        nodes: [{ tierType: 'planet', name: 'Terra', area: 1, areaUnit: 'tỷ km²' }],
       });
       expect(nodeIds).toHaveLength(1);
       await MapNode.deleteMany({ worldId: world._id });
@@ -122,5 +122,81 @@ describe('mapAgent multiverse', () => {
       await MapNode.deleteMany({ worldId: world._id });
       await World.deleteMany({ _id: world._id });
     });
+  });
+});
+
+describe('mapAgent tier barrier', () => {
+  it('rejects creating a node above the world top tier', async () => {
+    const world = await World.create({
+      name: 'P',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    await expect(
+      upsertMapNodes({ worldId: world._id.toString(), nodes: [{ parentId: null, tierType: 'world', name: 'X' }] }),
+    ).rejects.toThrow(/above the world top tier/);
+    await World.deleteMany({ _id: world._id });
+  });
+
+  it('rejects a non-top root node', async () => {
+    const world = await World.create({
+      name: 'P',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    await expect(
+      upsertMapNodes({ worldId: world._id.toString(), nodes: [{ parentId: null, tierType: 'location', name: 'X' }] }),
+    ).rejects.toThrow(/root node must be the top tier/);
+    await World.deleteMany({ _id: world._id });
+  });
+
+  it('rejects skipping a tier (location under a planet)', async () => {
+    const world = await World.create({
+      name: 'P',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    const top = await MapNode.create({
+      worldId: world._id,
+      parentId: null,
+      level: 2,
+      tierType: 'planet',
+      name: 'P',
+      areaUnit: 'tỷ km²',
+    });
+    await expect(
+      upsertMapNodes({
+        worldId: world._id.toString(),
+        nodes: [{ parentId: top._id.toString(), tierType: 'location', name: 'X' }],
+      }),
+    ).rejects.toThrow(/exactly one tier below its parent/);
+    await MapNode.deleteMany({ worldId: world._id });
+    await World.deleteMany({ _id: world._id });
+  });
+
+  it('accepts a valid top -> region -> location chain', async () => {
+    const world = await World.create({
+      name: 'P',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    const { nodeIds } = await upsertMapNodes({
+      worldId: world._id.toString(),
+      nodes: [
+        {
+          parentId: null,
+          tierType: 'planet',
+          name: 'P',
+          children: [{ tierType: 'region', name: 'R', children: [{ tierType: 'location', name: 'L' }] }],
+        },
+      ],
+    });
+    expect(nodeIds).toHaveLength(3);
+    await MapNode.deleteMany({ worldId: world._id });
+    await World.deleteMany({ _id: world._id });
   });
 });

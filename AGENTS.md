@@ -28,7 +28,7 @@ Tera-Story/
 ## CORE SYSTEMS (tóm tắt — chi tiết ở docs/features/story-system/)
 - **WorldSnapshot**: nguồn sự thật tất định, build 1 lần/chương, LOD L0–L3, dùng chung Context + Writer P1/P2.
 - **Luồng**: prepare → ensureMapExists(await) → buildSnapshot → context → writing → tools → post_effects → travel → complete.
-- **Map**: cây MapNode đa tầng (multiverse/world/planet/super-continent/region/location); `area` ước lượng theo đơn vị `areaUnit`, pos [0,1] lồng, neighbor đối xứng; undiscovered = tồn tại nhưng player chưa biết; di chuyển Dijkstra đa tầng, portal edge = chỉ đi bằng teleport/sự kiện đặc biệt (giữa các world).
+- **Map**: cây MapNode đa tầng (multiverse/world/planet/super-continent/region/location); `area` ước lượng theo `areaUnit` (region triệu km² → super-continent/planet tỷ km²; world/multiverse unbounded), pos [0,1] lồng, neighbor đối xứng; undiscovered = tồn tại nhưng player chưa biết; di chuyển Dijkstra tier-aware (cha→con rẻ, high-tier/cross-branch = không gian vũ trụ `SPACE_KM`, chỉ range 0/teleport vượt) + portal edge; **rào cản tạo node**: không vượt trần world, đúng 1 bậc dưới cha, cha cùng world.
 - **Context/Writer**: Context diễn giải; Writer P1 viết prose (có GEOGRAPHY + status); Writer P2 tools + choices (có LOCATION GRAPH ID).
 - **Dynamic stats**: number/text/progress/enum/pool/object; init từ resourceTemplates/locationResourceTemplates/organizationTemplates.
 - **Entity archive**: archivedAt null (pre-hooks); archive/restore.

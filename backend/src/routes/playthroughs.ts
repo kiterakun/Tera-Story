@@ -90,10 +90,11 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
       premise: req.body.premise || '',
     });
 
-    // Spawn: create a starting location node and set currentNodeId. The top
-    // node is the parent unless a specific spawnNodeId is given.
-    const top = await MapNode.find({ worldId }).sort({ level: 1 }).limit(1).lean();
-    const parentId = (typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined) ?? top[0]?._id.toString() ?? null;
+    // Spawn: create a starting location node and set currentNodeId. Parent is the
+    // deepest existing node (so the location is exactly one tier below it); falls
+    // back to the world top node. upsertMapNodes enforces the tier barrier.
+    const deepest = await MapNode.find({ worldId }).sort({ level: -1 }).limit(1).lean();
+    const parentId = (typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined) ?? deepest[0]?._id.toString() ?? null;
     const { nodeIds } = await upsertMapNodes({
       worldId: String(worldId),
       playthroughId: playthrough._id.toString(),

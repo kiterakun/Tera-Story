@@ -1,7 +1,17 @@
 import { MapNode, tierLevel, type MapTierType } from '../models/MapNode';
+import { World, MAP_SCALE_TIERS, type WorldMapScale } from '../models/World';
+import { AppError } from '../utils/AppError';
 import { clampPoint } from '../services/story/mapGeometry';
 
 // ── Multiverse map (MapNode) ────────────────────────────────────────────────
+
+/** The top tier (root) for a world scale, or null when the scale is unknown/legacy. */
+export function topTierForScale(scale: string | undefined): MapTierType | null {
+  if (scale && scale in MAP_SCALE_TIERS) {
+    return MAP_SCALE_TIERS[scale as WorldMapScale][0] as MapTierType;
+  }
+  return null;
+}
 
 /** Locked mandatory metrics per tier (the agent must NOT recreate these). */
 export function defaultMandatory(tierType: MapTierType): Record<string, unknown> {
@@ -73,9 +83,28 @@ async function createNodeTree(
   chapterId: string | null,
   input: UpsertNodeInput,
   parentId: string | null,
+  parentLevel: number | null,
+  topTier: MapTierType | null,
+  topLevel: number,
   created: string[],
 ): Promise<string> {
   const level = levelForTier(input.tierType);
+  // Barrier: never create above the world top tier, never skip a tier, root must be the top.
+  if (topTier) {
+    if (level < topLevel) {
+      throw new AppError(`Cannot create a ${input.tierType} node above the world top tier (${topTier}).`, 400);
+    }
+    if (parentLevel === null) {
+      if (input.tierType !== topTier) {
+        throw new AppError(`A root node must be the top tier (${topTier}).`, 400);
+      }
+    } else if (level !== parentLevel + 1) {
+      throw new AppError(
+        `A ${input.tierType} node must be exactly one tier below its parent (expected level ${parentLevel + 1}, got ${level}).`,
+        400,
+      );
+    }
+  }
   const mandatory = { ...defaultMandatory(input.tierType), ...(input.mandatory ?? {}) };
   const node = await MapNode.create({
     worldId,
@@ -100,7 +129,17 @@ async function createNodeTree(
   created.push(nodeId);
 
   for (const child of input.children ?? []) {
-    const childId = await createNodeTree(worldId, playthroughId, chapterId, child, node._id.toString(), created);
+    const childId = await createNodeTree(
+      worldId,
+      playthroughId,
+      chapterId,
+      child,
+      node._id.toString(),
+      level,
+      topTier,
+      topLevel,
+      created,
+    );
     await MapNode.findByIdAndUpdate(node._id, { $addToSet: { connectedNodeIds: childId } });
     await MapNode.findByIdAndUpdate(childId, { $addToSet: { connectedNodeIds: node._id } });
   }
@@ -120,6 +159,11 @@ export async function upsertMapNodes(params: {
 }): Promise<{ nodeIds: string[] }> {
   const { worldId, playthroughId = null, chapterId = null, nodes } = params;
   const created: string[] = [];
+
+  // Resolve the world top tier (barrier) — skipped for legacy worlds without a scale.
+  const world = await World.findOne({ _id: worldId }).select('mapScale').lean();
+  const topTier = topTierForScale(world?.mapScale);
+  const topLevel = topTier ? tierLevel(topTier) : 0;
 
   for (const input of nodes) {
     if (input.id) {
@@ -142,7 +186,26 @@ export async function upsertMapNodes(params: {
         continue;
       }
     }
-    const id = await createNodeTree(worldId, playthroughId, chapterId, input, input.parentId ?? null, created);
+    // Validate parent (exists, same world) and derive its level for the barrier.
+    let parentLevel: number | null = null;
+    if (input.parentId) {
+      const parent = await MapNode.findById(input.parentId).lean();
+      if (!parent || parent.worldId.toString() !== worldId) {
+        throw new AppError('Parent node not found in this world.', 400);
+      }
+      parentLevel = parent.level;
+    }
+    const id = await createNodeTree(
+      worldId,
+      playthroughId,
+      chapterId,
+      input,
+      input.parentId ?? null,
+      parentLevel,
+      topTier,
+      topLevel,
+      created,
+    );
     void id;
   }
 
