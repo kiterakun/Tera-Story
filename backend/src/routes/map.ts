@@ -8,6 +8,7 @@ import { Continent } from '../models/Continent';
 import { Region } from '../models/Region';
 import { Location } from '../models/Location';
 import { World } from '../models/World';
+import { MapNode } from '../models/MapNode';
 import { Playthrough } from '../models/Playthrough';
 import { createUserProviderRegistry } from '../providers/registry';
 import { UserSettings } from '../models/UserSettings';
@@ -277,6 +278,21 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
       ? registry.getSupportModel()
       : registry.getWriterModel();
 
+  // Multiverse world: produce a DRAFT (nested nodes) for the customiser — nothing is persisted.
+  if (world.mapScale) {
+    const { generateMapDraft } = await import('../agents/mapDraftAgent');
+    const draft = await generateMapDraft({
+      worldDescription: world.description,
+      genre: world.genre,
+      scale: world.mapScale,
+      model,
+      language: settings.language,
+      hint: prompt,
+    });
+    res.json({ status: 'success', data: draft });
+    return;
+  }
+
   const { generateWorldMap } = await import('../agents/mapAgent');
   const result = await generateWorldMap({
     worldId,
@@ -287,6 +303,140 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
   });
 
   res.json({ status: 'success', data: result });
+});
+
+// ── Multiverse map (MapNode tree) ──────────────────────────────────────
+
+router.get('/:worldId/tree', authMiddleware, async (req: AuthRequest, res: Response) => {
+  const worldId = getParam(req, res, 'worldId');
+  if (!worldId) return;
+  const userId = getUserId(req, res);
+  if (!userId) return;
+
+  const world = await World.findOne({ _id: worldId, userId }).select('mapScale').lean();
+  if (!world) {
+    notFound(res, 'World not found');
+    return;
+  }
+
+  const nodes = await MapNode.find({ worldId }).sort({ level: 1 }).lean();
+  res.json({ status: 'success', data: { scale: world.mapScale ?? null, nodes } });
+});
+
+const nodeAreaUnitSchema = z.string().min(1);
+const nodeCenterSchema = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
+const nodeUpdateSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  area: z.number().min(0).optional(),
+  areaUnit: nodeAreaUnitSchema.optional(),
+  pos: nodeCenterSchema.optional(),
+  neighborIds: z.array(z.string()).optional(),
+  connectedNodeIds: z.array(z.string()).optional(),
+  status: z.enum(['undiscovered', 'known', 'visited', 'cleared', 'traveling']).optional(),
+  mandatory: z.record(z.string(), z.unknown()).optional(),
+  dynamicStats: z
+    .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))
+    .optional(),
+});
+
+router.patch('/node/:nodeId', authMiddleware, validate(nodeUpdateSchema), async (req: AuthRequest, res: Response) => {
+  const nodeId = getParam(req, res, 'nodeId');
+  if (!nodeId) return;
+  const userId = getUserId(req, res);
+  if (!userId) return;
+
+  const node = await MapNode.findById(nodeId).lean();
+  if (!node) {
+    notFound(res, 'Node not found');
+    return;
+  }
+  const world = await World.findOne({ _id: node.worldId, userId }).select('_id').lean();
+  if (!world) {
+    notFound(res, 'Node not found');
+    return;
+  }
+
+  const updated = await MapNode.findByIdAndUpdate(nodeId, { $set: req.body }, { returnDocument: 'after' }).lean();
+  res.json({ status: 'success', data: { node: updated } });
+});
+
+router.delete('/node/:nodeId', authMiddleware, async (req: AuthRequest, res: Response) => {
+  const nodeId = getParam(req, res, 'nodeId');
+  if (!nodeId) return;
+  const userId = getUserId(req, res);
+  if (!userId) return;
+
+  const node = await MapNode.findById(nodeId).lean();
+  if (!node) {
+    notFound(res, 'Node not found');
+    return;
+  }
+  const world = await World.findOne({ _id: node.worldId, userId }).select('_id').lean();
+  if (!world) {
+    notFound(res, 'Node not found');
+    return;
+  }
+
+  // Cascade: delete descendants, then detach from parent/neighbours.
+  const toDelete: string[] = [nodeId];
+  const queue = [nodeId];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const children = await MapNode.find({ parentId: cur }).select('_id').lean();
+    for (const c of children) {
+      toDelete.push(c._id.toString());
+      queue.push(c._id.toString());
+    }
+  }
+  await MapNode.deleteMany({ _id: { $in: toDelete } });
+  if (node.parentId) {
+    await MapNode.findByIdAndUpdate(node.parentId, { $pull: { connectedNodeIds: nodeId } });
+  }
+  await MapNode.updateMany({ neighbors: nodeId }, { $pull: { neighbors: nodeId } });
+  await MapNode.updateMany({ connectedNodeIds: nodeId }, { $pull: { connectedNodeIds: nodeId } });
+  res.json({ status: 'success', data: { deleted: true, count: toDelete.length } });
+});
+
+const nodeCreateSchema = z.object({
+  parentId: z.string().nullable().optional(),
+  tierType: z.enum(['multiverse', 'world', 'planet', 'region', 'location']),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  area: z.number().min(0).optional(),
+  areaUnit: nodeAreaUnitSchema.optional(),
+  pos: nodeCenterSchema.optional(),
+});
+
+router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async (req: AuthRequest, res: Response) => {
+  const worldId = getParam(req, res, 'worldId');
+  if (!worldId) return;
+  const userId = getUserId(req, res);
+  if (!userId) return;
+
+  const world = await World.findOne({ _id: worldId, userId }).select('mapScale').lean();
+  if (!world) {
+    notFound(res, 'World not found');
+    return;
+  }
+
+  const { upsertMapNodes } = await import('../agents/mapAgent');
+  const body = req.body as z.infer<typeof nodeCreateSchema>;
+  const result = await upsertMapNodes({
+    worldId,
+    nodes: [
+      {
+        parentId: body.parentId ?? null,
+        tierType: body.tierType,
+        name: body.name,
+        description: body.description,
+        area: body.area,
+        areaUnit: body.areaUnit,
+        pos: body.pos,
+      },
+    ],
+  });
+  res.status(201).json({ status: 'success', data: result });
 });
 
 // ── Continent / Region editing (map customiser) ────────────────────────

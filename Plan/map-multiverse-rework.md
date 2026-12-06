@@ -49,17 +49,17 @@
 - Tích hợp: `worldSnapshot` điền `reachableByMovement[]`; `runTravelPhase` validate.
 
 ## Thứ tự triển khai
-1. Model: `MapNode`, `World.mapScale`, `Character.movement`, `Playthrough.currentNodeId/travelStatus`. (additive)
-2. Types: `agent.types`, `world.types`, `character.types`, `story.types`.
-3. `movementGraph.ts` (Dijkstra + toKm + weightKm) + test.
-4. `worldSnapshot`: build từ MapNode + reachableByMovement.
-5. `mapAgent`: `generateMapDraft` (draft cho customizer) + `upsertMapNodes`.
-6. Tools: `upsertMapNodes`, `discoverNode`, `generateChoices.travelTo(nodeId+mode)`.
-7. Context/Writer prompts + GEOGRAPHY block.
-8. Travel phase: validate + traveling status.
-9. Routes: map CRUD đệ quy, world create mapScale, playthrough currentNodeId.
-10. UI: World create (scale), Map customizer (cây đệ quy + AI draft), Play, World detail.
-11. Docs + tests.
+1. ✅ Model: `MapNode`, `World.mapScale`, `Character.movement`, `Playthrough.currentNodeId/travelStatus`.
+2. ✅ Types: `agent.types` (mapTree/movement/MapNodeRef/ReachableNode), `story.types` IChoice travelMode.
+3. ✅ `movementGraph.ts` (Dijkstra + toKm + weightKm) + test.
+4. ✅ `worldSnapshot`: mapTree + movement.reachable.
+5. ✅ `mapAgent.generateMapDraft` + `upsertMapNodes`; `mapDraftAgent`.
+6. ✅ Tools: `upsertMapNodes`, `discoverNode`, `generateChoices.travelTo(nodeId+mode)`.
+7. ✅ Context/Writer GEOGRAPHY block (mapTree + movement).
+8. ✅ Travel phase: arrive + depart + validate + traveling status.
+9. ✅ Routes: map tree CRUD, world create mapScale, generate→draft.
+10. ⬜ UI: World create (scale), Map customizer (cây đệ quy + AI draft), Play, World detail.
+11. ⬜ Docs + tests (frontend).
 
 ## Ghi chú tương thích
 - Additive trước, không xoá model cũ trong bước 1–2 để 701 test vẫn xanh.

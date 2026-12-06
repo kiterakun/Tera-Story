@@ -19,7 +19,13 @@ export function makeGenerateChoicesTool(chapterId: string) {
               .string()
               .optional()
               .describe(
-                'Optional location ID to travel to when this choice is selected'
+                'Optional MapNode ID to travel to when this choice is selected (any tier). Use an id from the LOCATION GRAPH / movement block.'
+              ),
+            travelMode: z
+              .enum(['foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom'])
+              .optional()
+              .describe(
+                'Optional movement mode used for this travel (defaults to the protagonist movement mode). Use teleport/portal only for special events.'
               ),
           })
         )

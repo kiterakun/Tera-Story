@@ -93,6 +93,7 @@ const createWorldSchema = z.object({
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
   generateMap: z.boolean().optional().default(true),
   mapPrompt: z.string().optional(),
+  mapScale: z.enum(['multiverse', 'world', 'planet', 'region']).optional(),
 });
 
 const updateWorldSchema = z.object({
@@ -282,7 +283,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
       userId
     );
 
-    if (generateMap !== false) {
+    if (generateMap !== false && !worldData.mapScale) {
       try {
         const settings = await UserSettings.findOne({ userId }).lean();
         if (settings) {

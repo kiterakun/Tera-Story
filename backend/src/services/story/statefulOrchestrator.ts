@@ -6,6 +6,7 @@ import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
 import { Organization } from '../../models/Organization';
 import { Location } from '../../models/Location';
+import { MapNode } from '../../models/MapNode';
 import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { UserSettings } from '../../models/UserSettings';
@@ -15,6 +16,8 @@ import { createUserProviderRegistry } from '../../providers/registry';
 import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
 import { buildWorldSnapshot } from './worldSnapshot';
+import { reachableWithin, type MovementGraph, type MovementNode } from './movementGraph';
+import { DEFAULT_MOVEMENT, type IMovement } from '../../types/character.types';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
 import { prepareChapterGeneration } from './chapterPreparation';
@@ -63,11 +66,14 @@ async function ensureMapExists(
   playthrough: { worldId: import('mongoose').Types.ObjectId },
   registry: ReturnType<typeof createUserProviderRegistry>
 ): Promise<void> {
+  const world = await World.findById(playthrough.worldId).lean();
+  // Multiverse worlds build their map via the customiser / spawn, not auto-generation.
+  if (world?.mapScale) return;
+
   const continentCount = await import('../../models/Continent').then((m) =>
     m.Continent.countDocuments({ worldId: playthrough.worldId })
   );
   if (continentCount === 0) {
-    const world = await World.findById(playthrough.worldId).lean();
     if (world) {
       const { generateWorldMap } = await import('../../agents/mapAgent');
       await generateWorldMap({
@@ -388,6 +394,91 @@ async function runTravelPhase(
       const playthrough = await Playthrough.findById(state.playthroughId);
       if (!playthrough) throw new Error('Playthrough not found');
 
+      const world = await World.findById(playthrough.worldId).lean();
+
+      // ── Multiverse model (MapNode) ──
+      if (world?.mapScale) {
+        // 1) Arrive at a pending destination (travel declared in the previous chapter).
+        if (playthrough.travelStatus?.toNodeId) {
+          const { fromNodeId, toNodeId } = playthrough.travelStatus;
+          await Playthrough.findByIdAndUpdate(state.playthroughId, {
+            $set: { currentNodeId: toNodeId, travelStatus: null, lastActiveAt: new Date() },
+          });
+          if (fromNodeId) await MapNode.findByIdAndUpdate(fromNodeId, { $set: { status: 'visited' } });
+          await MapNode.findByIdAndUpdate(toNodeId, { $set: { status: 'visited' } });
+          emit(state.playthroughId.toString(), 'location:travel', {
+            from: fromNodeId?.toString() ?? null,
+            to: toNodeId.toString(),
+            arrived: true,
+          });
+        }
+
+        // 2) Depart toward the chosen destination (travel happens during the NEXT chapter).
+        const freshChapter = await Chapter.findById(chapter._id).lean();
+        const selectedChoice = freshChapter?.choices?.find(
+          (c: { text: string; travelTo?: string }) => c.text === state.playerChoice
+        );
+        const travelTo = (selectedChoice as { travelTo?: string } | undefined)?.travelTo;
+        if (!travelTo) return;
+
+        const dest = await MapNode.findById(travelTo).lean();
+        if (!dest || dest.worldId.toString() !== playthrough.worldId.toString()) return;
+
+        const fromId = playthrough.currentNodeId?.toString() ?? dest._id.toString();
+        const protagonist = await Character.findOne({
+          playthroughId: state.playthroughId,
+          role: 'protagonist',
+        }).lean();
+        const baseMove: IMovement = protagonist?.movement ?? DEFAULT_MOVEMENT;
+        const modeOverride = (selectedChoice as { travelMode?: IMovement['mode'] } | undefined)?.travelMode;
+        const move: IMovement = modeOverride ? { ...baseMove, mode: modeOverride } : baseMove;
+
+        // Validate reachability (skip the move if out of range — the story must respect movement).
+        const nodes = await MapNode.find({ worldId: playthrough.worldId }).lean();
+        const graph: MovementGraph = new Map();
+        for (const n of nodes) {
+          graph.set(n._id.toString(), {
+            id: n._id.toString(),
+            name: n.name,
+            tierType: n.tierType,
+            level: n.level,
+            pos: n.pos as { x: number; y: number },
+            area: n.area,
+            areaUnit: n.areaUnit,
+            connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+          } satisfies MovementNode);
+        }
+        const reach = reachableWithin(fromId, move, graph);
+        if (!reach.has(dest._id.toString())) {
+          console.warn(
+            `[Travel] destination ${dest.name} (${dest.tierType}) out of movement range for mode=${move.mode} range=${move.range}${move.unit}; travel skipped.`
+          );
+          return;
+        }
+
+        await Playthrough.findByIdAndUpdate(state.playthroughId, {
+          $set: {
+            travelStatus: {
+              fromNodeId: fromId,
+              toNodeId: dest._id,
+              mode: move.mode,
+            },
+            lastActiveAt: new Date(),
+          },
+        });
+        if (fromId !== dest._id.toString()) {
+          await MapNode.findByIdAndUpdate(fromId, { $set: { status: 'traveling' } });
+        }
+        emit(state.playthroughId.toString(), 'location:travel', {
+          from: fromId,
+          to: dest._id.toString(),
+          mode: move.mode,
+          departed: true,
+        });
+        return;
+      }
+
+      // ── Legacy 4-level model (old worlds) ──
       // Re-fetch chapter to get fresh choices — the tools phase (generateChoices)
       // writes choices to the DB after the chapter was originally loaded.
       const freshChapter = await Chapter.findById(chapter._id).lean();

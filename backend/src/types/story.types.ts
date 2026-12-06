@@ -1,6 +1,10 @@
 export interface IChoice {
   text: string;
   type: 'continue' | 'new_arc' | 'custom';
+  /** Optional MapNode id to travel to (any tier). */
+  travelTo?: string;
+  /** Optional movement mode for this travel. */
+  travelMode?: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
 }
 
 export interface IChapter {

@@ -114,6 +114,10 @@ export const generateChoicesOutput = z.object({
     z.object({
       text: z.string(),
       type: z.enum(['continue', 'new_arc', 'custom']),
+      travelTo: z.string().optional(),
+      travelMode: z
+        .enum(['foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom'])
+        .optional(),
     }),
   ),
 });

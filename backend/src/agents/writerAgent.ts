@@ -17,6 +17,8 @@ import { makeUpdateRelationshipTool } from '../tools/updateRelationship';
 import { makePlantConsequenceTool, makeActivateConsequenceTool } from '../tools/plantConsequence';
 import { makeInitiateCombatTool } from '../tools/initiateCombat';
 import { makeDiscoverLocationTool } from '../tools/discoverLocation';
+import { makeDiscoverNodeTool } from '../tools/discoverNode';
+import { makeUpsertMapNodesTool } from '../tools/upsertMapNodes';
 import { makeArchiveEntityTool } from '../tools/archiveEntity';
 import { makeUpdateLocationStatsTool } from '../tools/updateLocationStats';
 import { makeCreateOrganizationTool } from '../tools/createOrganization';
@@ -98,7 +100,29 @@ function buildGeographyBlock(
 function buildLocationGraphBlock(
   geo: IWorldSnapshot['geography'] | undefined,
   map: IWorldSnapshot['map'] | undefined,
+  mapTree?: IWorldSnapshot['mapTree'],
+  movement?: IWorldSnapshot['movement'],
 ): string {
+  // Multiverse model: node ids from any tier + movement-reachable nodes.
+  if (mapTree && mapTree.nodes.length > 0) {
+    const lines: string[] = ['=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo) ==='];
+    lines.push(`scale: ${mapTree.scale ?? '?'}; currentNodeId: ${mapTree.currentNodeId ?? 'none'}`);
+    if (movement) {
+      lines.push(`movement: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
+      if (movement.reachable.length > 0) {
+        lines.push(
+          `reachableByMovement: ${movement.reachable
+            .map((r) => `${r.id} "${r.name}" (${r.tierType}, ${r.costKm}km ${r.direction})`)
+            .join(', ')}`,
+        );
+      } else {
+        lines.push('reachableByMovement: none within range (special event / teleport may be required).');
+      }
+    }
+    lines.push(`nodes: ${mapTree.nodes.map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`);
+    return lines.join('\n');
+  }
+
   if (!geo && !map) return '';
   const lines: string[] = ['=== LOCATION GRAPH (use these IDs for travelTo / connectedTo) ==='];
   if (geo?.currentLocation) lines.push(`current: ${geo.currentLocation.id} "${geo.currentLocation.name}"`);
@@ -110,6 +134,53 @@ function buildLocationGraphBlock(
     lines.push(`adjacentRegionIds: ${map.adjacentRegions.map((r) => `${r.id} "${r.name}"`).join(', ')}`);
   }
   if (geo && geo.undiscoveredCount > 0) lines.push(`note: ${geo.undiscoveredCount} undiscovered location(s) exist in this region.`);
+  return lines.join('\n');
+}
+
+/** Geography block for the multiverse model (Pass 1 prose grounding). */
+function buildMapTreeBlock(
+  mapTree: IWorldSnapshot['mapTree'] | undefined,
+  movement: IWorldSnapshot['movement'] | undefined,
+): string {
+  if (!mapTree || mapTree.nodes.length === 0) return '';
+  const lines: string[] = [`=== GEOGRAPHY (multiverse map — scale: ${mapTree.scale ?? '?'}) ===`];
+  const byId = new Map(mapTree.nodes.map((n) => [n.id, n]));
+  const current = mapTree.currentNodeId ? byId.get(mapTree.currentNodeId) : undefined;
+
+  const describe = (n: (typeof mapTree.nodes)[number]): string => {
+    const area = n.area ? `, ${Math.round(n.area)} ${n.areaUnit || 'km²'}` : '';
+    return `${n.name} (${n.tierType}${area}) [id:${n.id}]`;
+  };
+
+  if (current) {
+    lines.push(`Current: ${describe(current)}${current.parentId ? ` — in ${byId.get(current.parentId)?.name ?? 'parent'}` : ' (top tier)'}`);
+  }
+  // Siblings / children of the current node (same parent or direct children).
+  const related = mapTree.nodes.filter(
+    (n) =>
+      n.id !== current?.id &&
+      (n.parentId === current?.id || (current?.parentId && n.parentId === current.parentId)),
+  );
+  if (related.length > 0) lines.push(`Nearby (same level): ${related.map(describe).join('; ')}`);
+  // A compact ancestor chain for scale awareness.
+  const chain: string[] = [];
+  let cur = current;
+  let guard = 0;
+  while (cur && guard < 10) {
+    chain.unshift(`${cur.name} (${cur.tierType})`);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    guard += 1;
+  }
+  if (chain.length > 1) lines.push(`Location in the world: ${chain.join(' → ')}`);
+
+  if (movement) {
+    lines.push(`Travel capability: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
+    if (movement.reachable.length > 0) {
+      const top = movement.reachable.slice(0, 12);
+      lines.push(`Can travel to: ${top.map((r) => `${r.name} (${r.tierType}, ${r.costKm}km ${r.direction})`).join('; ')}`);
+    }
+  }
+  lines.push('Respect scale and logic: a mortal acts within a small area; a godlike being may cross planets/worlds only via special means.');
   return lines.join('\n');
 }
 
@@ -293,8 +364,9 @@ export async function runWriterAgent(
   const geo = snapshot?.geography;
   const mapInfo = snapshot?.map;
   const areaUnit = snapshot?.world.areaUnit || 'km²';
-  const geographyBlock = buildGeographyBlock(geo, mapInfo, areaUnit);
-  const locationGraphBlock = buildLocationGraphBlock(geo, mapInfo);
+  const mapTreeBlock = buildMapTreeBlock(snapshot?.mapTree, snapshot?.movement);
+  const geographyBlock = mapTreeBlock || buildGeographyBlock(geo, mapInfo, areaUnit);
+  const locationGraphBlock = buildLocationGraphBlock(geo, mapInfo, snapshot?.mapTree, snapshot?.movement);
 
   // --- Opening phase (gradual onboarding across the first chapters) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
@@ -426,6 +498,8 @@ ${cleanProseInstruction}`.trim();
     summarizeArc: makeSummarizeArcTool(),
     generateChoices: choicesTool,
     discoverLocation: makeDiscoverLocationTool({ playthroughId, regionId: regionIdForDiscover, worldId }),
+    discoverNode: makeDiscoverNodeTool({ worldId, playthroughId, chapterId, parentId: snapshot?.mapTree?.currentNodeId ?? null }),
+    upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
     updateLocationStats: makeUpdateLocationStatsTool(playthroughId),
     createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
@@ -444,6 +518,8 @@ ${cleanProseInstruction}`.trim();
     updateRelationship: 'relationship:updated',
     initiateCombat: 'combat:initiated',
     discoverLocation: 'location:discovered',
+    discoverNode: 'location:discovered',
+    upsertMapNodes: 'location:discovered',
     archiveEntity: 'entity:archived',
     updateLocationStats: 'location_stats:updated',
     createOrganization: 'organization:created',

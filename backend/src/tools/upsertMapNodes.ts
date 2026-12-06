@@ -1,0 +1,73 @@
+import { tool } from 'ai';
+import { z } from 'zod';
+import { upsertMapNodes, type UpsertNodeInput } from '../agents/mapAgent';
+import { validateToolOutput } from './schemas';
+
+const tierTypeSchema = z.enum(['multiverse', 'world', 'planet', 'region', 'location']);
+
+/** Recursive node input for the LLM (children nest to the next tier down). */
+type NodeInput = {
+  tierType: z.infer<typeof tierTypeSchema>;
+  name: string;
+  description?: string;
+  area?: number;
+  areaUnit?: string;
+  pos?: { x: number; y: number };
+  parentId?: string | null;
+  neighborIds?: string[];
+  connectedNodeIds?: string[];
+  status?: 'undiscovered' | 'known' | 'visited' | 'cleared' | 'traveling';
+  dynamicStats?: Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>;
+  children?: NodeInput[];
+};
+
+const nodeInputSchema: z.ZodType<NodeInput> = z.object({
+  tierType: tierTypeSchema.describe('Tier of this node'),
+  name: z.string().describe('Node name'),
+  description: z.string().optional().describe('Short description'),
+  area: z.number().positive().optional().describe('Estimated area (magnitude)'),
+  areaUnit: z.string().optional().describe('Unit of area (km², nghìn km², triệu km², tỷ km², AU, năm ánh sáng)'),
+  pos: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional().describe('Normalised position in the parent frame'),
+  parentId: z.string().optional().nullable().describe('Parent node id (null for the top tier)'),
+  neighborIds: z.array(z.string()).optional().describe('Symmetric same-tier neighbour ids'),
+  connectedNodeIds: z.array(z.string()).optional().describe('Travel-graph neighbour ids (any tier)'),
+  status: z.enum(['undiscovered', 'known', 'visited', 'cleared', 'traveling']).optional(),
+  dynamicStats: z
+    .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))
+    .optional()
+    .describe('Custom stats only (do NOT include mandatory metrics)'),
+  children: z.lazy(() => z.array(nodeInputSchema)).optional().describe('Child nodes (next tier down) — optional, do not force depth'),
+});
+
+const upsertOutput = z.object({ nodeIds: z.array(z.string()) });
+
+export interface MapNodeToolParams {
+  worldId: string;
+  playthroughId?: string | null;
+  chapterId?: string | null;
+}
+
+/**
+ * Create (or update) one node and, in a single call, any descendant nodes.
+ * Does NOT force depth — the character may create a whole new branch or a
+ * single node at any tier. Use this when the story introduces new geography
+ * at any scale (a village-level place up to a new world/planet).
+ */
+export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
+  return tool({
+    description:
+      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. Provide custom dynamicStats only (never mandatory metrics). Use parentId to nest under an existing node.',
+    inputSchema: z.object({
+      nodes: z.array(nodeInputSchema).describe('One or more nodes to create/update'),
+    }),
+    execute: async ({ nodes }) => {
+      const result = await upsertMapNodes({
+        worldId: params.worldId,
+        playthroughId: params.playthroughId ?? null,
+        chapterId: params.chapterId ?? null,
+        nodes: nodes as UpsertNodeInput[],
+      });
+      return validateToolOutput(result, upsertOutput, 'upsertMapNodes');
+    },
+  });
+}
