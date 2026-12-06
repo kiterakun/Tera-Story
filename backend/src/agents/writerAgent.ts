@@ -27,6 +27,7 @@ import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/stor
 import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
 import type { IWorldSnapshot } from '../types/agent.types';
+import { buildMapGeographyBlock } from '../services/story/mapTreeRender';
 
 type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
 
@@ -77,23 +78,11 @@ function buildLocationGraphBlock(
   mapTree?: IWorldSnapshot['mapTree'],
   movement?: IWorldSnapshot['movement'],
 ): string {
-  if (!mapTree || mapTree.nodes.length === 0) return '';
-  const lines: string[] = ['=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo) ==='];
-  lines.push(`scale: ${mapTree.scale ?? '?'}; currentNodeId: ${mapTree.currentNodeId ?? 'none'}`);
-  if (movement) {
-    lines.push(`movement: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
-    if (movement.reachable.length > 0) {
-      lines.push(
-        `reachableByMovement: ${movement.reachable
-          .map((r) => `${r.id} "${r.name}" (${r.tierType}, ${r.costKm}km ${r.direction})`)
-          .join(', ')}`,
-      );
-    } else {
-      lines.push('reachableByMovement: none within range (special event / teleport may be required).');
-    }
-  }
-  lines.push(`nodes: ${mapTree.nodes.map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`);
-  return lines.join('\n');
+  return buildMapGeographyBlock(mapTree, movement, {
+    heading: '=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo / upsertMapNodes) ===',
+    reachableLimit: 0,
+    footer: `valid node ids: ${(mapTree?.nodes ?? []).map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`,
+  });
 }
 
 /** Geography block for the multiverse model (Pass 1 prose grounding). */
@@ -101,46 +90,10 @@ function buildMapTreeBlock(
   mapTree: IWorldSnapshot['mapTree'] | undefined,
   movement: IWorldSnapshot['movement'] | undefined,
 ): string {
-  if (!mapTree || mapTree.nodes.length === 0) return '';
-  const lines: string[] = [`=== GEOGRAPHY (multiverse map — scale: ${mapTree.scale ?? '?'}) ===`];
-  const byId = new Map(mapTree.nodes.map((n) => [n.id, n]));
-  const current = mapTree.currentNodeId ? byId.get(mapTree.currentNodeId) : undefined;
-
-  const describe = (n: (typeof mapTree.nodes)[number]): string => {
-    const area = n.area ? `, ${Math.round(n.area)} ${n.areaUnit || 'km²'}` : '';
-    return `${n.name} (${n.tierType}${area}) [id:${n.id}]`;
-  };
-
-  if (current) {
-    lines.push(`Current: ${describe(current)}${current.parentId ? ` — in ${byId.get(current.parentId)?.name ?? 'parent'}` : ' (top tier)'}`);
-  }
-  // Siblings / children of the current node (same parent or direct children).
-  const related = mapTree.nodes.filter(
-    (n) =>
-      n.id !== current?.id &&
-      (n.parentId === current?.id || (current?.parentId && n.parentId === current.parentId)),
-  );
-  if (related.length > 0) lines.push(`Nearby (same level): ${related.map(describe).join('; ')}`);
-  // A compact ancestor chain for scale awareness.
-  const chain: string[] = [];
-  let cur = current;
-  let guard = 0;
-  while (cur && guard < 10) {
-    chain.unshift(`${cur.name} (${cur.tierType})`);
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-    guard += 1;
-  }
-  if (chain.length > 1) lines.push(`Location in the world: ${chain.join(' → ')}`);
-
-  if (movement) {
-    lines.push(`Travel capability: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
-    if (movement.reachable.length > 0) {
-      const top = movement.reachable.slice(0, 12);
-      lines.push(`Can travel to: ${top.map((r) => `${r.name} (${r.tierType}, ${r.costKm}km ${r.direction})`).join('; ')}`);
-    }
-  }
-  lines.push('Respect scale and logic: a mortal acts within a small area; a godlike being may cross planets/worlds only via special means.');
-  return lines.join('\n');
+  return buildMapGeographyBlock(mapTree, movement, {
+    reachableLimit: 12,
+    footer: 'Respect scale and logic: a mortal acts within a small area; a godlike being may cross planets/worlds only via special means.',
+  });
 }
 
 /** Max characters of the previous chapter's prose to carry into Pass 1. */

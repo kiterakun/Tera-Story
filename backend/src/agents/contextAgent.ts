@@ -9,6 +9,7 @@ import { buildWorldSnapshot } from '../services/story/worldSnapshot';
 import { getOpeningPhase, buildOpeningContextInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndContextInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleContextInstruction } from '../services/story/narrativeStyle';
+import { buildMapGeographyBlock } from '../services/story/mapTreeRender';
 
 export interface ContextAgentParams {
   playthroughId: string;
@@ -242,44 +243,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
   };
 }
 
-/** Compact geography block for the context prompt (multi-tier MapNode tree). */
+/** Compact geography block for the context prompt (full multi-tier MapNode tree). */
 function buildGeographyInfo(snapshot: IWorldSnapshot): string {
-  const { mapTree, movement } = snapshot;
-
-  const lines: string[] = [`=== GEOGRAPHY (multiverse — scale: ${mapTree.scale ?? '?'}) ===`];
-  const byId = new Map(mapTree.nodes.map((n) => [n.id, n]));
-  const current = mapTree.currentNodeId ? byId.get(mapTree.currentNodeId) : undefined;
-  const describe = (n: (typeof mapTree.nodes)[number]): string => {
-    const area = n.area ? `, ${Math.round(n.area)} ${n.areaUnit || 'km²'}` : '';
-    return `${n.name} (${n.tierType}${area}) [id:${n.id}]`;
-  };
-  if (current) lines.push(`Current: ${describe(current)}`);
-  const chain: string[] = [];
-  let cur = current;
-  let guard = 0;
-  while (cur && guard < 10) {
-    chain.unshift(`${cur.name} (${cur.tierType})`);
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-    guard += 1;
-  }
-  if (chain.length > 1) lines.push(`Location in the world: ${chain.join(' → ')}`);
-  const related = mapTree.nodes.filter(
-    (n) => n.id !== current?.id && (n.parentId === current?.id || (current?.parentId && n.parentId === current.parentId)),
-  );
-  if (related.length > 0) lines.push(`Nearby (same level): ${related.map(describe).join(', ')}`);
-  if (movement) {
-    lines.push(`Travel capability: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
-    if (movement.reachable.length > 0) {
-      lines.push(
-        `Reachable by movement: ${movement.reachable
-          .slice(0, 16)
-          .map((r) => `${r.name} (${r.tierType}, ${r.costKm}km ${r.direction}) [id:${r.id}]`)
-          .join(', ')}`,
-      );
-    } else {
-      lines.push('Reachable by movement: none within range (special event / teleport required).');
-    }
-  }
-  lines.push(`World map: ${mapTree.nodes.filter((n) => !n.parentId).map(describe).join(', ')}`);
-  return lines.join('\n');
+  return buildMapGeographyBlock(snapshot.mapTree, snapshot.movement);
 }
