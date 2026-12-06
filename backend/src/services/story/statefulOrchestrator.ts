@@ -229,7 +229,7 @@ async function runToolsPhase(
 ): Promise<void> {
   // Idempotency: clean entities created in this chapter and clear old choices.
   // Covers ALL tool-created entity types so retries/resumes don't accumulate duplicates.
-  // Map nodes are NOT included here — discoverNode / upsertMapNodes have their
+  // Map nodes are NOT included here — upsertMapNodes has its
   // own idempotency, so a time-window delete would risk wiping nodes created by
   // concurrent chapters or the user.
   const chapterId = chapter._id.toString();

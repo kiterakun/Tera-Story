@@ -16,7 +16,6 @@ import { makeGenerateChoicesTool } from '../tools/generateChoices';
 import { makeUpdateRelationshipTool } from '../tools/updateRelationship';
 import { makePlantConsequenceTool, makeActivateConsequenceTool } from '../tools/plantConsequence';
 import { makeInitiateCombatTool } from '../tools/initiateCombat';
-import { makeDiscoverNodeTool } from '../tools/discoverNode';
 import { makeUpsertMapNodesTool } from '../tools/upsertMapNodes';
 import { makeArchiveEntityTool } from '../tools/archiveEntity';
 import { makeCreateOrganizationTool } from '../tools/createOrganization';
@@ -452,7 +451,6 @@ ${cleanProseInstruction}`.trim();
     initiateCombat: makeInitiateCombatTool(playthroughId, chapterId),
     summarizeArc: makeSummarizeArcTool(),
     generateChoices: choicesTool,
-    discoverNode: makeDiscoverNodeTool({ worldId, playthroughId, chapterId, parentId: snapshot?.mapTree?.currentNodeId ?? null }),
     upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
     createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
@@ -470,7 +468,6 @@ ${cleanProseInstruction}`.trim();
     updateEntityStatus: 'entity:updated',
     updateRelationship: 'relationship:updated',
     initiateCombat: 'combat:initiated',
-    discoverNode: 'location:discovered',
     upsertMapNodes: 'location:discovered',
     archiveEntity: 'entity:archived',
     createOrganization: 'organization:created',
@@ -502,7 +499,7 @@ ${templateCategoriesBlock}
 === RESOURCE TEMPLATES / CHARACTER STATS (MUST provide dynamicStats when calling createCharacter) ===
 ${resourceTemplatesBlock}
 
-=== LOCATION RESOURCE TEMPLATES (use when calling discoverNode or upsertMapNodes) ===
+=== LOCATION RESOURCE TEMPLATES (use when calling upsertMapNodes) ===
 ${locationResourceTemplatesBlock}
 ${locationGraphBlock ? `\n${locationGraphBlock}\n` : ''}
 === MATURE CONSEQUENCES (mark as activated if woven into this chapter) ===

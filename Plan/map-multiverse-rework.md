@@ -54,7 +54,7 @@
 3. ✅ `movementGraph.ts` (Dijkstra + toKm + weightKm) + test.
 4. ✅ `worldSnapshot`: mapTree + movement.reachable.
 5. ✅ `mapAgent.generateMapDraft` + `upsertMapNodes`; `mapDraftAgent`.
-6. ✅ Tools: `upsertMapNodes`, `discoverNode`, `generateChoices.travelTo(nodeId+mode)`.
+6. ✅ Tools: `upsertMapNodes` (create/update node), `generateChoices.travelTo(nodeId+mode)`. (`discoverNode` đã gỡ — gộp vào `upsertMapNodes`.)
 7. ✅ Context/Writer GEOGRAPHY block (mapTree + movement).
 8. ✅ Travel phase: arrive + depart + validate + traveling status.
 9. ✅ Routes: map tree CRUD, world create mapScale, generate→draft.

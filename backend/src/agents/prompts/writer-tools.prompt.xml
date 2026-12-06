@@ -106,11 +106,6 @@
 
     <rule number="10" tool="summarizeArc">summarizeArc — ONLY if a major story arc has clearly concluded in this chapter</rule>
 
-    <rule number="11" tool="discoverNode">discoverNode — When the chapter introduces a NEW, SIGNIFICANT place (a location, region, or higher-tier node) that the characters visit for the first time:</rule>
-    <detail>Provide name, description, tierType, and area/areaUnit; the node is created under the current node (or the parentId you pass)</detail>
-    <detail>Use the LOCATION GRAPH block: pass connectedNodeIds with existing node IDs from any tier. A character can be at any tier — do not force a depth.</detail>
-    <detail>Only call this for places important to the story — NOT for generic places mentioned in passing</detail>
-
     <rule number="12" tool="generateChoices">generateChoices — You MUST call this with 3-4 meaningful choices for the reader in the SAME step as the other tools, UNLESS you called initiateCombat or an active combat is continuing.</rule>
     <detail>Each choice should represent a genuinely different path — not just "go left/go right" but choices that reveal character values, have real stakes, and lead to different story consequences.</detail>
     <detail>Example choices: "Confront the captain publicly, risking the crew's loyalty" vs "Gather evidence in secret, risking discovery" vs "Accept the captain's deal, gaining safety but losing an ally's trust"</detail>
@@ -123,10 +118,10 @@
     <detail>Do NOT archive items that might still be referenced or needed</detail>
     <detail>Provide a brief reason for archiving</detail>
 
-    <rule number="14" tool="upsertMapNodes">upsertMapNodes — When story events change a place's properties or add several nodes at once:</rule>
-    <detail>Danger level increases after an attack, population changes, corruption spreads, resources are depleted</detail>
-    <detail>Only update stats/fields that actually changed based on the chapter events</detail>
-    <detail>Pass node id + the fields to change; children may be nested to create descendants in one call</detail>
+    <rule number="14" tool="upsertMapNodes">upsertMapNodes — The ONLY map tool. Use it to (a) CREATE a new, significant place the characters visit for the first time, or (b) CHANGE an existing place / add several nodes at once:</rule>
+    <detail>CREATE: provide name, description, tierType, area/areaUnit, and parentId (the current node, or an id from the LOCATION GRAPH). A new node must be exactly one tier below its parent and never above the world top tier. Nest children to build a branch in one call.</detail>
+    <detail>UPDATE: pass the node id + only the fields that changed (danger level after an attack, population changes, corruption spreads, resources depleted).</detail>
+    <detail>Use the LOCATION GRAPH block for valid node IDs (any tier). Only create places important to the story — NOT generic places mentioned in passing.</detail>
 
     <rule number="15" tool="createOrganization">createOrganization — When the story introduces a NEW organization, faction, guild, kingdom, cult, or group:</rule>
     <detail>Provide name, description, type (guild, kingdom, cult, faction, corporation, order, etc.)</detail>
