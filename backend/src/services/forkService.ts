@@ -2,9 +2,9 @@
  * Fork service — clone a shared world or playthrough into another user's account.
  *
  * There is no shared-play: a fork produces an independent copy the new owner can
- * play. Forking a playthrough forks its world first (geography + templates), then
- * copies the playthrough and its narrative children, remapping every cross-
- * reference (regions, locations, chapters, characters) to the new ids.
+ * play. Forking a playthrough forks its world first (the MapNode tree + templates),
+ * then copies the playthrough and its narrative children, remapping every cross-
+ * reference (map nodes, chapters, characters) to the new ids.
  */
 
 import mongoose from 'mongoose';
@@ -15,11 +15,9 @@ import { Chapter } from '../models/Chapter';
 import { Character } from '../models/Character';
 import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
-import { Location } from '../models/Location';
+import { MapNode } from '../models/MapNode';
 import { Organization } from '../models/Organization';
 import { Relationship } from '../models/Relationship';
-import { Continent } from '../models/Continent';
-import { Region } from '../models/Region';
 import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
 import { AppError } from '../utils/AppError';
 
@@ -55,10 +53,11 @@ function strip(doc: LooseDoc): LooseDoc {
 
 export interface ForkedWorld {
   worldId: mongoose.Types.ObjectId;
-  regionIdMap: Map<string, mongoose.Types.ObjectId>;
+  /** Source MapNode id → forked MapNode id (world-level nodes). */
+  nodeIdMap: Map<string, mongoose.Types.ObjectId>;
 }
 
-/** Copy a world (templates + geography + special item templates) for `userId`. */
+/** Copy a world (templates + MapNode tree + special item templates) for `userId`. */
 export async function forkWorld(
   sourceWorldId: string,
   userId: string,
@@ -74,6 +73,9 @@ export async function forkWorld(
     userId,
     imageUrl: source.imageUrl,
     visibility: 'private',
+    mapScale: source.mapScale,
+    totalArea: source.totalArea,
+    areaUnit: source.areaUnit,
     resourceTemplates: source.resourceTemplates ?? [],
     locationResourceTemplates: source.locationResourceTemplates ?? [],
     organizationTemplates: source.organizationTemplates ?? [],
@@ -86,68 +88,28 @@ export async function forkWorld(
     await loose(SpecialItemTemplate).insertMany(sit.map((t) => ({ ...strip(t), worldId: newWorldId })));
   }
 
-  // Geography: continents → regions.
-  const regionIdMap = new Map<string, mongoose.Types.ObjectId>();
-  const continents = await leanAll(Continent, { worldId: sourceWorldId });
-  const continentIdMap = new Map<string, mongoose.Types.ObjectId>();
-  for (const c of continents) {
-    const newId = new mongoose.Types.ObjectId();
-    continentIdMap.set(String(c._id), newId);
-    await loose(Continent).create({ ...strip(c), _id: newId, worldId: newWorldId, regions: [], neighborContinents: [] });
+  // Map tree (world-level nodes: playthroughId null).
+  const nodeIdMap = new Map<string, mongoose.Types.ObjectId>();
+  const nodes = await leanAll(MapNode, { worldId: sourceWorldId, playthroughId: null });
+  for (const n of nodes) nodeIdMap.set(String(n._id), new mongoose.Types.ObjectId());
+  if (nodes.length > 0) {
+    await loose(MapNode).insertMany(
+      nodes.map((n) => ({
+        ...strip(n),
+        _id: nodeIdMap.get(String(n._id)),
+        worldId: newWorldId,
+        parentId: n.parentId ? nodeIdMap.get(String(n.parentId)) ?? null : null,
+        neighbors: ((n.neighbors as mongoose.Types.ObjectId[] | undefined) ?? [])
+          .map((id) => nodeIdMap.get(String(id)))
+          .filter((v): v is mongoose.Types.ObjectId => Boolean(v)),
+        connectedNodeIds: ((n.connectedNodeIds as mongoose.Types.ObjectId[] | undefined) ?? [])
+          .map((id) => nodeIdMap.get(String(id)))
+          .filter((v): v is mongoose.Types.ObjectId => Boolean(v)),
+      })),
+    );
   }
 
-  const regions = await leanAll(Region, { continentId: { $in: [...continentIdMap.keys()] } });
-  for (const r of regions) {
-    const newId = new mongoose.Types.ObjectId();
-    regionIdMap.set(String(r._id), newId);
-    await loose(Region).create({
-      ...strip(r),
-      _id: newId,
-      continentId: continentIdMap.get(String(r.continentId)),
-      locations: [],
-      neighborRegions: [],
-    });
-  }
-
-  // Second pass: wire neighborRegions + continent.regions to the new ids.
-  for (const r of regions) {
-    const neighbors = (r.neighborRegions as mongoose.Types.ObjectId[] | undefined) ?? [];
-    if (neighbors.length > 0) {
-      await loose(Region).updateOne(
-        { _id: regionIdMap.get(String(r._id)) },
-        {
-          $set: {
-            neighborRegions: neighbors
-              .map((n) => regionIdMap.get(String(n)))
-              .filter((v): v is mongoose.Types.ObjectId => Boolean(v)),
-          },
-        },
-      );
-    }
-  }
-  for (const c of continents) {
-    const regionIds = (c.regions as mongoose.Types.ObjectId[] | undefined) ?? [];
-    const neighborIds = (c.neighborContinents as mongoose.Types.ObjectId[] | undefined) ?? [];
-    const newRegionIds = regionIds
-      .map((id) => regionIdMap.get(String(id)))
-      .filter((v): v is mongoose.Types.ObjectId => Boolean(v));
-    const newNeighborIds = neighborIds
-      .map((id) => continentIdMap.get(String(id)))
-      .filter((v): v is mongoose.Types.ObjectId => Boolean(v));
-    if (newRegionIds.length > 0 || newNeighborIds.length > 0) {
-      await loose(Continent).updateOne(
-        { _id: continentIdMap.get(String(c._id)) },
-        {
-          $set: {
-            regions: newRegionIds,
-            neighborContinents: newNeighborIds,
-          },
-        },
-      );
-    }
-  }
-
-  return { worldId: newWorldId, regionIdMap };
+  return { worldId: newWorldId, nodeIdMap };
 }
 
 export interface ForkedPlaythrough {
@@ -163,7 +125,7 @@ export async function forkPlaythrough(
   const source = await leanOne(Playthrough, { _id: sourcePlaythroughId });
   if (!source) throw new AppError('Playthrough not found', 404);
 
-  const { worldId: newWorldId, regionIdMap } = await forkWorld(String(source.worldId), userId);
+  const { worldId: newWorldId, nodeIdMap } = await forkWorld(String(source.worldId), userId);
 
   const playthrough = await loose(Playthrough).create({
     name: `${String(source.name)}${FORK_SUFFIX}`,
@@ -173,25 +135,27 @@ export async function forkPlaythrough(
     premise: source.premise ?? '',
     currentArcIndex: source.currentArcIndex ?? 0,
     directorSettings: source.directorSettings,
-    currentLocationId: null,
+    currentNodeId: null,
     lastActiveAt: new Date(),
   });
   const newPlaythroughId = playthrough._id;
 
-  // Locations first — chapters' choices[].travelTo and the playthrough's
-  // currentLocationId reference location ids.
-  const locationIdMap = new Map<string, mongoose.Types.ObjectId>();
-  const locations = await leanAll(Location, { playthroughId: source._id });
-  for (const loc of locations) locationIdMap.set(String(loc._id), new mongoose.Types.ObjectId());
-  if (locations.length > 0) {
-    await loose(Location).insertMany(
-      locations.map((loc) => ({
-        ...strip(loc),
-        _id: locationIdMap.get(String(loc._id)),
+  // Playthrough-level map nodes (created during this playthrough).
+  const ptNodes = await leanAll(MapNode, { playthroughId: source._id });
+  for (const n of ptNodes) nodeIdMap.set(String(n._id), new mongoose.Types.ObjectId());
+  if (ptNodes.length > 0) {
+    await loose(MapNode).insertMany(
+      ptNodes.map((n) => ({
+        ...strip(n),
+        _id: nodeIdMap.get(String(n._id)),
+        worldId: newWorldId,
         playthroughId: newPlaythroughId,
-        regionId: regionIdMap.get(String(loc.regionId)) ?? new mongoose.Types.ObjectId(),
-        connectedLocations: ((loc.connectedLocations as mongoose.Types.ObjectId[] | undefined) ?? [])
-          .map((id) => locationIdMap.get(String(id)))
+        parentId: n.parentId ? nodeIdMap.get(String(n.parentId)) ?? null : null,
+        neighbors: ((n.neighbors as mongoose.Types.ObjectId[] | undefined) ?? [])
+          .map((id) => nodeIdMap.get(String(id)))
+          .filter((v): v is mongoose.Types.ObjectId => Boolean(v)),
+        connectedNodeIds: ((n.connectedNodeIds as mongoose.Types.ObjectId[] | undefined) ?? [])
+          .map((id) => nodeIdMap.get(String(id)))
           .filter((v): v is mongoose.Types.ObjectId => Boolean(v)),
       })),
     );
@@ -207,7 +171,7 @@ export async function forkPlaythrough(
     );
   }
 
-  // Chapters (remap arcId + choices[].travelTo).
+  // Chapters (remap arcId + choices[].travelTo → forked node ids).
   const chapterIdMap = new Map<string, mongoose.Types.ObjectId>();
   const chapters = await leanAll(Chapter, { playthroughId: source._id });
   for (const ch of chapters) chapterIdMap.set(String(ch._id), new mongoose.Types.ObjectId());
@@ -216,7 +180,7 @@ export async function forkPlaythrough(
       chapters.map((ch) => {
         const choices = ((ch.choices as Array<LooseDoc> | undefined) ?? []).map((c) => ({
           ...c,
-          travelTo: c.travelTo ? String(locationIdMap.get(String(c.travelTo)) ?? '') || null : null,
+          travelTo: c.travelTo ? String(nodeIdMap.get(String(c.travelTo)) ?? '') || null : null,
         }));
         return {
           ...strip(ch),
@@ -306,11 +270,11 @@ export async function forkPlaythrough(
     .filter((v) => v !== null) as LooseDoc[];
   if (relDocs.length > 0) await loose(Relationship).insertMany(relDocs);
 
-  // Point the new playthrough at the forked current location.
-  if (source.currentLocationId) {
-    const mapped = locationIdMap.get(String(source.currentLocationId));
+  // Point the new playthrough at the forked current node.
+  if (source.currentNodeId) {
+    const mapped = nodeIdMap.get(String(source.currentNodeId));
     if (mapped) {
-      await loose(Playthrough).updateOne({ _id: newPlaythroughId }, { $set: { currentLocationId: mapped } });
+      await loose(Playthrough).updateOne({ _id: newPlaythroughId }, { $set: { currentNodeId: mapped } });
     }
   }
 

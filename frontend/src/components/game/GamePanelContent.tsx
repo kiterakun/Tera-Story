@@ -7,7 +7,6 @@ import type { GameTab } from './GameShell';
 import { CharacterTab } from './tabs/CharacterTab';
 import { CompanionsTab } from './tabs/CompanionsTab';
 import { RelationshipsTab } from './tabs/RelationshipsTab';
-import { MapTab } from './tabs/MapTab';
 import { InventoryTab } from './tabs/InventoryTab';
 import { OrganizationsTab } from './tabs/OrganizationsTab';
 import { ArchiveTab } from './tabs/ArchiveTab';
@@ -59,8 +58,6 @@ export function GamePanelContent({
       return <CompanionsTab sortedNpcs={sortedNpcs} setDetailEntity={setDetailEntity} t={t} />;
     case 'relationships':
       return <RelationshipsTab relationships={relationships} characters={characters} setIsRelationshipModalOpen={setIsRelationshipModalOpen} t={t} />;
-    case 'map':
-      return <MapTab playthroughId={playthroughId} t={t} />;
     case 'inventory':
       return <InventoryTab sortedItems={sortedItems} sortedSpecialItems={sortedSpecialItems} setDetailEntity={setDetailEntity} t={t} />;
     case 'organizations':

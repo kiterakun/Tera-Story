@@ -140,9 +140,9 @@ const MapNodeSchema = new Schema<IMapNodeDocument>(
 MapNodeSchema.index({ worldId: 1, parentId: 1 });
 MapNodeSchema.index({ worldId: 1, level: 1 });
 MapNodeSchema.index({ playthroughId: 1 });
-// Partial unique index: one active node per name per parent per playthrough scope.
+// Partial unique index: one active node per name per parent per playthrough scope, within a world.
 MapNodeSchema.index(
-  { parentId: 1, playthroughId: 1, name: 1 },
+  { worldId: 1, parentId: 1, playthroughId: 1, name: 1 },
   { unique: true, partialFilterExpression: { archivedAt: null, deletedAt: null } }
 );
 

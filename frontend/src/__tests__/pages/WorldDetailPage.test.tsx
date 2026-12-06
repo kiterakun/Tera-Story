@@ -55,14 +55,6 @@ function setWorld(loaded: boolean) {
   });
 }
 
-vi.mock('../../services/mapApi', () => ({
-  getWorldMap: vi.fn().mockResolvedValue({
-    _id: 'map-1',
-    worldId: 'world-1',
-    continents: [{ _id: 'c1', name: 'Lục địa Chìm', regions: [{ _id: 'r1', name: 'Bờ Thấp', terrainType: 'coast', dangerLevel: 1 }] }],
-  }),
-}));
-
 vi.mock('../../stores/settingsStore', () => {
   const state = { settings: { language: 'en' }, isLoading: false };
 
@@ -134,7 +126,7 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     expect(mapTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('link', { name: /Open world map/i })).toHaveAttribute(
       'href',
-      '/worlds/world-1/map',
+      '/worlds/world-1/map/customize',
     );
   });
 

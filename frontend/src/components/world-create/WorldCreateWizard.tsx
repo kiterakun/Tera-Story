@@ -8,7 +8,7 @@ import { OrganizationTemplatesStep } from './OrganizationTemplatesStep';
 import { WizardProgress } from './WizardProgress';
 import { WizardNav } from './WizardNav';
 import { WizardSummary } from './WizardSummary';
-import { Badge, Card, CardBody, Textarea } from '../../design-system';
+import { Badge, Card, CardBody } from '../../design-system';
 import type { ResourceTemplate, World } from '../../services/worldApi';
 import type { OrganizationTemplate, SpecialItemTemplate } from '../../types/entities';
 import { sectionId, WORLD_CREATE_STEPS, type WorldCreateStepId } from './worldCreate.contract';
@@ -213,18 +213,6 @@ export function WorldCreateWizard({
                 <p className="text-sm text-ink-2 leading-relaxed">
                   {t.worldCreate.mapAutoSpawnHint}
                 </p>
-                <div className="space-y-2 pt-2">
-                  <Textarea
-                    label={t.worldCreate.mapPromptLabel}
-                    rows={3}
-                    value={state.mapPrompt ?? ''}
-                    onChange={(e) =>
-                      setState((s) => ({ ...s, mapPrompt: e.target.value }))
-                    }
-                    placeholder={t.worldCreate.mapPromptPlaceholder}
-                  />
-                  <p className="text-xs text-ink-2">{t.worldCreate.mapPromptHint}</p>
-                </div>
               </CardBody>
             </Card>
           </div>

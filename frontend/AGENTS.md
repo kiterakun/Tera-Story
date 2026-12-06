@@ -29,7 +29,7 @@ frontend/src/
 | Add page | `pages/` | React.lazy trong `App.tsx` |
 | Add state | `stores/` | Zustand persist cho auth/settings |
 | Add API | `services/` | axios `api.ts`; 401 auto-refresh |
-| Map | `services/mapApi.ts`, `hooks/useMap.ts`, `components/map/` | trực quan hoá theo toạ độ/area: `Plan/map-frontend-visualization.md` (chưa làm) |
+| Map | `services/mapApi.ts`, `components/map/MultiverseMapEditor.tsx`, `pages/MapCustomizePage.tsx` | cây MapNode đa tầng (thêm/sửa/xoá node + AI draft); `Plan/map-frontend-visualization.md` (chưa làm) |
 | Theme tokens | `design-system/tokens/themes/` | 4×37; contract test |
 | Theme bridge | `utils/themeBridge.ts` | ↔ backend enum frozen |
 | Colors | `design-system/colors.ts` | rarity/status/relationship/fate/node |
@@ -62,6 +62,6 @@ frontend/src/
 - Fonts self-hosted `@fontsource/*`, weight-level từ `src/main.tsx`.
 - Reading font custom (Settings → Typography): `uiStore.readingFont` → `--font-read`.
 - Game panel mở qua `#section-game`, floating action bar, hoặc `setGamePanelOpen(true)`.
-- **Map**: text-based (không visualization) + thông tin diện tích/hướng/lân cận; `geoLayout.ts` (project/compassDirection/format), `LocationCard`, `RegionGroup`, `ContinentList`.
-- **Tests: 922 / 122 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
+- **Map**: cây đa tầng MapNode (`MultiverseMapEditor` + `MapCustomizePage`); text-based, hiển thị tier/diện tích/hướng/lân cận; di chuyển Dijkstra (`movementGraph`).
+- **Tests: 875 / 109 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
 - **Khi đổi code: cập nhật docs/frontend (và docs/features/story-system nếu ảnh hưởng hiển thị story/map).**

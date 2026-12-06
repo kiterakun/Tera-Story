@@ -6,8 +6,6 @@ import { validate } from '../middleware/validate';
 import { World } from '../models/World';
 import { Playthrough } from '../models/Playthrough';
 import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
-import { UserSettings } from '../models/UserSettings';
-import { createUserProviderRegistry } from '../providers/registry';
 import { WORLD_TEMPLATES, WORLD_TEMPLATE_LIST } from '../seed/worldTemplates';
 import playthroughsRouter from './playthroughs';
 import { queueImageGeneration } from '../services/imageService';
@@ -91,8 +89,6 @@ const createWorldSchema = z.object({
   resourceTemplates: z.array(resourceTemplateSchema).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
-  generateMap: z.boolean().optional().default(true),
-  mapPrompt: z.string().optional(),
   mapScale: z.enum(['multiverse', 'world', 'planet', 'region']).optional(),
 });
 
@@ -252,14 +248,11 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     }
 
     const { specialItemTemplates: sitData } = req.body;
-    const { generateMap, mapPrompt, ...worldData } = parsed.data;
+    const worldData = parsed.data;
     const world = await World.create({
       ...worldData,
       userId,
     });
-    let mapData:
-      | Awaited<ReturnType<typeof import('../agents/mapAgent').generateWorldMap>>
-      | undefined;
 
     // If specialItemTemplates were sent alongside (from enrichWorld flow), create them
     if (Array.isArray(sitData) && sitData.length > 0) {
@@ -283,26 +276,8 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
       userId
     );
 
-    if (generateMap !== false && !worldData.mapScale) {
-      try {
-        const settings = await UserSettings.findOne({ userId }).lean();
-        if (settings) {
-          const registry = createUserProviderRegistry(settings.aiSettings);
-          const { generateWorldMap } = await import('../agents/mapAgent');
-          mapData = await generateWorldMap({
-            worldId: world._id.toString(),
-            worldDescription: world.description,
-            genre: world.genre,
-            model: registry.getSupportModel(),
-            hint: mapPrompt,
-          });
-        }
-      } catch (err) {
-        console.error('[MapGen] World creation map generation failed:', err);
-      }
-    }
-
-    res.status(201).json({ world, specialItemTemplates, ...(mapData ? { mapData } : {}) });
+    // The map (multi-tier node tree) is built afterwards in the map customiser.
+    res.status(201).json({ world, specialItemTemplates });
   } catch (err) {
     console.error('Create world error:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -382,7 +357,6 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       { Arc },
       { Chapter },
       { Character },
-      { Location },
       { Item },
       { SpecialItem },
       { Relationship },
@@ -394,13 +368,11 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       { EventLog },
       { ChapterGenerationState },
       { StoryCard },
-      { Continent },
-      { Region },
+      { MapNode },
     ] = await Promise.all([
       import('../models/Arc'),
       import('../models/Chapter'),
       import('../models/Character'),
-      import('../models/Location'),
       import('../models/Item'),
       import('../models/SpecialItem'),
       import('../models/Relationship'),
@@ -412,8 +384,7 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       import('../models/EventLog'),
       import('../models/ChapterGenerationState'),
       import('../models/StoryCard'),
-      import('../models/Continent'),
-      import('../models/Region'),
+      import('../models/MapNode'),
     ]);
     await Promise.all([
       ...(playthroughIds.length > 0
@@ -421,7 +392,6 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
             Arc.deleteMany({ playthroughId: { $in: playthroughIds } }),
             Chapter.deleteMany({ playthroughId: { $in: playthroughIds } }),
             Character.deleteMany({ playthroughId: { $in: playthroughIds } }),
-            Location.deleteMany({ playthroughId: { $in: playthroughIds } }),
             Item.deleteMany({ playthroughId: { $in: playthroughIds } }),
             SpecialItem.deleteMany({ playthroughId: { $in: playthroughIds } }),
             Relationship.deleteMany({ playthroughId: { $in: playthroughIds } }),
@@ -435,8 +405,7 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
             StoryCard.deleteMany({ playthroughId: { $in: playthroughIds } }),
           ]
         : []),
-      Continent.deleteMany({ worldId: id }),
-      Region.deleteMany({ worldId: id }),
+      MapNode.deleteMany({ worldId: id }),
       // Delete both active and soft-deleted playthroughs (deletedAt in filter
       // bypasses the soft-delete pre-hook so the rows are actually removed).
       Playthrough.deleteMany({ worldId: id, deletedAt: null }),

@@ -16,11 +16,9 @@ import { makeGenerateChoicesTool } from '../tools/generateChoices';
 import { makeUpdateRelationshipTool } from '../tools/updateRelationship';
 import { makePlantConsequenceTool, makeActivateConsequenceTool } from '../tools/plantConsequence';
 import { makeInitiateCombatTool } from '../tools/initiateCombat';
-import { makeDiscoverLocationTool } from '../tools/discoverLocation';
 import { makeDiscoverNodeTool } from '../tools/discoverNode';
 import { makeUpsertMapNodesTool } from '../tools/upsertMapNodes';
 import { makeArchiveEntityTool } from '../tools/archiveEntity';
-import { makeUpdateLocationStatsTool } from '../tools/updateLocationStats';
 import { makeCreateOrganizationTool } from '../tools/createOrganization';
 import { makeUpdateOrganizationTool } from '../tools/updateOrganization';
 import { emit } from '../services/sseManager';
@@ -29,7 +27,7 @@ import { extractJson } from '../utils/jsonExtractor';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
-import type { IWorldSnapshot, ILocationNode } from '../types/agent.types';
+import type { IWorldSnapshot } from '../types/agent.types';
 
 type ChapterChoice = { text: string; type: 'continue' | 'new_arc' | 'custom' };
 
@@ -75,65 +73,27 @@ function getToolsSystemPrompt(language: string): string {
 
 // ────────────────────────────────────────────────────────────────────────────
 
-function locLine(l: ILocationNode, unit: string): string {
-  return `${l.name} (${l.type}, ${l.status}, ${Math.round(l.area)} ${l.areaUnit || unit}) [id:${l.id}]`;
-}
-
-/** Geography block for Pass 1 (prose grounding). */
-function buildGeographyBlock(
-  geo: IWorldSnapshot['geography'] | undefined,
-  map: IWorldSnapshot['map'] | undefined,
-  unit: string,
-): string {
-  if (!geo && !map) return '';
-  const lines: string[] = ['=== GEOGRAPHY (ground the scene in these real places) ==='];
-  if (map?.currentContinent) lines.push(`Continent: ${map.currentContinent.name} (${Math.round(map.currentContinent.area)} ${map.currentContinent.areaUnit || unit})`);
-  if (map?.currentRegion) lines.push(`Region: ${map.currentRegion.name} — terrain ${map.currentRegion.terrainType}, danger ${map.currentRegion.dangerLevel}, ${Math.round(map.currentRegion.area)} ${map.currentRegion.areaUnit || unit}`);
-  if (geo?.currentLocation) lines.push(`Current Location: ${locLine(geo.currentLocation, unit)}`);
-  if (geo && geo.reachableLocations.length > 0) lines.push(`Reachable now: ${geo.reachableLocations.map((l) => locLine(l, unit)).join('; ')}`);
-  if (geo && geo.nearbyLocations.length > 0) lines.push(`Nearby (same region): ${geo.nearbyLocations.map((l) => locLine(l, unit)).join('; ')}`);
-  if (map && map.adjacentRegions.length > 0) lines.push(`Adjacent regions: ${map.adjacentRegions.map((r) => `${r.name} (danger ${r.dangerLevel})`).join(', ')}`);
-  return lines.join('\n');
-}
-
-/** Location graph block for Pass 2 (valid IDs for travelTo / connectedTo). */
+/** Location graph block for Pass 2 (valid node IDs for travelTo / connectedTo). */
 function buildLocationGraphBlock(
-  geo: IWorldSnapshot['geography'] | undefined,
-  map: IWorldSnapshot['map'] | undefined,
   mapTree?: IWorldSnapshot['mapTree'],
   movement?: IWorldSnapshot['movement'],
 ): string {
-  // Multiverse model: node ids from any tier + movement-reachable nodes.
-  if (mapTree && mapTree.nodes.length > 0) {
-    const lines: string[] = ['=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo) ==='];
-    lines.push(`scale: ${mapTree.scale ?? '?'}; currentNodeId: ${mapTree.currentNodeId ?? 'none'}`);
-    if (movement) {
-      lines.push(`movement: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
-      if (movement.reachable.length > 0) {
-        lines.push(
-          `reachableByMovement: ${movement.reachable
-            .map((r) => `${r.id} "${r.name}" (${r.tierType}, ${r.costKm}km ${r.direction})`)
-            .join(', ')}`,
-        );
-      } else {
-        lines.push('reachableByMovement: none within range (special event / teleport may be required).');
-      }
+  if (!mapTree || mapTree.nodes.length === 0) return '';
+  const lines: string[] = ['=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo) ==='];
+  lines.push(`scale: ${mapTree.scale ?? '?'}; currentNodeId: ${mapTree.currentNodeId ?? 'none'}`);
+  if (movement) {
+    lines.push(`movement: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
+    if (movement.reachable.length > 0) {
+      lines.push(
+        `reachableByMovement: ${movement.reachable
+          .map((r) => `${r.id} "${r.name}" (${r.tierType}, ${r.costKm}km ${r.direction})`)
+          .join(', ')}`,
+      );
+    } else {
+      lines.push('reachableByMovement: none within range (special event / teleport may be required).');
     }
-    lines.push(`nodes: ${mapTree.nodes.map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`);
-    return lines.join('\n');
   }
-
-  if (!geo && !map) return '';
-  const lines: string[] = ['=== LOCATION GRAPH (use these IDs for travelTo / connectedTo) ==='];
-  if (geo?.currentLocation) lines.push(`current: ${geo.currentLocation.id} "${geo.currentLocation.name}"`);
-  if (geo && geo.reachableLocations.length > 0) {
-    lines.push(`reachable: ${geo.reachableLocations.map((l) => `${l.id} "${l.name}"`).join(', ')}`);
-  }
-  if (map?.currentRegion) lines.push(`currentRegionId: ${map.currentRegion.id}`);
-  if (map && map.adjacentRegions.length > 0) {
-    lines.push(`adjacentRegionIds: ${map.adjacentRegions.map((r) => `${r.id} "${r.name}"`).join(', ')}`);
-  }
-  if (geo && geo.undiscoveredCount > 0) lines.push(`note: ${geo.undiscoveredCount} undiscovered location(s) exist in this region.`);
+  lines.push(`nodes: ${mapTree.nodes.map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`);
   return lines.join('\n');
 }
 
@@ -360,13 +320,10 @@ export async function runWriterAgent(
       }).join('\n')
     : '';
 
-  // --- Geography (L0/L1/L2/L3) + location graph (IDs for travel) ---
-  const geo = snapshot?.geography;
-  const mapInfo = snapshot?.map;
-  const areaUnit = snapshot?.world.areaUnit || 'km²';
+  // --- Geography (multi-tier map) + location graph (node IDs for travel) ---
   const mapTreeBlock = buildMapTreeBlock(snapshot?.mapTree, snapshot?.movement);
-  const geographyBlock = mapTreeBlock || buildGeographyBlock(geo, mapInfo, areaUnit);
-  const locationGraphBlock = buildLocationGraphBlock(geo, mapInfo, snapshot?.mapTree, snapshot?.movement);
+  const geographyBlock = mapTreeBlock;
+  const locationGraphBlock = buildLocationGraphBlock(snapshot?.mapTree, snapshot?.movement);
 
   // --- Opening phase (gradual onboarding across the first chapters) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
@@ -480,8 +437,6 @@ ${cleanProseInstruction}`.trim();
 
   const choicesTool = makeGenerateChoicesTool(chapterId);
 
-  const regionIdForDiscover = contextOutput.currentRegionId ?? snapshot?.currentRegionId;
-
   const tools = {
     createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId),
     createItem: makeCreateItemTool(playthroughId, worldId, userId, chapterId),
@@ -497,11 +452,9 @@ ${cleanProseInstruction}`.trim();
     initiateCombat: makeInitiateCombatTool(playthroughId, chapterId),
     summarizeArc: makeSummarizeArcTool(),
     generateChoices: choicesTool,
-    discoverLocation: makeDiscoverLocationTool({ playthroughId, regionId: regionIdForDiscover, worldId }),
     discoverNode: makeDiscoverNodeTool({ worldId, playthroughId, chapterId, parentId: snapshot?.mapTree?.currentNodeId ?? null }),
     upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
-    updateLocationStats: makeUpdateLocationStatsTool(playthroughId),
     createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
     updateOrganization: makeUpdateOrganizationTool(playthroughId),
   };
@@ -517,11 +470,9 @@ ${cleanProseInstruction}`.trim();
     updateEntityStatus: 'entity:updated',
     updateRelationship: 'relationship:updated',
     initiateCombat: 'combat:initiated',
-    discoverLocation: 'location:discovered',
     discoverNode: 'location:discovered',
     upsertMapNodes: 'location:discovered',
     archiveEntity: 'entity:archived',
-    updateLocationStats: 'location_stats:updated',
     createOrganization: 'organization:created',
     updateOrganization: 'organization:updated',
   };
@@ -551,7 +502,7 @@ ${templateCategoriesBlock}
 === RESOURCE TEMPLATES / CHARACTER STATS (MUST provide dynamicStats when calling createCharacter) ===
 ${resourceTemplatesBlock}
 
-=== LOCATION RESOURCE TEMPLATES (use when calling updateLocationStats or discoverLocation) ===
+=== LOCATION RESOURCE TEMPLATES (use when calling discoverNode or upsertMapNodes) ===
 ${locationResourceTemplatesBlock}
 ${locationGraphBlock ? `\n${locationGraphBlock}\n` : ''}
 === MATURE CONSEQUENCES (mark as activated if woven into this chapter) ===

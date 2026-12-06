@@ -196,13 +196,6 @@ export const archiveEntityOutput = z.discriminatedUnion('archived', [
   z.object({ archived: z.literal(false), error: z.string() }),
 ]);
 
-// ── Location Stats ──
-
-export const updateLocationStatsOutput = z.discriminatedUnion('updated', [
-  z.object({ updated: z.literal(true), locationName: z.string() }),
-  z.object({ updated: z.literal(false), error: z.string() }),
-]);
-
 // ── Organization ──
 
 export const createOrganizationOutput = z.object({

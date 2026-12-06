@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Character } from '../models/Character';
 import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
-import { Location } from '../models/Location';
+import { MapNode } from '../models/MapNode';
 import { archiveEntityOutput, validateToolOutput } from './schemas';
 
 export function makeArchiveEntityTool(playthroughId: string) {
@@ -43,7 +43,7 @@ export function makeArchiveEntityTool(playthroughId: string) {
         );
         updated = !!result;
       } else if (entityType === 'location') {
-        const result = await Location.findOneAndUpdate(
+        const result = await MapNode.findOneAndUpdate(
           { playthroughId, name: entityName, archivedAt: null },
           { $set: { archivedAt: now } },
         );

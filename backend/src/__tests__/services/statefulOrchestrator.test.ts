@@ -24,8 +24,7 @@ vi.mock('../../services/sseManager', () => ({
   removeUserClient: vi.fn(),
 }));
 vi.mock('../../agents/mapAgent', () => ({
-  addLocation: vi.fn(),
-  generateWorldMap: vi.fn().mockResolvedValue(undefined),
+  upsertMapNodes: vi.fn().mockResolvedValue({ nodeIds: [] }),
 }));
 vi.mock('../../services/progressionService', () => ({
   addXp: vi.fn(),

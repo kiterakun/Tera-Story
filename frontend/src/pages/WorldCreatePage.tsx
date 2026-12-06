@@ -1,11 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import {
-  CreationOverlay,
-  MapSelectionStep,
-  WorldCreateWizard,
-} from '../components/world-create';
+import { CreationOverlay, WorldCreateWizard } from '../components/world-create';
 import { useWorldDraft } from '../hooks/useWorldDraft';
 import { useWorldCreateActions } from '../hooks/useWorldCreateActions';
 import { DraftResumeBanner } from '../components/DraftResumeBanner';
@@ -15,33 +11,6 @@ export default function WorldCreatePage() {
   const navigate = useNavigate();
   const draft = useWorldDraft();
   const actions = useWorldCreateActions(draft.state);
-
-  if (actions.step === 'map' || actions.step === 'creating') {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
-        <header className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-display text-ink">{t.worldCreate.selectSpawn}</h1>
-          <p className="text-ink-2/60 mt-2 text-sm">{t.worldCreate.spawnHint}</p>
-        </header>
-        <MapSelectionStep
-          mapData={actions.mapData}
-          selectedRegionId={actions.selectedRegionId}
-          onSelectRegion={actions.setSelectedRegionId}
-          premise={actions.premise}
-          onPremiseChange={actions.setPremise}
-          onConfirm={async () => {
-            const playthroughId = await actions.handleConfirmSpawn();
-            if (playthroughId && actions.createdWorld) {
-              navigate(`/worlds/${actions.createdWorld._id}/playthroughs/${playthroughId}`);
-            }
-          }}
-          onSkip={() => navigate(`/worlds/${actions.createdWorld?._id}`)}
-          isCreating={actions.step === 'creating'}
-          createdWorld={actions.createdWorld}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
@@ -81,8 +50,8 @@ export default function WorldCreatePage() {
         isSubmitting={actions.isSubmitting}
         onSubmit={async () => {
           const result = await actions.handleSubmit();
-          if (result && !result.hasMap) {
-            navigate(`/worlds/${result.world._id}`);
+          if (result) {
+            navigate(`/worlds/${result.world._id}/map/customize`);
           }
         }}
         onCancel={() => navigate('/worlds')}

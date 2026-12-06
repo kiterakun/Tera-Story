@@ -18,7 +18,7 @@ import { Character } from '../models/Character';
 import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
 import { Organization } from '../models/Organization';
-import { Location } from '../models/Location';
+import { MapNode } from '../models/MapNode';
 import { Arc } from '../models/Arc';
 import { Chapter } from '../models/Chapter';
 import { Relationship } from '../models/Relationship';
@@ -110,7 +110,7 @@ router.get(
       const { id } = req.params as z.infer<typeof playthroughIdParam>;
       const userId = req.user!.id;
       const pt = await Playthrough.findOne({ _id: id, userId, deletedAt: null })
-        .select('worldId currentLocationId premise directorSettings')
+        .select('worldId currentNodeId premise directorSettings')
         .lean();
       if (!pt) {
         res.status(404).json({ error: 'Playthrough not found' });
@@ -160,9 +160,9 @@ router.get(
             .select('description impact tags triggerChapterIndex')
             .limit(100)
             .lean(),
-          pt.currentLocationId
-            ? Location.findOne({ _id: pt.currentLocationId, deletedAt: null })
-                .select('name description type status')
+          pt.currentNodeId
+            ? MapNode.findOne({ _id: pt.currentNodeId, deletedAt: null })
+                .select('name description tierType status')
                 .lean()
             : Promise.resolve(null),
         ]);

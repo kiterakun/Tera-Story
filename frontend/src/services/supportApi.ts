@@ -69,10 +69,11 @@ export interface EnrichChoiceResult {
   suggestions: string[];
 }
 
-export async function enrichWorld(description: string, language?: string): Promise<EnrichWorldResult> {
+export async function enrichWorld(description: string, language?: string, mapScale?: string): Promise<EnrichWorldResult> {
   const { data } = await api.post<{ success: boolean; data: EnrichWorldResult }>('/support/enrich-world', {
     description,
     language,
+    mapScale,
   });
   return data.data;
 }

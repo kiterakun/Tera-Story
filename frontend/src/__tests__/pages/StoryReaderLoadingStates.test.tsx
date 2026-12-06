@@ -55,18 +55,6 @@ vi.mock('../../hooks/useProgression', () => ({
   }),
 }));
 
-vi.mock('../../hooks/useMap', () => ({
-  useMap: () => ({
-    currentContext: null,
-    playthroughLocations: [],
-    isLoading: false,
-    error: null,
-    fetchCurrentContext: vi.fn(),
-    selectLocation: vi.fn(),
-    getConnectionsFor: vi.fn(),
-  }),
-}));
-
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => vi.fn(), useParams: () => ({ playthroughId: 'p1' }) };

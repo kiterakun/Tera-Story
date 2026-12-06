@@ -35,7 +35,7 @@ function getSystemPrompt(language: string): string {
 
 export async function runContextAgent(
   params: ContextAgentParams
-): Promise<ContextOutput & { geography?: Record<string, unknown> }> {
+): Promise<ContextOutput> {
   const { playerChoice, model, language } = params;
 
   const snapshot =
@@ -47,7 +47,7 @@ export async function runContextAgent(
       recentChapterLimit: params.recentChapterLimit,
     }));
 
-  const { world, geography, characters, items, specialItems, organizations, relationships, matureConsequences, activeCombat, arc } = snapshot;
+  const { world, characters, items, specialItems, organizations, relationships, matureConsequences, activeCombat, arc } = snapshot;
   const arcChapterCount = arc.recentChapters.length;
   const chapterCount = arc.chapterCount;
 
@@ -210,15 +210,6 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     activeCharacters: z.array(z.string()),
     currentScene: z.string(),
     relevantPlotPoints: z.array(z.string()),
-    geography: z
-      .object({
-        currentContinent: z.string().optional().nullable(),
-        currentRegion: z.string().optional().nullable(),
-        currentLocation: z.string().optional().nullable(),
-        nearbyLocations: z.array(z.string()).optional(),
-        travelOptions: z.array(z.string()).optional(),
-      })
-      .optional(),
   });
 
   const validated = contextOutputSchema.parse(parsed);
@@ -244,8 +235,6 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     matureConsequences,
     activeCombat,
     organizations,
-    geography: geography as unknown as Record<string, unknown>,
-    currentRegionId: snapshot.currentRegionId,
     currentScene: validated.currentScene ?? '',
     relevantPlotPoints: validated.relevantPlotPoints ?? [],
     arcChapterCount,
@@ -253,76 +242,44 @@ Based on the player's choice and the FULL story state above, produce the JSON co
   };
 }
 
-/** Compact geography block for the context prompt (L0/L1/L2/L3). */
+/** Compact geography block for the context prompt (multi-tier MapNode tree). */
 function buildGeographyInfo(snapshot: IWorldSnapshot): string {
-  const { map, geography, mapTree, movement } = snapshot;
+  const { mapTree, movement } = snapshot;
 
-  // Multiverse model takes precedence when present.
-  if (mapTree && mapTree.nodes.length > 0) {
-    const lines: string[] = [`=== GEOGRAPHY (multiverse — scale: ${mapTree.scale ?? '?'}) ===`];
-    const byId = new Map(mapTree.nodes.map((n) => [n.id, n]));
-    const current = mapTree.currentNodeId ? byId.get(mapTree.currentNodeId) : undefined;
-    const describe = (n: (typeof mapTree.nodes)[number]): string => {
-      const area = n.area ? `, ${Math.round(n.area)} ${n.areaUnit || 'km²'}` : '';
-      return `${n.name} (${n.tierType}${area}) [id:${n.id}]`;
-    };
-    if (current) lines.push(`Current: ${describe(current)}`);
-    const chain: string[] = [];
-    let cur = current;
-    let guard = 0;
-    while (cur && guard < 10) {
-      chain.unshift(`${cur.name} (${cur.tierType})`);
-      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-      guard += 1;
+  const lines: string[] = [`=== GEOGRAPHY (multiverse — scale: ${mapTree.scale ?? '?'}) ===`];
+  const byId = new Map(mapTree.nodes.map((n) => [n.id, n]));
+  const current = mapTree.currentNodeId ? byId.get(mapTree.currentNodeId) : undefined;
+  const describe = (n: (typeof mapTree.nodes)[number]): string => {
+    const area = n.area ? `, ${Math.round(n.area)} ${n.areaUnit || 'km²'}` : '';
+    return `${n.name} (${n.tierType}${area}) [id:${n.id}]`;
+  };
+  if (current) lines.push(`Current: ${describe(current)}`);
+  const chain: string[] = [];
+  let cur = current;
+  let guard = 0;
+  while (cur && guard < 10) {
+    chain.unshift(`${cur.name} (${cur.tierType})`);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    guard += 1;
+  }
+  if (chain.length > 1) lines.push(`Location in the world: ${chain.join(' → ')}`);
+  const related = mapTree.nodes.filter(
+    (n) => n.id !== current?.id && (n.parentId === current?.id || (current?.parentId && n.parentId === current.parentId)),
+  );
+  if (related.length > 0) lines.push(`Nearby (same level): ${related.map(describe).join(', ')}`);
+  if (movement) {
+    lines.push(`Travel capability: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
+    if (movement.reachable.length > 0) {
+      lines.push(
+        `Reachable by movement: ${movement.reachable
+          .slice(0, 16)
+          .map((r) => `${r.name} (${r.tierType}, ${r.costKm}km ${r.direction}) [id:${r.id}]`)
+          .join(', ')}`,
+      );
+    } else {
+      lines.push('Reachable by movement: none within range (special event / teleport required).');
     }
-    if (chain.length > 1) lines.push(`Location in the world: ${chain.join(' → ')}`);
-    const related = mapTree.nodes.filter(
-      (n) => n.id !== current?.id && (n.parentId === current?.id || (current?.parentId && n.parentId === current.parentId)),
-    );
-    if (related.length > 0) lines.push(`Nearby (same level): ${related.map(describe).join(', ')}`);
-    if (movement) {
-      lines.push(`Travel capability: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
-      if (movement.reachable.length > 0) {
-        lines.push(
-          `Reachable by movement: ${movement.reachable
-            .slice(0, 16)
-            .map((r) => `${r.name} (${r.tierType}, ${r.costKm}km ${r.direction}) [id:${r.id}]`)
-            .join(', ')}`,
-        );
-      } else {
-        lines.push('Reachable by movement: none within range (special event / teleport required).');
-      }
-    }
-    lines.push(`World map: ${mapTree.nodes.filter((n) => !n.parentId).map(describe).join(', ')}`);
-    return lines.join('\n');
   }
-
-  const unit = snapshot.world.areaUnit || 'km²';
-  const lines: string[] = ['=== GEOGRAPHY ==='];
-  if (map.currentContinent) {
-    lines.push(`Current Continent: ${map.currentContinent.name} (${map.currentContinent.area} ${map.currentContinent.areaUnit || unit})`);
-  }
-  if (map.currentRegion) {
-    lines.push(`Current Region: ${map.currentRegion.name} — terrain: ${map.currentRegion.terrainType}, danger: ${map.currentRegion.dangerLevel}, ${map.currentRegion.area} ${map.currentRegion.areaUnit || unit}`);
-  }
-  if (geography.currentLocation) {
-    const l = geography.currentLocation;
-    lines.push(`Current Location: ${l.name} (${l.type}) — ${l.description} [${l.status}] (${l.area} ${l.areaUnit || unit})`);
-  }
-  if (geography.reachableLocations.length > 0) {
-    lines.push(`Reachable: ${geography.reachableLocations.map((l) => `${l.name} (${l.type}) [id:${l.id}]`).join(', ')}`);
-  }
-  if (geography.nearbyLocations.length > 0) {
-    lines.push(`Nearby (same region): ${geography.nearbyLocations.map((l) => `${l.name} (${l.type}, ${l.status})`).join(', ')}`);
-  }
-  if (map.adjacentRegions.length > 0) {
-    lines.push(`Adjacent Regions: ${map.adjacentRegions.map((r) => `${r.name} (danger ${r.dangerLevel})`).join(', ')}`);
-  }
-  if (map.continents.length > 0) {
-    lines.push(`World Map: ${map.continents.map((c) => `${c.name} (${c.area} ${c.areaUnit || unit})`).join(', ')}`);
-  }
-  if (geography.undiscoveredCount > 0) {
-    lines.push(`There are ${geography.undiscoveredCount} undiscovered location(s) in this region.`);
-  }
+  lines.push(`World map: ${mapTree.nodes.filter((n) => !n.parentId).map(describe).join(', ')}`);
   return lines.join('\n');
 }

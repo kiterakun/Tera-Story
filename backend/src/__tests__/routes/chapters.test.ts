@@ -7,7 +7,7 @@ import { Character } from '../../models/Character';
 import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
 import { Organization } from '../../models/Organization';
-import { Location } from '../../models/Location';
+import { MapNode } from '../../models/MapNode';
 import { User } from '../../models/User';
 
 describe('Chapters routes', () => {
@@ -136,11 +136,13 @@ describe('Chapters routes', () => {
       });
 
       // Travel: the chapter's playerChoice matches a choice with a travelTo.
-      const destination = await Location.create({
+      const destination = await MapNode.create({
         name: 'Whispering Woods',
-        regionId: worldId, // any region id is fine for this read-only test
+        worldId,
         playthroughId,
-        type: 'wilderness',
+        level: 4,
+        tierType: 'location',
+        description: 'A forest',
       });
       await Chapter.findByIdAndUpdate(chapterId, {
         playerChoice: 'Head into the woods',

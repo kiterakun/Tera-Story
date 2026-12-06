@@ -29,12 +29,16 @@ vi.mock('../../services/supportApi', () => ({
   enrichCustomChoice: vi.fn(),
 }));
 
-// The card resolves `travelTo` (a location id) to a display name via the
-// map API — mock it so tests don't hit the network.
+// The card resolves `travelTo` (a node id) to a display name via the map API —
+// mock it so tests don't hit the network.
 vi.mock('../../services/mapApi', () => ({
-  getPlaythroughLocations: vi.fn().mockResolvedValue({
-    locations: [{ _id: 'loc-1', name: 'Khu rừng' }],
+  getMapTree: vi.fn().mockResolvedValue({
+    nodes: [{ _id: 'loc-1', name: 'Khu rừng' }],
   }),
+}));
+
+vi.mock('../../services/playthroughApi', () => ({
+  getPlaythrough: vi.fn().mockResolvedValue({ worldId: 'w1' }),
 }));
 
 const defaultChoices = [
@@ -257,7 +261,7 @@ describe('ChoiceCards', () => {
     });
 
     it('resolves the travelTo id to the destination name', async () => {
-      const { getPlaythroughLocations } = await import('../../services/mapApi');
+      const { getMapTree } = await import('../../services/mapApi');
       render(
         <ChoiceCards
           choices={defaultChoices}
@@ -273,7 +277,7 @@ describe('ChoiceCards', () => {
       await waitFor(() => {
         expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
       });
-      expect(getPlaythroughLocations).toHaveBeenCalledWith('p1');
+      expect(getMapTree).toHaveBeenCalledWith('w1');
     });
 
     it('never leaks a raw location id to the reader', async () => {

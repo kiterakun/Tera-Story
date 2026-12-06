@@ -73,10 +73,6 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['wor
 
 export function useWorldDraft() {
   const [state, setState] = useState<WorldDraftState>(INITIAL_WORLD_DRAFT);
-  const [createdWorld, setCreatedWorld] = useState<World | null>(null);
-  const [mapData, setMapData] = useState<{ regions: unknown[] } | null>(null);
-  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
-  const [premise, setPremise] = useState('');
   const [draftResumed, setDraftResumed] = useState(false);
 
   const draftEntry = useDraftStore((s) => s.world);
@@ -133,14 +129,6 @@ export function useWorldDraft() {
   return {
     state,
     setState,
-    createdWorld,
-    setCreatedWorld,
-    mapData,
-    setMapData,
-    selectedRegionId,
-    setSelectedRegionId,
-    premise,
-    setPremise,
     saveDraftToLocal,
     loadDraftFromLocal,
     hasPersistedDraft: Boolean(draftEntry) && !draftResumed,

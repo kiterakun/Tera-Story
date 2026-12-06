@@ -106,10 +106,10 @@
 
     <rule number="10" tool="summarizeArc">summarizeArc — ONLY if a major story arc has clearly concluded in this chapter</rule>
 
-    <rule number="11" tool="discoverLocation">discoverLocation — When the chapter introduces a NEW, SIGNIFICANT location that the characters visit for the first time:</rule>
-    <detail>Provide name, description, and type (town, dungeon, wilderness, ruin, sanctuary, crossroad)</detail>
-    <detail>Use the LOCATION GRAPH block: pass connectedTo with an existing location ID, and pass regionId only to place it in a listed adjacent region (defaults to the current region)</detail>
-    <detail>Only call this for locations important to the story — NOT for generic places mentioned in passing</detail>
+    <rule number="11" tool="discoverNode">discoverNode — When the chapter introduces a NEW, SIGNIFICANT place (a location, region, or higher-tier node) that the characters visit for the first time:</rule>
+    <detail>Provide name, description, tierType, and area/areaUnit; the node is created under the current node (or the parentId you pass)</detail>
+    <detail>Use the LOCATION GRAPH block: pass connectedNodeIds with existing node IDs from any tier. A character can be at any tier — do not force a depth.</detail>
+    <detail>Only call this for places important to the story — NOT for generic places mentioned in passing</detail>
 
     <rule number="12" tool="generateChoices">generateChoices — You MUST call this with 3-4 meaningful choices for the reader in the SAME step as the other tools, UNLESS you called initiateCombat or an active combat is continuing.</rule>
     <detail>Each choice should represent a genuinely different path — not just "go left/go right" but choices that reveal character values, have real stakes, and lead to different story consequences.</detail>
@@ -123,10 +123,10 @@
     <detail>Do NOT archive items that might still be referenced or needed</detail>
     <detail>Provide a brief reason for archiving</detail>
 
-    <rule number="14" tool="updateLocationStats">updateLocationStats — When story events change a location's properties:</rule>
+    <rule number="14" tool="upsertMapNodes">upsertMapNodes — When story events change a place's properties or add several nodes at once:</rule>
     <detail>Danger level increases after an attack, population changes, corruption spreads, resources are depleted</detail>
-    <detail>Only update stats that actually changed based on the chapter events</detail>
-    <detail>For pool type stats, you can update both value and maxV</detail>
+    <detail>Only update stats/fields that actually changed based on the chapter events</detail>
+    <detail>Pass node id + the fields to change; children may be nested to create descendants in one call</detail>
 
     <rule number="15" tool="createOrganization">createOrganization — When the story introduces a NEW organization, faction, guild, kingdom, cult, or group:</rule>
     <detail>Provide name, description, type (guild, kingdom, cult, faction, corporation, order, etc.)</detail>

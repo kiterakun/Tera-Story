@@ -1,12 +1,12 @@
 import { api } from './api';
 import type { Character, Item, SpecialItem, Organization } from '@/types/entities';
-import type { Location } from './mapApi';
+import type { MapNode } from './mapApi';
 
 export interface ArchivedEntities {
   characters: Character[];
   items: Item[];
   specialItems: SpecialItem[];
-  locations: Location[];
+  locations: MapNode[];
   organizations: Organization[];
 }
 

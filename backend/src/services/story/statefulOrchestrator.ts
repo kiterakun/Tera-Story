@@ -5,13 +5,11 @@ import { Character } from '../../models/Character';
 import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
 import { Organization } from '../../models/Organization';
-import { Location } from '../../models/Location';
 import { MapNode } from '../../models/MapNode';
 import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { UserSettings } from '../../models/UserSettings';
 import { World } from '../../models/World';
-import { addLocation, revealLocation } from '../../agents/mapAgent';
 import { createUserProviderRegistry } from '../../providers/registry';
 import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
@@ -60,30 +58,6 @@ async function loadUserSettings(userId: string) {
     });
   }
   return settings;
-}
-
-async function ensureMapExists(
-  playthrough: { worldId: import('mongoose').Types.ObjectId },
-  registry: ReturnType<typeof createUserProviderRegistry>
-): Promise<void> {
-  const world = await World.findById(playthrough.worldId).lean();
-  // Multiverse worlds build their map via the customiser / spawn, not auto-generation.
-  if (world?.mapScale) return;
-
-  const continentCount = await import('../../models/Continent').then((m) =>
-    m.Continent.countDocuments({ worldId: playthrough.worldId })
-  );
-  if (continentCount === 0) {
-    if (world) {
-      const { generateWorldMap } = await import('../../agents/mapAgent');
-      await generateWorldMap({
-        worldId: playthrough.worldId.toString(),
-        worldDescription: world.description,
-        genre: world.genre,
-        model: registry.getSupportModel(),
-      });
-    }
-  }
 }
 
 function getNextPhase(phase: GenerationPhase): GenerationPhase | null {
@@ -255,9 +229,9 @@ async function runToolsPhase(
 ): Promise<void> {
   // Idempotency: clean entities created in this chapter and clear old choices.
   // Covers ALL tool-created entity types so retries/resumes don't accumulate duplicates.
-  // Location is NOT included here (no createdInChapterId field) — the discoverLocation
-  // tool has its own findOne idempotency check, so a time-window delete would risk
-  // wiping legitimate locations created by concurrent chapters or the user.
+  // Map nodes are NOT included here — discoverNode / upsertMapNodes have their
+  // own idempotency, so a time-window delete would risk wiping nodes created by
+  // concurrent chapters or the user.
   const chapterId = chapter._id.toString();
   await Promise.all([
     Character.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
@@ -477,69 +451,6 @@ async function runTravelPhase(
         });
         return;
       }
-
-      // ── Legacy 4-level model (old worlds) ──
-      // Re-fetch chapter to get fresh choices — the tools phase (generateChoices)
-      // writes choices to the DB after the chapter was originally loaded.
-      const freshChapter = await Chapter.findById(chapter._id).lean();
-      const selectedChoice = freshChapter?.choices?.find((c: { text: string; travelTo?: string }) => c.text === state.playerChoice);
-      const travelTo = selectedChoice?.travelTo;
-      if (!travelTo) return;
-
-      const oldLocationId = playthrough.currentLocationId?.toString() ?? null;
-      let locationDoc = await Location.findById(travelTo).lean();
-
-      if (!locationDoc) {
-        // travelTo is a regionId → create (or reuse) a gateway location there.
-        const existing = await Location.findOne({
-          regionId: travelTo,
-          playthroughId: state.playthroughId,
-          archivedAt: null,
-        }).lean();
-        if (existing) {
-          locationDoc = existing;
-        } else {
-          const createdLocation = await addLocation({
-            regionId: travelTo,
-            playthroughId: state.playthroughId.toString(),
-            name: 'New Destination',
-            description: 'Discovered during travel',
-            type: 'wilderness',
-            ...(oldLocationId ? { connectedTo: oldLocationId } : {}),
-            autoConnect: !oldLocationId,
-          });
-          locationDoc = createdLocation.toObject();
-        }
-      } else if (oldLocationId && locationDoc._id.toString() !== oldLocationId) {
-        // Symmetric link between the old and new location.
-        await Location.findByIdAndUpdate(oldLocationId, {
-          $addToSet: { connectedLocations: locationDoc._id },
-        });
-        await Location.findByIdAndUpdate(locationDoc._id, {
-          $addToSet: { connectedLocations: oldLocationId },
-        });
-      }
-
-      if (!locationDoc) {
-        throw new Error('Failed to resolve location for travel: ' + travelTo);
-      }
-
-      // Reveal the destination if it was undiscovered (exists, player now knows it).
-      if (locationDoc.status === 'undiscovered') {
-        await revealLocation(locationDoc._id.toString());
-        locationDoc = (await Location.findById(locationDoc._id).lean()) ?? locationDoc;
-      }
-
-      const newLocationId = locationDoc._id.toString();
-      await Playthrough.findByIdAndUpdate(state.playthroughId, {
-        $set: { currentLocationId: newLocationId, lastActiveAt: new Date() },
-      });
-
-      emit(state.playthroughId.toString(), 'location:travel', {
-        from: oldLocationId,
-        to: newLocationId,
-        location: locationDoc,
-      });
     },
     {
       stateId: state._id.toString(),
@@ -573,8 +484,7 @@ async function runGenerationFromState(
   const language = settings.language;
 
   // Build the deterministic snapshot once for this chapter (shared by context +
-  // both writer passes). Ensure the map exists first (synchronously).
-  await ensureMapExists(playthrough, registry);
+  // both writer passes).
   const snapshot = await buildWorldSnapshot({
     playthroughId: state.playthroughId.toString(),
     playerChoice: state.playerChoice,
@@ -688,7 +598,6 @@ export async function generateChapter(
   userId: string
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId);
-  // ensureMapExists is now called inside runContextPhase (covers both stream + non-stream)
 
   const state = await stateService.createGenerationState({
     playthroughId,

@@ -5,7 +5,7 @@
 > Chi tiết kiến trúc & tính năng nằm ở `docs/`. **Mỗi thay đổi code phải cập nhật docs tương ứng trong cùng commit.** Xem [docs/README.md](docs/README.md).
 
 ## OVERVIEW
-Tera-Story — nền tảng truyện tương tác AI. Backend (Express + MongoDB/Mongoose + TS) phục vụ React SPA (Vite + TailwindCSS v4 + Zustand). AI agent (writer, context, support, map, image) qua Vercel AI SDK. Địa lý 4 tầng World > Continent > Region > Location (area ước lượng theo đơn vị tuỳ chỉnh, toạ độ lồng [0,1], cạnh đối xứng).
+Tera-Story — nền tảng truyện tương tác AI. Backend (Express + MongoDB/Mongoose + TS) phục vụ React SPA (Vite + TailwindCSS v4 + Zustand). AI agent (writer, context, support, map, image) qua Vercel AI SDK. Địa lý là cây đa tầng MapNode (parentId + level tuyệt đối + tierType: multiverse/world/planet/region/location; area ước lượng theo đơn vị tuỳ chỉnh, toạ độ lồng [0,1], cạnh đối xứng).
 
 ## STRUCTURE
 ```
@@ -75,7 +75,7 @@ cd frontend && npm run dev | build | lint | test
 
 ## NOTES
 - CI: GitHub Actions (lint+test+build, Node 22).
-- Backend tests: MongoDB Memory Server. **Backend 715 test / 64 files; Frontend 922 test / 122 files.**
+- Backend tests: MongoDB Memory Server. **Backend 698 test / 60 files; Frontend 875 test / 109 files.**
 - Per-user provider keys từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`).
 - i18n EN/VI custom hook. **MỌI chuỗi hiển thị cho người dùng PHẢI qua `t.*` (i18n), KHÔNG hardcode chuỗi (kể cả tiếng Việt) trong component.** Thêm key ở `i18n/en/*` (nguồn chuẩn) + `i18n/vi/*` (khớp shape). Placeholder như `{name}` dùng `.replace('{name}', …)`.
 - **Khi đổi code: cập nhật docs/ + AGENTS.md; docs và codebase luôn khớp.**

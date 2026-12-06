@@ -48,6 +48,9 @@ export function WorldBasicInfoForm({
 }: WorldBasicInfoFormProps) {
   const t = useTranslation();
   const UNIT_PRESETS = ['km²', 'mi²', 'năm ánh sáng', 'AU'];
+  // Top-tier area is unbounded / per-node for the larger scales, so a single
+  // "total world area" is meaningless there — only show it for planet/region.
+  const showTotalArea = mapScale !== 'multiverse' && mapScale !== 'world';
 
   return (
     <div className="bg-surface border border-line rounded-2xl p-6 space-y-5">
@@ -102,18 +105,22 @@ export function WorldBasicInfoForm({
         <p className="text-xs text-ink-2">{t.worldCreate.mapScaleHint}</p>
       </div>
 
-      <Input
-        label={t.worldCreate.totalArea}
-        placeholder={t.worldCreate.totalAreaPlaceholder}
-        type="number"
-        min={0}
-        value={totalArea ?? ''}
-        onChange={(e) => {
-          const raw = e.target.value;
-          onTotalAreaChange(raw.trim() === '' ? undefined : Number(raw));
-        }}
-      />
-      <p className="text-xs text-ink-2 -mt-2">{t.worldCreate.totalAreaHint}</p>
+      {showTotalArea && (
+        <>
+          <Input
+            label={t.worldCreate.totalArea}
+            placeholder={t.worldCreate.totalAreaPlaceholder}
+            type="number"
+            min={0}
+            value={totalArea ?? ''}
+            onChange={(e) => {
+              const raw = e.target.value;
+              onTotalAreaChange(raw.trim() === '' ? undefined : Number(raw));
+            }}
+          />
+          <p className="text-xs text-ink-2 -mt-2">{t.worldCreate.totalAreaHint}</p>
+        </>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="world-area-unit" className="text-sm font-medium text-ink">

@@ -5,7 +5,8 @@ import { cn, Input } from '../design-system';
 import { useTranslation } from '../i18n';
 import { showError } from '../lib/toast';
 import * as supportApi from '../services/supportApi';
-import { getPlaythroughLocations, type Location } from '../services/mapApi';
+import { getPlaythrough } from '../services/playthroughApi';
+import { getMapTree } from '../services/mapApi';
 
 /**
  * Matches the writer agent's `generateChoices` schema exactly
@@ -55,14 +56,14 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
     if (travelIds.length === 0) return;
     setTravelLoading(true);
     try {
-      const { locations } = await getPlaythroughLocations(playthroughId);
-      const byId: Record<string, Location> = {};
-      for (const loc of locations) byId[loc._id] = loc;
+      const pt = await getPlaythrough(playthroughId);
+      const { nodes } = await getMapTree(pt.worldId);
+      const byId: Record<string, string> = {};
+      for (const n of nodes) byId[n._id] = n.name;
       setTravelNames((prev) => {
         const next = { ...prev };
         for (const id of travelIds) {
-          const loc = byId[id];
-          if (loc) next[id] = loc.name;
+          if (byId[id]) next[id] = byId[id]!;
         }
         return next;
       });

@@ -1,10 +1,8 @@
 import { api } from './api';
 import type { World, SpecialItemTemplate, ResourceTemplate } from '@/types';
 import type { OrganizationTemplate } from '@/types/entities';
-import type { MapData } from './mapApi';
 
 export type { World, ResourceTemplate, SpecialItemTemplate, SpecialItemFieldDefinition } from '@/types';
-export type { Continent, Region, MapData } from './mapApi';
 
 /** Card metadata for a quick-start world template (from GET /worlds/templates). */
 export interface WorldTemplateSummary {
@@ -40,9 +38,9 @@ export async function getWorld(id: string): Promise<{ world: World; specialItemT
   return { world: data.world, specialItemTemplates: data.specialItemTemplates || [] };
 }
 
-export async function createWorld(payload: Partial<World> & { specialItemTemplates?: SpecialItemTemplate[] }): Promise<{ world: World; specialItemTemplates: SpecialItemTemplate[]; mapData?: MapData }> {
+export async function createWorld(payload: Partial<World> & { specialItemTemplates?: SpecialItemTemplate[] }): Promise<{ world: World; specialItemTemplates: SpecialItemTemplate[] }> {
   const { data } = await api.post('/worlds', payload);
-  return { world: data.world, specialItemTemplates: data.specialItemTemplates || [], mapData: data.mapData };
+  return { world: data.world, specialItemTemplates: data.specialItemTemplates || [] };
 }
 
 export async function updateWorld(id: string, payload: Partial<World>): Promise<World> {

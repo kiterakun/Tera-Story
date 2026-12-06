@@ -35,11 +35,15 @@ interface EnrichCharacterResult {
 export async function enrichWorld(
   description: string,
   model: LanguageModel,
-  language: string
+  language: string,
+  mapScale?: string
 ): Promise<EnrichWorldResult> {
   const result = streamText({
     model,
-    system: renderPrompt('support-world.prompt.md', { language }),
+    system: renderPrompt('support-world.prompt.md', {
+      language,
+      mapScale: mapScale || 'unspecified',
+    }),
     prompt: description,
     temperature: 0.7,
   });

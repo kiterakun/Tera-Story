@@ -22,6 +22,7 @@ const optionalLanguage = z.string().min(2).max(8).optional();
 const enrichWorldSchema = z.object({
   description: nonEmptyString,
   language: optionalLanguage,
+  mapScale: z.enum(['multiverse', 'world', 'planet', 'region']).optional(),
 });
 
 const enrichCharacterSchema = z.object({
@@ -45,7 +46,7 @@ const enrichCustomChoiceSchema = z.object({
 router.post('/enrich-world', validate(enrichWorldSchema), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const { description, language } = req.body as z.infer<typeof enrichWorldSchema>;
+    const { description, language, mapScale } = req.body as z.infer<typeof enrichWorldSchema>;
 
     const settings = await UserSettings.findOne({ userId });
     if (!settings) {
@@ -57,7 +58,7 @@ router.post('/enrich-world', validate(enrichWorldSchema), async (req: AuthReques
     const model = registry.getSupportModel();
     const lang = language || settings.language || 'en';
 
-    const result = await enrichWorld(description, model, lang);
+    const result = await enrichWorld(description, model, lang, mapScale);
     res.json({ success: true, data: result });
   } catch (err) {
     logger.error({ err }, 'Enrich world error:');

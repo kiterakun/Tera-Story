@@ -20,8 +20,6 @@ import { RetryImageButton } from '../components/RetryImageButton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ResourceTemplateSummary } from '../components/ResourceTemplateSummary';
 import { getImageUrl } from '../utils/url';
-import { getWorldMap } from '../services/mapApi';
-import type { Region } from '../services/mapApi';
 import { Badge, Button, Card, cn } from '../design-system';
 import { Input, Textarea } from '../design-system';
 import { Modal, ModalBody, ModalFooter } from '../design-system';
@@ -50,10 +48,7 @@ export default function WorldDetailPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const [regions, setRegions] = useState<Region[]>([]);
-  const [regionsError, setRegionsError] = useState(false);
   const [playthroughsError, setPlaythroughsError] = useState(false);
-  const [selectedRegionId, setSelectedRegionId] = useState<string>('');
   const [premise, setPremise] = useState('');
   // Date formatting follows the active UI language (same locale pattern as
   // GalleryPage / AchievementsPage), not the browser's default locale.
@@ -100,7 +95,6 @@ export default function WorldDetailPage() {
     if (id) {
       fetchWorld(id).catch(console.error);
       loadPlaythroughs(id);
-      loadRegions(id);
       getWorldShare(id)
         .then(setShareInfo)
         .catch(() => setShareInfo(null));
@@ -163,31 +157,6 @@ export default function WorldDetailPage() {
     return () => clearInterval(timer);
   }, [id, worldLoaded, worldHasImage, fetchWorld]);
 
-  const loadRegions = async (worldId: string) => {
-    try {
-      const map = await getWorldMap(worldId);
-      setRegionsError(false);
-      const allRegions: Region[] = [];
-      if (map.regions) {
-        allRegions.push(...map.regions);
-      } else if (map.continents) {
-        for (const cont of map.continents) {
-          if (cont.regions) {
-            allRegions.push(...cont.regions);
-          }
-        }
-      }
-      setRegions(allRegions);
-      const firstRegion = allRegions[0];
-      if (firstRegion) {
-        setSelectedRegionId(firstRegion._id);
-      }
-    } catch (error) {
-      console.error('Failed to load regions:', error);
-      setRegionsError(true);
-    }
-  };
-
   const loadPlaythroughs = async (worldId: string) => {
     setIsLoadingPlaythroughs(true);
     try {
@@ -211,7 +180,6 @@ export default function WorldDetailPage() {
       const created = await playthroughApi.createPlaythrough(
         id,
         newName.trim(),
-        selectedRegionId || undefined,
         premise.trim() || undefined
       );
       setShowCreateModal(false);
@@ -410,37 +378,16 @@ export default function WorldDetailPage() {
           </div>
         </Card>
 
-        {/* Regions summary — the map itself lives at
-            /worlds/:worldId/map ("Bản đồ thế giới"), never on the
-            playthrough map route. */}
+        {/* Map summary — the multi-tier map customiser lives at
+            /worlds/:worldId/map/customize. */}
         <Card variant="panel" className="p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-display text-ink">{t.worldDetail.regions}</h2>
-            <Button href={`/worlds/${currentWorld._id}/map`} variant="secondary" size="sm">
+            <Button href={`/worlds/${currentWorld._id}/map/customize`} variant="secondary" size="sm">
               {t.worldDetail.openWorldMap}
             </Button>
           </div>
-          {regionsError ? (
-            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
-              <span>{t.toast.loadFailed}</span>
-              <Button variant="secondary" size="sm" onClick={() => id && loadRegions(id)}>
-                {t.worldList.retry}
-              </Button>
-            </div>
-          ) : regions.length === 0 ? (
-            <p className="text-sm text-ink-2">{t.worldDetail.noRegions}</p>
-          ) : (
-            <ul role="list" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {regions.map((region) => (
-                <li key={region._id} className="rounded-xl border border-line bg-surface-2 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-ink">{region.name}</span>
-                    <span className="text-[10px] uppercase tracking-wider text-ink-2">{region.terrainType}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="text-sm text-ink-2">{t.worldDetail.noRegions}</p>
         </Card>
       </div>
 
@@ -611,40 +558,6 @@ export default function WorldDetailPage() {
               required
             />
 
-            {regions.length > 0 && (
-              <fieldset>
-                <legend className="text-sm font-medium text-ink mb-2">
-                  {t.worldCreate.selectSpawn}
-                </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-                  {regions.map((reg) => (
-                    <button
-                      key={reg._id}
-                      type="button"
-                      onClick={() => setSelectedRegionId(reg._id)}
-                      aria-pressed={selectedRegionId === reg._id}
-                      className={cn(
-                        'min-h-[44px] flex flex-col items-start p-3 rounded-xl border text-left transition-colors duration-fast ease-standard',
-                        selectedRegionId === reg._id
-                          ? 'bg-accent-soft border-accent'
-                          : 'bg-surface-2 border-line hover:border-ink-2',
-                      )}
-                    >
-                      <span className="text-sm font-medium text-ink">{reg.name}</span>
-                      <span className="flex items-center gap-2 mt-1.5 text-[10px] text-ink-2">
-                        <span className="capitalize px-1.5 py-0.5 bg-surface rounded border border-line">
-                          {reg.terrainType}
-                        </span>
-                        <span>
-                          {t.worldDetail.dangerLabel} {reg.dangerLevel}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-
             <Textarea
               label={t.worldCreate.premiseLabel}
               placeholder={t.worldCreate.premisePlaceholder}
@@ -666,7 +579,7 @@ export default function WorldDetailPage() {
                 type="submit"
                 variant="primary"
                 loading={isCreating}
-                disabled={isCreating || !newName.trim() || (regions.length > 0 && !selectedRegionId)}
+                disabled={isCreating || !newName.trim()}
               >
                 {t.worldDetail.createPlaythrough}
               </Button>

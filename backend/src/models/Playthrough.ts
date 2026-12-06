@@ -59,11 +59,9 @@ export interface IPlaythroughDocument extends Document {
   // Echoes
   echoesCount: number;
   echoesResolvedCount: number;
-  // Location tracking (new multiverse model)
+  // Location tracking (multiverse model)
   currentNodeId: mongoose.Types.ObjectId | null;
   travelStatus?: ITravelStatus | null;
-  // Legacy single-location tracking (old 4-level worlds only)
-  currentLocationId: mongoose.Types.ObjectId | null;
   // Whispers
   lastActiveAt: Date;
   lastWhispersViewedAt: Date | null;
@@ -113,8 +111,6 @@ const PlaythroughSchema = new Schema<IPlaythroughDocument>(
     // Echoes
     echoesCount: { type: Number, default: 0, min: 0 },
     echoesResolvedCount: { type: Number, default: 0, min: 0 },
-    // Location tracking
-    currentLocationId: { type: Schema.Types.ObjectId, ref: 'Location', default: null },
     // Multiverse map tracking
     currentNodeId: { type: Schema.Types.ObjectId, ref: 'MapNode', default: null },
     travelStatus: { type: Schema.Types.Mixed, default: null },

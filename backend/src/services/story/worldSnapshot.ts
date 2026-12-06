@@ -10,13 +10,9 @@ import { Relationship } from '../../models/Relationship';
 import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { Organization } from '../../models/Organization';
-import { Continent } from '../../models/Continent';
-import { Region } from '../../models/Region';
-import { Location } from '../../models/Location';
 import { MapNode } from '../../models/MapNode';
 import type {
   IWorldSnapshot,
-  ILocationNode,
   IMapNodeRef,
   IReachableNode,
   ICharacterRef,
@@ -44,57 +40,6 @@ export interface BuildSnapshotParams {
   language: string;
   /** Cap recent chapters for tests; undefined = read the WHOLE current arc. */
   recentChapterLimit?: number;
-}
-
-type LocDoc = {
-  _id: { toString(): string };
-  regionId: { toString(): string };
-  name: string;
-  type: string;
-  description: string;
-  status: string;
-  area?: number;
-  areaUnit?: string;
-  pos?: { x: number; y: number };
-  connectedLocations?: Array<{ toString(): string }>;
-  dynamicStats?: Array<{ k: string; v: string | number | boolean }>;
-};
-
-type RegionDoc = {
-  _id: { toString(): string };
-  continentId: { toString(): string };
-  name: string;
-  terrainType: string;
-  dangerLevel: number;
-  area?: number;
-  areaUnit?: string;
-  center?: { x: number; y: number };
-  neighborRegions?: Array<{ toString(): string }>;
-};
-
-type ContinentDoc = {
-  _id: { toString(): string };
-  name: string;
-  terrainType: string;
-  area?: number;
-  areaUnit?: string;
-};
-
-function toLocNode(
-  loc: LocDoc,
-): ILocationNode {
-  return {
-    id: loc._id.toString(),
-    name: loc.name,
-    type: loc.type,
-    description: loc.description,
-    status: loc.status,
-    area: loc.area ?? 0,
-    areaUnit: loc.areaUnit,
-    pos: clampPoint(loc.pos),
-    connectedLocationIds: (loc.connectedLocations ?? []).map((id) => id.toString()),
-    dynamicStats: Object.fromEntries((loc.dynamicStats ?? []).map((s) => [s.k, s.v])),
-  };
 }
 
 type MapNodeDoc = {
@@ -210,8 +155,7 @@ async function buildMapNodeContext(
 
 /**
  * Assemble the deterministic WorldSnapshot shared by the context agent and both
- * writer passes. Level-of-detail by radius:
- *   L0 current + reachable · L1 same-region nearby · L2 map skeleton · L3 adjacent regions
+ * writer passes. The map is the multi-tier MapNode tree plus movement reachability.
  */
 export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<IWorldSnapshot> {
   const { playthroughId, playerChoice, language } = params;
@@ -233,7 +177,6 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     relationships,
     allConsequences,
     activeCombatDoc,
-    continents,
     organizations,
   ] = await Promise.all([
     Character.find({ playthroughId, archivedAt: null }).lean(),
@@ -243,120 +186,8 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     Relationship.find({ playthroughId }).lean(),
     ConsequenceSeed.find({ playthroughId, activated: false }).lean(),
     CombatEncounter.findOne({ playthroughId, status: 'active' }).lean(),
-    Continent.find({ worldId: playthrough.worldId }).lean(),
     Organization.find({ playthroughId, archivedAt: null }).lean(),
   ]);
-
-  // ── Geography (L0/L1/L2/L3) ────────────────────────────────────────────
-  let currentContinent: IWorldSnapshot['map']['currentContinent'] = null;
-  let currentRegion: IWorldSnapshot['map']['currentRegion'] = null;
-  let currentLocationNode: ILocationNode | null = null;
-  let reachableLocations: ILocationNode[] = [];
-  let nearbyLocations: ILocationNode[] = [];
-  let adjacentRegions: IWorldSnapshot['map']['adjacentRegions'] = [];
-  let undiscoveredCount = 0;
-
-  const contById = new Map(continents.map((c) => [c._id.toString(), c]));
-
-  let regionDoc: RegionDoc | null = null;
-  let continentDoc: ContinentDoc | null = null;
-
-  if (playthrough.currentLocationId) {
-    const current = (await Location.findById(playthrough.currentLocationId).lean()) as unknown as LocDoc | null;
-    if (current) {
-      regionDoc = (await Region.findById(current.regionId).lean()) as unknown as RegionDoc | null;
-      if (regionDoc) {
-        continentDoc = (contById.get(regionDoc.continentId.toString()) as unknown as ContinentDoc) ?? null;
-      }
-      currentLocationNode = toLocNode(current);
-
-      // Reachable (L0): connectedLocations of the current location.
-      const connectedIds = (current.connectedLocations ?? []).map((id) => id.toString());
-      if (connectedIds.length > 0) {
-        const reach = (await Location.find({ _id: { $in: connectedIds } }).lean()) as unknown as LocDoc[];
-        reachableLocations = reach.map((l) => toLocNode(l));
-      }
-
-      // Nearby (L1): same region, known/visited, excluding current.
-      const near = (await Location.find({
-        regionId: current.regionId,
-        playthroughId,
-        status: { $in: ['known', 'visited'] },
-        _id: { $ne: current._id as unknown as import('mongoose').Types.ObjectId },
-        archivedAt: null,
-      }).lean()) as unknown as LocDoc[];
-      nearbyLocations = near.map((l) => toLocNode(l));
-
-      undiscoveredCount = await Location.countDocuments({
-        regionId: current.regionId,
-        playthroughId,
-        status: 'undiscovered',
-        archivedAt: null,
-      });
-    }
-  } else if (continents.length > 0) {
-    // Fallback: no currentLocationId → first continent/region.
-    continentDoc = continents[0] as unknown as ContinentDoc;
-    const firstRegion = (await Region.findOne({ continentId: continentDoc!._id }).lean()) as unknown as RegionDoc | null;
-    regionDoc = firstRegion;
-    if (firstRegion) {
-      const near = (await Location.find({
-        regionId: firstRegion._id,
-        playthroughId,
-        status: { $in: ['known', 'visited'] },
-        archivedAt: null,
-      }).lean()) as unknown as LocDoc[];
-      nearbyLocations = near.map((l) => toLocNode(l));
-      undiscoveredCount = await Location.countDocuments({
-        regionId: firstRegion._id,
-        playthroughId,
-        status: 'undiscovered',
-        archivedAt: null,
-      });
-    }
-  }
-
-  if (continentDoc) {
-    currentContinent = {
-      id: continentDoc._id.toString(),
-      name: continentDoc.name,
-      terrainType: continentDoc.terrainType,
-      area: continentDoc.area ?? 0,
-      areaUnit: continentDoc.areaUnit,
-    };
-  }
-  if (regionDoc) {
-    currentRegion = {
-      id: regionDoc._id.toString(),
-      name: regionDoc.name,
-      terrainType: regionDoc.terrainType,
-      dangerLevel: regionDoc.dangerLevel,
-      area: regionDoc.area ?? 0,
-      areaUnit: regionDoc.areaUnit,
-      center: clampPoint(regionDoc.center),
-      neighborRegionIds: (regionDoc.neighborRegions ?? []).map((id) => id.toString()),
-    };
-    // Adjacent regions (L3).
-    const adjIds = (regionDoc.neighborRegions ?? []).map((id) => id.toString());
-    if (adjIds.length > 0) {
-      const adj = (await Region.find({ _id: { $in: adjIds } }).lean()) as unknown as Array<{
-        _id: { toString(): string };
-        name: string;
-        terrainType: string;
-        dangerLevel: number;
-        area?: number;
-        areaUnit?: string;
-      }>;
-      adjacentRegions = adj.map((r) => ({
-        id: r._id.toString(),
-        name: r.name,
-        terrainType: r.terrainType,
-        dangerLevel: r.dangerLevel,
-        area: r.area ?? 0,
-        areaUnit: r.areaUnit,
-      }));
-    }
-  }
 
   // ── Chapters / arcs ────────────────────────────────────────────────────
   let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
@@ -469,51 +300,21 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     memberCount: Array.isArray(o.memberIds) ? o.memberIds.length : 0,
   }));
 
-  const continentsSkeleton = continents.map((c) => {
-    return {
-      id: c._id.toString(),
-      name: c.name,
-      terrainType: c.terrainType,
-      climate: c.climate,
-      dominantCulture: c.dominantCulture,
-      area: c.area ?? 0,
-      areaUnit: c.areaUnit,
-      center: clampPoint(c.center as { x: number; y: number } | undefined),
-      neighborIds: ((c as { neighborContinents?: Array<{ toString(): string }> }).neighborContinents ?? []).map((id) =>
-        id.toString(),
-      ),
-    };
-  });
-
   const director = playthrough.directorSettings ?? { tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' };
 
-  // ── Multiverse map + movement (new model) ──
+  // ── Multiverse map + movement ──
   const protagonist = characters.find((c) => c.role === 'protagonist');
-  const mapNodeContext = world.mapScale
-    ? await buildMapNodeContext(
-        playthrough.worldId.toString(),
-        world.mapScale,
-        playthrough.currentNodeId?.toString() ?? null,
-        protagonist ? { movement: protagonist.movement } : undefined,
-      )
-    : { mapTree: { scale: undefined, nodes: [], currentNodeId: null } as IWorldSnapshot['mapTree'], movement: undefined };
+  const mapNodeContext = await buildMapNodeContext(
+    playthrough.worldId.toString(),
+    world.mapScale,
+    playthrough.currentNodeId?.toString() ?? null,
+    protagonist ? { movement: protagonist.movement } : undefined,
+  );
 
   return {
     world: { name: world.name, genre: world.genre, description: world.description, totalArea, areaUnit, mapScale: world.mapScale },
     mapTree: mapNodeContext.mapTree,
     movement: mapNodeContext.movement,
-    map: {
-      continents: continentsSkeleton,
-      currentContinent,
-      currentRegion,
-      adjacentRegions,
-    },
-    geography: {
-      currentLocation: currentLocationNode,
-      reachableLocations,
-      nearbyLocations,
-      undiscoveredCount,
-    },
     characters: characterRefs,
     items: itemRefs,
     specialItems: specialItemRefs,
@@ -546,6 +347,5 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     directorSettings: { tone: director.tone, pacing: director.pacing, narrativeStyle: director.narrativeStyle },
     playerChoice,
     language,
-    currentRegionId: regionDoc?._id.toString(),
   };
 }

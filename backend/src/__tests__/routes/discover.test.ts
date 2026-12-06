@@ -7,9 +7,7 @@ import { Playthrough } from '../../models/Playthrough';
 import { Arc } from '../../models/Arc';
 import { Chapter } from '../../models/Chapter';
 import { Character } from '../../models/Character';
-import { Location } from '../../models/Location';
-import { Continent } from '../../models/Continent';
-import { Region } from '../../models/Region';
+import { MapNode } from '../../models/MapNode';
 
 describe('Discover / share / fork', () => {
   let ownerAgent: ReturnType<typeof request.agent>;
@@ -32,23 +30,20 @@ describe('Discover / share / fork', () => {
       description: 'A world to discover',
       genre: 'fantasy',
       userId: owner._id,
+      mapScale: 'world',
     });
     worldId = String(world._id);
 
-    const continent = await Continent.create({
+    const topNode = await MapNode.create({
       worldId: world._id,
+      parentId: null,
+      playthroughId: null,
+      level: 1,
+      tierType: 'world',
       name: 'Mainland',
-      terrainType: 'temperate',
-      climate: 'mild',
-      dominantCulture: 'none',
+      description: 'The world',
+      status: 'known',
     });
-    const region = await Region.create({
-      continentId: continent._id,
-      name: 'Greenfields',
-      terrainType: 'plains',
-      dangerLevel: 2,
-    });
-    await Continent.updateOne({ _id: continent._id }, { $set: { regions: [region._id] } });
 
     const pt = await Playthrough.create({
       name: 'Run One',
@@ -67,11 +62,14 @@ describe('Discover / share / fork', () => {
       status: 'completed',
       choices: [{ text: 'Continue', type: 'continue' }],
     });
-    const loc = await Location.create({
-      regionId: region._id,
+    const loc = await MapNode.create({
+      worldId: world._id,
+      parentId: topNode._id,
       playthroughId: pt._id,
+      level: 4,
+      tierType: 'location',
       name: 'Haven',
-      type: 'town',
+      description: 'A town',
       status: 'visited',
     });
     await Character.create({
@@ -82,7 +80,7 @@ describe('Discover / share / fork', () => {
       worldId: world._id,
       userId: owner._id,
     });
-    await Playthrough.updateOne({ _id: pt._id }, { $set: { currentLocationId: loc._id } });
+    await Playthrough.updateOne({ _id: pt._id }, { $set: { currentNodeId: loc._id } });
   });
 
   it('blocks sharing a playthrough while its world is private', async () => {
@@ -132,12 +130,12 @@ describe('Discover / share / fork', () => {
     expect(String(copy?.userId)).toBe(forkId);
     expect(copy?.visibility).toBe('private');
     expect(copy?.name).toContain('(Fork)');
-    // Geography was copied.
-    const regions = await Region.find({ continentId: { $in: await Continent.find({ worldId: copy?._id }).distinct('_id') } }).lean();
-    expect(regions.length).toBe(1);
+    // World-level map nodes were copied.
+    const nodes = await MapNode.find({ worldId: copy?._id, playthroughId: null }).lean();
+    expect(nodes.length).toBe(1);
   });
 
-  it('forks a shared playthrough with its chapters, characters and locations', async () => {
+  it('forks a shared playthrough with its chapters, characters and map nodes', async () => {
     await ownerAgent.post(`/api/worlds/${worldId}/share`).send({});
     await ownerAgent.post(`/api/v1/playthroughs/${playthroughId}/share`).send({});
 
@@ -150,10 +148,10 @@ describe('Discover / share / fork', () => {
 
     expect(await Chapter.countDocuments({ playthroughId: newPt?._id })).toBe(1);
     expect(await Character.countDocuments({ playthroughId: newPt?._id })).toBe(1);
-    const locs = await Location.find({ playthroughId: newPt?._id }).lean();
-    expect(locs.length).toBe(1);
-    // currentLocationId was remapped to the forked location.
-    expect(String(locs[0]?._id)).toBe(String(newPt?.currentLocationId));
+    const nodes = await MapNode.find({ playthroughId: newPt?._id }).lean();
+    expect(nodes.length).toBe(1);
+    // currentNodeId was remapped to the forked node.
+    expect(String(nodes[0]?._id)).toBe(String(newPt?.currentNodeId));
   });
 
   it('requires a share token to fork a playthrough', async () => {

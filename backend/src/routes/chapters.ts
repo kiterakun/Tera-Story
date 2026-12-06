@@ -7,7 +7,7 @@ import { Character } from '../models/Character';
 import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
 import { Organization } from '../models/Organization';
-import { Location } from '../models/Location';
+import { MapNode } from '../models/MapNode';
 import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
@@ -186,7 +186,7 @@ router.get(
       );
       const travelTo = selectedChoice?.travelTo;
       if (travelTo && typeof travelTo === 'string') {
-        const loc = await Location.findById(travelTo).select('name').lean();
+        const loc = await MapNode.findById(travelTo).select('name').lean();
         travel = { to: loc?.name ?? 'New Destination', toId: travelTo };
       }
 

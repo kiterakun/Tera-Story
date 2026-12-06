@@ -28,12 +28,10 @@ export async function getPlaythrough(id: string): Promise<Playthrough> {
 export async function createPlaythrough(
   worldId: string,
   name: string,
-  spawnRegionId?: string,
   premise?: string
 ): Promise<Playthrough> {
   const { data } = await api.post<{ playthrough: Playthrough }>(`/worlds/${worldId}/playthroughs`, {
     name,
-    spawnRegionId,
     premise,
   });
   return data.playthrough;

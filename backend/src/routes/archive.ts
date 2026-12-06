@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth';
 import { Character } from '../models/Character';
 import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
-import { Location } from '../models/Location';
+import { MapNode } from '../models/MapNode';
 import { Organization } from '../models/Organization';
 import { Playthrough } from '../models/Playthrough';
 
@@ -33,7 +33,7 @@ router.get(
         Character.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
         Item.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
         SpecialItem.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
-        Location.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
+        MapNode.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
         Organization.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
       ]);
 
@@ -97,7 +97,7 @@ router.post(
         );
         updated = !!result;
       } else if (entityType === 'location') {
-        const result = await Location.findOneAndUpdate(
+        const result = await MapNode.findOneAndUpdate(
           { _id: entityId, playthroughId, archivedAt: { $ne: null } },
           { $set: { archivedAt: null } },
         );

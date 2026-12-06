@@ -99,7 +99,7 @@ export const WorldTabs: FC<WorldTabsProps> = ({
         <div className="rounded-2xl border border-line bg-surface p-8 text-center">
           <p className="text-sm text-ink-2 mb-5">{t.worldDetail.openWorldMapHint}</p>
           <Link
-            to={`/worlds/${worldId}/map`}
+            to={`/worlds/${worldId}/map/customize`}
             className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-accent text-accent-ink hover:bg-accent/90 text-sm font-medium transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
             {t.worldDetail.openWorldMap}

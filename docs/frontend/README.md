@@ -19,9 +19,9 @@ frontend/src/
 ```
 
 ## Điểm quan trọng
-- **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`, `WorldMapView`, `MultiverseMapEditor`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận; AI map prompt khi regenerate.
-- **Multiverse map (world mới)**: `World.mapScale` (multiverse|world|planet|region) → `MultiverseMapEditor` (cây MapNode đệ quy: thêm/sửa/xoá mọi tầng + AI draft). `mapApi`: `getMapTree/createMapNode/updateMapNode/deleteMapNode/generateMapDraft`. World create có bước chọn quy mô.
-- **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form; hiển thị ở WorldDetailPage. Continent/Region/Location dùng `area` (diện tích ước lượng, không còn %).
+- **Map UI**: `components/map/MultiverseMapEditor.tsx` (cây MapNode đệ quy: thêm/sửa/xoá mọi tầng + AI draft), `services/mapApi.ts` (`getMapTree/createMapNode/updateMapNode/deleteMapNode/generateMapDraft`), `pages/MapCustomizePage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận.
+- **Multiverse map**: `World.mapScale` (multiverse|world|planet|region) → `MultiverseMapEditor`. World create có bước chọn quy mô; sau khi tạo world đa tầng → chuyển thẳng `/worlds/:id/map/customize`.
+- **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form (ẩn với multiverse/world); hiển thị ở WorldDetailPage.
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con.
 - **Character create stats**: `CharacterStatsEditor` (components/character) cho chỉnh chỉ số ban đầu (number/text/enum/pool/object đệ quy); `characterStats.ts` (`buildDefaultStats`/`mergeSuggestedStats`) mirror default backend; `CharacterCreatePage` gửi `dynamicStats` (backend `buildDynamicStatsFromInput` validate theo template); AI `enrichCharacter` merge `suggestedStats`.
 - **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
@@ -32,7 +32,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **922 test / 122 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **875 test / 109 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

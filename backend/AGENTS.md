@@ -5,7 +5,7 @@
 > Chi tiết ở `docs/backend/` và `docs/features/story-system/`. **Mỗi thay đổi code phải cập nhật docs trong cùng commit.**
 
 ## OVERVIEW
-Express + MongoDB/Mongoose + TypeScript REST API. 31 route modules dưới `/api`; AI agent qua Vercel AI SDK; interactive world map (4 tầng, Voronoi/3-level zoom).
+Express + MongoDB/Mongoose + TypeScript REST API. 31 route modules dưới `/api`; AI agent qua Vercel AI SDK; bản đồ đa tầng MapNode (multiverse/world/planet/region/location, cây đệ quy + di chuyển Dijkstra).
 
 ## STRUCTURE
 ```
@@ -63,5 +63,5 @@ backend/src/
 - **Memory inspector**: `GET /api/v1/playthroughs/:id/memory`.
 - **Chapter changes**: `GET /api/playthroughs/:pid/chapters/:cid/changes`.
 - **Items & special items thuộc protagonist**; context không còn `ownerName`/`owner`.
-- **Tests: 715 / 64 files.** tsc/lint/build sạch.
+- **Tests: 698 / 60 files.** tsc/lint/build sạch.
 - **Khi đổi code: cập nhật docs/backend + docs/features/story-system.**

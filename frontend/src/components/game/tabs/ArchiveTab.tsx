@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Character, Item, SpecialItem } from '../../../services/playthroughApi';
 import type { Organization } from '../../../types/entities';
 import { useTranslation } from '../../../i18n';
-import type { Location } from '../../../services/mapApi';
+import type { MapNode } from '../../../services/mapApi';
 import type { EntityData } from '../../EntityDetailModal';
 import { Button } from '../../../design-system';
 
@@ -11,7 +11,7 @@ export interface ArchivedEntities {
   characters: Character[];
   items: Item[];
   specialItems: SpecialItem[];
-  locations: Location[];
+  locations: MapNode[];
   organizations: Organization[];
 }
 
@@ -163,7 +163,7 @@ export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restore
                 <div key={loc._id} className="bg-surface-2 rounded-xl border border-line p-3 flex items-center justify-between gap-2">
                   <div className="flex-1 min-w-0 text-left flex items-center gap-1.5">
                     <span className="text-sm text-ink truncate">{loc.name}</span>
-                    <span className="text-xs text-ink-2 shrink-0">{t.map.types[loc.type as keyof typeof t.map.types] || loc.type}</span>
+                    <span className="text-xs text-ink-2 shrink-0">{t.playthrough.tiers[loc.tierType as keyof typeof t.playthrough.tiers] || loc.tierType}</span>
                   </div>
                   <button
                     onClick={() => restoreEntity('location', loc._id)}

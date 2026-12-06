@@ -61,8 +61,9 @@
 10. ✅ UI: World create chọn quy mô; Map customizer editor cây đa tầng + AI draft; Play thẻ vị trí + badge đang di chuyển (i18n).
 11. ✅ Spawn đa tầng + khoá chỉnh sửa world/map khi có playthrough (409).
 12. ✅ i18n bắt buộc (en chuẩn + vi khớp shape) + docs/AGENTS cập nhật.
-13. ⬜ Còn lại: map trực quan playthrough (SVG) + WorldDetail spawn node picker (tùy chọn).
+13. ✅ Dọn legacy 4 tầng: xoá model Continent/Region/Location + mapAgent.generateWorldMap/addLocation + tools discoverLocation/updateLocationStats + UI cũ (MapPage/MapTab/HierarchicalMap/...); fork copy MapNode; index unique MapNode thêm worldId.
+14. ⬜ Còn lại (tùy chọn): map trực quan playthrough (SVG).
 
 ## Ghi chú tương thích
-- Additive trước, không xoá model cũ trong bước 1–2 để 701 test vẫn xanh.
-- World cũ ẩn: thêm `World.mapScale` optional; world không có mapScale = legacy (ẩn khỏi map mới).
+- Đã xoá hoàn toàn code legacy 4 tầng (không còn nhánh `!world.mapScale`). Mọi world giờ dùng MapNode đa tầng.
+- `World.mapScale` là bắt buộc trên world mới; `totalArea` chỉ nhập cho planet/region.
