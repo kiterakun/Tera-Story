@@ -61,7 +61,8 @@ export function ConsequenceFlashback({ consequences }: ConsequenceFlashbackProps
         
         <button 
           onClick={handleDismiss}
-          className="absolute top-3 right-3 text-ink-2 hover:text-ink-2 bg-bg/50 rounded-full p-1 transition-colors z-10"
+          aria-label={t.consequence.butterflyEffect}
+          className="absolute top-3 right-3 z-20 text-ink-2 hover:text-ink bg-bg/50 rounded-full p-1 transition-colors"
         >
           <X size={14} />
         </button>
