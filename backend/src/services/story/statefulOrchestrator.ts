@@ -422,6 +422,7 @@ async function runTravelPhase(
             name: n.name,
             tierType: n.tierType,
             level: n.level,
+            parentId: n.parentId ? n.parentId.toString() : null,
             pos: n.pos as { x: number; y: number },
             area: n.area,
             areaUnit: n.areaUnit,

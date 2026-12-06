@@ -22,6 +22,8 @@ export interface MovementNode {
   name?: string;
   tierType: string;
   level: number;
+  /** Parent node id (null for the top tier). Used to tell "within parent" from "outer space". */
+  parentId?: string | null;
   pos: Point;
   area?: number;
   areaUnit?: string;
@@ -100,18 +102,43 @@ function edgeMeta(a: MovementNode, bId: string): { weightKm?: number; portal?: b
   return a.edgeMeta?.[bId] ?? undefined;
 }
 
+/** Tiers at planet scale or above — travel between separate branches is outer space. */
+const HIGH_TIERS = new Set(['planet', 'super-continent', 'world', 'multiverse']);
+/** Effective cost (km) to cross outer space — only range-0 / teleport can bridge it. */
+const SPACE_KM = 1e15;
+const CENTER: Point = { x: 0.5, y: 0.5 };
+
 /** Estimated travel cost in km between two nodes. */
 export function weightKm(a: MovementNode, b: MovementNode): number {
   const override = edgeMeta(a, b.id)?.weightKm ?? edgeMeta(b, a.id)?.weightKm;
   if (typeof override === 'number' && override >= 0) return override;
 
+  // Parent → child (or child → parent): moving WITHIN the parent, so the cost is
+  // the child's offset in the parent frame scaled by the parent's radius.
+  if (a.parentId === b.id) return withinParentCost(b, a);
+  if (b.parentId === a.id) return withinParentCost(a, b);
+
+  // Any edge that is not parent/child and touches a planet-scale tier crosses
+  // outer space (e.g. planet ↔ planet, or a region on another planet).
+  if (HIGH_TIERS.has(a.tierType) || HIGH_TIERS.has(b.tierType)) return SPACE_KM;
+
+  // Low-tier nodes in different branches (e.g. regions on different planets)
+  // are also separated by space.
+  if (a.parentId !== b.parentId) return SPACE_KM;
+
+  // Same-tier low nodes (region/location) that share a parent are neighbours.
   const ra = nodeRadiusKm(a.area, a.areaUnit);
   const rb = nodeRadiusKm(b.area, b.areaUnit);
   const d = distanceBetween(a.pos, b.pos); // 0..~1.414
   const scale = Math.max(ra, rb, 1);
-  // Adjacent nodes cost at least the sum of their radii; otherwise scale the
-  // normalised distance by the larger radius.
   return Math.max(d * scale, ra + rb, 0.001);
+}
+
+/** Cost of moving from a parent to its child (child.pos is in the parent frame). */
+function withinParentCost(parent: MovementNode, child: MovementNode): number {
+  const pr = nodeRadiusKm(parent.area, parent.areaUnit);
+  const d = distanceBetween(CENTER, child.pos);
+  return Math.max(d * Math.max(pr, 1), 0.001);
 }
 
 /** True when the character may traverse the edge a→b. */

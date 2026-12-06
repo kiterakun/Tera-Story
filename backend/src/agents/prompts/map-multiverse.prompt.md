@@ -23,10 +23,11 @@ Start at the TOP tier for this scale and nest downward. Do NOT add a tier above 
 
 - Every node has `area` (a plain number, no unit text, no `%`) and `areaUnit` (the unit that number is in). Use this ladder by tier:
   - `location`: default `km²` (allowed: `km²`, `ha`)
-  - `region`: default `nghìn km²` (allowed: `km²`, `nghìn km²`)
-  - `planet`: default `triệu km²` (allowed: `nghìn km²`, `triệu km²`)
-  - `world`, `multiverse`, and `super-continent` are TOP tiers — **unbounded**: omit `area`/`areaUnit` (or leave them undefined). Do not assign a size to a world, multiverse, or super-continent.
-- A child's area should be **≤ its parent's area** (convert units sensibly). The TOP tier (multiverse/world/super-continent) is unbounded — do not worry about a total.
+  - `region`: default `triệu km²` (allowed: `nghìn km²`, `triệu km²`)
+  - `super-continent`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`)
+  - `planet`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`, `AU`)
+  - `world` and `multiverse` are TOP tiers — **unbounded**: omit `area`/`areaUnit` (or leave them undefined). Do not assign a size to a world or multiverse.
+- A child's area should be **≤ its parent's area** (convert units sensibly). The TOP tier (multiverse/world) is unbounded — do not worry about a total.
 - `pos` is a normalised `{ "x": 0..1, "y": 0..1 }` within the PARENT frame (x grows East, y grows South).
 - List `neighborNames` (names of same-tier siblings that share a border) — they must be symmetric.
 

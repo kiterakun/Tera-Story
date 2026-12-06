@@ -17,7 +17,9 @@ describe('mapAgent multiverse', () => {
 
     it('uses a small unit ladder (km² at location)', () => {
       expect(defaultAreaUnit('location')).toBe('km²');
-      expect(defaultAreaUnit('region')).toBe('nghìn km²');
+      expect(defaultAreaUnit('region')).toBe('triệu km²');
+      expect(defaultAreaUnit('super-continent')).toBe('tỷ km²');
+      expect(defaultAreaUnit('planet')).toBe('tỷ km²');
       expect(defaultAreaUnit('multiverse')).toBe('năm ánh sáng');
     });
   });
@@ -87,6 +89,36 @@ describe('mapAgent multiverse', () => {
         nodes: [{ tierType: 'location', name: 'Hanoi', area: 3, areaUnit: 'km²' }],
       });
       expect(nodeIds).toHaveLength(1);
+      await MapNode.deleteMany({ worldId: world._id });
+      await World.deleteMany({ _id: world._id });
+    });
+
+    it('creates a super-continent (same level as planet) with area', async () => {
+      const world = await World.create({
+        name: 'Super',
+        genre: 'fantasy',
+        userId: new mongoose.Types.ObjectId(),
+        mapScale: 'super-continent',
+      });
+      const { nodeIds } = await upsertMapNodes({
+        worldId: world._id.toString(),
+        nodes: [
+          {
+            tierType: 'super-continent',
+            name: 'Pangaea',
+            area: 2e8,
+            areaUnit: 'tỷ km²',
+            children: [{ tierType: 'region', name: 'Eurasia', area: 5e7, areaUnit: 'triệu km²' }],
+          },
+        ],
+      });
+      expect(nodeIds).toHaveLength(2);
+      const all = await MapNode.find({ worldId: world._id });
+      const sc = all.find((n) => n.tierType === 'super-continent')!;
+      const region = all.find((n) => n.tierType === 'region')!;
+      expect(sc.level).toBe(2); // super-continent shares the planet level
+      expect(sc.area).toBe(2e8);
+      expect(region.parentId?.toString()).toBe(sc._id.toString());
       await MapNode.deleteMany({ worldId: world._id });
       await World.deleteMany({ _id: world._id });
     });

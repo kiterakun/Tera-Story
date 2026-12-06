@@ -91,6 +91,7 @@ function toMovementNode(n: MapNodeDoc): MovementNode {
     name: n.name,
     tierType: n.tierType,
     level: n.level,
+    parentId: n.parentId ? n.parentId.toString() : null,
     pos: clampPoint(n.pos),
     area: n.area,
     areaUnit: n.areaUnit,

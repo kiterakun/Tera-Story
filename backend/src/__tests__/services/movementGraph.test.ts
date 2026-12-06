@@ -53,6 +53,38 @@ describe('weightKm', () => {
     const b = node({ id: 'b', area: Math.PI, areaUnit: 'km²', pos: { x: 0.9, y: 0.5 } });
     expect(weightKm(a, b)).toBeGreaterThan(0);
   });
+
+  it('charges outer space between separate planet-level branches', () => {
+    const a = node({ id: 'a', tierType: 'planet', level: 2, area: 1e9, areaUnit: 'tỷ km²' });
+    const b = node({ id: 'b', tierType: 'planet', level: 2, area: 1e9, areaUnit: 'tỷ km²' });
+    expect(weightKm(a, b)).toBeGreaterThan(1e12);
+  });
+
+  it('charges little to move within a parent (planet -> its super-continent)', () => {
+    const planet = node({ id: 'p', tierType: 'planet', level: 2, area: 1e9, areaUnit: 'tỷ km²' });
+    const sc = node({
+      id: 's',
+      tierType: 'super-continent',
+      level: 2,
+      parentId: 'p',
+      area: 2e8,
+      areaUnit: 'tỷ km²',
+      pos: { x: 0.5, y: 0.5 },
+    });
+    expect(weightKm(planet, sc)).toBeLessThan(1000);
+  });
+
+  it('keeps low-tier siblings (regions) cheap', () => {
+    const a = node({ id: 'a', tierType: 'region', level: 3, area: 1, areaUnit: 'triệu km²', pos: { x: 0.2, y: 0.5 } });
+    const b = node({ id: 'b', tierType: 'region', level: 3, area: 1, areaUnit: 'triệu km²', pos: { x: 0.8, y: 0.5 } });
+    expect(weightKm(a, b)).toBeLessThan(1e6);
+  });
+
+  it('charges space between low-tier nodes in different branches', () => {
+    const a = node({ id: 'a', tierType: 'region', level: 3, parentId: 'p1', area: 1, areaUnit: 'triệu km²' });
+    const b = node({ id: 'b', tierType: 'region', level: 3, parentId: 'p2', area: 1, areaUnit: 'triệu km²' });
+    expect(weightKm(a, b)).toBeGreaterThan(1e12);
+  });
 });
 
 describe('edgeAllowed (portal gating)', () => {

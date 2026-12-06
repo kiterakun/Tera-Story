@@ -29,11 +29,11 @@ export function defaultAreaUnit(tierType: MapTierType): string {
     case 'location':
       return 'km²';
     case 'region':
-      return 'nghìn km²';
-    case 'planet':
       return 'triệu km²';
     case 'super-continent':
-      return 'triệu km²';
+      return 'tỷ km²';
+    case 'planet':
+      return 'tỷ km²';
     case 'world':
       return 'tỷ km²';
     case 'multiverse':

@@ -49,7 +49,8 @@ export function WorldBasicInfoForm({
   const t = useTranslation();
   const UNIT_PRESETS = ['km²', 'mi²', 'năm ánh sáng', 'AU'];
   // Top-tier area is unbounded / per-node for the larger scales, so a single
-  // "total world area" is meaningless there — only show it for planet/region.
+  // "total world area" (and its unit) is meaningless there — only show for
+  // planet / super-continent.
   const showTotalArea = mapScale !== 'multiverse' && mapScale !== 'world';
 
   return (
@@ -122,36 +123,38 @@ export function WorldBasicInfoForm({
         </>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="world-area-unit" className="text-sm font-medium text-ink">
-          {t.worldCreate.areaUnit}
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="world-area-unit"
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-            placeholder={t.worldCreate.areaUnitPlaceholder}
-            value={areaUnit ?? ''}
-            onChange={(e) => onAreaUnitChange(e.target.value)}
-          />
+      {showTotalArea && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="world-area-unit" className="text-sm font-medium text-ink">
+            {t.worldCreate.areaUnit}
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="world-area-unit"
+              className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              placeholder={t.worldCreate.areaUnitPlaceholder}
+              value={areaUnit ?? ''}
+              onChange={(e) => onAreaUnitChange(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {UNIT_PRESETS.map((u) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => onAreaUnitChange(u)}
+                className={`px-2 py-1 rounded-md text-[10px] border transition-colors duration-fast ${
+                  areaUnit === u
+                    ? 'bg-accent-soft border-accent text-accent'
+                    : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
+                }`}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {UNIT_PRESETS.map((u) => (
-            <button
-              key={u}
-              type="button"
-              onClick={() => onAreaUnitChange(u)}
-              className={`px-2 py-1 rounded-md text-[10px] border transition-colors duration-fast ${
-                areaUnit === u
-                  ? 'bg-accent-soft border-accent text-accent'
-                  : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
-              }`}
-            >
-              {u}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       <Textarea
         label={t.worldCreate.description}
