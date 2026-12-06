@@ -97,6 +97,15 @@ describe('buildMapGeographyBlock', () => {
     expect(out).toContain('[id:r6]');
   });
 
+  it('states area is infinite for multiverse / world scales', () => {
+    const mv = buildMapGeographyBlock({ ...tree, scale: 'multiverse' });
+    expect(mv).toContain('Area: infinite');
+    const wd = buildMapGeographyBlock({ ...tree, scale: 'world' });
+    expect(wd).toContain('Area: infinite');
+    // planet scale has a finite area -> no infinite note
+    expect(buildMapGeographyBlock(tree)).not.toContain('Area: infinite');
+  });
+
   it('returns empty string when there are no nodes', () => {
     expect(buildMapGeographyBlock(undefined)).toBe('');
     expect(buildMapGeographyBlock({ scale: 'planet', nodes: [], currentNodeId: null })).toBe('');

@@ -9,6 +9,8 @@ interface EnrichWorldResult {
   name: string;
   description: string;
   genre: string;
+  /** Suggested world scale (multiverse | world | planet | super-continent). */
+  mapScale?: string;
   /** Total world surface area (magnitude; Earth surface ≈ 510.1M is the average baseline). */
   totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng', 'AU'). */

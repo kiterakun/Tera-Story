@@ -8,11 +8,16 @@ vi.mock('../../lib/toast', () => ({
   showError: vi.fn(),
 }));
 
-const { listPlaythroughsMock, listCharactersMock, listOrganizationsMock, useWorldStore } = vi.hoisted(() => ({
+const { listPlaythroughsMock, listCharactersMock, listOrganizationsMock, updateWorldMock, useWorldStore } = vi.hoisted(() => ({
   listPlaythroughsMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
   listCharactersMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
   listOrganizationsMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
+  updateWorldMock: vi.fn(async (...args: unknown[]) => { void args; return {} as Record<string, unknown>; }),
   useWorldStore: vi.fn(),
+}));
+
+vi.mock('../../services/worldApi', () => ({
+  updateWorld: (...args: unknown[]) => updateWorldMock(...args),
 }));
 
 vi.mock('../../stores/worldStore', () => ({
@@ -177,5 +182,30 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toBeInTheDocument();
     expect(screen.getByLabelText(/Playthrough Name/)).toBeInTheDocument();
+  });
+
+  it('opens the edit-world modal with labelled fields', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+
+    renderWorldDetail();
+    await user.click(screen.getByRole('button', { name: /Edit World Info/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByLabelText(/World Name/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Genre/)).toBeInTheDocument();
+  });
+
+  it('disables the edit-world button while the world has playthroughs', async () => {
+    listPlaythroughsMock.mockResolvedValue([
+      { _id: 'pt-1', name: 'Adventure One', status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+    ]);
+
+    renderWorldDetail();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Edit World Info/i })).toBeDisabled();
+    });
   });
 });

@@ -12,7 +12,14 @@ All string values in your JSON output MUST be written in **{{language}}**.
 
 ## World scale (IMPORTANT)
 
-The chosen world scale is: **{{mapScale}}** (one of `multiverse`, `world`, `planet`, `super-continent`, or `unspecified`).
+The user's currently chosen world scale is: **{{mapScale}}** (one of `multiverse`, `world`, `planet`, `super-continent`, or `unspecified`).
+
+**You must also suggest the most fitting scale** for this concept by outputting a `mapScale` field (one of `multiverse`, `world`, `planet`, `super-continent`). The user can override your suggestion afterwards, so pick what best fits the scope of the idea:
+
+- `multiverse` → many separate universes/worlds (cosmic, cross-reality scope).
+- `world` → a whole world containing several planets/continents.
+- `planet` → a single planet with continents/regions.
+- `super-continent` → one super-continent with regions/locations.
 
 This fixes the top tier of the map and whether a single "total world area" is meaningful:
 
@@ -41,6 +48,7 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
   "name": "World name (evocative, memorable — not generic like 'Fantasy World')",
   "description": "A vivid 3-4 sentence description that captures the world's soul. What makes it unique? What is the central tension or mystery? What does daily life feel like for ordinary people?",
   "genre": "fantasy | sci-fi | wuxia | modern | custom",
+  "mapScale": "planet | super-continent | world | multiverse",
   "totalArea": 510100000,
   "areaUnit": "km²",
 
@@ -228,6 +236,7 @@ Here is another example for a Sci-Fi world in English:
   "name": "Exodus Frontier",
   "description": "Humanity's last colony ships reached the Vela Cluster two centuries ago. Now, three mega-corporations and a dozen independent stations compete for resources in a system where faster-than-light communication is impossible and trust is the scarcest commodity. The old Earth governments are memories — out here, survival is negotiated, not guaranteed.",
   "genre": "sci-fi",
+  "mapScale": "planet",
   "totalArea": 320000000,
   "areaUnit": "km²",
 
@@ -405,13 +414,16 @@ Here is another example for a Sci-Fi world in English:
 
 ## Guidelines
 
-### totalArea + areaUnit (required)
+### mapScale (required)
 
-- `totalArea`: the total surface area of the world, as a positive number (magnitude only, no unit in the value).
-- `areaUnit`: the display unit for that magnitude — e.g. `"km²"`, `"mi²"`, `"năm ánh sáng"`, `"AU"`, or any custom unit that fits the world.
-- Use **510.1 million** (`510100000`) with unit `"km²"` as the average baseline (Earth's surface area). Scale the magnitude for larger/smaller worlds, and pick a fitting unit.
-- Both fields are REQUIRED in your JSON output.
-- These are the basis for continent/region/location areas (estimated magnitudes in the same unit), so keep the magnitude realistic for the world's scope.
+- Output `mapScale`: one of `multiverse`, `world`, `planet`, `super-continent` — the scale that best fits the concept's scope.
+- The user's current choice is `{{mapScale}}`; suggest what fits best (they can override).
+
+### totalArea + areaUnit (conditional)
+
+- For `planet` / `super-continent` / `unspecified`: `totalArea` (positive magnitude, no unit in the value) and `areaUnit` (e.g. `"km²"`, `"mi²"`, `"năm ánh sáng"`, `"AU"`) are REQUIRED. Use **510.1 million** (`510100000`) with `"km²"` as the Earth-surface baseline, scaled to the world's scope.
+- For `multiverse` / `world`: the top-tier area is **unbounded/infinite** — **omit `totalArea`** (you may still suggest an `areaUnit`).
+- These magnitudes are the basis for continent/region/location areas (estimated in the same unit), so keep them realistic for the world's scope.
 
 ### resourceTemplates (5-8 templates)
 

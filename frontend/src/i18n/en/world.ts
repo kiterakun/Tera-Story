@@ -73,6 +73,7 @@ export default {
     loading: 'Loading world details...',
     noDescription: 'No description provided.',
     totalAreaLabel: 'Total area',
+    totalAreaInfinite: 'Infinite (unbounded — defined per map node)',
     playthroughs: 'Playthroughs',
     startJourney: 'Start Journey',
     newPlaythroughName: 'Playthrough Name',
@@ -113,6 +114,14 @@ export default {
     openWorldMap: 'Open world map',
     openWorldMapHint: 'The interactive world map lives on its own page.',
     editNotAvailable: 'Editing world info is not available yet.',
+    editWorld: {
+      title: 'Edit World Info',
+      areaTitle: 'World area',
+      save: 'Save changes',
+      saved: 'World updated',
+      saveFailed: 'Could not update world',
+      lockedHint: 'This world cannot be edited while it has playthroughs.',
+    },
     worldShare: {
       title: 'Sharing',
       statusPublic: 'Public',

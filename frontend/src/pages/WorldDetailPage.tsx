@@ -5,9 +5,10 @@ import { useWorldStore } from '../stores/worldStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon, Share2, Copy, Globe, Lock } from 'lucide-react';
+import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon, Share2, Copy, Globe, Lock, Pencil } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import type { Playthrough } from '../services/playthroughApi';
+import { updateWorld, type World } from '../services/worldApi';
 import {
   createShareToken,
   createWorldShare,
@@ -59,6 +60,15 @@ export default function WorldDetailPage() {
   // (replaces the native window.confirm used previously).
   const [pendingDeletePlaythrough, setPendingDeletePlaythrough] = useState<{ id: string; name: string } | null>(null);
   const [confirmDeleteWorld, setConfirmDeleteWorld] = useState(false);
+  // Edit-world modal (name / description / genre / area). Backend PUT /worlds/:id
+  // returns 409 once the world has playthroughs, so the form is disabled then.
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editGenre, setEditGenre] = useState<World['genre']>('fantasy');
+  const [editTotalArea, setEditTotalArea] = useState<number | undefined>(undefined);
+  const [editAreaUnit, setEditAreaUnit] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   // World sharing (public/discoverable) + per-playthrough share links.
   const [shareInfo, setShareInfo] = useState<WorldShareInfo | null>(null);
   const [isShareBusy, setIsShareBusy] = useState(false);
@@ -217,6 +227,42 @@ export default function WorldDetailPage() {
     }
   };
 
+  const openEditModal = () => {
+    if (!currentWorld) return;
+    setEditName(currentWorld.name);
+    setEditDescription(currentWorld.description ?? '');
+    setEditGenre(currentWorld.genre);
+    setEditTotalArea(currentWorld.totalArea);
+    setEditAreaUnit(currentWorld.areaUnit || 'km²');
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentWorld || !editName.trim()) return;
+    setIsSavingEdit(true);
+    try {
+      const payload: Partial<World> = {
+        name: editName.trim(),
+        description: editDescription,
+        genre: editGenre,
+      };
+      // Area only meaningful for planet / super-continent scales.
+      if (currentWorld.mapScale !== 'multiverse' && currentWorld.mapScale !== 'world') {
+        payload.totalArea = editTotalArea;
+        payload.areaUnit = editAreaUnit.trim() || 'km²';
+      }
+      await updateWorld(currentWorld._id, payload);
+      await fetchWorld(currentWorld._id);
+      setShowEditModal(false);
+      showSuccess(t.worldDetail.editWorld.saved);
+    } catch {
+      showError(t.worldDetail.editWorld.saveFailed);
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
   if (isLoading && !currentWorld) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
@@ -370,11 +416,15 @@ export default function WorldDetailPage() {
             <p className="text-ink-2 leading-relaxed text-base whitespace-pre-wrap">
               {currentWorld.description || t.worldDetail.noDescription}
             </p>
-            {currentWorld.totalArea != null && (
+            {currentWorld.mapScale === 'multiverse' || currentWorld.mapScale === 'world' ? (
+              <p className="mt-3 text-xs text-ink-2">
+                {t.worldDetail.totalAreaLabel}: {t.worldDetail.totalAreaInfinite}
+              </p>
+            ) : currentWorld.totalArea != null ? (
               <p className="mt-3 text-xs text-ink-2">
                 {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalArea).toLocaleString('en-US')} {currentWorld.areaUnit || 'km²'}
               </p>
-            )}
+            ) : null}
           </div>
         </Card>
 
@@ -453,9 +503,18 @@ export default function WorldDetailPage() {
             {t.worldDetail.created} {formatDate(currentWorld.createdAt)}
           </p>
           <div className="space-y-2.5">
-            {/* The old "Edit World Info" control was permanently disabled:
-                no edit flow exists on this page, so it was removed instead of
-                leaving a dead button in the tab order. */}
+            <Button
+              variant="secondary"
+              className="w-full"
+              leftIcon={<Pencil size={14} aria-hidden="true" />}
+              onClick={openEditModal}
+              disabled={playthroughs.length > 0}
+            >
+              {t.worldDetail.editWorldInfo}
+            </Button>
+            {playthroughs.length > 0 && (
+              <p className="text-xs text-ink-2">{t.worldDetail.editWorld.lockedHint}</p>
+            )}
             <Button
               variant="ghost"
               className="w-full text-danger hover:text-danger"
@@ -642,6 +701,89 @@ export default function WorldDetailPage() {
             {t.worldDetail.deleteWorld}
           </Button>
         </ModalFooter>
+      </Modal>
+      <Modal
+        open={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        size="lg"
+        title={t.worldDetail.editWorld.title}
+      >
+        <ModalBody>
+          <form onSubmit={handleSaveEdit} className="space-y-5">
+            <Input
+              label={t.worldCreate.worldName}
+              placeholder={t.worldCreate.worldNamePlaceholder}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              autoFocus
+              required
+            />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="edit-world-genre" className="text-sm font-medium text-ink">
+                {t.worldCreate.genre}
+              </label>
+              <select
+                id="edit-world-genre"
+                value={editGenre}
+                onChange={(e) => setEditGenre(e.target.value as World['genre'])}
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <option value="fantasy">{t.worldCreate.genreFantasy}</option>
+                <option value="sci-fi">{t.worldCreate.genreSciFi}</option>
+                <option value="wuxia">{t.worldCreate.genreWuxia}</option>
+                <option value="modern">{t.worldCreate.genreModern}</option>
+                <option value="custom">{t.worldCreate.genreCustom}</option>
+              </select>
+            </div>
+            <Textarea
+              label={t.worldCreate.description}
+              placeholder={t.worldCreate.descriptionPlaceholder}
+              rows={3}
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+            />
+            {currentWorld?.mapScale !== 'multiverse' && currentWorld?.mapScale !== 'world' && (
+              <div className="space-y-4 rounded-xl border border-line bg-surface-2 p-4">
+                <h4 className="text-sm font-medium text-ink">{t.worldDetail.editWorld.areaTitle}</h4>
+                <Input
+                  label={t.worldCreate.totalArea}
+                  placeholder={t.worldCreate.totalAreaPlaceholder}
+                  type="number"
+                  min={0}
+                  value={editTotalArea ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setEditTotalArea(raw.trim() === '' ? undefined : Number(raw));
+                  }}
+                />
+                <Input
+                  label={t.worldCreate.areaUnit}
+                  placeholder={t.worldCreate.areaUnitPlaceholder}
+                  value={editAreaUnit}
+                  onChange={(e) => setEditAreaUnit(e.target.value)}
+                />
+              </div>
+            )}
+            <div className="flex gap-3 justify-end pt-2 border-t border-line">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isSavingEdit}
+                onClick={() => setShowEditModal(false)}
+              >
+                {t.eventLog.cancel}
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={isSavingEdit}
+                disabled={isSavingEdit || !editName.trim()}
+              >
+                {t.worldDetail.editWorld.save}
+              </Button>
+            </div>
+          </form>
+        </ModalBody>
       </Modal>
     </div>
   );

@@ -73,6 +73,7 @@ export default {
     loading: 'Đang tải chi tiết thế giới...',
     noDescription: 'Chưa có mô tả.',
     totalAreaLabel: 'Tổng diện tích',
+    totalAreaInfinite: 'Vô hạn (không giới hạn — xác định theo từng node bản đồ)',
     playthroughs: 'Lượt chơi',
     startJourney: 'Bắt đầu hành trình',
     newPlaythroughName: 'Tên lượt chơi',
@@ -113,6 +114,14 @@ export default {
     openWorldMap: 'Mở bản đồ thế giới',
     openWorldMapHint: 'Bản đồ tương tác nằm ở trang riêng.',
     editNotAvailable: 'Chưa hỗ trợ sửa thông tin thế giới.',
+    editWorld: {
+      title: 'Chỉnh sửa thế giới',
+      areaTitle: 'Diện tích thế giới',
+      save: 'Lưu thay đổi',
+      saved: 'Đã cập nhật thế giới',
+      saveFailed: 'Không cập nhật được thế giới',
+      lockedHint: 'Không thể sửa thế giới khi đã có lượt chơi.',
+    },
     worldShare: {
       title: 'Chia sẻ',
       statusPublic: 'Công khai',

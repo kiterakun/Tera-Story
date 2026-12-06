@@ -57,7 +57,11 @@ export async function runContextAgent(
     `World: ${world.name}`,
     `Genre: ${world.genre}`,
     `Description: ${world.description}`,
-    world.totalArea ? `Total area: ${world.totalArea} ${world.areaUnit || 'km²'}` : '',
+    world.mapScale === 'multiverse' || world.mapScale === 'world'
+      ? `Total area: infinite (unbounded at the top tier — area is defined per map node)`
+      : world.totalArea
+        ? `Total area: ${world.totalArea} ${world.areaUnit || 'km²'}`
+        : '',
     snapshot.templates.resource.length > 0
       ? `Resource Templates: ${snapshot.templates.resource.map((t) => `${t.key} (${t.type})`).join(', ')}`
       : '',
