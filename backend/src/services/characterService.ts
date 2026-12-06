@@ -75,6 +75,97 @@ export async function initializeDynamicStats(
   return templates.map(initStatFromTemplate);
 }
 
+/** A client-supplied stat value (mirrors the shape of IDynamicStat). */
+export interface InputStat {
+  k: string;
+  v?: string | number | boolean;
+  t?: string;
+  maxV?: number;
+  children?: InputStat[];
+}
+
+/**
+ * Overlay a single client-supplied value onto the base stat block, validating
+ * against the matching resource template (range/options/type). Unknown keys and
+ * object children without a matching template are ignored. Mutates `stats`.
+ */
+function applyInputStat(
+  stats: IDynamicStat[],
+  template: IResourceTemplateDocument | undefined,
+  incoming: InputStat,
+): void {
+  if (!incoming || typeof incoming.k !== 'string') return;
+  const stat = stats.find((s) => s.k === incoming.k);
+  if (!stat) return; // unknown key — keep the template default
+
+  if (stat.t === 'object') {
+    const childInputs = Array.isArray(incoming.children) ? incoming.children : [];
+    const childTemplates = template?.children ?? [];
+    for (const childIn of childInputs) {
+      if (!childIn || typeof childIn.k !== 'string') continue;
+      applyInputStat(
+        stat.children ?? [],
+        childTemplates.find((c) => c.key === childIn.k),
+        childIn,
+      );
+    }
+    return;
+  }
+
+  const value = incoming.v;
+  if (value === undefined) return;
+
+  if (template) {
+    validateStatValue(template, incoming.k, value, incoming.maxV);
+  }
+
+  if (stat.t === 'pool') {
+    const nextMax = incoming.maxV ?? stat.maxV;
+    if (typeof value === 'number') {
+      stat.v = nextMax !== undefined && value > nextMax ? nextMax : value;
+    }
+    if (incoming.maxV !== undefined) stat.maxV = incoming.maxV;
+    return;
+  }
+
+  stat.v = value;
+}
+
+/**
+ * Build a character's dynamicStats from client-provided values (character
+ * creation / AI suggestions), validating each against the world's
+ * resourceTemplates. Starts from the template defaults, then overlays any
+ * provided values (top-level and nested object children). When `input` is empty
+ * or omitted, behaves exactly like `initializeDynamicStats`.
+ */
+export async function buildDynamicStatsFromInput(
+  worldId: string,
+  input?: InputStat[] | null,
+): Promise<IDynamicStat[]> {
+  const world = await World.findById(worldId).lean();
+
+  if (!world) {
+    throw new Error('World not found');
+  }
+
+  const templates = world.resourceTemplates;
+  const base: IDynamicStat[] =
+    !templates || !Array.isArray(templates) || templates.length === 0
+      ? DEFAULT_CHARACTER_STATS.map((s) => ({ ...s }))
+      : templates.map(initStatFromTemplate);
+
+  if (!Array.isArray(input) || input.length === 0) return base;
+
+  const templatesByKey = new Map<string, IResourceTemplateDocument>();
+  for (const t of templates ?? []) templatesByKey.set(t.key, t);
+
+  for (const incoming of input) {
+    applyInputStat(base, templatesByKey.get(incoming?.k ?? ''), incoming);
+  }
+
+  return base;
+}
+
 /**
  * Initialize dynamicStats for a location from world locationResourceTemplates.
  */

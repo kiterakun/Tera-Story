@@ -63,6 +63,56 @@ describe('Characters routes', () => {
     expect(res.body.error).toBe('Playthrough not found');
   });
 
+  it('POST /api/playthroughs/:playthroughId/characters applies provided dynamicStats', async () => {
+    const worlds = (await agent.get('/api/worlds')).body.worlds;
+    const worldId = worlds[0]._id;
+    await agent.put(`/api/worlds/${worldId}`).send({
+      resourceTemplates: [
+        { key: 'HP', type: 'pool', defaultValue: 100, max: 100 },
+        { key: 'Rank', type: 'enum', options: ['A', 'B', 'C'], defaultValue: 'A' },
+        { key: 'Attributes', type: 'object', children: [{ key: 'Strength', type: 'number', defaultValue: 5, min: 0, max: 20 }] },
+      ],
+    });
+
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({
+        name: 'CustomStatHero',
+        role: 'protagonist',
+        dynamicStats: [
+          { k: 'HP', v: 75, t: 'pool', maxV: 90 },
+          { k: 'Rank', v: 'B', t: 'enum' },
+          { k: 'Attributes', t: 'object', children: [{ k: 'Strength', v: 15, t: 'number' }] },
+        ],
+      });
+
+    expect(res.status).toBe(201);
+    const stats = res.body.character.dynamicStats as Array<{ k: string; v?: unknown; maxV?: number; children?: Array<{ k: string; v?: unknown }> }>;
+    expect(stats.find((s) => s.k === 'HP')).toMatchObject({ v: 75, maxV: 90 });
+    expect(stats.find((s) => s.k === 'Rank')).toMatchObject({ v: 'B' });
+    const attrs = stats.find((s) => s.k === 'Attributes');
+    expect(attrs?.children?.find((c) => c.k === 'Strength')).toMatchObject({ v: 15 });
+  });
+
+  it('POST /api/playthroughs/:playthroughId/characters rejects out-of-range provided stats', async () => {
+    const worlds = (await agent.get('/api/worlds')).body.worlds;
+    const worldId = worlds[0]._id;
+    await agent.put(`/api/worlds/${worldId}`).send({
+      resourceTemplates: [{ key: 'Mana', type: 'number', defaultValue: 10, min: 0, max: 50 }],
+    });
+
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({
+        name: 'BadStatHero',
+        role: 'protagonist',
+        dynamicStats: [{ k: 'Mana', v: 999, t: 'number' }],
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/above maximum|maximum/i);
+  });
+
   it('GET /api/playthroughs/:playthroughId/characters lists characters', async () => {
     await agent
       .post(`/api/playthroughs/${playthroughId}/characters`)

@@ -22,6 +22,7 @@ frontend/src/
 - **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`, `WorldMapView`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận; AI map prompt khi regenerate.
 - **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form; hiển thị ở WorldDetailPage. Continent/Region/Location dùng `area` (diện tích ước lượng, không còn %).
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con.
+- **Character create stats**: `CharacterStatsEditor` (components/character) cho chỉnh chỉ số ban đầu (number/text/enum/pool/object đệ quy); `characterStats.ts` (`buildDefaultStats`/`mergeSuggestedStats`) mirror default backend; `CharacterCreatePage` gửi `dynamicStats` (backend `buildDynamicStatsFromInput` validate theo template); AI `enrichCharacter` merge `suggestedStats`.
 - **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
@@ -30,7 +31,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **915 test / 120 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **922 test / 122 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

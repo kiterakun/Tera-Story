@@ -29,8 +29,12 @@ Respond ONLY with valid JSON matching this schema:
   "goals": "One short sentence: what they want.",
   "appearance": "One or two short sentences: the most distinctive, referenceable features.",
   "suggestedStats": [
-    { "k": "HP", "v": 80, "t": "pool" },
-    { "k": "Gold", "v": 15, "t": "number" }
+    { "k": "HP", "v": 80, "t": "pool", "maxV": 100 },
+    { "k": "Gold", "v": 15, "t": "number" },
+    { "k": "Attributes", "t": "object", "children": [
+      { "k": "Strength", "v": 12, "t": "number" },
+      { "k": "Agility", "v": 9, "t": "number" }
+    ] }
   ]
 }
 ```
@@ -39,9 +43,9 @@ Respond ONLY with valid JSON matching this schema:
 
 - Use **EXACT** keys from the world's resource templates (e.g. if the template key is "Sinh Lực", use "Sinh Lực" — not "HP").
 - Stats should be coherent for a starting character: a scholar is not maxed on strength; a wanderer has little gold.
-- For `pool` type stats: set `v` as the current value.
+- For `pool` type stats: set `v` as the current value and `maxV` as the maximum.
 - For `enum` type stats: use ONLY values from the template's options array.
-- For `object` type stats: provide a complete object with all children filled in.
+- For `object` type stats: provide a `children` array with a value for EVERY child key of the template (nested objects recurse the same way).
 - For `text` type stats: short and specific, not a sentence of lore.
 
 ## Concise vs. Rambling

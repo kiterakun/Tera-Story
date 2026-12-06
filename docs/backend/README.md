@@ -28,9 +28,10 @@ backend/src/
 - **LLM sanitization**: ObjectId fields (vd whispers `relatedEntityId`) sanitize slug trước khi persist.
 - **Per-user keys**: provider key từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`), không dùng env server.
 - **Image**: queue in-memory; provider openai/custom/nvidia.
+- **Character stats**: `POST /playthroughs/:id/characters` nhận `dynamicStats` (tùy chọn) → `characterService.buildDynamicStatsFromInput` validate theo `world.resourceTemplates` (number range, enum options, pool maxV, object con đệ quy); thiếu thì dùng default.
 
 ## Testing
-Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **695 test / 61 files** (sau rework map/snapshot). `tsc`, `eslint`, `build` phải sạch.
+Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **698 test / 61 files**. `tsc`, `eslint`, `build` phải sạch.
 
 ## Khi thay đổi
 Cập nhật docs/features/story-system nếu đụng agent/tool/workflow/map. Giữ `AGENTS.md` (backend) đồng bộ.

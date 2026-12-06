@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { Character } from '../models/Character';
-import { initializeDynamicStats } from '../services/characterService';
+import { buildDynamicStatsFromInput } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
 
 const router = Router();
@@ -62,7 +62,7 @@ router.post(
     try {
       const userId = req.user!.id;
       const { playthroughId } = req.params;
-      const { name, role, description, background, personality, goals, appearance } = req.body;
+      const { name, role, description, background, personality, goals, appearance, dynamicStats } = req.body;
 
       // Validate required fields
       if (!name || typeof name !== 'string' || !name.trim()) {
@@ -98,8 +98,18 @@ router.post(
         return;
       }
 
-      // Initialize dynamic stats from world templates
-      const dynamicStats = await initializeDynamicStats(worldId.toString());
+      // Initialize dynamic stats: use client-provided values (validated against
+      // the world's resourceTemplates) when present, otherwise template defaults.
+      const providedStats = Array.isArray(dynamicStats) ? dynamicStats : undefined;
+      let stats;
+      try {
+        stats = await buildDynamicStatsFromInput(worldId.toString(), providedStats);
+      } catch (statErr) {
+        res.status(400).json({
+          error: statErr instanceof Error ? statErr.message : 'Invalid character stats',
+        });
+        return;
+      }
 
       const character = await Character.create({
         name: name.trim(),
@@ -108,7 +118,7 @@ router.post(
         playthroughId,
         worldId,
         userId,
-        dynamicStats,
+        dynamicStats: stats,
         background: background || '',
         personality: personality || '',
         goals: goals || '',

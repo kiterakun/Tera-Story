@@ -5,6 +5,7 @@ import type {
   CombatActionResponse,
   CombatEncounter,
   ConsequenceSeed,
+  DynamicStat,
   Item,
   Playthrough,
   Relationship,
@@ -58,7 +59,16 @@ export async function listCharacters(playthroughId: string): Promise<Character[]
 
 export async function createCharacter(
   playthroughId: string, 
-  characterData: { name: string; description: string; role: 'protagonist' | 'npc' }
+  characterData: {
+    name: string;
+    description: string;
+    role: 'protagonist' | 'npc';
+    background?: string;
+    personality?: string;
+    goals?: string;
+    appearance?: string;
+    dynamicStats?: DynamicStat[];
+  }
 ): Promise<Character> {
   const { data } = await api.post<{ character: Character }>(`/playthroughs/${playthroughId}/characters`, characterData);
   return data.character;

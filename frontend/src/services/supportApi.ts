@@ -49,7 +49,13 @@ export interface EnrichWorldResult {
 export interface EnrichCharacterResult {
   characterName: string;
   characterDescription: string;
-  suggestedStats: Array<{ k: string; v: string | number; t: string }>;
+  suggestedStats: Array<{
+    k: string;
+    v?: string | number;
+    t: string;
+    maxV?: number;
+    children?: Array<{ k: string; v?: string | number; t: string; maxV?: number; children?: unknown[] }>;
+  }>;
   background?: string;
   personality?: string;
   goals?: string;

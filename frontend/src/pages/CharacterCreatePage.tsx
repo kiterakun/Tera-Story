@@ -1,11 +1,11 @@
 {/* CharacterCreatePage — protagonist-first character form (W3-S05).
  *
  * Contracts kept intact (must-not-do of the brief):
- * - The create payload is unchanged: name/description/role + optional
- *   background/personality/goals/appearance, one call to
- *   storyStore.createCharacter(playthroughId, …). Dynamic stats are NOT
- *   sent — the backend initialises them from `world.resourceTemplates`
- *   (backend/src/routes/characters.ts → initializeDynamicStats).
+ * - The create payload sends name/description/role + optional
+ *   background/personality/goals/appearance and `dynamicStats` (editable
+ *   starting stats seeded from the world templates, validated server-side).
+ *   When omitted, the backend initialises them from `world.resourceTemplates`
+ *   (backend/src/routes/characters.ts → buildDynamicStatsFromInput).
  * - The role defaults to 'protagonist' (same behaviour as before).
  * - Context (worldId / playthroughId) comes from useParams. The store is
  *   only a display fallback for the world segment, and the back link
@@ -28,6 +28,14 @@ import { AiCharacterGenerator } from '../components/game/AiCharacterGenerator';
 import { Spinner } from '../design-system/Spinner';
 import { useCharacterDraft } from '../hooks/useCharacterDraft';
 import { DraftResumeBanner } from '../components/DraftResumeBanner';
+import {
+  CharacterStatsEditor,
+} from '../components/character/CharacterStatsEditor';
+import {
+  buildDefaultStats,
+  mergeSuggestedStats,
+} from '../components/character/characterStats';
+import type { DynamicStat } from '../types/entities';
 import {
   Badge,
   Button,
@@ -71,6 +79,9 @@ export default function CharacterCreatePage() {
   const [error, setError] = useState<string | null>(null);
   const [isEnriching, setIsEnriching] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
+  // Editable starting stats, seeded from the world's resourceTemplates.
+  const [statValues, setStatValues] = useState<DynamicStat[]>([]);
+  const resourceTemplates = world?.resourceTemplates ?? [];
 
   // Draft persistence — useCharacterDraft reads/writes the useDraftStore
   // slot for character forms. The banner appears on mount when a
@@ -115,6 +126,14 @@ export default function CharacterCreatePage() {
     }
   }, [playthroughId, playthrough, fetchPlaythrough]);
 
+  // Seed / reseed the editable stats whenever the world's resource templates
+  // change (world loads async after the page mounts).
+  const resourceTemplateKey = JSON.stringify(resourceTemplates);
+  useEffect(() => {
+    setStatValues(buildDefaultStats(resourceTemplates));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resourceTemplateKey]);
+
   // The world segment comes from the URL when the route carries it;
   // otherwise it is resolved from the fetched playthrough (display + exit
   // target only — the context bars decide visibility from the URL).
@@ -126,8 +145,6 @@ export default function CharacterCreatePage() {
   // back link. When the route has none we show a contextual notice
   // instead of a form that would post to `/undefined`.
   const hasPlaythroughContext = Boolean(playthroughId);
-
-  const resourceTemplates = world?.resourceTemplates ?? [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,6 +169,7 @@ export default function CharacterCreatePage() {
         ...(personality ? { personality } : {}),
         ...(goals ? { goals } : {}),
         ...(appearance ? { appearance } : {}),
+        ...(statValues.length > 0 ? { dynamicStats: statValues } : {}),
       });
       showSuccess(t.toast.characterCreated);
       navigate(`/worlds/${realWorldId}/playthroughs/${playthroughId}`);
@@ -182,6 +200,9 @@ export default function CharacterCreatePage() {
       if (result.personality) setPersonality(result.personality);
       if (result.goals) setGoals(result.goals);
       if (result.appearance) setAppearance(result.appearance);
+      if (result.suggestedStats && result.suggestedStats.length > 0) {
+        setStatValues(mergeSuggestedStats(resourceTemplates, result.suggestedStats));
+      }
       showSuccess(t.toast.characterEnriched);
     } catch (err: unknown) {
       const message = err && typeof err === 'object' && 'response' in err
@@ -194,14 +215,18 @@ export default function CharacterCreatePage() {
     }
   };
 
-  const initialStats = resourceTemplates.map((res) => ({
-    k: res.key,
-    type: res.type,
-    displayFormat: res.displayFormat,
-    defaultValue: res.defaultValue,
-    min: res.min,
-    max: res.max,
-  }));
+  const previewStats = statValues.map((stat) => {
+    const tpl = resourceTemplates.find((r) => r.key === stat.k);
+    let display: string;
+    if (stat.t === 'object') {
+      display = t.characterCreate.objectValue;
+    } else if (tpl?.displayFormat && typeof stat.v === 'number' && !tpl.displayFormat.includes('{m}')) {
+      display = tpl.displayFormat.replace('{v}', String(stat.v));
+    } else {
+      display = String(stat.v ?? '');
+    }
+    return { k: stat.k, display };
+  });
 
   const previewCursor = (
     <Card variant="panel" className="p-0 overflow-hidden">
@@ -241,23 +266,19 @@ export default function CharacterCreatePage() {
           <p className="text-[10px] uppercase tracking-[0.18em] text-ink-2">
             {t.characterCreate.previewStats}
           </p>
-          {initialStats.length === 0 ? (
+          {previewStats.length === 0 ? (
             <p className="text-xs text-ink-2 italic">
               {t.characterCreate.noTemplates}
             </p>
           ) : (
             <dl className="space-y-2">
-              {initialStats.map((stat) => (
+              {previewStats.map((stat) => (
                 <div
                   key={stat.k}
                   className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2"
                 >
                   <dt className="text-xs text-ink-2 truncate">{stat.k}</dt>
-                  <dd className="text-xs font-medium text-ink">
-                    {stat.displayFormat && typeof stat.defaultValue === 'number' && !stat.displayFormat.includes('{m}')
-                      ? stat.displayFormat.replace('{v}', String(stat.defaultValue))
-                      : (stat.defaultValue ?? stat.type)}
-                  </dd>
+                  <dd className="text-xs font-medium text-ink">{stat.display}</dd>
                 </div>
               ))}
             </dl>
@@ -512,8 +533,22 @@ export default function CharacterCreatePage() {
                     wrapperClassName="[&_textarea]:font-read [&_textarea]:min-h-[80px]"
                   />
                 </div>
+              </CardBody>
+            </Card>
 
-                <div className="rounded-xl border border-line bg-surface-2 p-4">
+            <Card variant="panel">
+              <CardHeader className="border-b border-line px-5 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-display font-semibold text-ink">
+                    {t.characterCreate.initialStats}
+                  </h2>
+                  <Badge variant="rarity" rarity="uncommon" size="sm" shape="square">
+                    {t.characterCreate.fromTemplates}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardBody className="p-5 space-y-4">
+                <div className="rounded-xl border border-line bg-surface-2 p-3">
                   <div className="flex items-start gap-3">
                     <Info size={18} className="text-accent mt-0.5 shrink-0" aria-hidden="true" />
                     <p className="text-xs text-ink-2 leading-relaxed">
@@ -521,6 +556,11 @@ export default function CharacterCreatePage() {
                     </p>
                   </div>
                 </div>
+                <CharacterStatsEditor
+                  templates={resourceTemplates}
+                  stats={statValues}
+                  onChange={setStatValues}
+                />
               </CardBody>
             </Card>
 
