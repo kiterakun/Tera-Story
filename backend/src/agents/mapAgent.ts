@@ -75,6 +75,35 @@ function defaultWorldArea(): number {
   return 510_100_000;
 }
 
+/**
+ * A sensible, NON-ZERO default area (in km²) for a location, by type.
+ * Locations are small, human-scale places — they should never inherit a
+ * world-scale unit (e.g. "năm ánh sáng"/AU) or fall back to 0, which reads
+ * as meaningless ("0 năm ánh sáng"). Values are ≥ 1 so they never round to 0
+ * in the UI (formatArea rounds).
+ */
+export function defaultLocationArea(type: string): number {
+  switch (type) {
+    case 'town':
+      return 5;
+    case 'dungeon':
+      return 2;
+    case 'wilderness':
+      return 50;
+    case 'ruin':
+      return 3;
+    case 'sanctuary':
+      return 1;
+    case 'crossroad':
+      return 1;
+    default:
+      return 1;
+  }
+}
+
+/** The small unit used for locations by default (never a world-scale unit). */
+const DEFAULT_LOCATION_UNIT = 'km²';
+
 /** Evenly spread a normalised position that avoids exact duplicates. */
 function jitterPoint(index: number, total: number): { x: number; y: number } {
   if (total <= 1) return { x: 0.5, y: 0.5 };
@@ -101,7 +130,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
     );
   }
 
-  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalArea} ${areaUnit}.${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Every area is an estimated magnitude (no percentages). Each continent, region and seed location also has its own "areaUnit" (the unit its area is expressed in) — use "${areaUnit}" by default, but you may pick a more fitting unit for a given level or place (e.g. m², ha, km², AU). Make the numbers add up: all continents' area should sum to about ${totalArea}; within each continent, its regions' area should sum to about that continent's area; within each region, its seed locations' area should sum to about that region's area (convert units sensibly when they differ). Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
+  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nTotal world area: ${totalArea} ${areaUnit}.${hint ? `\nUser map hint (follow it closely — counts, themes, layout): ${hint}` : ''}\n\nGenerate a world map with continents and regions that fit this world. Every area is an estimated magnitude (no percentages). Each continent, region and seed location also has its own "areaUnit" (the unit its area is expressed in). Continents and regions use "${areaUnit}" by default (pick a more fitting unit for a level if better, e.g. m², ha, km², AU). Seed LOCATIONS are small, human-scale places: give each a NON-ZERO area in a SMALL unit (m², ha, or km²) — do NOT use the world-scale unit (e.g. "${areaUnit}") for a location, and never leave a location area at 0. Make the numbers add up: all continents' area should sum to about ${totalArea}; within each continent, its regions' area should sum to about that continent's area; within each region, its seed locations' area should sum to about that region's area (convert units sensibly when they differ). Place centres on a normalised [0,1] grid and list symmetric neighbours. For each region, seed 2-4 undiscovered locations.`;
 
   const result = streamText({
     model,
@@ -165,6 +194,7 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
         const seedStats = await initializeLocationDynamicStats(worldId);
         for (let li = 0; li < seeds.length; li += 1) {
           const seed = seeds[li]!;
+          const seedArea = Number(seed.area);
           await addLocation({
             regionId: region._id.toString(),
             playthroughId: undefined as unknown as string,
@@ -173,8 +203,10 @@ export async function generateWorldMap(params: MapAgentParams): Promise<Generate
             type: seed.type,
             dynamicStats: seedStats,
             pos: clampPoint(seed.pos ?? jitterPoint(li, seeds.length)),
-            area: Number(seed.area) || 0,
-            areaUnit: seed.areaUnit || areaUnit,
+            // Locations are small places: default to km² (never the world-scale
+            // unit) and a non-zero estimate so they never show "0 năm ánh sáng".
+            area: seedArea > 0 ? seedArea : defaultLocationArea(seed.type),
+            areaUnit: seed.areaUnit || DEFAULT_LOCATION_UNIT,
             status: 'undiscovered',
             autoConnect: true,
           });
@@ -316,8 +348,9 @@ export async function addLocation(params: AddLocationParams): Promise<ILocationD
     status: status ?? 'known',
     connectedLocations,
     pos: clampPoint(pos),
-    area: typeof area === 'number' ? area : 0,
-    areaUnit: areaUnit || region.areaUnit || 'km²',
+    // Never persist a meaningless 0 / world-scale unit for a location.
+    area: typeof area === 'number' && area > 0 ? area : defaultLocationArea(type),
+    areaUnit: areaUnit || DEFAULT_LOCATION_UNIT,
     dynamicStats: stats,
   });
 

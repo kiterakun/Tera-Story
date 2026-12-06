@@ -64,8 +64,8 @@ For each seed location:
 - **name**: Specific place name in {{language}}.
 - **description**: 2-3 sentences that make it feel real and lived-in.
 - **type**: one of `town | dungeon | wilderness | ruin | sanctuary | crossroad`.
-- **area**: number — estimated area (locations should sum to about the region's `area`).
-- **areaUnit**: string — the unit of that `area` (default the world unit; pick a fitting one if better).
+- **area**: number — estimated area, NON-ZERO (locations should sum to about the region's `area`).
+- **areaUnit**: string — the unit of that `area`. Locations are small, human-scale places: use a SMALL unit (m², ha, or km²). Do NOT use the world-scale unit (e.g. năm ánh sáng, AU) for a location, and never leave the area at 0.
 - **pos**: `{ "x": 0..1, "y": 0..1 }` in the region frame.
 
 ## Design Principles

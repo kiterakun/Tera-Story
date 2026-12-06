@@ -4,6 +4,7 @@
 
 - `World.totalArea` (magnitude trong đơn vị `World.areaUnit`; mapAgent tự sinh nếu trống, theo genre).
 - Continent/Region/Location: `area` + `areaUnit` riêng — **diện tích ước lượng tự nhập**, mỗi thực thể có đơn vị riêng (mặc định theo world, có thể khác).
+- **Location luôn dùng đơn vị nhỏ, non-zero**: `addLocation`/`generateWorldMap` mặc định `areaUnit='km²'` (KHÔNG kế thừa đơn vị world-scale như "năm ánh sáng"/AU) và area mặc định theo type (`defaultLocationArea`: town 5, dungeon 2, wilderness 50, ruin 3, sanctuary/crossroad 1) → không bao giờ hiển thị "0 năm ánh sáng".
 - Không dẫn xuất km²: mỗi cấp lưu thẳng `area`/`areaUnit`; agent sinh map được prompt để các số **khớp** xuống theo tầng (lục địa ~ tổng; vùng ~ lục địa; location ~ vùng), quy đổi đơn vị hợp lý khi khác nhau.
 - Áp dụng cho **world mới** (world cũ không migrate).
 
