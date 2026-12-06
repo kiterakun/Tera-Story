@@ -13,9 +13,12 @@ import { Organization } from '../../models/Organization';
 import { Continent } from '../../models/Continent';
 import { Region } from '../../models/Region';
 import { Location } from '../../models/Location';
+import { MapNode } from '../../models/MapNode';
 import type {
   IWorldSnapshot,
   ILocationNode,
+  IMapNodeRef,
+  IReachableNode,
   ICharacterRef,
   IEntityRef,
   IRelationshipRef,
@@ -23,9 +26,17 @@ import type {
   ICombatRef,
   IOrganizationRef,
 } from '../../types/agent.types';
+import { DEFAULT_MOVEMENT, type IMovement } from '../../types/character.types';
 import {
   clampPoint,
+  directionBetween,
 } from './mapGeometry';
+import {
+  reachableWithin,
+  reconstructPath,
+  type MovementGraph,
+  type MovementNode,
+} from './movementGraph';
 
 export interface BuildSnapshotParams {
   playthroughId: string;
@@ -83,6 +94,117 @@ function toLocNode(
     pos: clampPoint(loc.pos),
     connectedLocationIds: (loc.connectedLocations ?? []).map((id) => id.toString()),
     dynamicStats: Object.fromEntries((loc.dynamicStats ?? []).map((s) => [s.k, s.v])),
+  };
+}
+
+type MapNodeDoc = {
+  _id: { toString(): string };
+  parentId?: { toString(): string } | null;
+  level: number;
+  tierType: string;
+  name: string;
+  description: string;
+  status: string;
+  area?: number;
+  areaUnit?: string;
+  pos?: { x: number; y: number };
+  neighbors?: Array<{ toString(): string }>;
+  connectedNodeIds?: Array<{ toString(): string }>;
+  mandatory?: Record<string, unknown>;
+  dynamicStats?: Array<{ k: string; v: string | number | boolean }>;
+};
+
+function toMapNodeRef(n: MapNodeDoc): IMapNodeRef {
+  return {
+    id: n._id.toString(),
+    name: n.name,
+    tierType: n.tierType,
+    level: n.level,
+    description: n.description,
+    status: n.status,
+    area: n.area,
+    areaUnit: n.areaUnit,
+    pos: clampPoint(n.pos),
+    parentId: n.parentId ? n.parentId.toString() : null,
+    neighborIds: (n.neighbors ?? []).map((id) => id.toString()),
+    connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+    mandatory: n.mandatory,
+    dynamicStats: Object.fromEntries((n.dynamicStats ?? []).map((s) => [s.k, s.v])),
+  };
+}
+
+function toMovementNode(n: MapNodeDoc): MovementNode {
+  return {
+    id: n._id.toString(),
+    name: n.name,
+    tierType: n.tierType,
+    level: n.level,
+    pos: clampPoint(n.pos),
+    area: n.area,
+    areaUnit: n.areaUnit,
+    connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+  };
+}
+
+/**
+ * Build the multiverse map + movement context from MapNode documents.
+ * Returns the `mapTree` skeleton and the protagonist's reachable nodes.
+ */
+async function buildMapNodeContext(
+  worldId: string,
+  scale: string | undefined,
+  currentNodeId: string | null | undefined,
+  protagonist: { movement?: IMovement } | undefined,
+): Promise<{ mapTree: IWorldSnapshot['mapTree']; movement?: IWorldSnapshot['movement'] }> {
+  const nodes = (await MapNode.find({ worldId }).lean()) as unknown as MapNodeDoc[];
+  const nodeRefs = nodes.map(toMapNodeRef);
+
+  let currentId = currentNodeId ?? null;
+  if (!currentId || !nodes.some((n) => n._id.toString() === currentId)) {
+    // Top node = the one without a parent; fall back to the minimum level.
+    const top = nodes.find((n) => !n.parentId) ?? nodes.reduce<MapNodeDoc | null>(
+      (best, n) => (best === null || n.level < best.level ? n : best),
+      null,
+    );
+    currentId = top?._id.toString() ?? nodes[0]?._id.toString() ?? null;
+  }
+
+  const mapTree: IWorldSnapshot['mapTree'] = {
+    scale,
+    nodes: nodeRefs,
+    currentNodeId: currentId,
+  };
+
+  // ── Movement reachability ──
+  const move: IMovement = protagonist?.movement ?? DEFAULT_MOVEMENT;
+  const graph: MovementGraph = new Map();
+  for (const n of nodes) graph.set(n._id.toString(), toMovementNode(n));
+
+  let reachable: IReachableNode[] = [];
+  if (currentId && graph.has(currentId)) {
+    const reach = reachableWithin(currentId, move, graph);
+    const cur = graph.get(currentId)!;
+    reachable = [...reach.entries()]
+      .filter(([id]) => id !== currentId)
+      .map(([id, entry]) => {
+        const target = graph.get(id)!;
+        const path = reconstructPath(reach, currentId!, id).slice(1);
+        return {
+          id,
+          name: target.name ?? id,
+          tierType: target.tierType,
+          level: target.level,
+          costKm: Math.round(entry.costKm * 100) / 100,
+          direction: directionBetween(cur.pos, target.pos),
+          path,
+        };
+      })
+      .sort((a, b) => a.costKm - b.costKm);
+  }
+
+  return {
+    mapTree,
+    movement: { mode: move.mode, range: move.range, unit: move.unit, reachable },
   };
 }
 
@@ -365,8 +487,21 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
 
   const director = playthrough.directorSettings ?? { tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' };
 
+  // ── Multiverse map + movement (new model) ──
+  const protagonist = characters.find((c) => c.role === 'protagonist');
+  const mapNodeContext = world.mapScale
+    ? await buildMapNodeContext(
+        playthrough.worldId.toString(),
+        world.mapScale,
+        playthrough.currentNodeId?.toString() ?? null,
+        protagonist ? { movement: protagonist.movement } : undefined,
+      )
+    : { mapTree: { scale: undefined, nodes: [], currentNodeId: null } as IWorldSnapshot['mapTree'], movement: undefined };
+
   return {
-    world: { name: world.name, genre: world.genre, description: world.description, totalArea, areaUnit },
+    world: { name: world.name, genre: world.genre, description: world.description, totalArea, areaUnit, mapScale: world.mapScale },
+    mapTree: mapNodeContext.mapTree,
+    movement: mapNodeContext.movement,
     map: {
       continents: continentsSkeleton,
       currentContinent,

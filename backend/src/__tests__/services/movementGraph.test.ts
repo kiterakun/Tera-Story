@@ -1,0 +1,118 @@
+import { describe, it, expect } from 'vitest';
+import {
+  toKm,
+  areaUnitToKm2,
+  nodeRadiusKm,
+  weightKm,
+  edgeAllowed,
+  reachableWithin,
+  reconstructPath,
+  type MovementGraph,
+  type MovementNode,
+} from '../../services/story/movementGraph';
+import type { IMovement } from '../../types/character.types';
+
+function node(partial: Partial<MovementNode> & { id: string }): MovementNode {
+  return {
+    tierType: 'location',
+    level: 4,
+    pos: { x: 0.5, y: 0.5 },
+    connectedNodeIds: [],
+    ...partial,
+  };
+}
+
+const foot: IMovement = { mode: 'foot', range: 10, unit: 'km', costPerKm: 1 };
+
+describe('movementGraph units', () => {
+  it('converts movement ranges to km', () => {
+    expect(toKm(0, 'km')).toBe(Infinity);
+    expect(toKm(5, 'km')).toBe(5);
+    expect(toKm(1000, 'm')).toBe(1);
+    expect(toKm(1, 'thiên lý')).toBe(500);
+    expect(toKm(1, 'vũ trụ')).toBe(Infinity);
+  });
+
+  it('converts areas to km² and derives radius', () => {
+    expect(areaUnitToKm2(1, 'ha')).toBeCloseTo(0.01);
+    expect(areaUnitToKm2(1, 'nghìn km²')).toBe(1000);
+    expect(nodeRadiusKm(0)).toBe(0);
+    expect(nodeRadiusKm(Math.PI, 'km²')).toBeCloseTo(1);
+  });
+});
+
+describe('weightKm', () => {
+  it('uses an explicit edge override when present', () => {
+    const a = node({ id: 'a', edgeMeta: { b: { weightKm: 42 } } });
+    const b = node({ id: 'b' });
+    expect(weightKm(a, b)).toBe(42);
+  });
+
+  it('falls back to a positive heuristic', () => {
+    const a = node({ id: 'a', area: Math.PI, areaUnit: 'km²' });
+    const b = node({ id: 'b', area: Math.PI, areaUnit: 'km²', pos: { x: 0.9, y: 0.5 } });
+    expect(weightKm(a, b)).toBeGreaterThan(0);
+  });
+});
+
+describe('edgeAllowed (portal gating)', () => {
+  const a = node({ id: 'a', edgeMeta: { b: { portal: true } } });
+  const b = node({ id: 'b' });
+
+  it('blocks portal edges for normal movement', () => {
+    expect(edgeAllowed(a, b, foot)).toBe(false);
+  });
+
+  it('allows portal edges for teleport mode', () => {
+    const tp: IMovement = { mode: 'teleport', range: 0, unit: 'km' };
+    expect(edgeAllowed(a, b, tp)).toBe(true);
+  });
+});
+
+describe('reachableWithin (Dijkstra)', () => {
+  it('reaches only nodes within range', () => {
+    const graph: MovementGraph = new Map();
+    graph.set('S', node({ id: 'S', connectedNodeIds: ['A', 'B'] }));
+    graph.set('A', node({ id: 'A', connectedNodeIds: ['S', 'C'] }));
+    graph.set('B', node({ id: 'B', connectedNodeIds: ['S'] }));
+    graph.set('C', node({ id: 'C', connectedNodeIds: ['A'] }));
+    // Give explicit cheap edges so the test is deterministic.
+    for (const [u, n] of graph) {
+      n.edgeMeta = {};
+      for (const v of n.connectedNodeIds) n.edgeMeta[v] = { weightKm: u === 'S' && v === 'B' ? 100 : 3 };
+    }
+
+    const reach = reachableWithin('S', foot, graph);
+    expect(reach.has('S')).toBe(true);
+    expect(reach.has('A')).toBe(true);
+    expect(reach.has('C')).toBe(true); // S->A->C = 6km ≤ 10
+    expect(reach.has('B')).toBe(false); // 100km > 10
+    expect(reach.get('C')!.costKm).toBeCloseTo(6);
+  });
+
+  it('treats range 0 as unlimited within the graph', () => {
+    const graph: MovementGraph = new Map();
+    graph.set('S', node({ id: 'S', connectedNodeIds: ['A'], edgeMeta: { A: { weightKm: 1e9 } } }));
+    graph.set('A', node({ id: 'A', connectedNodeIds: ['S'] }));
+    const tp: IMovement = { mode: 'teleport', range: 0, unit: 'km' };
+    const reach = reachableWithin('S', tp, graph);
+    expect(reach.has('A')).toBe(true);
+  });
+
+  it('reconstructs a path', () => {
+    const graph: MovementGraph = new Map();
+    graph.set('S', node({ id: 'S', connectedNodeIds: ['A'], edgeMeta: { A: { weightKm: 3 } } }));
+    graph.set('A', node({ id: 'A', connectedNodeIds: ['S', 'C'], edgeMeta: { C: { weightKm: 3 } } }));
+    graph.set('C', node({ id: 'C', connectedNodeIds: ['A'] }));
+    const reach = reachableWithin('S', foot, graph);
+    expect(reconstructPath(reach, 'S', 'C')).toEqual(['S', 'A', 'C']);
+  });
+
+  it('does not cross a portal edge in foot mode', () => {
+    const graph: MovementGraph = new Map();
+    graph.set('S', node({ id: 'S', connectedNodeIds: ['P'], edgeMeta: { P: { portal: true } } }));
+    graph.set('P', node({ id: 'P', connectedNodeIds: ['S'] }));
+    const reach = reachableWithin('S', foot, graph);
+    expect(reach.has('P')).toBe(false);
+  });
+});

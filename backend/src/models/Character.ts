@@ -12,6 +12,8 @@ export interface ICharacterDocument extends Document {
   userId: mongoose.Types.ObjectId;
   createdInChapterId?: mongoose.Types.ObjectId;
   dynamicStats: IDynamicStat[];
+  /** How this character travels between map nodes (movement capability). */
+  movement?: import('../types/character.types').IMovement;
   background: string;
   personality: string;
   goals: string;
@@ -79,6 +81,13 @@ const CharacterSchema = new Schema<ICharacterDocument>(
     dynamicStats: {
       type: [DynamicStatSchema],
       default: [],
+    },
+    movement: {
+      mode: { type: String, enum: ['foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom'] },
+      range: { type: Number, min: 0 },
+      unit: { type: String },
+      costPerKm: { type: Number, min: 0 },
+      conditions: { type: String },
     },
     background: {
       type: String,

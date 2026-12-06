@@ -40,6 +40,13 @@ export const DEFAULT_DIRECTOR_SETTINGS: IDirectorSettings = {
   narrativeStyle: 'balanced',
 };
 
+/** The protagonist is on the way to `toNodeId` while still at `fromNodeId`. */
+export interface ITravelStatus {
+  fromNodeId: mongoose.Types.ObjectId;
+  toNodeId: mongoose.Types.ObjectId;
+  mode: import('../types/character.types').IMovement['mode'];
+}
+
 export interface IPlaythroughDocument extends Document {
   name: string;
   worldId: mongoose.Types.ObjectId;
@@ -52,7 +59,10 @@ export interface IPlaythroughDocument extends Document {
   // Echoes
   echoesCount: number;
   echoesResolvedCount: number;
-  // Location tracking
+  // Location tracking (new multiverse model)
+  currentNodeId: mongoose.Types.ObjectId | null;
+  travelStatus?: ITravelStatus | null;
+  // Legacy single-location tracking (old 4-level worlds only)
   currentLocationId: mongoose.Types.ObjectId | null;
   // Whispers
   lastActiveAt: Date;
@@ -105,6 +115,9 @@ const PlaythroughSchema = new Schema<IPlaythroughDocument>(
     echoesResolvedCount: { type: Number, default: 0, min: 0 },
     // Location tracking
     currentLocationId: { type: Schema.Types.ObjectId, ref: 'Location', default: null },
+    // Multiverse map tracking
+    currentNodeId: { type: Schema.Types.ObjectId, ref: 'MapNode', default: null },
+    travelStatus: { type: Schema.Types.Mixed, default: null },
     // Whispers
     lastActiveAt: { type: Date, default: Date.now },
     lastWhispersViewedAt: { type: Date, default: null },

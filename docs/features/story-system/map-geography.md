@@ -1,6 +1,17 @@
 # Map & Geography
 
-## Định lượng diện tích
+## Mô hình đa tầng (Multiverse — world mới)
+
+- **MapNode** (`models/MapNode.ts`): 1 collection đệ quy (parentId + level + tierType). `tierType ∈ {multiverse, world, planet, region, location}`; `level` = chỉ số tuyệt đối (0=multiverse … 4=location).
+- **Quy mô** (`World.mapScale`): `multiverse` (5 tầng) / `world` (4) / `planet` (3) / `region`=siêu lục địa (3). Khoá tầng trên; số tầng biến thiên. World không có `mapScale` = legacy 4 tầng (ẩn khỏi map mới).
+- **Chỉ số**: `mandatory` (khoá theo tier, agent không tạo) + `dynamicStats` (agent chỉ sinh phần này). `defaultMandatory()`/`defaultAreaUnit()` trong `mapAgent.ts`.
+- **Diện tích**: thang đơn vị theo tầng (location km² → multiverse năm ánh sáng); con ≤ cha, tầng cao nhất không chặn.
+- **Sinh map**: `mapDraftAgent.generateMapDraft()` → draft JSON cho customizer (không persist); `mapAgent.upsertMapNodes()` → tạo 1 node + con cháu trong 1 lần (không ép sâu).
+- **Di chuyển**: `services/story/movementGraph.ts` — Dijkstra trọng số (km) trên `connectedNodeIds`; `reachableWithin(start, movement, graph)`; portal/teleport gate; `toKm(range, unit)`. `Character.movement` (mode/range/unit/costPerKm/conditions).
+- **Snapshot**: `worldSnapshot` điền `mapTree` (toàn node) + `movement.reachable[]` (kèm costKm, direction, path) khi world có `mapScale`.
+- **Playthrough**: `currentNodeId` (node bất kỳ tầng) + `travelStatus {fromNodeId,toNodeId,mode}`; node `status='traveling'` = đang trên đường.
+
+## Định lượng diện tích (legacy 4 tầng)
 
 - `World.totalArea` (magnitude trong đơn vị `World.areaUnit`; mapAgent tự sinh nếu trống, theo genre).
 - Continent/Region/Location: `area` + `areaUnit` riêng — **diện tích ước lượng tự nhập**, mỗi thực thể có đơn vị riêng (mặc định theo world, có thể khác).

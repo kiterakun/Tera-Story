@@ -17,6 +17,18 @@ export interface IOrganizationTemplateDocument {
   defaultStats: IResourceTemplateDocument[];
 }
 
+/** World scale chosen at creation — fixes the TOP tier; the number of tiers varies. */
+export type WorldMapScale = 'multiverse' | 'world' | 'planet' | 'region';
+
+/** Tier types from the top down for each scale (index 0 = top tier). */
+export const MAP_SCALE_TIERS: Record<WorldMapScale, string[]> = {
+  multiverse: ['multiverse', 'world', 'planet', 'region', 'location'],
+  world: ['world', 'planet', 'region', 'location'],
+  planet: ['planet', 'region', 'location'],
+  // Siêu lục địa: top tier is a super-continent (the planet/continent tier).
+  region: ['planet', 'region', 'location'],
+};
+
 export interface IWorldDocument extends Document {
   name: string;
   description: string;
@@ -31,6 +43,8 @@ export interface IWorldDocument extends Document {
   totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng', 'AU'). Defaults to 'km²'. */
   areaUnit?: string;
+  /** Chosen world scale — fixes the top tier. Absent = legacy 4-level world (hidden from the new map). */
+  mapScale?: WorldMapScale;
   resourceTemplates: IResourceTemplateDocument[];
   locationResourceTemplates: IResourceTemplateDocument[];
   organizationTemplates: IOrganizationTemplateDocument[];
@@ -108,6 +122,10 @@ const WorldSchema = new Schema<IWorldDocument>(
     areaUnit: {
       type: String,
       default: 'km²',
+    },
+    mapScale: {
+      type: String,
+      enum: ['multiverse', 'world', 'planet', 'region'],
     },
     deletedAt: { type: Date, default: null },
     resourceTemplates: {

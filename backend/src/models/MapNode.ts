@@ -1,0 +1,161 @@
+import mongoose, { Schema, Document } from 'mongoose';
+import { IDynamicStat } from '../types/character.types';
+
+/** The five tier types, ordered top → bottom by `level` (0 = top). */
+export type MapTierType = 'multiverse' | 'world' | 'planet' | 'region' | 'location';
+
+export const MAP_TIER_ORDER: MapTierType[] = ['multiverse', 'world', 'planet', 'region', 'location'];
+
+/** Node lifecycle status. `traveling` = the protagonist is on the way (still at `fromNodeId`). */
+export type MapNodeStatus = 'undiscovered' | 'known' | 'visited' | 'cleared' | 'traveling';
+
+export interface IMapNodeDocument extends Document {
+  worldId: mongoose.Types.ObjectId;
+  /** Parent node (null for the top tier of a world). */
+  parentId: mongoose.Types.ObjectId | null;
+  /** Set for playthrough-scoped nodes; null/undefined for world-level nodes. */
+  playthroughId?: mongoose.Types.ObjectId | null;
+  /** Depth as an absolute tier index (0 = multiverse … 4 = location). */
+  level: number;
+  tierType: MapTierType;
+  name: string;
+  description: string;
+  /** Estimated area (magnitude in `areaUnit`). Optional — top tiers are unbounded. */
+  area?: number;
+  areaUnit: string;
+  /** Normalised centre/position within the parent frame [0,1]. */
+  pos: { x: number; y: number };
+  /** Symmetric adjacency (same tier). */
+  neighbors: mongoose.Types.ObjectId[];
+  /** Travel graph edges (any tier), optionally weighted. */
+  connectedNodeIds: mongoose.Types.ObjectId[];
+  status: MapNodeStatus;
+  /** Locked mandatory metrics for this tier (agent must NOT recreate). */
+  mandatory: Record<string, unknown>;
+  /** User/AI custom metrics (agent only writes these). */
+  dynamicStats: IDynamicStat[];
+  /** Chapter that created this node (for idempotent tools-phase cleanup). */
+  createdInChapterId?: mongoose.Types.ObjectId | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+const DynamicStatSchema = new Schema(
+  {
+    k: { type: String, required: true },
+    v: { type: Schema.Types.Mixed },
+    t: { type: String, required: true },
+    maxV: { type: Number },
+    children: { type: [Schema.Types.Mixed], default: undefined },
+  },
+  { _id: false }
+);
+
+const MapNodeSchema = new Schema<IMapNodeDocument>(
+  {
+    worldId: {
+      type: Schema.Types.ObjectId,
+      ref: 'World',
+      required: true,
+    },
+    parentId: {
+      type: Schema.Types.ObjectId,
+      ref: 'MapNode',
+      default: null,
+    },
+    playthroughId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Playthrough',
+      required: false,
+    },
+    level: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    tierType: {
+      type: String,
+      enum: MAP_TIER_ORDER,
+      required: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    description: {
+      type: String,
+      default: '',
+    },
+    area: {
+      type: Number,
+      min: 0,
+    },
+    areaUnit: {
+      type: String,
+      default: 'km²',
+    },
+    pos: {
+      x: { type: Number, min: 0, max: 1, default: 0.5 },
+      y: { type: Number, min: 0, max: 1, default: 0.5 },
+    },
+    neighbors: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'MapNode',
+      },
+    ],
+    connectedNodeIds: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'MapNode',
+      },
+    ],
+    status: {
+      type: String,
+      enum: ['undiscovered', 'known', 'visited', 'cleared', 'traveling'],
+      default: 'known',
+    },
+    mandatory: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
+    dynamicStats: {
+      type: [DynamicStatSchema],
+      default: [],
+    },
+    createdInChapterId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Chapter',
+      default: null,
+    },
+    archivedAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+MapNodeSchema.index({ worldId: 1, parentId: 1 });
+MapNodeSchema.index({ worldId: 1, level: 1 });
+MapNodeSchema.index({ playthroughId: 1 });
+// Partial unique index: one active node per name per parent per playthrough scope.
+MapNodeSchema.index(
+  { parentId: 1, playthroughId: 1, name: 1 },
+  { unique: true, partialFilterExpression: { archivedAt: null, deletedAt: null } }
+);
+
+// Soft delete: auto-filter non-deleted and non-archived documents.
+MapNodeSchema.pre(['find', 'findOne', 'findOneAndUpdate', 'countDocuments'], function () {
+  const filter = this.getFilter() as Record<string, unknown>;
+  if (!('deletedAt' in filter)) {
+    this.setQuery({ ...filter, deletedAt: null });
+  }
+  if (!('archivedAt' in filter)) {
+    const currentFilter = this.getFilter() as Record<string, unknown>;
+    this.setQuery({ ...currentFilter, archivedAt: null });
+  }
+});
+
+export const MapNode = mongoose.model<IMapNodeDocument>('MapNode', MapNodeSchema);

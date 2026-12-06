@@ -1,5 +1,24 @@
 export type CharacterStatus = 'active' | 'dead' | 'injured' | 'missing';
 
+/** How a character gets around. `range: 0` = unlimited (within context). */
+export interface IMovement {
+  mode: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
+  /** Max travel cost per move; 0 = unlimited (teleport / godlike). */
+  range: number;
+  unit: 'm' | 'km' | 'thiên lý' | 'dặm' | 'AU' | 'năm ánh sáng' | 'vũ trụ' | 'custom';
+  /** Multiplier on distance (e.g. flight 0.5). Defaults to 1. */
+  costPerKm?: number;
+  /** Special condition required for portal/teleport edges (e.g. "portal mở"). */
+  conditions?: string;
+}
+
+export const DEFAULT_MOVEMENT: IMovement = {
+  mode: 'foot',
+  range: 10,
+  unit: 'km',
+  costPerKm: 1,
+};
+
 export interface IDynamicStat {
   k: string;   // key — matches world resourceTemplate.key
   v: string | number | boolean; // value
@@ -27,6 +46,7 @@ export interface ICharacter extends ICharacterBase {
   userId: string;
   createdInChapterId?: string;
   dynamicStats: IDynamicStat[];
+  movement?: IMovement;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

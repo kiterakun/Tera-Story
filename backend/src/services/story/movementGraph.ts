@@ -1,0 +1,254 @@
+import type { IMovement } from '../../types/character.types';
+import { distanceBetween, type Point } from './mapGeometry';
+
+/**
+ * Weighted movement graph for the multiverse map (any tier).
+ *
+ * A node can be reached from any other node (child, parent, sibling, ancestor)
+ * as long as the accumulated travel cost stays within the character's movement
+ * range. Costs are in kilometres so every movement unit is comparable.
+ *
+ * Edge cost (`weightKm`) resolution order:
+ *   1. explicit per-edge override (`edgeMeta[id].weightKm`) — set by mapAgent/user
+ *   2. heuristic from area (radius ≈ √(area/π)) + normalised [0,1] distance
+ *
+ * Portal / teleport edges are gated: they are only traversable when the
+ * character's movement mode is teleport/portal/custom (and any extra condition
+ * is satisfied). This encodes "travel between worlds needs a special event".
+ */
+
+export interface MovementNode {
+  id: string;
+  name?: string;
+  tierType: string;
+  level: number;
+  pos: Point;
+  area?: number;
+  areaUnit?: string;
+  connectedNodeIds: string[];
+  /** Per-edge metadata keyed by the neighbour id. */
+  edgeMeta?: Record<string, { weightKm?: number; portal?: boolean }>;
+}
+
+export type MovementGraph = Map<string, MovementNode>;
+
+export interface ReachEntry {
+  costKm: number;
+  prevId: string | null;
+}
+
+// ── Unit conversion ────────────────────────────────────────────────────────
+
+/** Convert a movement range in `unit` to kilometres. `range === 0` → Infinity. */
+export function toKm(range: number, unit: IMovement['unit']): number {
+  if (range === 0) return Infinity;
+  switch (unit) {
+    case 'm':
+      return range / 1000;
+    case 'km':
+      return range;
+    case 'thiên lý':
+      return range * 500;
+    case 'dặm':
+      return range * 1.609344;
+    case 'AU':
+      return range * 149_597_870.7;
+    case 'năm ánh sáng':
+      return range * 9.4607e12;
+    case 'vũ trụ':
+      return Infinity;
+    case 'custom':
+      return range; // assumed already expressed in km
+    default:
+      return range;
+  }
+}
+
+/** Convert an area expressed in `unit` to km². */
+export function areaUnitToKm2(area: number, unit?: string): number {
+  switch (unit) {
+    case 'ha':
+      return area * 0.01;
+    case 'm²':
+      return area * 1e-6;
+    case 'nghìn km²':
+      return area * 1e3;
+    case 'triệu km²':
+      return area * 1e6;
+    case 'tỷ km²':
+      return area * 1e9;
+    case 'AU':
+      return area * Math.pow(149_597_870.7, 2);
+    case 'năm ánh sáng':
+      return area * Math.pow(9.4607e12, 2);
+    case 'km²':
+    default:
+      return area;
+  }
+}
+
+/** Approximate radius (km) of a node from its area. 0 when area is unknown. */
+export function nodeRadiusKm(area?: number, areaUnit?: string): number {
+  if (!area || area <= 0) return 0;
+  const km2 = areaUnitToKm2(area, areaUnit);
+  return Math.sqrt(km2 / Math.PI);
+}
+
+// ── Edge cost & gating ─────────────────────────────────────────────────────
+
+function edgeMeta(a: MovementNode, bId: string): { weightKm?: number; portal?: boolean } | undefined {
+  return a.edgeMeta?.[bId] ?? undefined;
+}
+
+/** Estimated travel cost in km between two nodes. */
+export function weightKm(a: MovementNode, b: MovementNode): number {
+  const override = edgeMeta(a, b.id)?.weightKm ?? edgeMeta(b, a.id)?.weightKm;
+  if (typeof override === 'number' && override >= 0) return override;
+
+  const ra = nodeRadiusKm(a.area, a.areaUnit);
+  const rb = nodeRadiusKm(b.area, b.areaUnit);
+  const d = distanceBetween(a.pos, b.pos); // 0..~1.414
+  const scale = Math.max(ra, rb, 1);
+  // Adjacent nodes cost at least the sum of their radii; otherwise scale the
+  // normalised distance by the larger radius.
+  return Math.max(d * scale, ra + rb, 0.001);
+}
+
+/** True when the character may traverse the edge a→b. */
+export function edgeAllowed(
+  a: MovementNode,
+  b: MovementNode,
+  movement: IMovement,
+  conditionsSatisfied = true,
+): boolean {
+  const meta = edgeMeta(a, b.id) ?? edgeMeta(b, a.id);
+  if (meta?.portal) {
+    const specialMode =
+      movement.mode === 'teleport' || movement.mode === 'portal' || movement.mode === 'custom';
+    return specialMode && conditionsSatisfied;
+  }
+  return true;
+}
+
+// ── Dijkstra ───────────────────────────────────────────────────────────────
+
+/** Minimal binary min-heap keyed by cost. */
+class MinHeap<T> {
+  private items: Array<{ cost: number; value: T }> = [];
+
+  get size(): number {
+    return this.items.length;
+  }
+
+  push(cost: number, value: T): void {
+    this.items.push({ cost, value });
+    let i = this.items.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.items[p]!.cost <= this.items[i]!.cost) break;
+      [this.items[p], this.items[i]] = [this.items[i]!, this.items[p]!];
+      i = p;
+    }
+  }
+
+  pop(): { cost: number; value: T } | undefined {
+    if (this.items.length === 0) return undefined;
+    const top = this.items[0]!;
+    const last = this.items.pop()!;
+    if (this.items.length > 0) {
+      this.items[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let smallest = i;
+        if (l < this.items.length && this.items[l]!.cost < this.items[smallest]!.cost) smallest = l;
+        if (r < this.items.length && this.items[r]!.cost < this.items[smallest]!.cost) smallest = r;
+        if (smallest === i) break;
+        [this.items[i], this.items[smallest]] = [this.items[smallest]!, this.items[i]!];
+        i = smallest;
+      }
+    }
+    return top;
+  }
+}
+
+export interface ReachableOptions {
+  /** Extra condition gate for portal/teleport edges (default true). */
+  conditionsSatisfied?: boolean;
+}
+
+/**
+ * Dijkstra over the movement graph from `startId`, bounded by the character's
+ * movement range. Returns every reachable node with its cost (km) and the
+ * previous node on the cheapest path (for reconstructing the route).
+ *
+ * `movement.range === 0` (or unit 'vũ trụ') → unlimited within the graph.
+ */
+export function reachableWithin(
+  startId: string,
+  movement: IMovement,
+  graph: MovementGraph,
+  options: ReachableOptions = {},
+): Map<string, ReachEntry> {
+  const conditionsSatisfied = options.conditionsSatisfied ?? true;
+  const maxCost = toKm(movement.range, movement.unit);
+  const costPerKm = movement.costPerKm && movement.costPerKm > 0 ? movement.costPerKm : 1;
+
+  const dist = new Map<string, number>();
+  const prev = new Map<string, string | null>();
+  const result = new Map<string, ReachEntry>();
+  const heap = new MinHeap<string>();
+
+  dist.set(startId, 0);
+  prev.set(startId, null);
+  heap.push(0, startId);
+
+  while (heap.size > 0) {
+    const top = heap.pop()!;
+    const u = top.value;
+    const d = top.cost;
+    if (d > (dist.get(u) ?? Infinity)) continue; // stale heap entry
+
+    result.set(u, { costKm: d, prevId: prev.get(u) ?? null });
+
+    const node = graph.get(u);
+    if (!node) continue;
+
+    for (const vId of node.connectedNodeIds) {
+      const v = graph.get(vId);
+      if (!v) continue;
+      if (!edgeAllowed(node, v, movement, conditionsSatisfied)) continue;
+
+      const w = weightKm(node, v) * costPerKm;
+      const nd = d + w;
+      if (nd > maxCost) continue; // out of range — prune
+      if (nd < (dist.get(vId) ?? Infinity)) {
+        dist.set(vId, nd);
+        prev.set(vId, u);
+        heap.push(nd, vId);
+      }
+    }
+  }
+
+  return result;
+}
+
+/** Reconstruct the node-id path from `startId` to `endId` using a reach map. */
+export function reconstructPath(
+  reach: Map<string, ReachEntry>,
+  startId: string,
+  endId: string,
+): string[] {
+  if (!reach.has(endId)) return [];
+  const path: string[] = [];
+  let cur: string | null = endId;
+  let guard = 0;
+  while (cur !== null && guard < 10_000) {
+    path.push(cur);
+    if (cur === startId) break;
+    cur = reach.get(cur)?.prevId ?? null;
+    guard += 1;
+  }
+  return path.reverse();
+}

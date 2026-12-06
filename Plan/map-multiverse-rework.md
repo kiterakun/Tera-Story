@@ -1,0 +1,66 @@
+# Big Update — Map Đa tầng (Multiverse) & Di chuyển
+
+> Trạng thái: **Đang triển khai**. Chốt kiến trúc 2026-12-06.
+
+## Quyết định đã chốt
+1. Số tầng **biến thiên** theo quy mô.
+2. **MapNode đệ quy** (1 collection: parentId + level + tierType).
+3. World cũ **ẩn/không tương thích** (không migrate) — chỉ world mới.
+4. `Character.movement` (field riêng).
+5. `Playthrough.travelStatus` + `status='traveling'`; `currentNodeId` giữ nguyên tới khi tới nơi.
+6. Tool linh hoạt `upsertMapNodes` (1 node + con cháu/lần).
+7. Thang đơn vị diện tích đề xuất (km² → năm ánh sáng).
+8. Teleport: `movement.mode='teleport'` (range 0 = ∞) + Portal node/edge đặc biệt.
+
+## Điều chỉnh
+- Bỏ `số thế giới`/`số hành tinh` (scale vô hạn, chặn bởi context window).
+- Bỏ ràng buộc diện tích ≤ cha ở tầng cao nhất (multiverse/world).
+- Di chuyển **giữa các thế giới** cần điều kiện/sự kiện đặc biệt.
+- "Tầm di chuyển" → **đơn vị di chuyển tùy biến** (mode + range + unit + costPerKm + conditions).
+
+## Quy mô → tầng
+| Quy mô | Số tầng | Tầng |
+|---|---|---|
+| Đa thế giới | 5 | multiverse→world→planet→region→location |
+| Một thế giới | 4 | world→planet→region→location |
+| Trong 1 hành tinh | 3 | planet→region→location |
+| Siêu lục địa | 3 | region(siêu lục địa)→region→location |
+
+## Chỉ số bắt buộc (mandatory, khoá)
+- multiverse: `mức ổn định`, `năng lượng nền`
+- world: `kỷ nguyên/thời đại`, `mức năng lượng`
+- planet: `khí hậu`, `môi trường`, `mức nguy hiểm`, `dân cư`
+- region: `địa hình`, `mức nguy hiểm`, `tài nguyên`, `thế lực kiểm soát`
+- location: `loại`, `dân số`, `phòng thủ`, `thủ lĩnh`
+- Chung: `name, description, area, areaUnit, pos`
+
+## Đơn vị diện tích
+- location: km² (cho phép km², ha)
+- region: nghìn km² (km², nghìn km²)
+- planet: triệu km² (nghìn, triệu km²)
+- world: tỷ km² (triệu, tỷ km², AU)
+- multiverse: năm ánh sáng (tỷ km², AU, năm ánh sáng)
+
+## Di chuyển (Dijkstra trọng số)
+- `weightKm(u,v)`: edge.weightKm → geo haversine → fallback [0,1]+radius(√(area/π)).
+- `reachableWithin(S, movement)`: Dijkstra heap, cắt khi nd>maxCost; range 0 = ∞ (trong context).
+- `edgeAllowed`: portal/teleport chỉ khi mode∈{teleport,portal,custom} và conditions thoả.
+- `toKm(range, unit)`: m/km/thiên lý/dặm/AU/năm ánh sáng/vũ trụ(∞)/custom.
+- Tích hợp: `worldSnapshot` điền `reachableByMovement[]`; `runTravelPhase` validate.
+
+## Thứ tự triển khai
+1. Model: `MapNode`, `World.mapScale`, `Character.movement`, `Playthrough.currentNodeId/travelStatus`. (additive)
+2. Types: `agent.types`, `world.types`, `character.types`, `story.types`.
+3. `movementGraph.ts` (Dijkstra + toKm + weightKm) + test.
+4. `worldSnapshot`: build từ MapNode + reachableByMovement.
+5. `mapAgent`: `generateMapDraft` (draft cho customizer) + `upsertMapNodes`.
+6. Tools: `upsertMapNodes`, `discoverNode`, `generateChoices.travelTo(nodeId+mode)`.
+7. Context/Writer prompts + GEOGRAPHY block.
+8. Travel phase: validate + traveling status.
+9. Routes: map CRUD đệ quy, world create mapScale, playthrough currentNodeId.
+10. UI: World create (scale), Map customizer (cây đệ quy + AI draft), Play, World detail.
+11. Docs + tests.
+
+## Ghi chú tương thích
+- Additive trước, không xoá model cũ trong bước 1–2 để 701 test vẫn xanh.
+- World cũ ẩn: thêm `World.mapScale` optional; world không có mapScale = legacy (ẩn khỏi map mới).

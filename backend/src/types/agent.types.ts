@@ -71,8 +71,53 @@ export interface ILocationNode {
   dynamicStats?: Record<string, string | number | boolean>;
 }
 
+/** A node in the multiverse map (any tier). */
+export interface IMapNodeRef {
+  id: string;
+  name: string;
+  tierType: string;
+  level: number;
+  description: string;
+  status: string;
+  area?: number;
+  areaUnit?: string;
+  pos: { x: number; y: number };
+  parentId?: string | null;
+  neighborIds: string[];
+  connectedNodeIds: string[];
+  mandatory?: Record<string, unknown>;
+  dynamicStats?: Record<string, string | number | boolean>;
+}
+
+/** A node reachable by the protagonist's movement, with travel cost. */
+export interface IReachableNode {
+  id: string;
+  name: string;
+  tierType: string;
+  level: number;
+  costKm: number;
+  /** 8-point compass direction from the current node. */
+  direction: string;
+  /** Node-id path (excluding the start) to reach it. */
+  path: string[];
+}
+
 export interface IWorldSnapshot {
-  world: { name: string; genre: string; description: string; totalArea?: number; areaUnit?: string };
+  world: { name: string; genre: string; description: string; totalArea?: number; areaUnit?: string; mapScale?: string };
+  /** Multiverse map (new model). Empty for legacy worlds. */
+  mapTree: {
+    scale?: string;
+    nodes: IMapNodeRef[];
+    currentNodeId?: string | null;
+  };
+  /** Movement capability of the protagonist + reachable nodes (multiverse). */
+  movement?: {
+    mode: string;
+    range: number;
+    unit: string;
+    reachable: IReachableNode[];
+  };
+  /** Legacy 4-level map (old worlds). */
   map: {
     continents: Array<{
       id: string;
