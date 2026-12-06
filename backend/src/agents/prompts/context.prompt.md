@@ -57,3 +57,5 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
 - **If no geography data is available**: Omit the geography field entirely.
 - **relevantPlotPoints**: Be specific. Not "there is a mystery" but "the locked room in the monastery that no one will explain, which the protagonist noticed on day one."
 - **Consequence awareness**: If mature consequences exist, note them in filteredContext and, if appropriate, suggest in the outline how they might manifest.
+- **Continuity — never repeat**: The RECENT CHAPTERS above have already been shown to the reader. Your outline and currentScene MUST move the story FORWARD from where they ended. Do NOT plan a chapter that re-tells, re-summarizes, or resets to an earlier scene. Each chapter must advance at least one concrete story beat (a new event, revelation, decision, or consequence).
+- **Opening chapters build on each other**: When an OPENING PHASE directive is present, follow it, but still continue from the previous chapter — the world/protagonist/inciting incident established earlier must not be re-established.

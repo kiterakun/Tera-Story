@@ -25,11 +25,13 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 | Nearby L1 (cùng region) | ✅ | ✅ | ✅ |
 | Adjacent regions L3 (neighborRegions, id) | ✅ | 🟡 tên | ✅ (cho discoverLocation regionId) |
 | undiscoveredCount | ✅ | ✅ | ✅ |
-| Arc memory (chương full + bridge + tóm tắt arc cũ) | ✅ đầy đủ | 🟡 qua outline/scene | ❌ |
+| Arc memory (chương full + bridge + tóm tắt arc cũ) | ✅ đầy đủ | 🟡 outline/scene + **prose chương liền trước** (block PREVIOUS CHAPTER, cap 6000 ký tự) | ❌ |
 | Premise / Director settings | ✅ | ✅ | ❌ |
 | Player choice | ✅ | 🟡 | ✅ (đối chiếu travel) |
 | Opening/arc-phase/narrative instructions | ✅ | ✅ | ❌ |
 | **Output** | outline, filteredContext, currentScene, relevantPlotPoints, activeCharacters(sceneRelevant), geography(tên) | prose 800–1500 từ | cập nhật game state + generateChoices |
+
+> **Opening phase**: 4 chương đầu mỗi chương một nhiệm vụ KHÁC NHAU (không lặp chỉ thị) — ch1 world → ch2 protagonist → ch3 inciting incident → ch4 rising action → ch5+ normal. Writer Pass 1 còn nhận block "PREVIOUS CHAPTER" (prose chương liền trước) + luật "không kể lại" để tránh lặp cốt truyện.
 
 ## Khác biệt cốt lõi
 

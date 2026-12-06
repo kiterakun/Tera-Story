@@ -113,6 +113,43 @@ function buildLocationGraphBlock(
   return lines.join('\n');
 }
 
+/** Max characters of the previous chapter's prose to carry into Pass 1. */
+const PREVIOUS_CHAPTER_CHAR_CAP = 6000;
+
+/**
+ * The chapter immediately before the one being written, so Pass 1 can continue
+ * seamlessly instead of re-telling events the reader has already seen. Picks the
+ * most recent NON-EMPTY chapter with a lower index than the current one (the
+ * current chapter's placeholder has empty content), falling back to the previous
+ * arc's bridge chapter. Returns '' when there is no prior chapter.
+ */
+function buildPreviousChapterBlock(
+  snapshot: IWorldSnapshot | undefined,
+  currentChapterIndex: number,
+): string {
+  const arc = snapshot?.arc;
+  if (!arc) return '';
+
+  const candidates = (arc.recentChapters ?? [])
+    .filter((c) => c.chapterIndex < currentChapterIndex && typeof c.content === 'string' && c.content.trim().length > 0)
+    .sort((a, b) => b.chapterIndex - a.chapterIndex);
+  let prev = candidates[0];
+
+  if (!prev && arc.bridgeChapter && arc.bridgeChapter.content?.trim()) {
+    prev = arc.bridgeChapter;
+  }
+  if (!prev) return '';
+
+  const body = prev.content.length > PREVIOUS_CHAPTER_CHAR_CAP
+    ? `${prev.content.slice(0, PREVIOUS_CHAPTER_CHAR_CAP)}…`
+    : prev.content;
+
+  return `=== PREVIOUS CHAPTER (Chapter ${prev.chapterIndex + 1} — the one immediately before this) ===
+${body}
+
+CONTINUE SEAMLESSLY from exactly where it ended. Do NOT repeat, re-describe, or re-tell any event, scene, image, or detail the reader has already seen — move the story forward.`;
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function runWriterAgent(
@@ -276,14 +313,18 @@ export async function runWriterAgent(
     ? contextOutput.directorSettings.narrativeStyle
     : 'balanced';
   const narrativeStyleInstruction = buildNarrativeStyleWriterInstruction(narrativeStyle);
-  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcPhase=${arcPhase ?? 'none'} narrativeStyle=${narrativeStyle}`);
+  // The prose of the chapter immediately before this one — grounds continuity so
+  // the writer continues instead of re-telling the same events (a common cause of
+  // chapters 2-3 echoing chapter 1).
+  const previousChapterBlock = buildPreviousChapterBlock(snapshot, currentChapterIndex);
+  console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcPhase=${arcPhase ?? 'none'} narrativeStyle=${narrativeStyle} prevChapter=${previousChapterBlock ? 'yes' : 'no'}`);
 
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
 
   const writePrompt = `
 ${openingInstruction ? `${openingInstruction}\n` : ''}${arcEndInstruction ? `${arcEndInstruction}\n` : ''}${newArcBridgeInstruction ? `${newArcBridgeInstruction}\n` : ''}${narrativeStyleInstruction}
 Write the next chapter in ${language}.
-
+${previousChapterBlock ? `\n${previousChapterBlock}\n` : ''}
 === STORY CONTEXT ===
 ${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Pacing: ${contextOutput.directorSettings.pacing}, Narrative Style: ${narrativeStyle}\n` : ''}
 Outline: ${contextOutput.outline}
