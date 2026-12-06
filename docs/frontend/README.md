@@ -19,7 +19,8 @@ frontend/src/
 ```
 
 ## Điểm quan trọng
-- **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`, `WorldMapView`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận; AI map prompt khi regenerate.
+- **Map UI**: `components/map/` (`geoLayout`, `HierarchicalMap`, `LocationCard`, `RegionGroup`, `MapLegend`, `ContinentList`, `WorldMapView`, `MultiverseMapEditor`), `hooks/useMap.ts`, `services/mapApi.ts`, `pages/MapPage.tsx`. Text-based + diện tích (có đơn vị tùy chỉnh)/hướng/lân cận; AI map prompt khi regenerate.
+- **Multiverse map (world mới)**: `World.mapScale` (multiverse|world|planet|region) → `MultiverseMapEditor` (cây MapNode đệ quy: thêm/sửa/xoá mọi tầng + AI draft). `mapApi`: `getMapTree/createMapNode/updateMapNode/deleteMapNode/generateMapDraft`. World create có bước chọn quy mô.
 - **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form; hiển thị ở WorldDetailPage. Continent/Region/Location dùng `area` (diện tích ước lượng, không còn %).
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con.
 - **Character create stats**: `CharacterStatsEditor` (components/character) cho chỉnh chỉ số ban đầu (number/text/enum/pool/object đệ quy); `characterStats.ts` (`buildDefaultStats`/`mergeSuggestedStats`) mirror default backend; `CharacterCreatePage` gửi `dynamicStats` (backend `buildDynamicStatsFromInput` validate theo template); AI `enrichCharacter` merge `suggestedStats`.
