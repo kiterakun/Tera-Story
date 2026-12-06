@@ -41,7 +41,6 @@ export default function WorldCreatePage() {
             if (next.mapScale === 'multiverse' || next.mapScale === 'world') next.totalArea = undefined;
             if (result.areaUnit) next.areaUnit = result.areaUnit;
             if (result.resourceTemplates?.length) next.resources = result.resourceTemplates as typeof s.resources;
-            if (result.locationResourceTemplates?.length) next.locationResources = result.locationResourceTemplates as typeof s.locationResources;
             if (result.specialItemTemplates?.length) next.specialItemTemplates = result.specialItemTemplates as typeof s.specialItemTemplates;
             if (result.organizationTemplates?.length) next.organizationTemplates = result.organizationTemplates as typeof s.organizationTemplates;
             return next;

@@ -24,7 +24,6 @@ export interface WizardFormState {
   areaUnit?: string;
   mapPrompt?: string;
   resources: ResourceTemplate[];
-  locationResources: ResourceTemplate[];
   specialItemTemplates: SpecialItemTemplate[];
   organizationTemplates: OrganizationTemplate[];
   aiPrompt: string;
@@ -160,10 +159,6 @@ export function WorldCreateWizard({
               resources={state.resources}
               setResources={(v) =>
                 setState((s) => ({ ...s, resources: typeof v === 'function' ? v(s.resources) : v }))
-              }
-              locationResources={state.locationResources}
-              setLocationResources={(v) =>
-                setState((s) => ({ ...s, locationResources: typeof v === 'function' ? v(s.locationResources) : v }))
               }
             />
           </div>

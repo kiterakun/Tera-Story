@@ -8,7 +8,11 @@ import { showSuccess, showError } from '../lib/toast';
 import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon, Share2, Copy, Globe, Lock, Pencil } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import type { Playthrough } from '../services/playthroughApi';
-import { updateWorld, type World } from '../services/worldApi';
+import { updateWorld, type World, type ResourceTemplate, type SpecialItemTemplate } from '../services/worldApi';
+import type { OrganizationTemplate } from '../types/entities';
+import { ResourceTemplatesStep } from '../components/world-create/ResourceTemplatesStep';
+import { SpecialItemTemplatesStep } from '../components/world-create/SpecialItemTemplatesStep';
+import { OrganizationTemplatesStep } from '../components/world-create/OrganizationTemplatesStep';
 import {
   createShareToken,
   createWorldShare,
@@ -68,6 +72,9 @@ export default function WorldDetailPage() {
   const [editGenre, setEditGenre] = useState<World['genre']>('fantasy');
   const [editTotalArea, setEditTotalArea] = useState<number | undefined>(undefined);
   const [editAreaUnit, setEditAreaUnit] = useState('');
+  const [editResources, setEditResources] = useState<ResourceTemplate[]>([]);
+  const [editSpecialItemTemplates, setEditSpecialItemTemplates] = useState<SpecialItemTemplate[]>([]);
+  const [editOrganizationTemplates, setEditOrganizationTemplates] = useState<OrganizationTemplate[]>([]);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   // World sharing (public/discoverable) + per-playthrough share links.
   const [shareInfo, setShareInfo] = useState<WorldShareInfo | null>(null);
@@ -234,6 +241,15 @@ export default function WorldDetailPage() {
     setEditGenre(currentWorld.genre);
     setEditTotalArea(currentWorld.totalArea);
     setEditAreaUnit(currentWorld.areaUnit || 'km²');
+    setEditResources(currentWorld.resourceTemplates ?? []);
+    setEditSpecialItemTemplates(
+      currentWorldTemplates.map((tpl) => ({
+        category: tpl.category,
+        description: tpl.description ?? '',
+        fields: tpl.fields ?? [],
+      })),
+    );
+    setEditOrganizationTemplates(currentWorld.organizationTemplates ?? []);
     setShowEditModal(true);
   };
 
@@ -242,10 +258,17 @@ export default function WorldDetailPage() {
     if (!currentWorld || !editName.trim()) return;
     setIsSavingEdit(true);
     try {
-      const payload: Partial<World> = {
+      const payload: Parameters<typeof updateWorld>[1] = {
         name: editName.trim(),
         description: editDescription,
         genre: editGenre,
+        resourceTemplates: editResources,
+        organizationTemplates: editOrganizationTemplates,
+        specialItemTemplates: editSpecialItemTemplates.map((tpl) => ({
+          category: tpl.category,
+          description: tpl.description,
+          fields: tpl.fields,
+        })) as unknown as SpecialItemTemplate[],
       };
       // Area only meaningful for planet / super-continent scales.
       if (currentWorld.mapScale !== 'multiverse' && currentWorld.mapScale !== 'world') {
@@ -705,7 +728,7 @@ export default function WorldDetailPage() {
       <Modal
         open={showEditModal}
         onClose={() => setShowEditModal(false)}
-        size="lg"
+        size="xl"
         title={t.worldDetail.editWorld.title}
       >
         <ModalBody>
@@ -764,6 +787,11 @@ export default function WorldDetailPage() {
                 />
               </div>
             )}
+            <div className="space-y-6 border-t border-line pt-5">
+              <ResourceTemplatesStep resources={editResources} setResources={setEditResources} />
+              <SpecialItemTemplatesStep templates={editSpecialItemTemplates} setTemplates={setEditSpecialItemTemplates} />
+              <OrganizationTemplatesStep templates={editOrganizationTemplates} setTemplates={setEditOrganizationTemplates} />
+            </div>
             <div className="flex gap-3 justify-end pt-2 border-t border-line">
               <Button
                 type="button"

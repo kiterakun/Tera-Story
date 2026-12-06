@@ -14,7 +14,6 @@ function makeState(overrides: Partial<WizardFormState> = {}): WizardFormState {
     description: '',
     genre: 'fantasy',
     resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
-    locationResources: [{ key: 'danger_level', type: 'number', min: 0, max: 10, defaultValue: 1 }],
     specialItemTemplates: [],
     organizationTemplates: [],
     aiPrompt: '',

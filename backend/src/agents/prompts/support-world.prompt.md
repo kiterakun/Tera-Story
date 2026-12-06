@@ -102,37 +102,6 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
     }
   ],
 
-  "locationResourceTemplates": [
-    {
-      "key": "Mức Nguy Hiểm",
-      "type": "number",
-      "min": 0,
-      "max": 10,
-      "defaultValue": 3,
-      "displayFormat": "Nguy hiểm: {v}/10"
-    },
-    {
-      "key": "Dân Số",
-      "type": "number",
-      "min": 0,
-      "defaultValue": 500,
-      "displayFormat": "{v} người"
-    },
-    {
-      "key": "Tình Trạng",
-      "type": "enum",
-      "options": [
-        "Thịnh Vượng",
-        "Ổn Định",
-        "Suy Thoái",
-        "Chiến Tranh",
-        "Hoang Tàn"
-      ],
-      "defaultValue": "Ổn Định",
-      "displayFormat": "{v}"
-    }
-  ],
-
   "specialItemTemplates": [
     {
       "category": "Võ Học",
@@ -295,32 +264,6 @@ Here is another example for a Sci-Fi world in English:
     }
   ],
 
-  "locationResourceTemplates": [
-    {
-      "key": "Atmosphere Quality",
-      "type": "enum",
-      "options": ["Breathable", "Filtered", "Toxic", "Vacuum"],
-      "defaultValue": "Filtered",
-      "displayFormat": "Atmo: {v}"
-    },
-    {
-      "key": "Population Density",
-      "type": "number",
-      "min": 0,
-      "max": 10,
-      "defaultValue": 5,
-      "displayFormat": "Density: {v}/10"
-    },
-    {
-      "key": "Corporate Control",
-      "type": "progress",
-      "min": 0,
-      "max": 100,
-      "defaultValue": 50,
-      "displayFormat": "{v}% controlled"
-    }
-  ],
-
   "specialItemTemplates": [
     {
       "category": "Cybernetic Augmentations",
@@ -443,19 +386,6 @@ These define the stats/attributes that CHARACTERS will have. Design stats that c
   - `enum` — Stats with fixed options (class, rank, alignment, cultivation stage).
   - `object` — Complex nested attributes (equipment with weapon/armor/accessory slots, skillset with multiple sub-skills). RECOMMENDED for creating rich, layered character data.
 - **Design principle**: Stats should create TENSION. A "Stress Level" that rises during combat affects decision-making. A "Reputation" that opens or closes doors. A "Cultivation Stage" that determines what abilities are accessible. Every stat should matter to gameplay.
-
-### locationResourceTemplates (3-5 templates)
-
-These define stats that LOCATIONS will have. Think about what properties create interesting exploration and consequences.
-
-- **Key naming**: Use beautiful, human-readable names in **{{language}}**.
-- **displayFormat**: REQUIRED for all non-text, non-object stats.
-- **Design principle**: Location stats should change in response to story events. A town's "Safety" drops after a bandit attack, making it more dangerous to visit. A "Resource Level" depletes if players over-harvest. These changes make the world feel responsive.
-- Examples by genre:
-  - Fantasy: Danger Level, Population, Magical Density, Corruption Level, Prosperity
-  - Sci-Fi: Atmosphere Quality, Population Density, Corporate Control, Radiation Level
-  - Wuxia: Spiritual Energy, Sect Influence, Danger Rating, Natural Resources
-  - Modern: Crime Rate, Economic Activity, Public Safety, Infrastructure
 
 ### specialItemTemplates (2-4 categories)
 

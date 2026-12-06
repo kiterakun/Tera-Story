@@ -19,15 +19,6 @@ export interface EnrichWorldResult {
     displayFormat?: string;
     options?: string[];
   }>;
-  locationResourceTemplates?: Array<{
-    key: string;
-    type: 'number' | 'text' | 'progress' | 'enum' | 'pool';
-    min?: number;
-    max?: number;
-    defaultValue?: string | number;
-    displayFormat?: string;
-    options?: string[];
-  }>;
   specialItemTemplates?: Array<{
     category: string;
     description: string;

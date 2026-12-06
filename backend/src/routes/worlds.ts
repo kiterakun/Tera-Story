@@ -92,6 +92,21 @@ const createWorldSchema = z.object({
   mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']).optional(),
 });
 
+const specialItemTemplateInputSchema = z.object({
+  category: z.string().min(1),
+  description: z.string().optional(),
+  fields: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        type: z.enum(['text', 'number', 'enum']),
+        options: z.array(z.string()).optional(),
+        required: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+});
+
 const updateWorldSchema = z.object({
   name: z.string().min(1).trim().optional(),
   description: z.string().optional(),
@@ -102,6 +117,7 @@ const updateWorldSchema = z.object({
   resourceTemplates: z.array(resourceTemplateSchema).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
+  specialItemTemplates: z.array(specialItemTemplateInputSchema).optional(),
 });
 
 // --- Routes ---
@@ -309,13 +325,30 @@ router.put('/:id', validate(updateWorldSchema), async (req: AuthRequest, res: Re
       return;
     }
 
+    // Special item templates live in their own collection — sync them separately.
+    const { specialItemTemplates: sitData, ...worldData } = req.body;
     const updated = await World.findByIdAndUpdate(
       id,
-      { $set: req.body },
+      { $set: worldData },
       { returnDocument: 'after' }
     );
 
-    res.json({ world: updated });
+    if (Array.isArray(sitData)) {
+      await SpecialItemTemplate.deleteMany({ worldId: id });
+      if (sitData.length > 0) {
+        const templateDocs = sitData.map((t: { category: string; description?: string; fields?: unknown[] }) => ({
+          worldId: updated!._id,
+          category: t.category,
+          description: t.description || '',
+          fields: t.fields || [],
+        }));
+        await SpecialItemTemplate.insertMany(templateDocs);
+      }
+    }
+
+    const specialItemTemplates = await SpecialItemTemplate.find({ worldId: id }).lean();
+
+    res.json({ world: updated, specialItemTemplates });
   } catch (err) {
     console.error('Update world error:', err);
     res.status(500).json({ error: 'Internal server error' });

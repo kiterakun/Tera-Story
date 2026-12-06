@@ -49,7 +49,6 @@ export function useWorldCreateActions(draft: WorldDraftState) {
         ...(draft.areaUnit ? { areaUnit: draft.areaUnit } : {}),
         ...(draft.mapScale ? { mapScale: draft.mapScale } : {}),
         resourceTemplates: draft.resources,
-        locationResourceTemplates: draft.locationResources.filter((r) => r.key.trim()),
         specialItemTemplates: draft.specialItemTemplates.filter((t) => t.category.trim()),
         organizationTemplates: draft.organizationTemplates.filter((t) => t.type.trim()),
       });

@@ -233,18 +233,6 @@ export async function runWriterAgent(
       }).join('\n')
     : 'No resource templates defined.';
 
-  const locationResourceTemplatesBlock = contextOutput.locationResourceTemplates && contextOutput.locationResourceTemplates.length > 0
-    ? contextOutput.locationResourceTemplates.map(rt => {
-        let desc = `- ${rt.key} (${rt.type}`;
-        if (rt.min !== undefined) desc += `, min: ${rt.min}`;
-        if (rt.max !== undefined) desc += `, max: ${rt.max}`;
-        if (rt.defaultValue !== undefined) desc += `, default: ${rt.defaultValue}`;
-        if (rt.options && rt.options.length > 0) desc += `, options: ${rt.options.join('|')}`;
-        desc += ')';
-        return desc;
-      }).join('\n')
-    : 'No location resource templates defined.';
-
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // PASS 1 — WRITE the chapter (no tools, pure prose)
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -452,8 +440,6 @@ ${templateCategoriesBlock}
 === RESOURCE TEMPLATES / CHARACTER STATS (MUST provide dynamicStats when calling createCharacter) ===
 ${resourceTemplatesBlock}
 
-=== LOCATION RESOURCE TEMPLATES (use when calling upsertMapNodes) ===
-${locationResourceTemplatesBlock}
 ${locationGraphBlock ? `\n${locationGraphBlock}\n` : ''}
 === MATURE CONSEQUENCES (mark as activated if woven into this chapter) ===
 ${consequencesBlock}

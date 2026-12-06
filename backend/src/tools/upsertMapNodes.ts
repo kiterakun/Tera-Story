@@ -40,7 +40,7 @@ const nodeInputSchema: z.ZodType<NodeInput> = z.object({
   dynamicStats: z
     .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))
     .optional()
-    .describe('Custom stats only (do NOT include mandatory metrics)'),
+    .describe('Custom stats only (never mandatory metrics). Provide 3-6 specific, meaningful stats grounded in the chapter (e.g. population, threat level, controlling faction, corruption) — avoid empty, all-zero, or generic filler stats.'),
   children: z.lazy(() => z.array(nodeInputSchema)).optional().describe('Child nodes (next tier down) — optional, do not force depth'),
 });
 

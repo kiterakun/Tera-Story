@@ -2,11 +2,11 @@ import type { IDynamicStat } from '../types/character.types';
 
 /**
  * Fallback stat sets used when a world was created without the matching
- * resource templates (resourceTemplates / locationResourceTemplates /
- * organizationTemplates). Without these, AI-generated entities (NPCs,
- * locations, organizations) could be persisted with an empty `dynamicStats`
- * array — i.e. "missing stats". Every generated entity must be complete, so
- * these defaults guarantee a non-empty, type-correct stat block.
+ * resource templates (resourceTemplates / organizationTemplates). Without
+ * these, AI-generated entities (NPCs, organizations) could be persisted with an
+ * empty `dynamicStats` array — i.e. "missing stats". Every generated entity
+ * must be complete, so these defaults guarantee a non-empty, type-correct stat
+ * block.
  *
  * AI-provided values are still merged on top of these by the create tools;
  * the defaults only fill the gap when the world has no templates at all.
@@ -14,12 +14,6 @@ import type { IDynamicStat } from '../types/character.types';
 export const DEFAULT_CHARACTER_STATS: IDynamicStat[] = [
   { k: 'HP', v: 100, t: 'pool', maxV: 100 },
   { k: 'MP', v: 50, t: 'pool', maxV: 50 },
-];
-
-export const DEFAULT_LOCATION_STATS: IDynamicStat[] = [
-  { k: 'danger_level', v: 1, t: 'number' },
-  { k: 'population', v: 0, t: 'number' },
-  { k: 'defense', v: 0, t: 'number' },
 ];
 
 export const DEFAULT_ORGANIZATION_STATS: IDynamicStat[] = [

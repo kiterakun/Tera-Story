@@ -43,7 +43,10 @@ export async function createWorld(payload: Partial<World> & { specialItemTemplat
   return { world: data.world, specialItemTemplates: data.specialItemTemplates || [] };
 }
 
-export async function updateWorld(id: string, payload: Partial<World>): Promise<World> {
+export async function updateWorld(
+  id: string,
+  payload: Partial<World> & { specialItemTemplates?: SpecialItemTemplate[] },
+): Promise<World> {
   const { data } = await api.put(`/worlds/${id}`, payload);
   return data.world;
 }

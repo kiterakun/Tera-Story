@@ -3,7 +3,7 @@ import { Playthrough } from '../models/Playthrough';
 import { World } from '../models/World';
 import type { IResourceTemplateDocument } from '../models/World';
 import { IDynamicStat } from '../types/character.types';
-import { DEFAULT_CHARACTER_STATS, DEFAULT_LOCATION_STATS } from '../utils/entityStats';
+import { DEFAULT_CHARACTER_STATS } from '../utils/entityStats';
 
 /**
  * Recursively initialize a single dynamic stat from a resource template.
@@ -164,29 +164,6 @@ export async function buildDynamicStatsFromInput(
   }
 
   return base;
-}
-
-/**
- * Initialize dynamicStats for a map node from world locationResourceTemplates.
- */
-export async function initializeNodeDynamicStats(
-  worldId: string
-): Promise<IDynamicStat[]> {
-  const world = await World.findById(worldId).lean();
-
-  if (!world) {
-    throw new Error('World not found');
-  }
-
-  const templates = world.locationResourceTemplates;
-
-  if (!templates || !Array.isArray(templates) || templates.length === 0) {
-    // No world location templates — fall back to a complete default stat
-    // block so generated locations always carry stats.
-    return DEFAULT_LOCATION_STATS.map((s) => ({ ...s }));
-  }
-
-  return templates.map(initStatFromTemplate);
 }
 
 function validateStatValue(

@@ -16,7 +16,6 @@ export interface WorldDraftState {
   /** Free-form hint steering AI map generation at world creation. */
   mapPrompt?: string;
   resources: ResourceTemplate[];
-  locationResources: ResourceTemplate[];
   specialItemTemplates: SpecialItemTemplate[];
   organizationTemplates: OrganizationTemplate[];
   aiPrompt: string;
@@ -31,7 +30,6 @@ export const INITIAL_WORLD_DRAFT: WorldDraftState = {
   mapScale: undefined,
   mapPrompt: '',
   resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
-  locationResources: [{ key: 'danger_level', type: 'number', min: 0, max: 10, defaultValue: 1 }],
   specialItemTemplates: [],
   organizationTemplates: [],
   aiPrompt: '',
@@ -46,7 +44,6 @@ const DRAFT_FIELDS: Array<keyof WorldDraftState> = [
   'mapScale',
   'mapPrompt',
   'resources',
-  'locationResources',
   'specialItemTemplates',
   'organizationTemplates',
   'aiPrompt',
@@ -64,7 +61,6 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['wor
     mapScale: d.mapScale as WorldDraftState['mapScale'],
     mapPrompt: d.mapPrompt ?? '',
     resources: d.resources ?? INITIAL_WORLD_DRAFT.resources,
-    locationResources: d.locationResources ?? INITIAL_WORLD_DRAFT.locationResources,
     specialItemTemplates: d.specialItemTemplates ?? [],
     organizationTemplates: d.organizationTemplates ?? [],
     aiPrompt: d.aiPrompt ?? '',
@@ -102,7 +98,6 @@ export function useWorldDraft() {
       mapScale: state.mapScale,
       mapPrompt: state.mapPrompt,
       resources: state.resources,
-      locationResources: state.locationResources,
       specialItemTemplates: state.specialItemTemplates,
       organizationTemplates: state.organizationTemplates,
       aiPrompt: state.aiPrompt,

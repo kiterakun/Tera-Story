@@ -16,7 +16,6 @@ interface EnrichWorldResult {
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng', 'AU'). */
   areaUnit?: string;
   resourceTemplates: IResourceTemplate[];
-  locationResourceTemplates?: IResourceTemplate[];
   specialItemTemplates?: Array<{
     category: string;
     description: string;
