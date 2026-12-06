@@ -19,6 +19,7 @@ export interface WizardFormState {
   name: string;
   description: string;
   genre: World['genre'];
+  mapScale?: World['mapScale'];
   totalArea?: number;
   areaUnit?: string;
   mapPrompt?: string;
@@ -135,6 +136,8 @@ export function WorldCreateWizard({
               }
               genre={state.genre}
               setGenre={(v) => setState((s) => ({ ...s, genre: typeof v === 'function' ? v(s.genre) : v }))}
+              mapScale={state.mapScale}
+              setMapScale={(v) => setState((s) => ({ ...s, mapScale: typeof v === 'function' ? v(s.mapScale) : v }))}
               totalArea={state.totalArea}
               setTotalArea={(v) =>
                 setState((s) => ({ ...s, totalArea: typeof v === 'function' ? v(s.totalArea) : v }))

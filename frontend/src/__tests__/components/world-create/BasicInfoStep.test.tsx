@@ -10,6 +10,8 @@ describe('BasicInfoStep', () => {
     setDescription: vi.fn(),
     genre: 'fantasy' as const,
     setGenre: vi.fn(),
+    mapScale: undefined,
+    setMapScale: vi.fn(),
     totalArea: undefined,
     setTotalArea: vi.fn(),
     areaUnit: 'km²',

@@ -11,6 +11,8 @@ export interface WorldDraftState {
   totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
   areaUnit?: string;
+  /** Chosen world scale — fixes the top tier (multiverse|world|planet|region). */
+  mapScale?: World['mapScale'];
   /** Free-form hint steering AI map generation at world creation. */
   mapPrompt?: string;
   resources: ResourceTemplate[];
@@ -26,6 +28,7 @@ export const INITIAL_WORLD_DRAFT: WorldDraftState = {
   genre: 'fantasy',
   totalArea: undefined,
   areaUnit: 'km²',
+  mapScale: undefined,
   mapPrompt: '',
   resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
   locationResources: [{ key: 'danger_level', type: 'number', min: 0, max: 10, defaultValue: 1 }],
@@ -40,6 +43,7 @@ const DRAFT_FIELDS: Array<keyof WorldDraftState> = [
   'genre',
   'totalArea',
   'areaUnit',
+  'mapScale',
   'mapPrompt',
   'resources',
   'locationResources',
@@ -57,6 +61,7 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['wor
     genre: d.genre ?? 'fantasy',
     totalArea: d.totalArea,
     areaUnit: d.areaUnit ?? INITIAL_WORLD_DRAFT.areaUnit,
+    mapScale: d.mapScale as WorldDraftState['mapScale'],
     mapPrompt: d.mapPrompt ?? '',
     resources: d.resources ?? INITIAL_WORLD_DRAFT.resources,
     locationResources: d.locationResources ?? INITIAL_WORLD_DRAFT.locationResources,
@@ -98,6 +103,7 @@ export function useWorldDraft() {
       genre: state.genre,
       totalArea: state.totalArea,
       areaUnit: state.areaUnit,
+      mapScale: state.mapScale,
       mapPrompt: state.mapPrompt,
       resources: state.resources,
       locationResources: state.locationResources,

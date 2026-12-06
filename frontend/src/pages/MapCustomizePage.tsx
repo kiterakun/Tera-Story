@@ -5,6 +5,7 @@ import { useTranslation } from '../i18n';
 import { Button, Card, Input, Textarea } from '../design-system';
 import { Spinner } from '../design-system/Spinner';
 import { getWorld, updateWorld } from '../services/worldApi';
+import { MultiverseMapEditor } from '../components/map/MultiverseMapEditor';
 import type { World } from '../services/worldApi';
 import {
   getWorldMap,
@@ -248,6 +249,10 @@ export default function MapCustomizePage() {
         </Link>
       </nav>
 
+      {world.mapScale ? (
+        <MultiverseMapEditor worldId={worldId!} scale={world.mapScale} />
+      ) : null}
+
       <header className="mb-8">
         <p className="text-xs uppercase tracking-wider text-ink-2 mb-1">{t.map.customizeEyebrow}</p>
         <div className="flex items-center gap-3">
@@ -339,7 +344,7 @@ export default function MapCustomizePage() {
           <p className="text-sm text-ink-2 italic">{t.map.noContinents}</p>
         )}
 
-        {continents.map((c) => (
+        {!world.mapScale && continents.map((c) => (
           <Card key={c._id} variant="panel" className="p-5 space-y-4">
             <div className="flex items-center gap-2">
               <Globe size={16} className="text-accent shrink-0" aria-hidden="true" />

@@ -26,6 +26,8 @@ export interface WorldDraft {
   totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng'). */
   areaUnit?: string;
+  /** Chosen world scale — fixes the top tier (multiverse|world|planet|region). */
+  mapScale?: string;
   /** Free-form hint steering AI map generation at world creation. */
   mapPrompt?: string;
   /** @deprecated legacy alias kept for older persisted drafts */

@@ -7,6 +7,8 @@ interface WorldBasicInfoFormProps {
   onNameChange: (value: string) => void;
   genre: World['genre'];
   onGenreChange: (value: World['genre']) => void;
+  mapScale?: World['mapScale'];
+  onMapScaleChange: (value: World['mapScale'] | undefined) => void;
   totalArea?: number;
   onTotalAreaChange: (value: number | undefined) => void;
   areaUnit?: string;
@@ -23,11 +25,20 @@ const GENRES: ReadonlyArray<{ value: World['genre']; labelKey: 'genreFantasy' | 
   { value: 'custom', labelKey: 'genreCustom' },
 ];
 
+const MAP_SCALES: ReadonlyArray<{ value: NonNullable<World['mapScale']>; tiers: string }> = [
+  { value: 'multiverse', tiers: 'Đa thế giới → Thế giới → Hành tinh → Khu vực → Địa điểm' },
+  { value: 'world', tiers: 'Thế giới → Hành tinh → Khu vực → Địa điểm' },
+  { value: 'planet', tiers: 'Hành tinh → Khu vực → Địa điểm' },
+  { value: 'region', tiers: 'Siêu lục địa → Khu vực → Địa điểm' },
+];
+
 export function WorldBasicInfoForm({
   name,
   onNameChange,
   genre,
   onGenreChange,
+  mapScale,
+  onMapScaleChange,
   totalArea,
   onTotalAreaChange,
   areaUnit,
@@ -69,6 +80,28 @@ export function WorldBasicInfoForm({
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="world-map-scale" className="text-sm font-medium text-ink">
+          Quy mô thế giới
+        </label>
+        <select
+          id="world-map-scale"
+          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          value={mapScale ?? ''}
+          onChange={(e) => onMapScaleChange((e.target.value || undefined) as World['mapScale'] | undefined)}
+        >
+          <option value="">— Chọn quy mô (tạo map đa tầng) —</option>
+          {MAP_SCALES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.value} · {s.tiers}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-ink-2">
+          Chọn quy mô để dùng hệ thống map đa tầng (Multiverse). Bỏ trống = world 4 tầng cũ.
+        </p>
       </div>
 
       <Input
