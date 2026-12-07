@@ -61,6 +61,14 @@ const resourceTemplateSchema: z.ZodType<ResourceTemplateInput> = z.object({
         });
       }
     }
+  } else if (data.type === 'text') {
+    if (data.defaultValue !== undefined && typeof data.defaultValue !== 'string') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'defaultValue must be a string for text type',
+        path: ['defaultValue'],
+      });
+    }
   } else if (data.type !== 'object') {
     if (data.defaultValue !== undefined && typeof data.defaultValue !== 'number') {
       ctx.addIssue({

@@ -30,6 +30,33 @@ describe('Worlds routes', () => {
     expect(res.body.world._id).toBeDefined();
   });
 
+  it('POST /api/worlds accepts a string defaultValue for text templates (AI-generated worlds)', async () => {
+    const res = await agent
+      .post('/api/worlds')
+      .send({
+        name: 'Text Defaults',
+        genre: 'fantasy',
+        mapScale: 'world',
+        resourceTemplates: [
+          { key: 'Chức Danh', type: 'text', defaultValue: 'Lữ khách' },
+          {
+            key: 'Trang Bị',
+            type: 'object',
+            children: [{ key: 'Vũ Khí', type: 'text', defaultValue: 'Kiếm gỗ' }],
+          },
+        ],
+        organizationTemplates: [
+          {
+            type: 'Guild',
+            defaultStats: [{ key: 'Khẩu hiệu', type: 'text', defaultValue: 'Công bằng' }],
+          },
+        ],
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.world.resourceTemplates[0]).toMatchObject({ key: 'Chức Danh', type: 'text', defaultValue: 'Lữ khách' });
+  });
+
   it('POST /api/worlds returns validation error for missing name', async () => {
     const res = await agent
       .post('/api/worlds')
