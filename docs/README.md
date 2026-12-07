@@ -13,6 +13,7 @@ Tài liệu kiến trúc & tính năng của Tera-Story. **Codebase và docs ph�
   - [Map & Geography](features/story-system/map-geography.md)
   - [Workflow sinh chương](features/story-system/workflow.md)
   - [Tools](features/story-system/tools.md)
+  - [Combat](features/story-system/combat.md)
 
 ## Quy tắc duy trì
 

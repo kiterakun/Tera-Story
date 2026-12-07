@@ -26,7 +26,7 @@ Tái dùng `buildWorldSnapshot` (nguồn tất định dùng chung Context/Write
 - **STORY BACKGROUND**: tóm tắt arc cũ + bridge (chương hiện tại KHÔNG lặp ở đây — đã có block CURRENT CHAPTER)
 - **CURRENT CHAPTER**: prose chương hiện tại (cap 6000 ký tự, giữ **phần cuối** dẫn vào trận đánh)
 - **GEOGRAPHY**: `buildMapGeographyBlock(mapTree, movement)` — vị trí hiện tại + lân cận + reachable
-- **PROTAGONIST** và **COMBATANTS**: hồ sơ đầy đủ (description/personality/background/goals/appearance/dynamicStats; **bỏ key HP/health/生命** vì HP chuẩn đã ở COMBAT STATE, tránh mâu thuẫn giữa chừng)
+- **PROTAGONIST** và **COMBATANTS**: hồ sơ đầy đủ (description/personality/background/goals/appearance/dynamicStats; **bỏ key HP/health/生命 và tên Việt như "Sinh lực"/"Máu"** vì HP chuẩn đã ở COMBAT STATE, tránh mâu thuẫn giữa chừng)
 - **ITEMS**, **SPECIAL ITEMS / ABILITIES** (dùng được trong combat)
 - **RELATIONSHIPS**, **ORGANIZATIONS**, **MATURE CONSEQUENCES**
 - **COMBAT STATE**: scene, round, HP 2 phe, 3 hiệp gần nhất, player action
@@ -35,8 +35,9 @@ System prompt yêu cầu: bám context (địa lý/tính cách/ability), không 
 
 ## Kết thúc & nối tiếp truyện
 
-- Mỗi hiệp: narrative append vào chương hiện tại (`$concat` atomic).
-- Khi kết thúc: AI sinh `choicesForNextChapter` set vào `chapter.choices`; HP player sync vào `dynamicStats`; victory → XP (1 lần) + daily quest `win_combat`; emit SSE `combat:resolved`.
+- Trạng thái kết thúc được **suy ra từ HP thực tế** sau khi áp damage/heal (mọi địch ≤0 → victory; mọi phe player ≤0 → defeat; chỉ `fled` lấy từ lời khai của LLM). Khai kết thúc sớm khi địch còn đứng sẽ bị bỏ và trận tiếp tục. Damage/heal âm bị kẹp về 0.
+- Mỗi hiệp: narrative append vào **chương chứa combat** (`encounter.chapterId`, `$concat` atomic) — không append vào chương mới nhất.
+- Khi kết thúc: `choicesForNextChapter` chỉ được ghi nếu chương đó chưa có choices (không ghi đè choices của tools phase); HP player sync vào `dynamicStats`; victory → XP (1 lần) + daily quest `win_combat` + check achievements; emit SSE `combat:resolved`.
 - Chương kế build WorldSnapshot mới → Context Agent thấy state đã cập nhật → truyện tiếp nối dựa trên kết quả combat.
 
 ## An toàn
@@ -46,4 +47,4 @@ System prompt yêu cầu: bám context (địa lý/tính cách/ability), không 
 
 ## Hiệu năng (snapshot cache)
 
-`buildWorldSnapshot` đọc DB nhiều + toàn arc, nên `snapshotCache.ts` cache snapshot theo `playthroughId+chapterId` với TTL 5 phút (tối đa 200 entry, evict oldest). Combat theo nhịp người chơi và world state gần như đóng băng khi encounter active (HP nằm trên encounter, không trên snapshot) → TTL ngắn an toàn. Khi combat kết thúc, cache được `invalidateSnapshot` để giải phóng bộ nhớ. Nội dung chương hiện tại vẫn đọc mới mỗi hiệp (rẻ, 1 query) vì nó lớn dần theo narrative append.
+`buildWorldSnapshot` đọc DB nhiều + toàn arc, nên `snapshotCache.ts` cache snapshot theo `playthroughId+chapterId` với TTL 5 phút (tối đa 200 entry, evict oldest). **Cache này chỉ route combat dùng** — pipeline sinh chương chính không dùng (nó persist snapshot trong generation state, xem workflow.md). Combat theo nhịp người chơi và world state gần như đóng băng khi encounter active (HP nằm trên encounter, không trên snapshot) → TTL ngắn an toàn. Khi combat kết thúc, cache được `invalidateSnapshot` để giải phóng bộ nhớ. Nội dung chương hiện tại vẫn đọc mới mỗi hiệp (rẻ, 1 query) vì nó lớn dần theo narrative append.

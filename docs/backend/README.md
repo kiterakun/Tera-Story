@@ -1,18 +1,22 @@
 # Backend
 
-Express + MongoDB/Mongoose + TypeScript REST API. AI agent qua Vercel AI SDK. 31 route modules mount dưới `/api`; `/api/v1` mount trước router auth rộng để endpoint public (share) vẫn public.
+Express + MongoDB/Mongoose + TypeScript REST API. AI agent qua Vercel AI SDK. 32 route modules mount dưới `/api`; `/api/v1` mount trước router auth rộng để endpoint public (share) vẫn public.
 
 ## Cấu trúc
 ```
 backend/src/
 ├── agents/          # writer, context, support, map, image (+ prompts/)
 ├── config/          # DB + app config
+├── jobs/            # scheduled jobs (daily reset)
 ├── middleware/      # auth, errorHandler, validate, rateLimiter
-├── models/          # 30+ Mongoose models
+├── migrations/      # migration runner + các migration đã đánh số (chạy bằng `npm run migrate`)
+├── models/          # 28 Mongoose models
 ├── providers/       # LLM registry (openai/anthropic/google/custom) + reasoning mapping; image provider tách riêng
-├── routes/          # 31 route modules
+├── routes/          # 32 route modules
+├── scripts/         # migrate / seed entrypoints
+├── seed/            # world templates (catalogue tạm trống) + demo seed
 ├── services/        # business logic (story/, mapGeometry, forkService, …)
-├── tools/           # 16+ AI SDK tools
+├── tools/           # 19 AI SDK tools cho Writer Pass 2
 ├── types/           # shared types
 ├── utils/           # ownership, logger, jsonExtractor, AppError, entityStats
 ├── v1/              # share tokens + response envelope

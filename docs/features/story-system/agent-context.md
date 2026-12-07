@@ -7,8 +7,8 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 | Nhóm dữ liệu | Context Agent | Writer Pass 1 (prose) | Writer Pass 2 (tools) |
 |---|---|---|---|
 | Thế giới (name/genre/desc/totalArea/areaUnit) | ✅ | ✅ | 🟡 gián tiếp |
-| Resource templates (character stats) | ✅ | ❌ | ✅ |
-| Location resource templates | ✅ | ❌ | ✅ |
+| Resource templates (character stats) | 🟡 (danh sách key+type) | ❌ | ✅ |
+| Location resource templates | ❌ (không render trong prompt) | ❌ | ❌ (không render — template chỉ đi qua snapshot/contextOutput) |
 | Special item categories | ✅ | ❌ | ✅ |
 | Nhân vật (name/role/status/desc/stats/bg/personality/goals/appearance) | ✅ | ✅ | ✅ |
 | sceneRelevant flag | ✅ (tính) | ✅ (ưu tiên) | ❌ |
@@ -16,16 +16,13 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 | Special items (name/category/rarity/**status**) | ✅ | ✅ (kèm status) | ✅ |
 | Tổ chức (type/status/desc/goals/structure/stats/members) | ✅ | ✅ | ✅ |
 | Relationships (A↔B/type/intensity) | ✅ | ✅ | ✅ |
-| Mature consequences (đã chín, chưa activate) | ✅ | ✅ | ✅ |
+| Mature consequences (đã chín, trong cửa sổ 10 chương, kèm id) | ✅ | ✅ | ✅ (activate bằng id) |
+| Pending echoes (hậu quả trễ sắp đến hạn, kèm id) | ✅ | 🟡 gián tiếp qua outline | ✅ (resolveEcho bằng id) |
 | Active combat | ✅ | ✅ | ✅ |
-| Map L2 (continents+regions, id/area/center) | ✅ | ✅ | ✅ (id) |
-| Region hiện tại (id/danger/area) | ✅ | ✅ | ✅ |
-| Location hiện tại L0 (id/type/desc/status/area/pos) | ✅ | ✅ | ✅ |
-| Reachable L0 (connectedLocations, id) | ✅ | ✅ | ✅ (cho travelTo) |
-| Nearby L1 (cùng region) | ✅ | ✅ | ✅ |
-| Adjacent regions L3 (neighborRegions, id) | ✅ | 🟡 tên | ✅ (cho discoverLocation regionId) |
-| undiscoveredCount | ✅ | ✅ | ✅ |
-| Arc memory (chương full + bridge + tóm tắt arc cũ) | ✅ đầy đủ | 🟡 outline/scene + **prose chương liền trước** (block PREVIOUS CHAPTER, cap 6000 ký tự) | ❌ |
+| Cây bản đồ đầy đủ (mọi tier, id/area/status; focus kèm mô tả + mandatory + stats) | ✅ | ✅ | ✅ |
+| Reachable theo movement | ✅ (cap 16) | ✅ (cap 12) | ✅ (không cap) |
+| Đang di chuyển (travelStatus: from→to) | ✅ | ✅ | ✅ |
+| Arc memory (chương full + bridge + tóm tắt arc cũ) | ✅ đầy đủ | 🟡 outline/scene + **prose chương liền trước** (block PREVIOUS CHAPTER, giữ phần cuối 6000 ký tự) | ❌ |
 | Premise / Director settings | ✅ | ✅ | ❌ |
 | Player choice | ✅ | 🟡 | ✅ (đối chiếu travel) |
 | Opening/arc-phase/narrative instructions | ✅ | ✅ | ❌ |
@@ -37,12 +34,12 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 
 ## Khác biệt cốt lõi
 
-- **Context = bộ nhớ + phân tích**: thấy L0→L3, quyết định cái gì quan trọng cho chương này; là "story bible analyst".
-- **Writer Pass 1 = người viết**: thấy L0–L2 + entity (kèm status) để viết đúng không gian, đúng trạng thái; không thấy template/ID (không cần).
-- **Writer Pass 2 = game master**: thấy LOCATION GRAPH (ID thật) + templates để cập nhật state và sinh choice có `travelTo` hợp lệ.
+- **Context = bộ nhớ + phân tích**: thấy toàn bộ cây bản đồ đã lọc scope (world + lượt hiện tại) cùng hồ sơ nhân vật/tổ chức đầy đủ, quyết định cái gì quan trọng cho chương này; là "story bible analyst".
+- **Writer Pass 1 = người viết**: thấy geography block (cây đầy đủ, reachable cap 12, travelStatus) + entity kèm status để viết đúng không gian, đúng trạng thái; không thấy resource templates.
+- **Writer Pass 2 = game master**: thấy LOCATION GRAPH (ID thật của node trong scope) + templates để cập nhật state, đóng pending echo/consequence theo id và sinh choice có `travelTo` hợp lệ.
 
 ## Nguồn dữ liệu
 
-- Context & 2 pass Writer đều nhận `WorldSnapshot` (cố định 1 lần/chương, cache trên `ChapterGenerationState.contextOutput`).
+- Context & 2 pass Writer đều nhận `WorldSnapshot` (build 1 lần/chương, persist trong `ChapterGenerationState.snapshot` và dùng lại khi resume; `contextOutput` cũng được cache trong generation state).
 - Context agent không còn tự query DB; mọi truy vấn nằm trong `buildWorldSnapshot`.
-- Writer không bao giờ nhận ID rác: `travelTo`/`connectedTo` lấy từ `snapshot.geography` (reachable/adjacent).
+- Writer không bao giờ nhận ID rác: `travelTo` lấy từ LOCATION GRAPH trong geography block (`snapshot.mapTree`, đã lọc scope theo lượt chơi).

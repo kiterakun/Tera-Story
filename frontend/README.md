@@ -8,8 +8,7 @@ React 19 + TypeScript + Vite SPA for the Tera-Story AI storytelling platform.
 - **Tailwind CSS v4** with a semantic design-token system (4 themes: `mist`, `dusk`, `library`, `moon`)
 - **Zustand** for state (auth/settings persisted)
 - **React Router v7**
-- **d3** for SVG world maps
-- **Lucide React** icons, **Sonner** toasts, **Axios** HTTP
+- **Lucide React** icons, **Sonner** toasts, **Axios** HTTP (bản đồ là cây text tự render, không dùng thư viện vẽ)
 
 ## Scripts
 ```bash
@@ -17,7 +16,7 @@ npm run dev      # Vite dev server (proxies /api → http://localhost:3001)
 npm run build    # Production build
 npm run preview  # Preview the build
 npm run lint     # ESLint
-npm test         # Vitest (883 tests)
+npm test         # Vitest (862 tests)
 ```
 
 ## Project layout

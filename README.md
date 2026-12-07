@@ -50,16 +50,16 @@ The experience is structured around a **playthrough**: a single journey through 
 
 | Area | Highlights |
 |------|------------|
-| 🌍 **World Building** | 4-level geography (World → Continent → Region → Location), custom resource templates, `displayFormat` stat rendering, 20 quick-start world templates |
+| 🌍 **World Building** | Multi-tier geography (`World.mapScale`: multiverse/world/planet/super-continent), custom resource templates, `displayFormat` stat rendering (built-in template catalogue temporarily empty — endpoints/UI ready for new templates) |
 | 👤 **Characters** | Extended profiles (background, personality, goals, appearance), dynamic stats (number / text / progress / enum / pool / object) |
 | 📖 **AI Storytelling** | Two-pass writer agent (prose → game-state tools), resumable generation state machine, auto-retry with backoff, seamless arc-to-arc continuity |
 | 🧠 **Context Budget** | Real `usage.inputTokens` tracking, per-model context window (auto-detected or manual), full-arc reading, no-retry overflow guard |
 | 🎨 **AI Imagery** | In-memory job queue, Cloudinary persistence in production, per-entity generation |
-| 🗺️ **World Map** | AI-generated maps, 3-level zoom, Voronoi territories, d3 SVG, live SSE travel updates |
-| ⏳ **Echoes** | Delayed consequences that resurface chapters later |
+| 🗺️ **World Map** | Multi-tier MapNode tree editor (AI draft + manual customizer), read-only in-play map journal (undiscovered places stay hidden), tier-aware Dijkstra travel with portal edges, live SSE travel updates |
+| ⏳ **Echoes** | Delayed consequences planted by key choices that resurface — and resolve in-story — chapters later |
 | 🗣️ **Whispers** | AI world rumors / letters / news with a 7-day cache |
-| 🎯 **Progression** | XP curve, 50+ levels, stat boosts, level-up modals |
-| 🏆 **Achievements** | 40+ achievements across 6 categories |
+| 🎯 **Progression** | XP curve (levels up to 100), level-up modals |
+| 🏆 **Achievements** | 40 achievements across 6 categories |
 | 🃏 **Gallery & Chronicle** | Collectible story cards, auto-generated playthrough recaps, shareable |
 | 📅 **Daily Engagement** | Login streaks, daily quests, 7-day rewards, streak freezes |
 | 🕸️ **Fate Threads** | Branch visualization with "what if" peeks into untaken paths |
@@ -83,7 +83,7 @@ The experience is structured around a **playthrough**: a single journey through 
                               │        AI Agent Layer         │
                               │  writer · context · support   │
                               │  image · map                  │
-                              │  (Vercel AI SDK, 16 tools)    │
+                              │  (Vercel AI SDK, 19 tools)    │
                               └──────────────────────────────┘
 ```
 
@@ -99,7 +99,7 @@ The experience is structured around a **playthrough**: a single journey through 
 - React 19 · TypeScript (strict) · Vite
 - Tailwind CSS v4 (semantic tokens, 4 themes)
 - Zustand (persisted auth/settings) · React Router v7
-- d3 (SVG maps) · Lucide React · Sonner · Axios
+- Lucide React · Sonner · Axios
 
 **Backend**
 - Node.js 22 · TypeScript (strict) · Express 5
@@ -119,11 +119,11 @@ Tera-Story/
 │       ├── config/         # Env + DB config
 │       ├── jobs/           # Scheduled jobs (daily reset)
 │       ├── middleware/     # Auth, error, validation, rate limit, requestId
-│       ├── models/         # 30 Mongoose models
-│       ├── providers/      # LLM provider registry
-│       ├── routes/         # 31 route modules
+│       ├── models/         # 28 Mongoose models
+│       ├── providers/      # LLM provider registry (image providers split out separately)
+│       ├── routes/         # 32 route modules
 │       ├── services/       # Business logic (story/, combat, progression, ...)
-│       ├── tools/          # 16 Vercel AI SDK game tools
+│       ├── tools/          # 19 Vercel AI SDK game tools
 │       ├── types/          # Shared types
 │       ├── utils/          # ownership, logger, jsonExtractor, AppError
 │       ├── v1/             # Versioned API (share tokens, response envelope)
@@ -224,10 +224,13 @@ AI provider keys are **per-user**, not server environment variables. Each user c
 |----------|-------|
 | OpenAI | Default; broad model support |
 | Anthropic | Claude models |
-| Google | Gemini models |
+| Google | Gemini models (text + image generation) |
 | Custom | Any OpenAI-compatible endpoint (requires a base URL) |
+| NVIDIA | Image generation only (text models run via the LLM providers above / custom endpoints) |
 
-> **Context window** — in **Settings → AI**, each agent has a **Check Model** button that pings the model and auto-detects its context window (Gemini / OpenRouter expose it; OpenAI / Anthropic require manual entry). The context agent reads the **whole current arc** and sizes it from the real `usage.inputTokens`. When the budget reaches `0.7 × contextWindow` the reader shows a summarize-arc hint; if a chapter would overflow, generation **pauses without retry** and asks the reader to summarize the arc or switch to a larger-context model. The first chapter of a new arc bridges in the previous arc's final chapter for a seamless continuation.
+LLM agents (context / writer / support) additionally accept per-agent **reasoning** settings in Settings — reasoning effort plus an optional explicit thinking budget — mapped to each provider's native options by `providers/registry.ts`. The image agent only accepts OpenAI / Google / NVIDIA.
+
+> **Context window** — in **Settings → AI**, each agent has a **Check Model** button that pings the model and auto-detects its context window (Gemini / OpenRouter expose it; OpenAI / Anthropic require manual entry). The context agent reads the **whole current arc** and sizes it from the real `usage.inputTokens`. When the budget reaches `0.7 × contextWindow` the reader shows a summarize-arc hint; if a chapter would overflow, generation **pauses without retry** and asks the reader to summarize the arc or switch to a larger-context model. The first chapter of a new arc bridges in the previous arc's final chapter for a seamless continuation. Each chapter's deterministic snapshot is persisted on its generation state, so a resumed generation reuses the exact world state its outline was derived from.
 
 ---
 
@@ -275,7 +278,7 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 | **Sharing** | `POST /api/v1/playthroughs/:id/share` | Mint share token |
 | | `GET /api/v1/share/token/:token` | Read shared snapshot |
 
-> Partial listing. See `backend/src/routes/` for the full surface (31 modules).
+> Partial listing. See `backend/src/routes/` for the full surface (32 modules).
 
 ---
 
@@ -309,8 +312,8 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 
 | Package | Tests | Tooling |
 |---------|-------|---------|
-| Backend | **715** (64 files) | Vitest + MongoDB Memory Server |
-| Frontend | **922** (122 files) | Vitest + Testing Library |
+| Backend | **755** (67 files) | Vitest + MongoDB Memory Server |
+| Frontend | **862** (108 files) | Vitest + Testing Library |
 
 Both packages are **TypeScript strict**, **ESLint clean**, and the frontend **production build** succeeds.
 

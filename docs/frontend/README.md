@@ -1,15 +1,15 @@
 # Frontend
 
-React SPA: Vite + TailwindCSS v4 + Zustand + d3 (SVG maps). Consume REST API backend.
+React SPA: Vite + TailwindCSS v4 + Zustand. Bản đồ hiển thị dạng cây text (editor + journal trong lúc chơi). Consume REST API backend.
 
 ## Cấu trúc
 ```
 frontend/src/
-├── components/      # Layout, game (8 tabs), story-reader, social, daily, whispers, echoes, fate, world-create, map
+├── components/      # Layout, game (7 tabs + Memory Inspector trong Director), story-reader, social, daily, whispers, echoes, fate, world-create, map
 ├── pages/           # route pages (lazy)
 ├── stores/          # Zustand: auth, story, settings, ui, draft, world
 ├── services/        # axios API clients (api.ts, mapApi, storyApi, discoverApi, …)
-├── hooks/           # useMap, useChapterGeneration, useWhispers, …
+├── hooks/           # useChapterGeneration, useWhispers, useArchive, useSSE, …
 ├── types/           # entity/story/combat/theme types
 ├── utils/           # themeBridge, url
 ├── i18n/            # en/, vi/ (TS modules per namespace)

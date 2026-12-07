@@ -12,8 +12,7 @@ Tera-Story — nền tảng truyện tương tác AI. Backend (Express + MongoDB
 Tera-Story/
 ├── backend/   # Express REST API (xem backend/AGENTS.md, docs/backend/)
 ├── frontend/  # React SPA (xem frontend/AGENTS.md, docs/frontend/)
-├── docs/      # Tài liệu kiến trúc & tính năng (docs/README.md)
-└── Plan/      # Kế hoạch (map-worldsnapshot-rework.md, map-frontend-visualization.md)
+└── docs/      # Tài liệu kiến trúc & tính năng (docs/README.md)
 ```
 
 ## WHERE TO LOOK
@@ -23,17 +22,17 @@ Tera-Story/
 | Story System (agent/tool/workflow/context/snapshot/map) | `docs/features/story-system/` |
 | Backend routes/models/services | `docs/backend/README.md` |
 | Frontend pages/components/stores | `docs/frontend/README.md` |
-| Kế hoạch map/snapshot | `Plan/map-worldsnapshot-rework.md` |
+| Map đa tầng (đã triển khai) | `docs/features/story-system/map-geography.md` |
 
 ## CORE SYSTEMS (tóm tắt — chi tiết ở docs/features/story-system/)
-- **WorldSnapshot**: nguồn sự thật tất định, build 1 lần/chương, LOD L0–L3, dùng chung Context + Writer P1/P2.
+- **WorldSnapshot**: nguồn sự thật tất định, build 1 lần/chương và persist vào generation state để resume dùng lại; chỉ gồm node world-level + node của lượt hiện tại (+ `travelStatus`, `pendingEchoes`); dùng chung Context + Writer P1/P2 qua `buildMapGeographyBlock`.
 - **Luồng**: prepare → buildSnapshot (persist để resume dùng lại) → context → writing → tools → post_effects → travel → complete.
 - **Map**: cây MapNode đa tầng (multiverse/world/planet/super-continent/region/location); `area` ước lượng theo `areaUnit` (region triệu km² → super-continent/planet tỷ km²; world/multiverse unbounded), pos [0,1] lồng, neighbor đối xứng; undiscovered = tồn tại nhưng player chưa biết; di chuyển Dijkstra tier-aware (cha→con rẻ, high-tier/cross-branch = không gian vũ trụ `SPACE_KM`, chỉ range 0/teleport vượt) + portal edge; **rào cản tạo node**: không vượt trần world, đúng 1 bậc dưới cha, cha cùng world.
 - **Context/Writer**: Context diễn giải; Writer P1 viết prose (có GEOGRAPHY + status); Writer P2 tools + choices (có LOCATION GRAPH ID). Cả 3 dùng chung `mapTreeRender.buildMapGeographyBlock()` → in **toàn bộ cây map** + dynamicStats/mandatory của node hiện tại, tổ tiên và node cùng bậc.
-- **Dynamic stats**: number/text/progress/enum/pool/object; init từ resourceTemplates/locationResourceTemplates/organizationTemplates.
+- **Dynamic stats**: number/text/progress/enum/pool/object; init từ `resourceTemplates` + `organizationTemplates` (snapshot giữ cấu trúc `IStatRef`: pool `v/maxV`, object lồng nhau). Pool: `template.max` là trần cứng, `maxV` là tối đa hiện tại của từng thực thể.
 - **Entity archive**: archivedAt null (pre-hooks); archive/restore.
 - **Organization**: dynamicStats, memberIds, goals, structure, status.
-- **Two-pass writer**: P1 prose (entity markup), P2 tools (16+ tools) + generateChoices (retry/LLM/static fallback).
+- **Two-pass writer**: P1 prose (entity markup, dừng ở đây), P2 tools (19 tools, tối đa 3 steps để sửa call lỗi) + generateChoices (retry/LLM/static fallback).
 - **Resumable state machine**: ChapterGenerationState; withAgentRetry; resume; postChapterEffects idempotent.
 - **Theme**: 4 themes × 37 tokens (mist/dusk/library/moon); backend enum FROZEN (5 legacy) ↔ themeBridge.
 
@@ -55,7 +54,7 @@ Tera-Story/
 - Rate limit: auth 15/15min, api 100/15min, story limiter.
 
 ## APPROVED FRONTEND ADDITIONS (2026)
-`@fontsource/fraunces`, `@fontsource/newsreader`, `@fontsource/dm-sans`, `@fontsource/lora` (self-hosted, weight-level CSS từ `src/main.tsx`). Dependency khác cần orchestrator approval + ghi `Plan/progress.json`.
+`@fontsource/fraunces`, `@fontsource/newsreader`, `@fontsource/dm-sans`, `@fontsource/lora` (self-hosted, weight-level CSS từ `src/main.tsx`). Dependency khác cần orchestrator approval + ghi vào mục APPROVED FRONTEND ADDITIONS trong file này.
 
 ## ANTI-PATTERNS
 - KHÔNG dùng `new: true` (dùng `returnDocument:'after'`).

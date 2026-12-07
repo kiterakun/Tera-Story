@@ -5,19 +5,23 @@
 > Chi tiết ở `docs/backend/` và `docs/features/story-system/`. **Mỗi thay đổi code phải cập nhật docs trong cùng commit.**
 
 ## OVERVIEW
-Express + MongoDB/Mongoose + TypeScript REST API. 31 route modules dưới `/api`; AI agent qua Vercel AI SDK; bản đồ đa tầng MapNode (multiverse/world/planet/super-continent/region/location, cây đệ quy + di chuyển Dijkstra + portal edge). `World.mapScale` bắt buộc; world-level cấm `location` (spawn tự seed skeleton khi rỗng); catalogue world template tạm trống (routes/UI giữ nguyên).
+Express + MongoDB/Mongoose + TypeScript REST API. 32 route modules dưới `/api`; AI agent qua Vercel AI SDK; bản đồ đa tầng MapNode (multiverse/world/planet/super-continent/region/location, cây đệ quy + di chuyển Dijkstra + portal edge). `World.mapScale` bắt buộc; world-level cấm `location` (spawn tự seed skeleton khi rỗng, node cấp world mặc định `undiscovered`); catalogue world template tạm trống (routes/UI giữ nguyên).
 
 ## STRUCTURE
 ```
 backend/src/
 ├── agents/          # writer, context, support, map, image (+ prompts/)
 ├── config/          # DB + app config
+├── jobs/            # scheduled jobs (daily reset)
 ├── middleware/      # auth, errorHandler, validate, rateLimiter
-├── models/          # 30+ Mongoose models
+├── migrations/      # runner + migrations đánh số (npm run migrate)
+├── models/          # 28 Mongoose models
 ├── providers/       # LLM registry (openai/anthropic/google/custom) + reasoning → providerOptions
-├── routes/          # 31 route modules
+├── routes/          # 32 route modules
+├── scripts/         # migrate / seed entrypoints
+├── seed/            # world templates (catalogue tạm trống) + demo seed
 ├── services/        # story/, mapGeometry, forkService, …
-├── tools/           # 16+ AI SDK tools
+├── tools/           # 19 AI SDK tools cho Writer Pass 2
 ├── types/           # shared types
 ├── utils/           # ownership, logger, jsonExtractor, AppError, entityStats
 ├── v1/              # share tokens + response envelope
@@ -60,7 +64,7 @@ backend/src/
 - **Provider tách nhóm**: LLM agents (context/writer/support) chỉ `openai`/`anthropic`/`google`/`custom` + reasoning (`effort`/`thinkingBudget` → `providerOptions`); imageAgent chỉ `openai`/`google`/`nvidia`.
 - **Masked API keys**: `PUT /api/settings/ai` giữ key đã lưu khi mask.
 - **Auth refresh**: 401 `token_expired`; `/auth/refresh` clear stale cookies.
-- **Chapter metadata**: `runContextPhase` persist `metadata.contextTokens`; `runToolsPhase` điền newCharacters/newItems/newSpecialItems.
+- **Chapter metadata**: `runContextPhase` persist `metadata.contextTokens`; `runToolsPhase` điền newCharacters/newItems/newSpecialItems. Snapshot tất định được persist vào `ChapterGenerationState.snapshot` và dùng lại khi resume; state kẹt `running` >20 phút được coi là abandoned.
 - **Memory inspector**: `GET /api/v1/playthroughs/:id/memory`.
 - **Chapter changes**: `GET /api/playthroughs/:pid/chapters/:cid/changes`.
 - **Items & special items thuộc protagonist**; context không còn `ownerName`/`owner`.
