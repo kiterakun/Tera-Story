@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Footprints } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { Input } from '../../design-system/Input';
@@ -65,15 +65,22 @@ export function MovementEditor({ value, onChange }: MovementEditorProps) {
 
   const [rangeText, setRangeText] = useState(String(value.range));
   const [costText, setCostText] = useState(String(value.costPerKm ?? 1));
-  const rangeFocused = useRef(false);
-  const costFocused = useRef(false);
+  const [rangeFocused, setRangeFocused] = useState(false);
+  const [costFocused, setCostFocused] = useState(false);
 
-  useEffect(() => {
-    if (!rangeFocused.current) setRangeText(String(value.range));
-  }, [value.range]);
-  useEffect(() => {
-    if (!costFocused.current) setCostText(String(value.costPerKm ?? 1));
-  }, [value.costPerKm]);
+  // Adjust local text during render when the parent value changes externally
+  // (draft resume / reopening the editor) — unless the field is focused.
+  const [prevRange, setPrevRange] = useState(value.range);
+  if (value.range !== prevRange) {
+    setPrevRange(value.range);
+    if (!rangeFocused) setRangeText(String(value.range));
+  }
+  const prevCost = value.costPerKm ?? 1;
+  const [prevCostState, setPrevCostState] = useState(prevCost);
+  if (prevCost !== prevCostState) {
+    setPrevCostState(prevCost);
+    if (!costFocused) setCostText(String(prevCost));
+  }
 
   const commitRange = (text: string) => {
     setRangeText(text);
@@ -117,11 +124,9 @@ export function MovementEditor({ value, onChange }: MovementEditorProps) {
           value={rangeText}
           helperText={t.movement.rangeHint}
           onChange={(e) => commitRange(e.target.value)}
-          onFocus={() => {
-            rangeFocused.current = true;
-          }}
+          onFocus={() => setRangeFocused(true)}
           onBlur={() => {
-            rangeFocused.current = false;
+            setRangeFocused(false);
             setRangeText(String(value.range));
           }}
         />
@@ -133,11 +138,9 @@ export function MovementEditor({ value, onChange }: MovementEditorProps) {
           value={costText}
           helperText={t.movement.costPerKmHint}
           onChange={(e) => commitCost(e.target.value)}
-          onFocus={() => {
-            costFocused.current = true;
-          }}
+          onFocus={() => setCostFocused(true)}
           onBlur={() => {
-            costFocused.current = false;
+            setCostFocused(false);
             setCostText(String(value.costPerKm ?? 1));
           }}
         />
