@@ -59,8 +59,16 @@ export interface WriterAgentParams {
 // Pass 1 — WRITE: Pure prose, no tools. Lean prompt focused on storytelling.
 // ────────────────────────────────────────────────────────────────────────────
 
+/** Overused phrases to avoid, per output language (injected into the writer prompt). */
+function clichesFor(language: string): string {
+  if (language === 'vi') {
+    return '"khóe môi nhếch lên một đường cong", "một luồng khí lạnh chạy dọc sống lưng", "ánh mắt lóe lên tia...", "bất giác", "không khỏi", "trầm giọng nói", "tim đập thình thịch", "siết chặt nắm tay"';
+  }
+  return '"suddenly", "a chill ran down", "heart pounded", "let out a breath", "narrowed eyes", "clenched fists"';
+}
+
 function getWriterSystemPrompt(language: string): string {
-  return renderPrompt('writer.prompt.xml', { language });
+  return renderPrompt('writer.prompt.xml', { language, cliches: clichesFor(language) });
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -265,6 +273,21 @@ export async function runWriterAgent(
   const geographyBlock = mapTreeBlock;
   const locationGraphBlock = buildLocationGraphBlock(snapshot?.mapTree, snapshot?.movement);
 
+  // --- Scene beats / ending hook / per-character notes (from the context agent) ---
+  const sceneBeatsBlock =
+    contextOutput.sceneBeats && contextOutput.sceneBeats.length > 0
+      ? contextOutput.sceneBeats.map((b, i) => `${i + 1}. ${b}`).join('\n')
+      : '';
+  const endingHookBlock = contextOutput.endingHook
+    ? `=== ENDING HOOK (END HERE — DO NOT RESOLVE) ===\n${contextOutput.endingHook}\nStop the chapter at this unresolved decision point; the player will choose what happens next.\n`
+    : '';
+  const activeCharacterNotesBlock =
+    contextOutput.activeCharacterNotes && contextOutput.activeCharacterNotes.length > 0
+      ? contextOutput.activeCharacterNotes
+          .map((n) => `- ${n.name}: wants ${n.motivation}; attitude: ${n.attitude}`)
+          .join('\n')
+      : '';
+
   // --- Opening phase (gradual onboarding across the first chapters) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
@@ -299,10 +322,9 @@ ${contextOutput.premise ? `Story Premise (player's desired direction): ${context
 Outline: ${contextOutput.outline}
 
 Scene: ${contextOutput.currentScene}
-
+${sceneBeatsBlock ? `\nScene Beats (follow in order, do not resolve the dilemma early):\n${sceneBeatsBlock}\n` : ''}
 Active Characters: ${existingCharacterNames.join(', ') || 'None specified'}
-${sceneRelevantNames.length > 0 ? `Scene-Relevant Characters (prioritize these in this chapter): ${sceneRelevantNames.join(', ')}\n` : ''}
-Relevant Plot Points:
+${sceneRelevantNames.length > 0 ? `Scene-Relevant Characters (prioritize these in this chapter): ${sceneRelevantNames.join(', ')}\n` : ''}${activeCharacterNotesBlock ? `\nActive Character Notes (motivation & attitude this chapter):\n${activeCharacterNotesBlock}\n` : ''}Relevant Plot Points:
 ${contextOutput.relevantPlotPoints.map((p) => `- ${p}`).join('\n') || '- None'}
 
 Filtered Context:
@@ -323,7 +345,7 @@ ${existingSpecialItemsBlock}
 ${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}${geographyBlock ? `${geographyBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
 ${consequencesBlock}
 
-${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
+${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${endingHookBlock}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
 ${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}
 ${cleanProseInstruction}`.trim();

@@ -29,7 +29,9 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 | Premise / Director settings | ✅ | ✅ | ❌ |
 | Player choice | ✅ | 🟡 | ✅ (đối chiếu travel) |
 | Opening/arc-phase/narrative instructions | ✅ | ✅ | ❌ |
-| **Output** | outline, filteredContext, currentScene, relevantPlotPoints, activeCharacters(sceneRelevant), geography(tên) | prose 800–1500 từ | cập nhật game state + generateChoices |
+| **Output** | outline, filteredContext, currentScene, sceneBeats, endingHook, relevantPlotPoints, activeCharacters(sceneRelevant) + activeCharacterNotes(motivation/attitude) | prose 800–1500 từ, **POV 3 giới hạn theo protagonist**, kết tại endingHook (không tự quyết) | cập nhật game state + generateChoices |
+
+> **POV cứng**: Writer luôn viết Third-Person Limited, chỉ neo vào protagonist (không head-hop). **Player agency**: kết chương tại điểm quyết định chưa giải quyết (endingHook) — không tự chọn hành động thay người chơi. **Clichés** inject theo `{{language}}` (vi/en) qua `{{cliches}}`. **activeCharacters** chỉ đánh dấu nhân vật **đã có** (sceneRelevant), KHÔNG tạo nhân vật (việc tạo là tool `createCharacter`).
 
 > **Opening phase**: 4 chương đầu mỗi chương một nhiệm vụ KHÁC NHAU (không lặp chỉ thị) — ch1 world → ch2 protagonist → ch3 inciting incident → ch4 rising action → ch5+ normal. Writer Pass 1 còn nhận block "PREVIOUS CHAPTER" (prose chương liền trước) + luật "không kể lại" để tránh lặp cốt truyện.
 

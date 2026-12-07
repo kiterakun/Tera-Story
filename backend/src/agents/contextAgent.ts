@@ -213,7 +213,12 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     outline: z.string(),
     filteredContext: z.string(),
     activeCharacters: z.array(z.string()),
+    activeCharacterNotes: z
+      .array(z.object({ name: z.string(), motivation: z.string(), attitude: z.string() }))
+      .optional(),
     currentScene: z.string(),
+    sceneBeats: z.array(z.string()).optional(),
+    endingHook: z.string().optional(),
     relevantPlotPoints: z.array(z.string()),
   });
 
@@ -241,6 +246,9 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     activeCombat,
     organizations,
     currentScene: validated.currentScene ?? '',
+    sceneBeats: validated.sceneBeats ?? [],
+    endingHook: validated.endingHook ?? '',
+    activeCharacterNotes: validated.activeCharacterNotes ?? [],
     relevantPlotPoints: validated.relevantPlotPoints ?? [],
     arcChapterCount,
     usage: { inputTokens, outputTokens: usage?.outputTokens ?? 0 },

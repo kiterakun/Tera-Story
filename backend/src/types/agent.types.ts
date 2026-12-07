@@ -138,6 +138,9 @@ export interface IContextOutput {
   existingSpecialItems: IEntityRef[];
   specialItemTemplateCategories: Array<{ category: string; description: string; fields: Array<{ name: string; type: string; options?: string[]; required?: boolean }> }>;
   currentScene: string;
+  sceneBeats?: string[];
+  endingHook?: string;
+  activeCharacterNotes?: Array<{ name: string; motivation: string; attitude: string }>;
   relevantPlotPoints: string[];
   resourceTemplates?: IResourceTemplate[];
   locationResourceTemplates?: IResourceTemplate[];
