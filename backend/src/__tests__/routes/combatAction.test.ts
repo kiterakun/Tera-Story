@@ -54,7 +54,7 @@ describe('POST /api/combat/:combatId/action — wiring', () => {
   it('builds the snapshot, loads the current chapter, and passes both to the narrator', async () => {
     const agent = await registerAndGetAgent({ username: 'combatact', email: 'combatact@test.com' });
     const user = await User.findOne({ email: 'combatact@test.com' }).orFail();
-    const world = await World.create({ name: 'Arena', genre: 'fantasy', userId: user._id });
+    const world = await World.create({ mapScale: 'world', name: 'Arena', genre: 'fantasy', userId: user._id });
     const playthrough = await Playthrough.create({ name: 'Run', worldId: world._id, userId: user._id });
     const chapter = await Chapter.create({
       arcId: new mongoose.Types.ObjectId(),
@@ -107,7 +107,7 @@ describe('POST /api/combat/:combatId/action — wiring', () => {
   it('reuses a cached snapshot on the second action', async () => {
     const agent = await registerAndGetAgent({ username: 'combatcache', email: 'combatcache@test.com' });
     const user = await User.findOne({ email: 'combatcache@test.com' }).orFail();
-    const world = await World.create({ name: 'Arena', genre: 'fantasy', userId: user._id });
+    const world = await World.create({ mapScale: 'world', name: 'Arena', genre: 'fantasy', userId: user._id });
     const playthrough = await Playthrough.create({ name: 'Run', worldId: world._id, userId: user._id });
     const chapter = await Chapter.create({
       arcId: new mongoose.Types.ObjectId(),

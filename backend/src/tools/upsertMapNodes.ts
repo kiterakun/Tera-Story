@@ -28,8 +28,8 @@ const nodeInputSchema: z.ZodType<NodeInput> = z.object({
   tierType: tierTypeSchema.describe('Tier of this node'),
   name: z.string().describe('Node name'),
   description: z.string().optional().describe('Short description'),
-  area: z.number().positive().optional().describe('Estimated area (magnitude)'),
-  areaUnit: z.string().optional().describe('Unit of area (km², nghìn km², triệu km², tỷ km², AU, năm ánh sáng)'),
+  area: z.number().positive().optional().describe('Estimated area (magnitude). Omit for multiverse/world — those tiers are unbounded and never carry an area'),
+  areaUnit: z.string().optional().describe('Unit of area (km², nghìn km², triệu km², tỷ km², AU) — omit together with area for multiverse/world'),
   pos: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional().describe('Normalised position in the parent frame'),
   parentId: z.string().optional().nullable().describe('Parent node id (null for the top tier)'),
   neighborIds: z.array(z.string()).optional().describe('Symmetric same-tier neighbour ids'),
@@ -71,7 +71,7 @@ export interface MapNodeToolParams {
 export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
   return tool({
     description:
-      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. Provide the tier mandatory metrics (meaningful values) AND custom dynamicStats (never duplicate mandatory). Use parentId to nest under an existing node.',
+      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. Provide the tier mandatory metrics (meaningful values for every fixed key) AND custom dynamicStats (never duplicate mandatory). multiverse/world are unbounded — omit area/areaUnit for them. Use parentId to nest under an existing node.',
     inputSchema: z.object({
       nodes: z.array(nodeInputSchema).describe('One or more nodes to create/update'),
     }),

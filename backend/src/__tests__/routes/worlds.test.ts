@@ -23,7 +23,7 @@ describe('Worlds routes', () => {
   it('POST /api/worlds creates a world', async () => {
     const res = await agent
       .post('/api/worlds')
-      .send({ name: 'Middle-earth', genre: 'fantasy', description: 'A fantasy realm' });
+      .send({ name: 'Middle-earth', genre: 'fantasy', mapScale: 'world', description: 'A fantasy realm' });
 
     expect(res.status).toBe(201);
     expect(res.body.world).toMatchObject({ name: 'Middle-earth', genre: 'fantasy' });
@@ -48,8 +48,17 @@ describe('Worlds routes', () => {
     expect(res.body.error).toBe('Validation failed');
   });
 
+  it('POST /api/worlds returns validation error for missing mapScale (required)', async () => {
+    const res = await agent
+      .post('/api/worlds')
+      .send({ name: 'Scaleless', genre: 'fantasy' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Validation failed');
+  });
+
   it('GET /api/worlds lists user worlds', async () => {
-    await agent.post('/api/worlds').send({ name: 'Arda', genre: 'fantasy' });
+    await agent.post('/api/worlds').send({ name: 'Arda', genre: 'fantasy', mapScale: 'world' });
 
     const res = await agent.get('/api/worlds');
 
@@ -62,7 +71,7 @@ describe('Worlds routes', () => {
   it('GET /api/worlds/:id returns world by ID', async () => {
     const create = await agent
       .post('/api/worlds')
-      .send({ name: 'Narnia', genre: 'fantasy' });
+      .send({ name: 'Narnia', genre: 'fantasy', mapScale: 'world' });
 
     const res = await agent.get(`/api/worlds/${create.body.world._id}`);
 
@@ -80,7 +89,7 @@ describe('Worlds routes', () => {
   it('PUT /api/worlds/:id updates world', async () => {
     const create = await agent
       .post('/api/worlds')
-      .send({ name: 'Azeroth', genre: 'fantasy' });
+      .send({ name: 'Azeroth', genre: 'fantasy', mapScale: 'world' });
 
     const res = await agent
       .put(`/api/worlds/${create.body.world._id}`)
@@ -102,7 +111,7 @@ describe('Worlds routes', () => {
   it('DELETE /api/worlds/:id deletes world', async () => {
     const create = await agent
       .post('/api/worlds')
-      .send({ name: 'Cybertron', genre: 'sci-fi' });
+      .send({ name: 'Cybertron', genre: 'sci-fi', mapScale: 'world' });
 
     const res = await agent.delete(`/api/worlds/${create.body.world._id}`);
 
@@ -124,31 +133,20 @@ describe('Worlds routes', () => {
     expect(res.body.error).toBe('No token provided');
   });
 
-  it('GET /api/worlds/templates lists quick-start template summaries', async () => {
+  // The built-in template catalogue is temporarily empty (new templates will
+  // be added later) — the endpoints stay live and report an empty list / 404.
+  it('GET /api/worlds/templates lists quick-start template summaries (catalogue temporarily empty)', async () => {
     const res = await agent.get('/api/worlds/templates');
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.templates)).toBe(true);
-    expect(res.body.templates.length).toBeGreaterThanOrEqual(20);
-    const sample = res.body.templates[0];
-    expect(sample).toMatchObject(
-      expect.objectContaining({
-        id: expect.any(String),
-        name: expect.any(String),
-        genre: expect.any(String),
-      }),
-    );
-    expect(sample.resourceCount).toBeGreaterThan(0);
+    expect(res.body.templates).toHaveLength(0);
   });
 
-  it('GET /api/worlds/templates/:id returns full template detail', async () => {
+  it('GET /api/worlds/templates/:id returns 404 while the catalogue is empty', async () => {
     const res = await agent.get('/api/worlds/templates/high-fantasy');
 
-    expect(res.status).toBe(200);
-    expect(res.body.template).toMatchObject({ id: 'high-fantasy', genre: 'fantasy' });
-    expect(res.body.template.resourceTemplates.length).toBeGreaterThan(0);
-    expect(res.body.template.specialItemTemplates.length).toBeGreaterThan(0);
-    expect(res.body.template.organizationTemplates.length).toBeGreaterThan(0);
+    expect(res.status).toBe(404);
   });
 
   it('GET /api/worlds/templates/:id returns 404 for unknown template', async () => {
@@ -156,16 +154,11 @@ describe('Worlds routes', () => {
     expect(res.status).toBe(404);
   });
 
-  it('POST /api/worlds/from-template/:id creates a complete world (resources + orgs)', async () => {
+  it('POST /api/worlds/from-template/:id returns 404 while the catalogue is empty', async () => {
     const res = await agent
       .post('/api/worlds/from-template/high-fantasy')
       .send({ name: 'My High Fantasy' });
 
-    expect(res.status).toBe(201);
-    expect(res.body.world.genre).toBe('fantasy');
-    expect(res.body.world.resourceTemplates.length).toBeGreaterThan(0);
-    expect(res.body.world.locationResourceTemplates.length).toBeGreaterThan(0);
-    expect(res.body.world.organizationTemplates.length).toBeGreaterThan(0);
-    expect(res.body.specialItemTemplates.length).toBeGreaterThan(0);
+    expect(res.status).toBe(404);
   });
 });

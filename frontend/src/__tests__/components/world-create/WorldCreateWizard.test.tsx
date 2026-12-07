@@ -13,6 +13,7 @@ function makeState(overrides: Partial<WizardFormState> = {}): WizardFormState {
     name: 'Aethelgard',
     description: '',
     genre: 'fantasy',
+    mapScale: 'world',
     resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
     specialItemTemplates: [],
     organizationTemplates: [],

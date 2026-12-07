@@ -11,8 +11,8 @@ interface BasicInfoStepProps {
   setDescription: Dispatch<SetStateAction<string>>;
   genre: World['genre'];
   setGenre: Dispatch<SetStateAction<World['genre']>>;
-  mapScale?: World['mapScale'];
-  setMapScale: Dispatch<SetStateAction<World['mapScale'] | undefined>>;
+  mapScale: World['mapScale'];
+  setMapScale: Dispatch<SetStateAction<World['mapScale']>>;
   totalArea?: number;
   setTotalArea: Dispatch<SetStateAction<number | undefined>>;
   areaUnit?: string;

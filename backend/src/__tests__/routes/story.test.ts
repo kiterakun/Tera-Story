@@ -33,7 +33,7 @@ describe('Story routes', () => {
 
   beforeEach(async () => {
     agent = await registerAndGetAgent({ username: 'storytester', email: 'story@test.com' });
-    const w = await agent.post('/api/worlds').send({ name: 'StoryWorld', genre: 'fantasy' });
+    const w = await agent.post('/api/worlds').send({ name: 'StoryWorld', genre: 'fantasy', mapScale: 'world' });
     const pt = await agent
       .post(`/api/worlds/${w.body.world._id}/playthroughs`)
       .send({ name: 'StoryPlaythrough' });

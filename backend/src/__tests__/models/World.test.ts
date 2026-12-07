@@ -16,7 +16,7 @@ describe('World model', () => {
 
 
   it('creates world with all required fields', async () => {
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'Eldoria',
       description: 'A land of ancient magic.',
       genre: 'fantasy',
@@ -29,7 +29,7 @@ describe('World model', () => {
   });
 
   it('defaults description to empty string', async () => {
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'MinimalWorld',
       genre: 'sci-fi',
       userId,
@@ -38,7 +38,7 @@ describe('World model', () => {
   });
 
   it('defaults resourceTemplates to empty array', async () => {
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'NoTemplates',
       genre: 'modern',
       userId,
@@ -48,19 +48,19 @@ describe('World model', () => {
 
   it('fails when name is missing', async () => {
     await expect(
-      World.create({ description: 'desc', genre: 'fantasy', userId }),
+      World.create({ mapScale: 'world', description: 'desc', genre: 'fantasy', userId }),
     ).rejects.toThrow(/name/);
   });
 
   it('fails when genre is missing', async () => {
     await expect(
-      World.create({ name: 'test', userId }),
+      World.create({ mapScale: 'world', name: 'test', userId }),
     ).rejects.toThrow(/genre/);
   });
 
   it('fails when genre is invalid enum', async () => {
     await expect(
-      World.create({
+      World.create({ mapScale: 'world',
         name: 'Invalid',
         genre: 'horror',
         userId,
@@ -70,14 +70,14 @@ describe('World model', () => {
 
   it('fails when userId is missing', async () => {
     await expect(
-      World.create({ name: 'Orphan', genre: 'fantasy' }),
+      World.create({ mapScale: 'world', name: 'Orphan', genre: 'fantasy' }),
     ).rejects.toThrow(/userId/);
   });
 
   it('accepts all valid genre enum values', async () => {
     const genres = ['fantasy', 'sci-fi', 'wuxia', 'modern', 'custom'] as const;
     for (const g of genres) {
-      const world = await World.create({
+      const world = await World.create({ mapScale: 'world',
         name: `World-${g}`,
         genre: g,
         userId,
@@ -87,7 +87,7 @@ describe('World model', () => {
   });
 
   it('trims name whitespace', async () => {
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: '  Trimmed  ',
       genre: 'fantasy',
       userId,
@@ -96,7 +96,7 @@ describe('World model', () => {
   });
 
   it('validates resourceTemplate fields', async () => {
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'WithResources',
       genre: 'fantasy',
       userId,
@@ -111,7 +111,7 @@ describe('World model', () => {
 
   it('rejects resourceTemplate with invalid type enum', async () => {
     await expect(
-      World.create({
+      World.create({ mapScale: 'world',
         name: 'BadTemplate',
         genre: 'fantasy',
         userId,
@@ -121,7 +121,7 @@ describe('World model', () => {
   });
 
   it('sets timestamps onCreate', async () => {
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'Timestamped',
       genre: 'sci-fi',
       userId,

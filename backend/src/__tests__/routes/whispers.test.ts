@@ -19,7 +19,7 @@ describe('Whispers routes', () => {
     const username = email.split('@')[0]!;
     const agent = await registerAndGetAgent({ username, email });
     const user = await User.findOne({ email }).orFail();
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'WhisperWorld',
       description: 'A world of murmurs',
       genre: 'fantasy',

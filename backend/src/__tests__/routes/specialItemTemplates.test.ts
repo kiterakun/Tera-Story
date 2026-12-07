@@ -14,7 +14,7 @@ describe('Special Item Template routes', () => {
   async function createScenario(email = 'sit@test.com') {
     const agent = await registerAndGetAgent({ username: email.split('@')[0], email });
     const user = await User.findOne({ email }).orFail();
-    const world = await World.create({ name: 'TestWorld', description: 'desc', genre: 'fantasy', userId: user._id });
+    const world = await World.create({ mapScale: 'world', name: 'TestWorld', description: 'desc', genre: 'fantasy', userId: user._id });
     return { agent, user, world };
   }
 

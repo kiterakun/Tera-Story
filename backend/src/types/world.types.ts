@@ -33,6 +33,8 @@ export interface IWorld {
   name: string;
   description: string;
   genre: 'fantasy' | 'sci-fi' | 'wuxia' | 'modern' | 'custom';
+  /** Required world scale — fixes the top tier of the multi-tier map. */
+  mapScale: 'multiverse' | 'world' | 'planet' | 'super-continent';
   userId: string;
   imageUrl?: string;
   /** Total world surface area (magnitude in `areaUnit`; map agent fills this in when omitted). */

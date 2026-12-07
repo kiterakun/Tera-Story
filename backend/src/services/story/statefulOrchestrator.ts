@@ -370,8 +370,8 @@ async function runTravelPhase(
 
       const world = await World.findById(playthrough.worldId).lean();
 
-      // ── Multiverse model (MapNode) ──
-      if (world?.mapScale) {
+      // ── Multiverse model (MapNode) — every world has a mapScale ──
+      if (world) {
         // 1) Arrive at a pending destination (travel declared in the previous chapter).
         if (playthrough.travelStatus?.toNodeId) {
           const { fromNodeId, toNodeId } = playthrough.travelStatus;

@@ -115,9 +115,17 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
     }
   };
 
+  const normalizeStatKey = (key: string): string => {
+    const cleaned = key.trim().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+    if (!cleaned) return '';
+    return cleaned.charAt(0).toLocaleUpperCase() + cleaned.slice(1);
+  };
+
   const draftStats = (dyn?: Record<string, string | number>): MapDynamicStat[] | undefined =>
     dyn && Object.keys(dyn).length > 0
-      ? Object.entries(dyn).map(([k, v]) => ({ k, v, t: typeof v === 'number' ? 'number' : 'text' }))
+      ? Object.entries(dyn)
+          .map(([k, v]) => ({ k: normalizeStatKey(k), v, t: typeof v === 'number' ? 'number' : 'text' }))
+          .filter((s) => s.k !== '')
       : undefined;
 
   const applyDraftNodes = async (list: MapDraftNode[], parentId: string | null) => {
@@ -130,6 +138,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
         area: n.area,
         areaUnit: n.areaUnit,
         pos: n.pos,
+        mandatory: n.mandatory,
         dynamicStats: draftStats(n.dynamicStats),
       });
       const id = nodeIds[0] ?? null;
@@ -157,7 +166,8 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
   };
 
   const topTier = MAP_SCALE_TIERS[scale][0] ?? 'world';
-  const scaleTiers = MAP_SCALE_TIERS[scale];
+  // World-level skeleton stops above `location` (locations are playthrough-scoped).
+  const scaleTiers: MapTierType[] = MAP_SCALE_TIERS[scale].filter((tier) => tier !== 'location');
   /** The tier directly below `tier` within this scale (null at the bottom). */
   const childTier = (tier: MapTierType): MapTierType | null => {
     const i = scaleTiers.indexOf(tier);
@@ -194,6 +204,8 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
             onChange={(e) => setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, description: e.target.value } : n)))}
             onBlur={(e) => void patchNode(node._id, { description: e.target.value })}
           />
+          {/* Area — unbounded tiers (multiverse/world) carry no area at all */}
+          {node.tierType !== 'multiverse' && node.tierType !== 'world' && (
           <div className="flex gap-2">
             <input
               type="number"
@@ -221,6 +233,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
               ))}
             </select>
           </div>
+          )}
 
           {/* Locked mandatory metrics (system-defined per tier — read only) */}
           {node.mandatory && Object.keys(node.mandatory).length > 0 && (

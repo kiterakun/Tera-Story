@@ -1,5 +1,6 @@
 import type { IResourceTemplate, ISpecialItemTemplate, IOrganizationTemplate } from '../../types/world.types';
 import type { IWorld } from '../../types/world.types';
+import type { WorldMapScale } from '../../models/World';
 
 /**
  * A single quick-start world template.
@@ -24,6 +25,8 @@ export interface WorldTemplateData {
   /** Short one-sentence summary shown on the template card. */
   description: string;
   genre: IWorld['genre'];
+  /** Required world scale — fixes the top tier of the multi-tier map. */
+  mapScale: WorldMapScale;
   resourceTemplates: IResourceTemplate[];
   locationResourceTemplates?: IResourceTemplate[];
   specialItemTemplates?: ISpecialItemTemplate[];
@@ -36,6 +39,7 @@ export interface WorldTemplateSummary {
   name: string;
   description: string;
   genre: IWorld['genre'];
+  mapScale: WorldMapScale;
   resourceCount: number;
   locationResourceCount: number;
   specialItemCount: number;

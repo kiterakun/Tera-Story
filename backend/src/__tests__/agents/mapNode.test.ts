@@ -1,8 +1,28 @@
 import mongoose from 'mongoose';
 import { describe, it, expect } from 'vitest';
-import { upsertMapNodes, defaultMandatory, defaultAreaUnit } from '../../agents/mapAgent';
+import {
+  upsertMapNodes,
+  ensureWorldMapSeeded,
+  defaultMandatory,
+  defaultAreaUnit,
+  normalizeStatKey,
+} from '../../agents/mapAgent';
 import { MapNode } from '../../models/MapNode';
 import { World } from '../../models/World';
+
+const planetMandatory = {
+  climate: 'Temperate',
+  environment: 'Plains and coasts',
+  dangerLevel: 3,
+  population: 1000000,
+};
+const regionMandatory = {
+  terrainType: 'Highlands',
+  dangerLevel: 2,
+  resources: ['Timber'],
+  controllingFaction: 'Northern Alliance',
+};
+const locationMandatory = { type: 'Town', population: 500, defense: 10, leader: 'Mayor Ana' };
 
 describe('mapAgent multiverse', () => {
   describe('defaults', () => {
@@ -22,6 +42,13 @@ describe('mapAgent multiverse', () => {
       expect(defaultAreaUnit('planet')).toBe('tỷ km²');
       expect(defaultAreaUnit('multiverse')).toBe('năm ánh sáng');
     });
+
+    it('normalizes snake_case stat keys to readable labels', () => {
+      expect(normalizeStatKey('kỷ_nguyên')).toBe('Kỷ nguyên');
+      expect(normalizeStatKey('mức_đe_dọa')).toBe('Mức đe dọa');
+      expect(normalizeStatKey('  danger_level ')).toBe('Danger level');
+      expect(normalizeStatKey('Địa hình')).toBe('Địa hình');
+    });
   });
 
   describe('upsertMapNodes', () => {
@@ -39,15 +66,26 @@ describe('mapAgent multiverse', () => {
           {
             tierType: 'world',
             name: 'Aether',
+            // Unbounded tier: area must be stripped, never persisted.
             area: 1e9,
             areaUnit: 'tỷ km²',
             children: [
               {
                 tierType: 'planet',
                 name: 'Elaria',
-                area: 1e6,
+                area: 510,
                 areaUnit: 'triệu km²',
-                children: [{ tierType: 'region', name: 'North Reach', area: 1000, areaUnit: 'nghìn km²' }],
+                mandatory: planetMandatory,
+                dynamicStats: [{ k: 'mức_đe_dọa', v: 3, t: 'number' }],
+                children: [
+                  {
+                    tierType: 'region',
+                    name: 'North Reach',
+                    area: 1000,
+                    areaUnit: 'nghìn km²',
+                    mandatory: regionMandatory,
+                  },
+                ],
               },
             ],
           },
@@ -64,13 +102,15 @@ describe('mapAgent multiverse', () => {
 
       expect(worldNode.level).toBe(1); // absolute tier index: world = 1
       expect(worldNode.parentId).toBeNull();
+      expect(worldNode.area).toBeUndefined(); // unbounded top tier carries no area
       expect(planetNode.parentId?.toString()).toBe(worldNode._id.toString());
       expect(regionNode.parentId?.toString()).toBe(planetNode._id.toString());
       // Parent/child travel edges are symmetric.
       expect(worldNode.connectedNodeIds.map((id) => id.toString())).toContain(planetNode._id.toString());
-      expect(planetNode.connectedNodeIds.map((id) => id.toString())).toContain(worldNode._id.toString());
-      // Mandatory is filled and locked; area unit defaults applied.
-      expect(worldNode.mandatory).toBeDefined();
+      expect(planetNode.connectedNodeIds.map((id) => id.toString())).toContain(regionNode._id.toString());
+      // Mandatory is stored verbatim; snake_case stat keys are normalised.
+      expect(planetNode.mandatory).toMatchObject(planetMandatory);
+      expect(planetNode.dynamicStats[0]?.k).toBe('Mức đe dọa');
       expect(regionNode.areaUnit).toBe('nghìn km²');
 
       await MapNode.deleteMany({ worldId: world._id });
@@ -86,7 +126,7 @@ describe('mapAgent multiverse', () => {
       });
       const { nodeIds } = await upsertMapNodes({
         worldId: world._id.toString(),
-        nodes: [{ tierType: 'planet', name: 'Terra', area: 1, areaUnit: 'tỷ km²' }],
+        nodes: [{ tierType: 'planet', name: 'Terra', area: 1, areaUnit: 'tỷ km²', mandatory: planetMandatory }],
       });
       expect(nodeIds).toHaveLength(1);
       await MapNode.deleteMany({ worldId: world._id });
@@ -108,7 +148,10 @@ describe('mapAgent multiverse', () => {
             name: 'Pangaea',
             area: 2e8,
             areaUnit: 'tỷ km²',
-            children: [{ tierType: 'region', name: 'Eurasia', area: 5e7, areaUnit: 'triệu km²' }],
+            mandatory: planetMandatory,
+            children: [
+              { tierType: 'region', name: 'Eurasia', area: 5e7, areaUnit: 'triệu km²', mandatory: regionMandatory },
+            ],
           },
         ],
       });
@@ -122,10 +165,41 @@ describe('mapAgent multiverse', () => {
       await MapNode.deleteMany({ worldId: world._id });
       await World.deleteMany({ _id: world._id });
     });
+
+    it('rejects a node whose mandatory metrics are missing or blank', async () => {
+      const world = await World.create({
+        name: 'Strict',
+        genre: 'fantasy',
+        userId: new mongoose.Types.ObjectId(),
+        mapScale: 'planet',
+      });
+      await expect(
+        upsertMapNodes({ worldId: world._id.toString(), nodes: [{ tierType: 'planet', name: 'NoMetrics' }] }),
+      ).rejects.toThrow(/requires mandatory metrics/);
+      await expect(
+        upsertMapNodes({
+          worldId: world._id.toString(),
+          nodes: [
+            {
+              tierType: 'planet',
+              name: 'BlankClimate',
+              mandatory: { ...planetMandatory, climate: '   ' },
+            },
+          ],
+        }),
+      ).rejects.toThrow(/must not be empty/);
+      await World.deleteMany({ _id: world._id });
+    });
   });
 });
 
 describe('mapAgent tier barrier', () => {
+  it('requires mapScale on the world', async () => {
+    await expect(
+      World.create({ name: 'NoScale', genre: 'fantasy', userId: new mongoose.Types.ObjectId() }),
+    ).rejects.toThrow(/mapScale/);
+  });
+
   it('rejects creating a node above the world top tier', async () => {
     const world = await World.create({
       name: 'P',
@@ -134,7 +208,10 @@ describe('mapAgent tier barrier', () => {
       mapScale: 'planet',
     });
     await expect(
-      upsertMapNodes({ worldId: world._id.toString(), nodes: [{ parentId: null, tierType: 'world', name: 'X' }] }),
+      upsertMapNodes({
+        worldId: world._id.toString(),
+        nodes: [{ parentId: null, tierType: 'world', name: 'X' }],
+      }),
     ).rejects.toThrow(/above the world top tier/);
     await World.deleteMany({ _id: world._id });
   });
@@ -147,12 +224,15 @@ describe('mapAgent tier barrier', () => {
       mapScale: 'planet',
     });
     await expect(
-      upsertMapNodes({ worldId: world._id.toString(), nodes: [{ parentId: null, tierType: 'location', name: 'X' }] }),
+      upsertMapNodes({
+        worldId: world._id.toString(),
+        nodes: [{ parentId: null, tierType: 'region', name: 'X', mandatory: regionMandatory }],
+      }),
     ).rejects.toThrow(/root node must be the top tier/);
     await World.deleteMany({ _id: world._id });
   });
 
-  it('rejects skipping a tier (location under a planet)', async () => {
+  it('rejects skipping a tier (location under a planet, playthrough-scoped)', async () => {
     const world = await World.create({
       name: 'P',
       genre: 'fantasy',
@@ -166,18 +246,52 @@ describe('mapAgent tier barrier', () => {
       tierType: 'planet',
       name: 'P',
       areaUnit: 'tỷ km²',
+      mandatory: planetMandatory,
     });
     await expect(
       upsertMapNodes({
         worldId: world._id.toString(),
-        nodes: [{ parentId: top._id.toString(), tierType: 'location', name: 'X' }],
+        playthroughId: new mongoose.Types.ObjectId().toString(),
+        nodes: [{ parentId: top._id.toString(), tierType: 'location', name: 'X', mandatory: locationMandatory }],
       }),
     ).rejects.toThrow(/exactly one tier below its parent/);
     await MapNode.deleteMany({ worldId: world._id });
     await World.deleteMany({ _id: world._id });
   });
 
-  it('accepts a valid top -> region -> location chain', async () => {
+  it('rejects location nodes at world level (shared skeleton stops above location)', async () => {
+    const world = await World.create({
+      name: 'NoLoc',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    await expect(
+      upsertMapNodes({
+        worldId: world._id.toString(),
+        nodes: [
+          {
+            parentId: null,
+            tierType: 'planet',
+            name: 'P',
+            mandatory: planetMandatory,
+            children: [
+              {
+                tierType: 'region',
+                name: 'R',
+                mandatory: regionMandatory,
+                children: [{ tierType: 'location', name: 'L', mandatory: locationMandatory }],
+              },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow(/World-level map nodes cannot be `location` tier/);
+    await MapNode.deleteMany({ worldId: world._id });
+    await World.deleteMany({ _id: world._id });
+  });
+
+  it('accepts a valid top -> region -> location chain inside a playthrough', async () => {
     const world = await World.create({
       name: 'P',
       genre: 'fantasy',
@@ -186,16 +300,50 @@ describe('mapAgent tier barrier', () => {
     });
     const { nodeIds } = await upsertMapNodes({
       worldId: world._id.toString(),
+      playthroughId: new mongoose.Types.ObjectId().toString(),
       nodes: [
         {
           parentId: null,
           tierType: 'planet',
           name: 'P',
-          children: [{ tierType: 'region', name: 'R', children: [{ tierType: 'location', name: 'L' }] }],
+          mandatory: planetMandatory,
+          children: [
+            {
+              tierType: 'region',
+              name: 'R',
+              mandatory: regionMandatory,
+              children: [{ tierType: 'location', name: 'L', mandatory: locationMandatory }],
+            },
+          ],
         },
       ],
     });
     expect(nodeIds).toHaveLength(3);
+    await MapNode.deleteMany({ worldId: world._id });
+    await World.deleteMany({ _id: world._id });
+  });
+});
+
+describe('ensureWorldMapSeeded', () => {
+  it('seeds a minimal skeleton stopping above location, and is idempotent', async () => {
+    const world = await World.create({
+      name: 'Seeded',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+
+    await ensureWorldMapSeeded(world._id.toString());
+    const seeded = await MapNode.find({ worldId: world._id, playthroughId: null }).sort({ level: 1 }).lean();
+    expect(seeded.map((n) => n.tierType)).toEqual(['planet', 'region']);
+    expect(seeded.every((n) => n.tierType !== 'location')).toBe(true);
+    expect(seeded[0]?.mandatory).toMatchObject({ climate: expect.any(String) });
+    expect(seeded[1]?.parentId?.toString()).toBe(seeded[0]?._id.toString());
+
+    await ensureWorldMapSeeded(world._id.toString());
+    const afterSecond = await MapNode.countDocuments({ worldId: world._id, playthroughId: null });
+    expect(afterSecond).toBe(2);
+
     await MapNode.deleteMany({ worldId: world._id });
     await World.deleteMany({ _id: world._id });
   });

@@ -242,7 +242,7 @@ npm run seed               # seed demo data (achievements, cards, friends) — b
 ```
 
 - **Migrations** (`backend/src/migrations/`) run in filename order and are recorded so re-runs are no-ops.
-- **World templates** (`backend/src/seed/worldTemplates/`) — one file per template, browsable in the gallery and creatable via **Create from template** (creates the world plus its organizations).
+- **World templates** (`backend/src/seed/worldTemplates/`) — infrastructure kept (gallery, detail, **Create from template** endpoints/UI) but the built-in catalogue is temporarily empty; new templates are added as one file per template conforming to `WorldTemplateData` (incl. required `mapScale`).
 - **Demo seed** (`backend/src/seed/demo/`) uses fixed ObjectIds and is idempotent; it refuses to run when `NODE_ENV=production` unless `--force` is passed.
 
 ---

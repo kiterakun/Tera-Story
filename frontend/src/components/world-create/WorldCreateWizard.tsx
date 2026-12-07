@@ -19,7 +19,7 @@ export interface WizardFormState {
   name: string;
   description: string;
   genre: World['genre'];
-  mapScale?: World['mapScale'];
+  mapScale: World['mapScale'];
   totalArea?: number;
   areaUnit?: string;
   mapPrompt?: string;

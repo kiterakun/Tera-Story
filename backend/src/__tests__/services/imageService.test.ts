@@ -50,7 +50,7 @@ describe('imageService – queueImageGeneration', () => {
     });
     userId = String(user._id);
 
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'TestWorld',
       genre: 'fantasy',
       userId: user._id,

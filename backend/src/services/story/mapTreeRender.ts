@@ -127,7 +127,7 @@ export function buildMapGeographyBlock(
 
   const { reachableLimit = 16, heading, footer } = options;
   const lines: string[] = [
-    heading ?? `=== GEOGRAPHY (multiverse map — scale: ${mapTree.scale ?? '?'}) ===`,
+    heading ?? `=== GEOGRAPHY (multiverse map — scale: ${mapTree.scale}) ===`,
   ];
   if (mapTree.scale === 'multiverse' || mapTree.scale === 'world') {
     lines.push('Area: infinite (unbounded at the top tier — area is defined per map node).');

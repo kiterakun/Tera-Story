@@ -10,6 +10,7 @@ export interface WorldTemplateSummary {
   name: string;
   description: string;
   genre: World['genre'];
+  mapScale: 'multiverse' | 'world' | 'planet' | 'super-continent';
   resourceCount: number;
   locationResourceCount: number;
   specialItemCount: number;

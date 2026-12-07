@@ -15,7 +15,7 @@ describe('Playthrough model', () => {
     });
     userId = user._id;
 
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'PlayWorld',
       genre: 'fantasy',
       userId,

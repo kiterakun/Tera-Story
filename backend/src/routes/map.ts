@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
@@ -83,7 +83,7 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
   const draft = await generateMapDraft({
     worldDescription: world.description,
     genre: world.genre,
-    scale: world.mapScale ?? 'world',
+    scale: world.mapScale,
     model,
     language: settings.language,
     hint: prompt,
@@ -106,7 +106,7 @@ router.get('/:worldId/tree', authMiddleware, async (req: AuthRequest, res: Respo
   }
 
   const nodes = await MapNode.find({ worldId }).sort({ level: 1 }).lean();
-  res.json({ status: 'success', data: { scale: world.mapScale ?? null, nodes } });
+  res.json({ status: 'success', data: { scale: world.mapScale, nodes } });
 });
 
 const nodeAreaUnitSchema = z.string().min(1);
@@ -148,7 +148,21 @@ router.patch('/node/:nodeId', authMiddleware, validate(nodeUpdateSchema), async 
     return;
   }
 
-  const updated = await MapNode.findByIdAndUpdate(nodeId, { $set: req.body }, { returnDocument: 'after' }).lean();
+  // Unbounded tiers (multiverse/world) never carry an area; stat keys are
+  // normalised to readable labels before persisting.
+  const patchBody: Record<string, unknown> = { ...(req.body as Record<string, unknown>) };
+  if (node.tierType === 'multiverse' || node.tierType === 'world') {
+    delete patchBody.area;
+    delete patchBody.areaUnit;
+  }
+  if (Array.isArray(patchBody.dynamicStats)) {
+    const { normalizeDynamicStats } = await import('../agents/mapAgent');
+    patchBody.dynamicStats = normalizeDynamicStats(
+      patchBody.dynamicStats as Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>,
+    );
+  }
+
+  const updated = await MapNode.findByIdAndUpdate(nodeId, { $set: patchBody }, { returnDocument: 'after' }).lean();
   res.json({ status: 'success', data: { node: updated } });
 });
 
@@ -211,7 +225,8 @@ const nodeCreateSchema = z.object({
     .optional(),
 });
 
-router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async (req: AuthRequest, res: Response) => {
+router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
   const worldId = getParam(req, res, 'worldId');
   if (!worldId) return;
   const userId = getUserId(req, res);
@@ -250,6 +265,9 @@ router.post('/:worldId/nodes', authMiddleware, validate(nodeCreateSchema), async
     ],
   });
   res.status(201).json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

@@ -88,10 +88,10 @@ export interface IReachableNode {
 }
 
 export interface IWorldSnapshot {
-  world: { name: string; genre: string; description: string; totalArea?: number; areaUnit?: string; mapScale?: string };
+  world: { name: string; genre: string; description: string; totalArea?: number; areaUnit?: string; mapScale: string };
   /** Multiverse map: tiered nodes + current position. */
   mapTree: {
-    scale?: string;
+    scale: string;
     nodes: IMapNodeRef[];
     currentNodeId?: string | null;
   };

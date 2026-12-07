@@ -36,7 +36,7 @@ describe('v1 share routes', () => {
       'privacySettings.storyVisibility': 'public',
     });
 
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'Shared World',
       description: 'A world for sharing',
       genre: 'fantasy',

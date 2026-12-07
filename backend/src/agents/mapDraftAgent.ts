@@ -5,6 +5,7 @@ import { renderPrompt } from './prompts/renderPrompt';
 import type { WorldMapScale } from '../models/World';
 import type { MapTierType } from '../models/MapNode';
 import { clampPoint } from '../services/story/mapGeometry';
+import { MANDATORY_KEYS, UNBOUNDED_TIERS, normalizeStatKey } from './mapAgent';
 
 /** A drafted node (before persistence) — nested via `children`. */
 export interface MapDraftNode {
@@ -15,6 +16,7 @@ export interface MapDraftNode {
   areaUnit?: string;
   pos: { x: number; y: number };
   neighborNames?: string[];
+  mandatory?: Record<string, unknown>;
   dynamicStats?: Record<string, string | number>;
   children?: MapDraftNode[];
 }
@@ -35,11 +37,15 @@ export interface GenerateMapDraftParams {
 /**
  * Ask the model for a DRAFT multiverse map skeleton (nested nodes) that the user
  * reviews and edits in the map customiser. Nothing is persisted here.
+ *
+ * The draft is the shared world skeleton: it stops above `location`, omits
+ * area for the unbounded top tiers, keeps only the fixed mandatory keys per
+ * tier, and normalises dynamic-stat keys to readable labels.
  */
 export async function generateMapDraft(params: GenerateMapDraftParams): Promise<MapDraft> {
   const { worldDescription, genre, scale, model, language, hint } = params;
 
-  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nWorld scale: ${scale}.${hint ? `\nUser map hint (follow it closely — themes, names, layout): ${hint}` : ''}\n\nGenerate a DRAFT map skeleton (nested nodes) for the customiser. Start at the top tier for scale "${scale}" and nest downward.`;
+  const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nWorld scale: ${scale}.${hint ? `\nUser map hint (follow it closely — themes, names, layout): ${hint}` : ''}\n\nGenerate a DRAFT map skeleton (nested nodes) for the customiser. Start at the top tier for scale "${scale}" and nest downward, stopping at the tier above location.`;
 
   const result = streamText({
     model,
@@ -51,18 +57,49 @@ export async function generateMapDraft(params: GenerateMapDraftParams): Promise<
   const text = await result.text;
   const parsed = extractJson<{ nodes?: MapDraftNode[] }>(text);
 
+  const sanitizeStats = (stats: MapDraftNode['dynamicStats']): Record<string, string | number> => {
+    if (!stats || typeof stats !== 'object') return {};
+    const out: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(stats)) {
+      const key = normalizeStatKey(k);
+      if (key) out[key] = v;
+    }
+    return out;
+  };
+
+  const sanitizeMandatory = (
+    tierType: MapTierType,
+    mandatory: Record<string, unknown> | undefined,
+  ): Record<string, unknown> => {
+    const keys = MANDATORY_KEYS[tierType] ?? [];
+    const out: Record<string, unknown> = {};
+    if (!mandatory || typeof mandatory !== 'object') return out;
+    for (const key of keys) {
+      if (key in mandatory) out[key] = mandatory[key];
+    }
+    return out;
+  };
+
   const sanitize = (nodes: MapDraftNode[] | undefined): MapDraftNode[] =>
-    (nodes ?? []).map((n) => ({
-      tierType: n.tierType,
-      name: String(n.name ?? ''),
-      description: String(n.description ?? ''),
-      area: typeof n.area === 'number' && n.area > 0 ? n.area : undefined,
-      areaUnit: n.areaUnit || undefined,
-      pos: clampPoint(n.pos),
-      neighborNames: Array.isArray(n.neighborNames) ? n.neighborNames : [],
-      dynamicStats: n.dynamicStats && typeof n.dynamicStats === 'object' ? n.dynamicStats : {},
-      children: sanitize(n.children),
-    }));
+    (nodes ?? [])
+      // The world skeleton never contains locations — drop any the model emitted.
+      .filter((n) => n.tierType !== 'location')
+      .map((n) => ({
+        tierType: n.tierType,
+        name: String(n.name ?? ''),
+        description: String(n.description ?? ''),
+        ...(UNBOUNDED_TIERS.has(n.tierType)
+          ? {}
+          : {
+              area: typeof n.area === 'number' && n.area > 0 ? n.area : undefined,
+              areaUnit: n.areaUnit || undefined,
+            }),
+        pos: clampPoint(n.pos),
+        neighborNames: Array.isArray(n.neighborNames) ? n.neighborNames : [],
+        mandatory: sanitizeMandatory(n.tierType, n.mandatory as Record<string, unknown> | undefined),
+        dynamicStats: sanitizeStats(n.dynamicStats),
+        children: sanitize(n.children),
+      }));
 
   return { nodes: sanitize(parsed?.nodes) };
 }

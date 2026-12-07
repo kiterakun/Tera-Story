@@ -160,7 +160,7 @@ describe('Support routes', () => {
     it('returns 400 when playthrough exists but has no chapters', async () => {
       const agent = await registerAndGetAgent({ username: 'supchoice', email: 'support-choice@test.com' });
       const user = await User.findOne({ email: 'support-choice@test.com' }).orFail();
-      const world = await World.create({ name: 'w', description: 'd', genre: 'fantasy', userId: user._id });
+      const world = await World.create({ mapScale: 'world', name: 'w', description: 'd', genre: 'fantasy', userId: user._id });
       const playthrough = await Playthrough.create({ name: 'p', worldId: world._id, userId: user._id });
 
       const res = await agent

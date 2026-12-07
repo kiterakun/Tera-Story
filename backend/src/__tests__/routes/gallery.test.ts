@@ -60,13 +60,13 @@ describe('Gallery routes', () => {
     userId = user._id;
     otherUserId = otherUser._id;
 
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'Gallery World',
       description: 'Primary gallery test world',
       genre: 'fantasy',
       userId,
     });
-    const otherWorld = await World.create({
+    const otherWorld = await World.create({ mapScale: 'world',
       name: 'Other Gallery World',
       description: 'Secondary gallery test world',
       genre: 'sci-fi',

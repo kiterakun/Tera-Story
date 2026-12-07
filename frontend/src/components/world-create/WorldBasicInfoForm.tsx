@@ -7,8 +7,8 @@ interface WorldBasicInfoFormProps {
   onNameChange: (value: string) => void;
   genre: World['genre'];
   onGenreChange: (value: World['genre']) => void;
-  mapScale?: World['mapScale'];
-  onMapScaleChange: (value: World['mapScale'] | undefined) => void;
+  mapScale: World['mapScale'];
+  onMapScaleChange: (value: World['mapScale']) => void;
   totalArea?: number;
   onTotalAreaChange: (value: number | undefined) => void;
   areaUnit?: string;
@@ -93,10 +93,10 @@ export function WorldBasicInfoForm({
         <select
           id="world-map-scale"
           className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-          value={mapScale ?? ''}
-          onChange={(e) => onMapScaleChange((e.target.value || undefined) as World['mapScale'] | undefined)}
+          value={mapScale}
+          onChange={(e) => onMapScaleChange(e.target.value as World['mapScale'])}
+          required
         >
-          <option value="">{t.worldCreate.mapScaleNone}</option>
           {MAP_SCALES.map((s) => (
             <option key={s.value} value={s.value}>
               {s.value} · {s.tiers}

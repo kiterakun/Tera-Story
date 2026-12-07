@@ -167,8 +167,8 @@ export interface World {
   totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng', 'AU'). Defaults to 'km²'. */
   areaUnit?: string;
-  /** Chosen world scale — fixes the top tier (multiverse|world|planet|super-continent). Absent = legacy world. */
-  mapScale?: 'multiverse' | 'world' | 'planet' | 'super-continent';
+  /** Chosen world scale (required) — fixes the top tier (multiverse|world|planet|super-continent). */
+  mapScale: 'multiverse' | 'world' | 'planet' | 'super-continent';
   visibility?: 'private' | 'public';
   shareToken?: string;
   resourceTemplates: ResourceTemplate[];

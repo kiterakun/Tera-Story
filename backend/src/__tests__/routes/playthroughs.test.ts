@@ -8,6 +8,9 @@ vi.mock('../../services/imageService', () => ({
 import { app } from '../../index';
 import { registerAndGetAgent } from '../helpers';
 import { User } from '../../models/User';
+import { World } from '../../models/World';
+import { Playthrough } from '../../models/Playthrough';
+import { MapNode } from '../../models/MapNode';
 
 describe('Playthroughs routes', () => {
   let agent: ReturnType<typeof request.agent>;
@@ -19,7 +22,7 @@ describe('Playthroughs routes', () => {
 
   beforeEach(async () => {
     agent = await registerAndGetAgent({ username: 'pttester', email: 'pt@test.com' });
-    const w = await agent.post('/api/worlds').send({ name: 'PlaythroughWorld', genre: 'fantasy' });
+    const w = await agent.post('/api/worlds').send({ name: 'PlaythroughWorld', genre: 'fantasy', mapScale: 'world' });
     worldId = w.body.world._id;
   });
 
@@ -111,5 +114,70 @@ describe('Playthroughs routes', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('No token provided');
+  });
+});
+
+describe('Playthrough creation (seed + spawn)', () => {
+  let agent: ReturnType<typeof request.agent>;
+  let userId: string;
+
+  beforeEach(async () => {
+    const email = `spawn-${Date.now()}-${Math.random()}@test.com`;
+    agent = await registerAndGetAgent({ username: `spawn${Date.now()}`, email });
+    const user = await User.findOne({ email }).orFail();
+    userId = String(user._id);
+  });
+
+  it('seeds a minimal world map and spawns the player when the world has no nodes', async () => {
+    const world = await World.create({
+      name: 'Empty World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+
+    const res = await agent.post(`/api/worlds/${world._id}/playthroughs`).send({ name: 'First Run' });
+
+    expect(res.status).toBe(201);
+    const playthrough = res.body.playthrough;
+    expect(playthrough.currentNodeId).toBeTruthy();
+
+    // World skeleton: planet -> region (stops above location), playthroughId null.
+    const worldNodes = await MapNode.find({ worldId: world._id, playthroughId: null }).sort({ level: 1 }).lean();
+    expect(worldNodes.map((n) => n.tierType)).toEqual(['planet', 'region']);
+
+    // Spawn: a location under the deepest world node, owned by the playthrough.
+    const spawn = await MapNode.findById(playthrough.currentNodeId).lean();
+    expect(spawn?.tierType).toBe('location');
+    expect(String(spawn?.playthroughId)).toBe(String(playthrough._id));
+    expect(String(spawn?.parentId)).toBe(String(worldNodes[1]?._id));
+
+    // A second playthrough reuses the seeded skeleton (no duplicate seeding).
+    const res2 = await agent.post(`/api/worlds/${world._id}/playthroughs`).send({ name: 'Second Run' });
+    expect(res2.status).toBe(201);
+    const worldNodesAfter = await MapNode.countDocuments({ worldId: world._id, playthroughId: null });
+    expect(worldNodesAfter).toBe(2);
+  });
+
+  it('rolls back the playthrough when spawning fails (no orphan left behind)', async () => {
+    const world = await World.create({
+      name: 'Bad Spawn World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+
+    const seeded = await agent.post(`/api/worlds/${world._id}/playthroughs`).send({ name: 'Seed Run' });
+    expect(seeded.status).toBe(201);
+    const planet = await MapNode.findOne({ worldId: world._id, tierType: 'planet' }).orFail();
+
+    const before = await Playthrough.countDocuments({ worldId: world._id });
+    const res = await agent
+      .post(`/api/worlds/${world._id}/playthroughs`)
+      .send({ name: 'Doomed Run', spawnNodeId: String(planet._id) });
+
+    expect(res.status).toBe(400);
+    const after = await Playthrough.countDocuments({ worldId: world._id });
+    expect(after).toBe(before);
   });
 });

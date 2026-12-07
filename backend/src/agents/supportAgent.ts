@@ -43,7 +43,7 @@ export async function enrichWorld(
     model,
     system: renderPrompt('support-world.prompt.md', {
       language,
-      mapScale: mapScale || 'unspecified',
+      mapScale: mapScale || 'not chosen yet (you must suggest the most fitting one)',
     }),
     prompt: description,
     temperature: 0.7,

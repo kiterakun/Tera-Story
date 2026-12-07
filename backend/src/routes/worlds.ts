@@ -89,7 +89,7 @@ const createWorldSchema = z.object({
   resourceTemplates: z.array(resourceTemplateSchema).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
   organizationTemplates: z.array(organizationTemplateSchema).optional(),
-  mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']).optional(),
+  mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']),
 });
 
 const specialItemTemplateInputSchema = z.object({
@@ -139,6 +139,7 @@ router.post('/from-template/:templateId', async (req: AuthRequest, res: Response
       name: template.name,
       description: template.description,
       genre: template.genre,
+      mapScale: template.mapScale,
       userId,
       resourceTemplates: template.resourceTemplates,
       ...(template.locationResourceTemplates ? { locationResourceTemplates: template.locationResourceTemplates } : {}),
@@ -204,6 +205,7 @@ router.get('/templates', (_req: AuthRequest, res: Response): void => {
     name: t.name,
     description: t.description,
     genre: t.genre,
+    mapScale: t.mapScale,
     resourceCount: t.resourceTemplates.length,
     locationResourceCount: t.locationResourceTemplates?.length ?? 0,
     specialItemCount: t.specialItemTemplates?.length ?? 0,

@@ -106,7 +106,7 @@ function toMovementNode(n: MapNodeDoc): MovementNode {
  */
 async function buildMapNodeContext(
   worldId: string,
-  scale: string | undefined,
+  scale: string,
   currentNodeId: string | null | undefined,
   protagonist: { movement?: IMovement } | undefined,
 ): Promise<{ mapTree: IWorldSnapshot['mapTree']; movement?: IWorldSnapshot['movement'] }> {

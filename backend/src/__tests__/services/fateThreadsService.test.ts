@@ -27,7 +27,7 @@ describe('fateThreadsService', () => {
     });
     userId = String(user._id);
 
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'Fate World',
       description: 'Test world for fate threads',
       genre: 'fantasy',

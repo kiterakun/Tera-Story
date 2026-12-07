@@ -110,6 +110,7 @@ const WORLD_DRAFT: DraftEntry & { id: string } = {
     name: 'The Mist Coast',
     description: '',
     genre: 'fantasy',
+    mapScale: 'world',
     resourceTemplates: [],
     organizationTemplates: [],
     step: 1,

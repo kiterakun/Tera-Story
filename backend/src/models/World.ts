@@ -43,8 +43,8 @@ export interface IWorldDocument extends Document {
   totalArea?: number;
   /** Display unit for the area (e.g. 'km²', 'năm ánh sáng', 'AU'). Defaults to 'km²'. */
   areaUnit?: string;
-  /** Chosen world scale — fixes the top tier. Absent = legacy 4-level world (hidden from the new map). */
-  mapScale?: WorldMapScale;
+  /** Chosen world scale — required; fixes the top tier of the multi-tier map. */
+  mapScale: WorldMapScale;
   resourceTemplates: IResourceTemplateDocument[];
   locationResourceTemplates: IResourceTemplateDocument[];
   organizationTemplates: IOrganizationTemplateDocument[];
@@ -126,6 +126,7 @@ const WorldSchema = new Schema<IWorldDocument>(
     mapScale: {
       type: String,
       enum: ['multiverse', 'world', 'planet', 'super-continent'],
+      required: true,
     },
     deletedAt: { type: Date, default: null },
     resourceTemplates: {

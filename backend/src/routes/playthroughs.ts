@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth';
 import { validate } from '../middleware/validate';
@@ -7,8 +7,9 @@ import { World } from '../models/World';
 import { generateChronicleCache } from '../services/chronicleService';
 import { checkAchievements } from '../services/achievementService';
 import { addXp, XP_REWARDS } from '../services/progressionService';
-import { upsertMapNodes } from '../agents/mapAgent';
+import { upsertMapNodes, ensureWorldMapSeeded } from '../agents/mapAgent';
 import { MapNode } from '../models/MapNode';
+import { AppError } from '../utils/AppError';
 
 const router = Router({ mergeParams: true });
 
@@ -65,7 +66,8 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 });
 
 // POST /api/worlds/:worldId/playthroughs
-router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  let createdPlaythroughId: string | null = null;
   try {
     const userId = req.user!.id;
     const { worldId } = req.params;
@@ -83,21 +85,31 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
       return;
     }
 
-    let playthrough = await Playthrough.create({
+    // Seed a minimal world-level skeleton when the world has no map yet, so
+    // spawn always has a valid parent (deepest node is never `location` —
+    // world-level nodes stop above it). Runs before playthrough creation so a
+    // seeding failure cannot leave an orphan playthrough behind.
+    await ensureWorldMapSeeded(String(worldId));
+
+    const created = await Playthrough.create({
       name: req.body.name,
       worldId,
       userId,
       premise: req.body.premise || '',
     });
+    createdPlaythroughId = created._id.toString();
 
-    // Spawn: create a starting location node and set currentNodeId. Parent is the
-    // deepest existing node (so the location is exactly one tier below it); falls
-    // back to the world top node. upsertMapNodes enforces the tier barrier.
-    const deepest = await MapNode.find({ worldId }).sort({ level: -1 }).limit(1).lean();
-    const parentId = (typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined) ?? deepest[0]?._id.toString() ?? null;
+    // Spawn: create the starting `location` node under the deepest world-level
+    // node (exactly one tier below it) and point currentNodeId at it.
+    const deepest = await MapNode.find({ worldId, playthroughId: null }).sort({ level: -1 }).limit(1).lean();
+    const parentId =
+      (typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined) ?? deepest[0]?._id.toString();
+    if (!parentId) {
+      throw new AppError('World map is empty — cannot determine a spawn point.', 400);
+    }
     const { nodeIds } = await upsertMapNodes({
       worldId: String(worldId),
-      playthroughId: playthrough._id.toString(),
+      playthroughId: created._id.toString(),
       nodes: [
         {
           parentId,
@@ -105,20 +117,31 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
           name: 'Starting Point',
           description: 'Where the journey begins.',
           status: 'known',
+          mandatory: { type: 'Starting point', population: 0, defense: 0, leader: '' },
         },
       ],
     });
     const spawnNodeId = nodeIds[0] ?? null;
-    if (spawnNodeId) {
-      playthrough = (await Playthrough.findByIdAndUpdate(
-        playthrough._id,
-        { $set: { currentNodeId: spawnNodeId } },
-        { returnDocument: 'after' },
-      )) as typeof playthrough;
+    if (!spawnNodeId) {
+      throw new AppError('Failed to create the spawn location.', 400);
     }
+    const playthrough = await Playthrough.findByIdAndUpdate(
+      created._id,
+      { $set: { currentNodeId: spawnNodeId } },
+      { returnDocument: 'after' },
+    );
 
     res.status(201).json({ playthrough, spawnNodeId });
   } catch (err) {
+    // Roll back: a failed spawn must never leave a playthrough without a
+    // current location behind.
+    if (createdPlaythroughId) {
+      await Playthrough.findByIdAndDelete(createdPlaythroughId).catch(() => undefined);
+    }
+    if (err instanceof AppError) {
+      next(err);
+      return;
+    }
     console.error('Create playthrough error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }

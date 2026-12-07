@@ -25,6 +25,7 @@ export async function seedDemoWorldGraph(): Promise<void> {
         name: 'Thế Giới Demo',
         description: 'Thế giới mẫu dùng để kiểm tra các chức năng hệ thống.',
         genre: 'fantasy',
+        mapScale: 'world',
         userId: DEMO_USERS.demo,
         resourceTemplates: [],
         locationResourceTemplates: [],

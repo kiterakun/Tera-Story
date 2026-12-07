@@ -23,7 +23,7 @@ describe('GET /api/v1/playthroughs/:id/memory', () => {
   async function createScenario(email = 'memory@test.com') {
     const agent = await registerAndGetAgent({ username: email.split('@')[0], email });
     const user = await User.findOne({ email }).orFail();
-    const world = await World.create({
+    const world = await World.create({ mapScale: 'world',
       name: 'Memory World',
       description: 'A world for the memory inspector',
       genre: 'fantasy',

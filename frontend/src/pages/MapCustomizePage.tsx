@@ -156,10 +156,8 @@ export default function MapCustomizePage() {
         </Card>
         )}
 
-        {/* Multi-tier tree editor + AI draft */}
-        {world.mapScale ? (
-          <MultiverseMapEditor worldId={worldId!} scale={world.mapScale} />
-        ) : null}
+        {/* Multi-tier tree editor + AI draft (world-level skeleton, stops above location) */}
+        <MultiverseMapEditor worldId={worldId!} scale={world.mapScale} />
       </div>
     </div>
   );

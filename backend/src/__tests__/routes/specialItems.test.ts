@@ -16,7 +16,7 @@ describe('Special Item routes', () => {
   async function createScenario(email = 'spitems@test.com') {
     const agent = await registerAndGetAgent({ username: email.split('@')[0], email });
     const user = await User.findOne({ email }).orFail();
-    const world = await World.create({ name: 'TestWorld', description: 'desc', genre: 'fantasy', userId: user._id });
+    const world = await World.create({ mapScale: 'world', name: 'TestWorld', description: 'desc', genre: 'fantasy', userId: user._id });
     const playthrough = await Playthrough.create({ name: 'PT', worldId: world._id, userId: user._id });
     const character = await Character.create({ name: 'Hero', role: 'protagonist', playthroughId: playthrough._id, worldId: world._id, userId: user._id });
     return { agent, user, world, playthrough, character };

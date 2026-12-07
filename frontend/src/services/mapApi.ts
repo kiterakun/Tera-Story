@@ -56,6 +56,7 @@ export interface MapDraftNode {
   areaUnit?: string;
   pos: MapPosition;
   neighborNames?: string[];
+  mandatory?: Record<string, unknown>;
   dynamicStats?: Record<string, string | number>;
   children?: MapDraftNode[];
 }
@@ -64,8 +65,8 @@ export interface MapDraft {
   nodes: MapDraftNode[];
 }
 
-export async function getMapTree(worldId: string): Promise<{ scale: WorldMapScale | null; nodes: MapNode[] }> {
-  const res = await api.get<{ status: string; data: { scale: WorldMapScale | null; nodes: MapNode[] } }>(`/map/${worldId}/tree`);
+export async function getMapTree(worldId: string): Promise<{ scale: WorldMapScale; nodes: MapNode[] }> {
+  const res = await api.get<{ status: string; data: { scale: WorldMapScale; nodes: MapNode[] } }>(`/map/${worldId}/tree`);
   return res.data.data;
 }
 

@@ -102,7 +102,7 @@ describe("Leaderboard routes", () => {
   });
 
   it("returns weekly scenes from chapters created this week (not empty)", async () => {
-    const world = await World.create({ name: "LBWorld", genre: "fantasy", userId });
+    const world = await World.create({ mapScale: 'world', name: "LBWorld", genre: "fantasy", userId });
     const pt = await Playthrough.create({ name: "LBRun", worldId: world._id, userId, status: "active" });
     const arc = await Arc.create({ title: "A", playthroughId: pt._id, arcIndex: 0 });
     // The weekly scenes board counts Chapter docs by the owning user (via playthrough).

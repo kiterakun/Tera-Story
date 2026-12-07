@@ -5,7 +5,7 @@
 > Chi tiết ở `docs/backend/` và `docs/features/story-system/`. **Mỗi thay đổi code phải cập nhật docs trong cùng commit.**
 
 ## OVERVIEW
-Express + MongoDB/Mongoose + TypeScript REST API. 31 route modules dưới `/api`; AI agent qua Vercel AI SDK; bản đồ đa tầng MapNode (multiverse/world/planet/super-continent/region/location, cây đệ quy + di chuyển Dijkstra + portal edge).
+Express + MongoDB/Mongoose + TypeScript REST API. 31 route modules dưới `/api`; AI agent qua Vercel AI SDK; bản đồ đa tầng MapNode (multiverse/world/planet/super-continent/region/location, cây đệ quy + di chuyển Dijkstra + portal edge). `World.mapScale` bắt buộc; world-level cấm `location` (spawn tự seed skeleton khi rỗng); catalogue world template tạm trống (routes/UI giữ nguyên).
 
 ## STRUCTURE
 ```

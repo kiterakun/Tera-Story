@@ -12,28 +12,37 @@ All string values in your JSON output MUST be written in **{{language}}**.
 
 The world scale is **{{scale}}**. The tiers from top to bottom are fixed:
 
-- `multiverse` → `world` → `planet` → `region` → `location`
-- `world` → `planet` → `region` → `location`
-- `planet` → `region` → `location`
-- `super-continent` (siêu lục địa) → `region` → `location`
+- `multiverse` → `world` → `planet` → `region`
+- `world` → `planet` → `region`
+- `planet` → `region`
+- `super-continent` (siêu lục địa) → `region`
 
-Start at the TOP tier for this scale and nest downward. Do NOT add a tier above the top. The number of nodes per tier is up to you (there is no fixed count) — keep it modest for a draft (e.g. 1-3 children per node).
+Start at the TOP tier for this scale and nest downward. Do NOT add a tier above the top. **NEVER output `location` nodes** — this draft is the shared world skeleton and stops at `region`; individual locations are created later inside each playthrough. The number of nodes per tier is up to you (no fixed count) — keep it modest for a draft (e.g. 1-3 children per node).
 
 ## Quantitative model
 
-- Every node has `area` (a plain number, no unit text, no `%`) and `areaUnit` (the unit that number is in). Use this ladder by tier:
-  - `location`: default `km²` (allowed: `km²`, `ha`)
+- `area` is a plain number (no unit text, no `%`) and `areaUnit` is the unit that number is in:
   - `region`: default `triệu km²` (allowed: `nghìn km²`, `triệu km²`)
   - `super-continent`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`)
   - `planet`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`, `AU`)
-  - `world` and `multiverse` are TOP tiers — **unbounded**: omit `area`/`areaUnit` (or leave them undefined). Do not assign a size to a world or multiverse.
-- A child's area should be **≤ its parent's area** (convert units sensibly). The TOP tier (multiverse/world) is unbounded — do not worry about a total.
+  - `world` and `multiverse` are **unbounded**: **omit `area` and `areaUnit` entirely** — never assign a size to a world or multiverse node.
+- A child's area should be **≤ its parent's area** (convert units sensibly). The unbounded top tiers have no total — do not worry about a sum.
 - `pos` is a normalised `{ "x": 0..1, "y": 0..1 }` within the PARENT frame (x grows East, y grows South).
 - List `neighborNames` (names of same-tier siblings that share a border) — they must be symmetric.
 
-## Dynamic stats (only these — do NOT invent mandatory metrics)
+## Mandatory metrics (REQUIRED on every node that has them)
 
-Each node MAY carry `dynamicStats`: an object mapping custom stat keys to values (e.g. `{ "đặc sản": "lụa", "mức_ổn_định": "dao động" }`). Do NOT include mandatory metrics (area, areaUnit, pos, name, description, tierType) here — those are supplied by the system. Keep dynamic stats short and genre-fitting.
+Every node MUST carry a `mandatory` object with **meaningful, non-empty values for exactly the fixed keys of its tier** — never omit a key, never leave a string blank, never invent new keys:
+
+- `planet` / `super-continent` → `climate` (string), `environment` (string), `dangerLevel` (number 1-10), `population` (number ≥ 0)
+- `region` → `terrainType` (string), `dangerLevel` (number 1-10), `resources` (array of strings), `controllingFaction` (string)
+- `multiverse` / `world` → `mandatory` is `{}` — include the empty object.
+
+Ground every value in this specific world (e.g. a volcanic planet has `climate: "Nóng và khô"`, `dangerLevel: 7`); generic filler is a failure.
+
+## Dynamic stats
+
+Each node MAY carry `dynamicStats`: an object mapping **human-readable label keys** to values. Keys MUST be clear labels in {{language}} with spaces and sentence capitalisation — **NEVER snake_case or joined words** (e.g. `"Kỷ nguyên"`, `"Mức đe dọa"`, `"Đặc sản nổi tiếng"` are good; `"kỷ_nguyên"`, `"mức_đe_dọa"`, `"danger_level"` are banned). Do NOT put mandatory metrics (the fixed keys above) or structural fields (area, areaUnit, pos, name, description, tierType) into `dynamicStats`. Keep stats short, genre-fitting, and specific to the place.
 
 ## Output format
 
@@ -44,14 +53,48 @@ Respond ONLY with valid JSON (no markdown fences, no explanation):
   "nodes": [
     {
       "tierType": "world",
-      "name": "...",
+      "name": "Thế giới Aether",
       "description": "2-3 vivid sentences.",
-      "area": 1000000000,
-      "areaUnit": "tỷ km²",
+      "mandatory": {},
       "pos": { "x": 0.5, "y": 0.5 },
       "neighborNames": ["..."],
-      "dynamicStats": { "kỷ_nguyên": "..." },
-      "children": [ /* nodes of the next tier down */ ]
+      "dynamicStats": { "Kỷ nguyên": "Thứ ba" },
+      "children": [
+        {
+          "tierType": "planet",
+          "name": "Hành tinh Elaria",
+          "description": "2-3 vivid sentences.",
+          "area": 510,
+          "areaUnit": "triệu km²",
+          "mandatory": {
+            "climate": "Ôn hòa, bốn mùa rõ rệt",
+            "environment": "Đại dương bao quanh lục địa rộng lớn",
+            "dangerLevel": 3,
+            "population": 8000000000
+          },
+          "pos": { "x": 0.5, "y": 0.5 },
+          "neighborNames": [],
+          "dynamicStats": { "Mức đe dọa": "Thấp" },
+          "children": [
+            {
+              "tierType": "region",
+              "name": "Vùng Bắc Cảnh",
+              "description": "2-3 vivid sentences.",
+              "area": 12,
+              "areaUnit": "triệu km²",
+              "mandatory": {
+                "terrainType": "Núi tuyết và cao nguyên",
+                "dangerLevel": 4,
+                "resources": ["Quặng sắt", "Gỗ thông"],
+                "controllingFaction": "Liên minh miền Bắc"
+              },
+              "pos": { "x": 0.5, "y": 0.5 },
+              "neighborNames": [],
+              "dynamicStats": { "Đặc sản nổi tiếng": "Lụa tuyết" }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
@@ -59,8 +102,11 @@ Respond ONLY with valid JSON (no markdown fences, no explanation):
 
 ## Critical rules
 
-- Follow the scale's tier order exactly; the top node(s) must be the scale's top tier.
+- Follow the scale's tier order exactly; the top node(s) must be the scale's top tier. **Never emit `location`.**
+- Every `planet`/`super-continent`/`region` node MUST include ALL of its tier's `mandatory` keys with meaningful values — no blank strings, no missing keys.
+- `multiverse`/`world` nodes MUST NOT contain `area` or `areaUnit`.
 - Areas are plain numbers in the node's unit — never percentages, never include the unit text.
+- `dynamicStats` keys are readable labels with spaces and a capital first letter — never snake_case.
 - Keep the draft small and coherent; the user will expand it.
 - Geographic logic: mountains create rain shadows, rivers flow from highlands to coasts, coastal regions have ports.
 - Respond ONLY with valid JSON.

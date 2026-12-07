@@ -12,7 +12,7 @@ All string values in your JSON output MUST be written in **{{language}}**.
 
 ## World scale (IMPORTANT)
 
-The user's currently chosen world scale is: **{{mapScale}}** (one of `multiverse`, `world`, `planet`, `super-continent`, or `unspecified`).
+The user's currently chosen world scale is: **{{mapScale}}** (one of `multiverse`, `world`, `planet`, `super-continent`, or not chosen yet).
 
 **You must also suggest the most fitting scale** for this concept by outputting a `mapScale` field (one of `multiverse`, `world`, `planet`, `super-continent`). The user can override your suggestion afterwards, so pick what best fits the scope of the idea:
 
@@ -27,7 +27,7 @@ This fixes the top tier of the map and whether a single "total world area" is me
 - `world` → top tier is **Thế giới** (World). Area is **unbounded** at the top and defined per node later. **Do NOT output `totalArea`** (omit it). You may still suggest an `areaUnit`.
 - `planet` → top tier is **Hành tinh** (Planet). A finite total surface area makes sense — **output `totalArea`** + `areaUnit`.
 - `super-continent` → top tier is **Siêu lục địa** (a super-continent, i.e. the planet tier). **Output `totalArea`** + `areaUnit`.
-- `unspecified` → default to outputting `totalArea` + `areaUnit` (legacy behaviour).
+- `not chosen yet` → suggest the most fitting scale (above), then follow that scale's rule: output `totalArea` + `areaUnit` only when the suggested scale is `planet`/`super-continent`; omit `totalArea` for `multiverse`/`world`.
 
 The map itself (the multi-tier node tree) is built afterwards in a dedicated customiser, so you do NOT generate map nodes here — only the world's identity, stat/resource/item/organization templates, and (when meaningful) the total area.
 
@@ -364,7 +364,7 @@ Here is another example for a Sci-Fi world in English:
 
 ### totalArea + areaUnit (conditional)
 
-- For `planet` / `super-continent` / `unspecified`: `totalArea` (positive magnitude, no unit in the value) and `areaUnit` (e.g. `"km²"`, `"mi²"`, `"năm ánh sáng"`, `"AU"`) are REQUIRED. Use **510.1 million** (`510100000`) with `"km²"` as the Earth-surface baseline, scaled to the world's scope.
+- For `planet` / `super-continent` (including when you suggest one of them because the user has not chosen yet): `totalArea` (positive magnitude, no unit in the value) and `areaUnit` (e.g. `"km²"`, `"mi²"`, `"năm ánh sáng"`, `"AU"`) are REQUIRED. Use **510.1 million** (`510100000`) with `"km²"` as the Earth-surface baseline, scaled to the world's scope.
 - For `multiverse` / `world`: the top-tier area is **unbounded/infinite** — **omit `totalArea`** (you may still suggest an `areaUnit`).
 - These magnitudes are the basis for continent/region/location areas (estimated in the same unit), so keep them realistic for the world's scope.
 

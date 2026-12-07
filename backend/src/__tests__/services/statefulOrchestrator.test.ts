@@ -79,7 +79,7 @@ describe('statefulOrchestrator', () => {
     await UserSettings.deleteMany({});
 
     userId = new mongoose.Types.ObjectId().toString();
-    worldId = (await World.create({ name: 'W', description: 'd', genre: 'fantasy', userId }))._id.toString();
+    worldId = (await World.create({ mapScale: 'world', name: 'W', description: 'd', genre: 'fantasy', userId }))._id.toString();
     playthroughId = (
       await Playthrough.create({ name: 'PT', worldId, userId, status: 'active' })
     )._id.toString();

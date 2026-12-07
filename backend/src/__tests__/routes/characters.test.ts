@@ -19,7 +19,7 @@ describe('Characters routes', () => {
 
   beforeEach(async () => {
     agent = await registerAndGetAgent({ username: 'chartester', email: 'char@test.com' });
-    const w = await agent.post('/api/worlds').send({ name: 'CharWorld', genre: 'fantasy' });
+    const w = await agent.post('/api/worlds').send({ name: 'CharWorld', genre: 'fantasy', mapScale: 'world' });
     const worldId = w.body.world._id;
     const pt = await agent
       .post(`/api/worlds/${worldId}/playthroughs`)
@@ -69,6 +69,7 @@ describe('Characters routes', () => {
     const w = await agent.post('/api/worlds').send({
       name: 'StatWorld',
       genre: 'fantasy',
+      mapScale: 'world',
       resourceTemplates: [
         { key: 'HP', type: 'pool', defaultValue: 100, max: 100 },
         { key: 'Rank', type: 'enum', options: ['A', 'B', 'C'], defaultValue: 'A' },
@@ -104,6 +105,7 @@ describe('Characters routes', () => {
     const w = await agent.post('/api/worlds').send({
       name: 'ManaWorld',
       genre: 'fantasy',
+      mapScale: 'world',
       resourceTemplates: [{ key: 'Mana', type: 'number', defaultValue: 10, min: 0, max: 50 }],
     });
     const manaPt = await agent.post(`/api/worlds/${w.body.world._id}/playthroughs`).send({ name: 'ManaPlaythrough' });
