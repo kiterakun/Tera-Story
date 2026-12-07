@@ -4,6 +4,7 @@ import type { Item } from '../../services/playthroughApi';
 import { EntityCard } from '../../design-system/EntityCard';
 import { getRarityStyle } from '../../design-system/colors';
 import { HeroImage } from './HeroImage';
+import { formatPropertyValue } from './formatValue';
 
 export function ItemDetail({ data }: { data: Item }) {
   const t = useTranslation();
@@ -35,7 +36,7 @@ export function ItemDetail({ data }: { data: Item }) {
             {Object.entries(data.properties).map(([key, val]) => (
               <div key={key} className="flex justify-between text-sm">
                 <span className="text-ink-2/70">{key}</span>
-                <span className="text-ink font-mono">{String(val)}</span>
+                <span className="text-ink font-mono">{formatPropertyValue(val)}</span>
               </div>
             ))}
           </div>

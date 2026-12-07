@@ -21,9 +21,11 @@ interface GamePanelProps {
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   setIsRelationshipModalOpen: Dispatch<SetStateAction<boolean>>;
   t: ReturnType<typeof useTranslation>;
+  /** Bumped after each generation reload so the Memory tab refetches while open. */
+  memoryRefreshKey?: number;
 }
 
-export default function GamePanel({ isOpen, onClose, worldId, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t }: GamePanelProps) {
+export default function GamePanel({ isOpen, onClose, worldId, playthroughId, protagonist, sortedNpcs, sortedItems, sortedSpecialItems, characters, relationships, setDetailEntity, setIsRelationshipModalOpen, t, memoryRefreshKey }: GamePanelProps) {
   const [activeTab, setActiveTab] = useState<GameTab>('character');
   const { archived, isLoading: archiveLoading, error: archiveError, fetchArchived, restoreEntity } = useArchive(playthroughId);
 
@@ -60,6 +62,7 @@ export default function GamePanel({ isOpen, onClose, worldId, playthroughId, pro
         setDetailEntity={setDetailEntity}
         setIsRelationshipModalOpen={setIsRelationshipModalOpen}
         t={t}
+        memoryRefreshKey={memoryRefreshKey}
       />
     </GameShell>
   );

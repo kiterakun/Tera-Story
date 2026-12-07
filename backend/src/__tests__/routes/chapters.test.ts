@@ -135,7 +135,8 @@ describe('Chapters routes', () => {
         createdInChapterId: chapterId,
       });
 
-      // Travel: the chapter's playerChoice matches a choice with a travelTo.
+      // Travel: the choice that opened THIS chapter was made at the end of
+      // the PREVIOUS completed chapter — its choices carry the travelTo.
       const destination = await MapNode.create({
         name: 'Whispering Woods',
         worldId,
@@ -144,9 +145,16 @@ describe('Chapters routes', () => {
         tierType: 'location',
         description: 'A forest',
       });
+      await Chapter.create({
+        content: 'Previous chapter',
+        arcId,
+        playthroughId,
+        chapterIndex: 0,
+        status: 'completed',
+        choices: [{ text: 'Head into the woods', type: 'continue', travelTo: destination._id.toString() }],
+      });
       await Chapter.findByIdAndUpdate(chapterId, {
         playerChoice: 'Head into the woods',
-        choices: [{ text: 'Head into the woods', type: 'continue', travelTo: destination._id.toString() }],
       });
 
       const res = await agent.get(

@@ -7,7 +7,7 @@ export interface GenerateChapterResponse {
     _id: string;
     content: string;
     chapterIndex: number;
-    choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string }>;
+    choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom' }>;
     status: 'generating' | 'completed' | 'failed';
     toolsStatus?: 'pending' | 'running' | 'completed' | 'failed';
     playerChoice: string;
@@ -15,12 +15,22 @@ export interface GenerateChapterResponse {
   content: string;
 }
 
+/** A picked choice: plain text (legacy/custom) or the structured chapter choice. */
+export type ChoiceSelection =
+  | string
+  | {
+      text: string;
+      type?: 'continue' | 'new_arc' | 'custom';
+      travelTo?: string;
+      travelMode?: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
+    };
+
 export async function getStoryState(playthroughId: string) {
   const res = await api.get(`/story/${playthroughId}/state`);
   return res.data;
 }
 
-export async function generateChapter(playthroughId: string, choice: string): Promise<GenerateChapterResponse> {
+export async function generateChapter(playthroughId: string, choice: ChoiceSelection): Promise<GenerateChapterResponse> {
   const res = await api.post('/story/generate', { playthroughId, choice });
   return res.data;
 }
@@ -66,7 +76,7 @@ async function fetchStreamWithRefresh(url: string, body: unknown, signal: AbortS
  */
 export function generateChapterStream(
   playthroughId: string,
-  choice: string,
+  choice: ChoiceSelection,
   callbacks: {
     onToken: (token: string) => void;
     onPhase?: (phase: string, message: string) => void;
@@ -212,11 +222,17 @@ export interface GenerationState {
     model?: string;
     details?: string;
   };
+  /** Client-augmented from the generation-state response envelope. */
+  stale?: boolean;
 }
 
 export interface GenerationStateResponse {
   state: GenerationState | null;
   recentEvents: EventLogEntry[];
+  /** Backend-derived: running state abandoned >20min (e.g. server restart). */
+  stale?: boolean;
+  /** True when the client should offer Resume (awaiting_user or stale). */
+  resumable?: boolean;
 }
 
 export async function getGenerationState(playthroughId: string): Promise<GenerationStateResponse> {

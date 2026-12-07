@@ -58,19 +58,21 @@ export function RelationshipsTab({
                 <span className="text-ink-2/40">&</span>
                 <span className="text-ink">{charB.name}</span>
               </div>
-              <span className={`text-xs font-mono ${intensityColor}`} aria-label={`Intensity ${rel.intensity}`}>
+              <span className={`text-xs font-mono ${intensityColor}`} aria-label={t.characterPanel.intensityLabel.replace('{value}', String(rel.intensity))}>
                 {rel.intensity}
               </span>
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-ink-2/50 capitalize">{rel.type}</span>
+              <span className="text-xs text-ink-2/50 capitalize">
+                {t.director.relationTypes[rel.type as keyof typeof t.director.relationTypes] ?? rel.type}
+              </span>
               <div
                 className="flex-1 h-1 bg-surface-2 rounded-full overflow-hidden"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.abs(rel.intensity)}
-                aria-label={`Relationship strength ${rel.intensity}`}
+                aria-label={t.characterPanel.relationshipStrengthLabel.replace('{value}', String(rel.intensity))}
               >
                 <div
                   className={`h-full rounded-full ${rel.intensity > 0 ? 'bg-success-soft' : 'bg-danger-soft'}`}

@@ -8,6 +8,7 @@ import { Item } from '../models/Item';
 import { SpecialItem } from '../models/SpecialItem';
 import { Organization } from '../models/Organization';
 import { MapNode } from '../models/MapNode';
+import { ChapterGenerationState } from '../models/ChapterGenerationState';
 import { verifyPlaythroughOwnership } from '../utils/ownership';
 
 const router = Router();
@@ -178,13 +179,30 @@ router.get(
           .lean(),
       ]);
 
-      // Travel mirrors runTravelPhase: the player's choice (chapter.playerChoice)
-      // matched against this chapter's choices yields a travelTo destination.
+      // Travel mirrors the orchestrator: the choice that opened THIS chapter
+      // was made at the end of the PREVIOUS completed chapter. Structured
+      // fields on the generation state win; otherwise match by text there.
+      // (Matching this chapter's own choices — the choices offered at its
+      // end — made the Travel row permanently empty.)
       let travel: { to: string; toId: string } | null = null;
-      const selectedChoice = chapter.choices?.find(
-        (c: { text: string; travelTo?: string }) => c.text === chapter.playerChoice,
-      );
-      const travelTo = selectedChoice?.travelTo;
+      const genState = await ChapterGenerationState.findOne({ chapterId })
+        .select('chosenTravelTo')
+        .lean();
+      let travelTo = genState?.chosenTravelTo;
+      if (!travelTo && chapter.playerChoice) {
+        const prevChapter = await Chapter.findOne({
+          playthroughId,
+          chapterIndex: { $lt: chapter.chapterIndex },
+          status: 'completed',
+        })
+          .sort({ chapterIndex: -1 })
+          .select('choices')
+          .lean();
+        const selectedChoice = prevChapter?.choices?.find(
+          (c: { text: string; travelTo?: string }) => c.text === chapter.playerChoice,
+        );
+        travelTo = selectedChoice?.travelTo;
+      }
       if (travelTo && typeof travelTo === 'string') {
         const loc = await MapNode.findById(travelTo).select('name').lean();
         travel = { to: loc?.name ?? 'New Destination', toId: travelTo };

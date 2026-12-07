@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect } from 'react'
 import { Toaster } from 'sonner'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useParams } from 'react-router-dom'
 import { useAuthStore } from './stores/authStore'
 import { initTheme, useUIStore } from './stores/uiStore'
 import { useSettingsStore } from './stores/settingsStore'
@@ -38,6 +38,13 @@ const PlayMapPage = React.lazy(() => import('./pages/PlayMapPage'))
 const DiscoverPage = React.lazy(() => import('./pages/DiscoverPage'))
 const DiscoverWorldPage = React.lazy(() => import('./pages/DiscoverWorldPage'))
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'))
+
+/** Keyed by playthroughId so switching runs remounts the reader with clean
+ *  local state instead of reusing the previous run's component instance. */
+function StoryReaderRoute() {
+  const { playthroughId } = useParams<{ playthroughId: string }>()
+  return <StoryReaderPage key={playthroughId} />
+}
 
 function App() {
   const loadUser = useAuthStore(s => s.loadUser)
@@ -99,7 +106,7 @@ function App() {
                 <Route path="/worlds/templates/:templateId" element={<ProtectedRoute><WorldTemplateDetailPage /></ProtectedRoute>} />
                 <Route path="/worlds/:id" element={<ProtectedRoute><WorldDetailPage /></ProtectedRoute>} />
                 <Route path="/worlds/:worldId/playthroughs/:id" element={<ProtectedRoute><PlaythroughPage /></ProtectedRoute>} />
-                <Route path="/play/:playthroughId" element={<ProtectedRoute><StoryReaderPage /></ProtectedRoute>} />
+                <Route path="/play/:playthroughId" element={<ProtectedRoute><StoryReaderRoute /></ProtectedRoute>} />
                 <Route path="/play/:playthroughId/threads" element={<ProtectedRoute><FateThreadsPage /></ProtectedRoute>} />
                 <Route path="/playthroughs/:playthroughId/map" element={<ProtectedRoute><PlayMapPage /></ProtectedRoute>} />
                 <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />

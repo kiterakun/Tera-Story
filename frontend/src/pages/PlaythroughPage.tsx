@@ -51,6 +51,8 @@ export default function PlaythroughPage() {
   const [renameValue, setRenameValue] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [detailsFailed, setDetailsFailed] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   // Character details open in the shared modal (like the game panel) instead
   // of navigating to the create/edit form.
@@ -77,6 +79,7 @@ export default function PlaythroughPage() {
     if (!id) return;
     let cancelled = false;
     setLoadFailed(false);
+    setDetailsFailed(false);
     void fetchPlaythrough(id).catch((error: unknown) => {
       if (cancelled) return;
       console.error('Failed to load playthrough:', error);
@@ -88,18 +91,27 @@ export default function PlaythroughPage() {
       fetchItems(id),
       fetchSpecialItems(id),
     ]).catch((error: unknown) => {
-      if (!cancelled) console.error('Failed to load playthrough details:', error);
+      if (!cancelled) {
+        console.error('Failed to load playthrough details:', error);
+        setDetailsFailed(true);
+      }
     });
     return () => { cancelled = true; };
   }, [id, loadAttempt, fetchPlaythrough, fetchCharacters, fetchArcs, fetchItems, fetchSpecialItems]);
 
-  // Load the multiverse map tree (for the current-location card). Silent on failure.
+  // Load the multiverse map tree (for the current-location card).
   useEffect(() => {
     if (!worldId) return;
     let cancelled = false;
+    setMapFailed(false);
     void getMapTree(worldId, id)
       .then((tree) => { if (!cancelled) setMapNodes(tree.nodes); })
-      .catch((error: unknown) => { if (!cancelled) console.error('Failed to load map tree:', error); });
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.error('Failed to load map tree:', error);
+          setMapFailed(true);
+        }
+      });
     return () => { cancelled = true; };
   }, [worldId, id, loadAttempt]);
 
@@ -206,6 +218,10 @@ export default function PlaythroughPage() {
   const currentNode = currentPlaythrough.currentNodeId ? nodeById.get(currentPlaythrough.currentNodeId) : undefined;
   const travel = currentPlaythrough.travelStatus;
   const travelDest = travel?.toNodeId ? nodeById.get(travel.toNodeId) : undefined;
+  // Undiscovered places stay unnamed here too (PlayMap masks them) — never
+  // leak name/tier/area/description before discovery.
+  const displayNodeName = (n: MapNode) =>
+    n.status === 'undiscovered' ? t.map.status.undiscovered : n.name;
   const hasMultiverseMap = mapNodes.length > 0;
 
   return (
@@ -277,6 +293,15 @@ export default function PlaythroughPage() {
           </div>
         </div>
       </header>
+
+      {(detailsFailed || mapFailed) && (
+        <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/[0.06] px-4 py-3">
+          <p className="text-sm text-danger">{t.toast.loadFailed}</p>
+          <Button variant="secondary" size="sm" onClick={() => setLoadAttempt((n) => n + 1)}>
+            {t.playthrough.retry}
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-6">
         {/* Left — the short, movie-info style summary. No stat sheets here. */}
@@ -384,29 +409,33 @@ export default function PlaythroughPage() {
                       {t.playthrough.traveling}
                     </span>
                     <span className="text-sm text-ink">
-                      {t.playthrough.travelingTo.replace('{name}', travelDest.name)}{' '}
-                      <span className="text-xs text-ink-2">
-                        ({t.playthrough.tiers[travelDest.tierType as keyof typeof t.playthrough.tiers] ?? travelDest.tierType})
-                      </span>
+                      {t.playthrough.travelingTo.replace('{name}', displayNodeName(travelDest))}{' '}
+                      {travelDest.status !== 'undiscovered' && (
+                        <span className="text-xs text-ink-2">
+                          ({t.playthrough.tiers[travelDest.tierType as keyof typeof t.playthrough.tiers] ?? travelDest.tierType})
+                        </span>
+                      )}
                     </span>
                   </div>
                 ) : null}
                 {currentNode ? (
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent">
-                        {t.playthrough.tiers[currentNode.tierType as keyof typeof t.playthrough.tiers] ?? currentNode.tierType}
-                      </span>
-                      <span className="text-sm font-medium text-ink">{currentNode.name}</span>
+                      {currentNode.status !== 'undiscovered' && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent">
+                          {t.playthrough.tiers[currentNode.tierType as keyof typeof t.playthrough.tiers] ?? currentNode.tierType}
+                        </span>
+                      )}
+                      <span className="text-sm font-medium text-ink">{displayNodeName(currentNode)}</span>
                     </div>
-                    {currentNode.area ? (
+                    {currentNode.status !== 'undiscovered' && currentNode.area ? (
                       <p className="text-xs text-ink-2">
                         {t.playthrough.areaLabel
                           .replace('{area}', String(Math.round(currentNode.area)))
                           .replace('{unit}', currentNode.areaUnit || 'km²')}
                       </p>
                     ) : null}
-                    {currentNode.description ? (
+                    {currentNode.status !== 'undiscovered' && currentNode.description ? (
                       <p className="text-xs text-ink-2 line-clamp-2 font-read">{currentNode.description}</p>
                     ) : null}
                   </div>

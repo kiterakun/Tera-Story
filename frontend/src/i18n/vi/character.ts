@@ -32,6 +32,8 @@ export default {
     viewWeb: 'Xem mạng lưới',
     showMore: 'Xem thêm',
     showLess: 'Ẩn bớt',
+    intensityLabel: 'Cường độ {value}',
+    relationshipStrengthLabel: 'Mức độ quan hệ {value}',
   },
   characterCard: {
     protagonist: 'Nhân vật chính',

@@ -34,7 +34,7 @@ router.get(
         Item.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
         SpecialItem.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
         MapNode.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
-        Organization.find({ playthroughId, archivedAt: { $ne: null } }).lean(),
+        Organization.find({ playthroughId, archivedAt: { $ne: null } }).populate('memberIds', 'name').lean(),
       ]);
 
       res.json({

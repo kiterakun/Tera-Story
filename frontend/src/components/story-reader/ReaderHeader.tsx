@@ -17,6 +17,8 @@ interface ReaderHeaderProps {
   showSummaryHint?: boolean;
   onSummarizeArc?: () => void;
   isSummarizingArc?: boolean;
+  /** Disable arc summarization while a chapter is generating (backend also 429s). */
+  isGenerating?: boolean;
 }
 
 export function ReaderHeader({
@@ -30,6 +32,7 @@ export function ReaderHeader({
   showSummaryHint = false,
   onSummarizeArc,
   isSummarizingArc = false,
+  isGenerating = false,
 }: ReaderHeaderProps) {
   const t = useTranslation();
 
@@ -41,7 +44,7 @@ export function ReaderHeader({
 
   return (
     <header
-      aria-label="Chapter navigation"
+      aria-label={t.storyReader.storyNavigation}
       className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-surface-2/85 backdrop-blur-md border-b border-line/50"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-h-[44px]">
@@ -149,7 +152,7 @@ export function ReaderHeader({
           <button
             type="button"
             onClick={onSummarizeArc}
-            disabled={isSummarizingArc}
+            disabled={isSummarizingArc || isGenerating}
             className={cn(
               'shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs font-medium',
               'bg-warning text-accent-ink hover:opacity-90 transition-opacity duration-fast ease-standard',

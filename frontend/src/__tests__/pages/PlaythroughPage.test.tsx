@@ -91,6 +91,7 @@ vi.mock('../../i18n', () => ({
       pausePlaythrough: 'Pause',
       completePlaythrough: 'Complete',
       renamePlaythrough: 'Rename',
+      retry: 'Retry',
       noOrganizations: 'No organizations discovered yet.',
     },
     worldDetail: { active: 'Active', completed: 'Completed', paused: 'Paused' },

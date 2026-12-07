@@ -17,6 +17,8 @@ interface ChapterStatusOverlayProps {
   onRetry?: () => void;
   onRetryTools?: () => void;
   onResume?: () => void;
+  /** Disable recovery actions while another generation/retry is in flight. */
+  busy?: boolean;
   onViewLogs?: () => void;
   onChangeSettings?: () => void;
   onEntityClick?: (ref: EntityRef) => void;
@@ -64,6 +66,7 @@ export function ChapterStatusOverlay({
   onRetry,
   onRetryTools,
   onResume,
+  busy = false,
   onViewLogs,
   onChangeSettings,
   onEntityClick,
@@ -202,7 +205,8 @@ export function ChapterStatusOverlay({
               {onResume && (
                 <button
                   onClick={onResume}
-                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger"
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.generationErrorResume}
@@ -260,7 +264,8 @@ export function ChapterStatusOverlay({
               {onRetry && (
                 <button
                   onClick={onRetry}
-                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger"
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.retryGeneration}
@@ -307,7 +312,8 @@ export function ChapterStatusOverlay({
               {onRetryTools && (
                 <button
                   onClick={onRetryTools}
-                  className="inline-flex items-center gap-2 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-warning hover:border-warning"
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-warning hover:border-warning disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.retryTools}

@@ -8,7 +8,7 @@ import {
   ScrollText,
   Loader2,
 } from 'lucide-react';
-import { Modal, ModalBody } from '../../design-system';
+import { Modal, ModalBody, Button } from '../../design-system';
 import { api } from '../../services/api';
 import { useTranslation } from '../../i18n';
 
@@ -74,6 +74,7 @@ export function ChapterChangesModal({
   const [data, setData] = useState<ChapterChanges | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -117,7 +118,7 @@ export function ChapterChangesModal({
     return () => {
       cancelled = true;
     };
-  }, [open, playthroughId, chapterId]);
+  }, [open, playthroughId, chapterId, attempt]);
 
   return (
     <Modal open={open} onClose={onClose} title={title} size="lg">
@@ -130,7 +131,12 @@ export function ChapterChangesModal({
         )}
 
         {!loading && error && (
-          <p className="text-sm text-danger py-6 text-center">{t.storyReader.changesLoadFailed}</p>
+          <div className="py-6 text-center space-y-3">
+            <p className="text-sm text-danger">{t.storyReader.changesLoadFailed}</p>
+            <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+              {t.storyReader.loadStateRetry}
+            </Button>
+          </div>
         )}
 
         {!loading && !error && data && (

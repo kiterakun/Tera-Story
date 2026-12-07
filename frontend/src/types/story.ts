@@ -1,6 +1,8 @@
 export interface Choice {
   text: string;
   type: 'continue' | 'new_arc' | 'custom';
+  travelTo?: string;
+  travelMode?: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
 }
 
 export interface Chapter {

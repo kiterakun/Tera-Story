@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
+import { useTranslation } from '../i18n';
 
 export interface WhisperItem {
   type: 'rumor' | 'letter' | 'diary' | 'news';
@@ -19,6 +20,9 @@ export interface WhispersData {
 }
 
 export function useWhispers(playthroughId: string | undefined) {
+  const t = useTranslation();
+  // Optional-chained: partial i18n mocks in tests may omit the namespace.
+  const loadFailedMessage = t.whispers?.loadFailed ?? '';
   const [data, setData] = useState<WhispersData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +36,11 @@ export function useWhispers(playthroughId: string | undefined) {
       // Guard against stale response after playthrough switch
       setData(res.data.data);
     } catch {
-      setError('Failed to load whispers');
+      setError(loadFailedMessage);
     } finally {
       setIsLoading(false);
     }
-  }, [playthroughId]);
+  }, [playthroughId, loadFailedMessage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,14 +52,14 @@ export function useWhispers(playthroughId: string | undefined) {
         const res = await api.get<{ status: string; data: WhispersData }>(`/playthroughs/${playthroughId}/whispers`);
         if (!cancelled) setData(res.data.data);
       } catch {
-        if (!cancelled) setError('Failed to load whispers');
+        if (!cancelled) setError(loadFailedMessage);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
     };
     doFetch();
     return () => { cancelled = true; };
-  }, [playthroughId]);
+  }, [playthroughId, loadFailedMessage]);
 
   const markViewed = useCallback(async () => {
     if (!playthroughId) return;

@@ -5,6 +5,7 @@ import { ReaderHeader } from '../../components/story-reader/ReaderHeader';
 vi.mock('../../i18n', () => ({
   useTranslation: () => ({
     storyReader: {
+      storyNavigation: 'Story Navigation',
       prevChapter: 'Chương trước',
       nextChapter: 'Chương tiếp',
       chapterOf: 'Chương {current} / {total}',
@@ -27,7 +28,7 @@ describe('ReaderHeader', () => {
   describe('Layout structure', () => {
     it('renders a header landmark with chapter navigation label', () => {
       render(<ReaderHeader {...defaultProps} />);
-      expect(screen.getByRole('banner')).toHaveAttribute('aria-label', 'Chapter navigation');
+      expect(screen.getByRole('banner')).toHaveAttribute('aria-label', 'Story Navigation');
     });
 
     it('renders prev and next buttons with proper aria-labels', () => {

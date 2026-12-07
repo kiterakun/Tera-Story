@@ -57,10 +57,11 @@ export function OrganizationDetail({ data }: { data: Organization }) {
         <div>
           <h4 className="text-xs text-ink-2/60 uppercase tracking-wider mb-2 font-medium">{t.organizationDetail.members}</h4>
           <div className="flex flex-wrap gap-2">
-            {data.memberIds.map((member) => {
-              const name = typeof member === 'string' ? member : member.name;
+            {data.memberIds.map((member, idx) => {
+              const name = typeof member === 'string' ? member : member?.name;
+              if (!name) return null;
               return (
-                <span key={name} className="text-xs px-2 py-1 bg-surface rounded-lg text-ink-2/80">
+                <span key={`${name}-${idx}`} className="text-xs px-2 py-1 bg-surface rounded-lg text-ink-2/80">
                   {name}
                 </span>
               );

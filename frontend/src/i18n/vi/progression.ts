@@ -167,6 +167,7 @@ export default {
     daysPassed: '{count} ngày đã trôi qua trong thế giới',
     daysPassed_plural: '{count} ngày đã trôi qua trong thế giới',
     empty: 'Thế giới đang nghỉ ngơi yên tĩnh. Không có gì đáng chú ý xảy ra.',
+    loadFailed: 'Không tải được tin thì thầm',
     skip: 'Bỏ qua',
     continue: 'Tiếp tục',
     types: {

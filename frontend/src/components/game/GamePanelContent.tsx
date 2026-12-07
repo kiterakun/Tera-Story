@@ -26,10 +26,11 @@ interface GamePanelContentProps {
   archiveLoading: boolean;
   archiveError: string | null;
   fetchArchived: () => Promise<void>;
-  restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => void;
+  restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => Promise<void>;
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   setIsRelationshipModalOpen: Dispatch<SetStateAction<boolean>>;
   t: ReturnType<typeof useTranslation>;
+  memoryRefreshKey?: number;
 }
 
 export function GamePanelContent({
@@ -50,6 +51,7 @@ export function GamePanelContent({
   setDetailEntity,
   setIsRelationshipModalOpen,
   t,
+  memoryRefreshKey,
 }: GamePanelContentProps) {
   switch (activeTab) {
     case 'character':
@@ -65,7 +67,7 @@ export function GamePanelContent({
     case 'archive':
       return <ArchiveTab archived={archived} isLoading={archiveLoading} archiveError={archiveError} onRetry={fetchArchived} restoreEntity={restoreEntity} setDetailEntity={setDetailEntity} t={t} />;
     case 'director':
-      return <DirectorTabContent playthroughId={playthroughId} />;
+      return <DirectorTabContent playthroughId={playthroughId} memoryRefreshKey={memoryRefreshKey} />;
     default:
       return null;
   }

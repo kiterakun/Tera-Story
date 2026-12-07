@@ -114,7 +114,7 @@ describe('Echo Model', () => {
   });
 
   it('should accept all valid status enum values', async () => {
-    const statuses = ['planted', 'approaching', 'active', 'resolved'] as const;
+    const statuses = ['planted', 'approaching', 'active', 'resolved', 'expired'] as const;
 
     for (const status of statuses) {
       const echo = await Echo.create({
@@ -132,7 +132,7 @@ describe('Echo Model', () => {
     await expect(
       Echo.create({
         ...validEchoData,
-        status: 'expired',
+        status: 'bogus-status',
       }),
     ).rejects.toThrow(/status/);
   });

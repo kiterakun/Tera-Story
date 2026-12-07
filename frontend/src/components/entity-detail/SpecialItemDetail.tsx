@@ -5,6 +5,7 @@ import { useStoryStore } from '../../stores/storyStore';
 import { EntityCard } from '../../design-system/EntityCard';
 import { getRarityStyle } from '../../design-system/colors';
 import { HeroImage } from './HeroImage';
+import { formatPropertyValue } from './formatValue';
 
 export function SpecialItemDetail({ data }: { data: SpecialItem }) {
   const t = useTranslation();
@@ -42,7 +43,7 @@ export function SpecialItemDetail({ data }: { data: SpecialItem }) {
                 <div key={key} className="bg-bg/40 rounded-lg p-2 border border-line/30">
                   <div className="flex justify-between items-center">
                     <span className="text-xs text-ink-2/60">{fieldDef?.name || key}</span>
-                    <span className="text-sm text-ink font-medium">{String(val)}</span>
+                    <span className="text-sm text-ink font-medium">{formatPropertyValue(val)}</span>
                   </div>
                 </div>
               );

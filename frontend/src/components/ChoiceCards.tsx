@@ -4,6 +4,7 @@ import { Spinner } from '../design-system/Spinner';
 import { cn, Input } from '../design-system';
 import { useTranslation } from '../i18n';
 import { showError } from '../lib/toast';
+import { useDraftStore } from '../stores/draftStore';
 import * as supportApi from '../services/supportApi';
 import { getPlaythrough } from '../services/playthroughApi';
 import { getMapTree } from '../services/mapApi';
@@ -17,13 +18,14 @@ interface Choice {
   text: string;
   type: 'continue' | 'new_arc' | 'custom';
   travelTo?: string;
+  travelMode?: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
 }
 
 interface ChoiceCardsProps {
   choices: Choice[];
   isGenerating: boolean;
   playthroughId: string;
-  onChoiceSelect: (choice: string) => void;
+  onChoiceSelect: (choice: Choice | string) => void;
 }
 
 interface EnrichResult {
@@ -35,7 +37,17 @@ interface EnrichResult {
 
 export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSelect }: ChoiceCardsProps) {
   const t = useTranslation();
-  const [customChoice, setCustomChoice] = useState('');
+  // Restore a previously submitted custom choice from the draft store — the
+  // reader saves it on submit but nothing read it back, so a failed
+  // generation (or a refresh) lost the player's typed text.
+  const savedCustomChoice = useDraftStore((s) => {
+    const entry = s.choices[playthroughId];
+    return entry && 'choice' in entry.data ? entry.data.choice : '';
+  });
+  const [customChoice, setCustomChoice] = useState(savedCustomChoice);
+  useEffect(() => {
+    setCustomChoice((prev) => (prev === '' && savedCustomChoice ? savedCustomChoice : prev));
+  }, [savedCustomChoice]);
   const [isEnriching, setIsEnriching] = useState(false);
   const [enrichResult, setEnrichResult] = useState<EnrichResult | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(0);
@@ -119,8 +131,10 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
 
   const handleSubmitChoice = () => {
     if (!customChoice.trim() || isGenerating) return;
+    // Keep the text in the input until generation succeeds — clearing it here
+    // lost the player's words when generation failed (the draft store is the
+    // persistence layer; the parent clears it on success).
     onChoiceSelect(customChoice);
-    setCustomChoice('');
     setEnrichResult(null);
   };
 
@@ -190,7 +204,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
               aria-checked={isFocused}
               aria-disabled={isGenerating}
               tabIndex={isFocused ? 0 : -1}
-              onClick={() => !isGenerating && onChoiceSelect(choice.text)}
+              onClick={() => !isGenerating && onChoiceSelect(choice)}
               onFocus={() => setFocusedIndex(i)}
               onKeyDown={handleChoiceKey}
               disabled={isGenerating}

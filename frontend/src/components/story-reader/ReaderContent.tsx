@@ -40,7 +40,7 @@ interface ReaderContentProps {
   onResume: () => void;
   onViewLogs: () => void;
   onChangeSettings: () => void;
-  onChoiceSelect: (text: string) => void;
+  onChoiceSelect: (choice: Choice | string) => void;
   onCombatUpdate: (combat: CombatEncounter) => void;
   onCombatEnd: () => void;
   bottomRef: React.RefObject<HTMLDivElement | null>;
@@ -88,6 +88,14 @@ export function ReaderContent({
   const canShowChanges = Boolean(
     activeChapter?.content && activeChapter.status !== 'failed' && !isGenerating,
   );
+
+  // Overlay precedence — exactly ONE recovery path at a time:
+  // awaiting-user (resume) > tools-failed (retry tools) > failed (retry).
+  // The backend sets several flags at once (awaiting_user + failed chapter),
+  // which previously stacked two competing retry buttons.
+  const showAwaitingUser = isOnLatest && isAwaitingUser && !isGenerating;
+  const showToolsFailed = isOnLatest && isLatestToolsFailed && !isGenerating && !showAwaitingUser;
+  const showFailed = isOnLatest && isLatestFailed && !isGenerating && !showAwaitingUser && !showToolsFailed;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -163,36 +171,39 @@ export function ReaderContent({
           />
         )}
 
-        {isOnLatest && isLatestFailed && !isGenerating && (
+        {showFailed && (
           <ChapterStatusOverlay
             status="failed"
             error={error}
             errorDetails={errorDetails}
+            busy={isGenerating || isRetryingTools}
             onRetry={onRetry}
             onChangeSettings={onChangeSettings}
           />
         )}
 
-        {isOnLatest && isAwaitingUser && !isGenerating && (
+        {showAwaitingUser && (
           <ChapterStatusOverlay
             status="awaiting-user"
             error={error}
             errorDetails={errorDetails}
             generationState={generationState}
             recentEvents={recentEvents}
+            busy={isGenerating || isRetryingTools}
             onResume={onResume}
             onViewLogs={onViewLogs}
             onChangeSettings={onChangeSettings}
           />
         )}
 
-        {isOnLatest && activeChapter && activeChapter.content && isToolsRunning && !isRetryingTools && (
+        {isOnLatest && activeChapter && activeChapter.content && isToolsRunning && !isRetryingTools && !showAwaitingUser && !showToolsFailed && (
           <ChapterStatusOverlay status="tools-running" />
         )}
 
-        {isOnLatest && isLatestToolsFailed && !isGenerating && !isRetryingTools && (
+        {showToolsFailed && (
           <ChapterStatusOverlay
             status="tools-failed"
+            busy={isGenerating || isRetryingTools}
             onRetryTools={onRetryTools}
             onChangeSettings={onChangeSettings}
           />
@@ -206,8 +217,10 @@ export function ReaderContent({
           <ChapterStatusOverlay status="generic-error" error={error} errorDetails={errorDetails} />
         )}
 
-        {/* Combat Panel — active combat encounter */}
-        {activeCombat && activeCombat.status === 'active' && isOnLatest && !isGenerating && (
+        {/* Combat Panel — active encounter, or one that just ended this
+            round (kept mounted by the parent until its delayed reload so the
+            victory/defeat banner + final narrative actually display). */}
+        {activeCombat && isOnLatest && !isGenerating && (
           <div className="mt-8 animate-fade-in">
             <CombatPanel
               combat={activeCombat}

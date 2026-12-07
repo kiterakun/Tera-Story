@@ -70,6 +70,7 @@ export interface MemoryLocation {
   name: string;
   description: string;
   type?: string;
+  status?: string;
 }
 export interface MemoryWorld {
   name: string;
@@ -127,8 +128,10 @@ async function fetchMemory(playthroughId: string): Promise<MemorySnapshot | null
   const { data } = await api.get<{ status?: string; data?: MemorySnapshot }>(
     `${API}/${playthroughId}/memory`,
   );
+  // Envelope drift is an ERROR, not "empty memory" — returning null here used
+  // to render the empty state and hide outages from the user.
   if (data?.status === 'success' && data.data) return data.data;
-  return null;
+  throw new Error('Malformed memory response');
 }
 
 interface GroupProps {
@@ -162,9 +165,11 @@ function Group({ title, icon: Icon, count, defaultOpen = false, children }: Grou
 
 export interface MemoryInspectorProps {
   playthroughId: string;
+  /** Bump to refetch (e.g. after a chapter generation completes while open). */
+  refreshKey?: number;
 }
 
-export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
+export function MemoryInspector({ playthroughId, refreshKey = 0 }: MemoryInspectorProps) {
   // Director/memory strings now live under the typed `director` namespace.
   const t = useTranslation();
 
@@ -195,7 +200,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
     return () => {
       cancelled = true;
     };
-  }, [playthroughId]);
+  }, [playthroughId, refreshKey]);
 
   if (loading) {
     return <p className="text-sm text-ink-2">{t.director.memoryLoading}</p>;
@@ -214,6 +219,14 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
   const empty = t.director.memoryEmpty;
   const tmplLabel = (tpl: MemoryResourceTemplate) =>
     tpl.displayFormat || tpl.type;
+  const statusLabel = (s: string) =>
+    t.entityStatus[s as keyof typeof t.entityStatus] ?? s;
+  const rarityLabel = (r?: string) =>
+    r ? (t.rarity[r as keyof typeof t.rarity] ?? r) : '';
+  const roleLabel = (r: string) =>
+    r === 'protagonist' ? t.characterCard.protagonist : r === 'npc' ? t.characterCard.npc : r;
+  const relationLabel = (r: string) =>
+    t.director.relationTypes[r as keyof typeof t.director.relationTypes] ?? r;
 
   return (
     <Card variant="panel" className="border-rar-legendary/20 bg-surface-2/60">
@@ -336,7 +349,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
                   <li key={c._id} className="text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-ink">{c.name}</span>
-                      <span className="text-ink-2/50">{c.role} · {c.status}</span>
+                      <span className="text-ink-2/50">{roleLabel(c.role)} · {statusLabel(c.status)}</span>
                     </div>
                     {c.dynamicStats && c.dynamicStats.length > 0 && (
                       <p className="text-ink-2/60 mt-0.5">
@@ -358,7 +371,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
                 {data.items.map((it) => (
                   <li key={it._id} className="flex items-center justify-between text-xs">
                     <span className="text-ink">{it.name}</span>
-                    <span className="text-ink-2/50">{it.rarity}</span>
+                    <span className="text-ink-2/50">{rarityLabel(it.rarity)}{it.status ? ` · ${statusLabel(it.status)}` : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -374,7 +387,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
                 {data.specialItems.map((s) => (
                   <li key={s._id} className="flex items-center justify-between text-xs">
                     <span className="text-ink">{s.name}</span>
-                    <span className="text-ink-2/50">{s.category}</span>
+                    <span className="text-ink-2/50">{s.category}{s.rarity ? ` · ${rarityLabel(s.rarity)}` : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -390,7 +403,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
                 {data.organizations.map((o) => (
                   <li key={o._id} className="flex items-center justify-between text-xs">
                     <span className="text-ink">{o.name}</span>
-                    <span className="text-ink-2/50">{o.type ? `${o.type} · ` : ''}{o.status}</span>
+                    <span className="text-ink-2/50">{o.type ? `${o.type} · ` : ''}{statusLabel(o.status)}</span>
                   </li>
                 ))}
               </ul>
@@ -406,7 +419,7 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
                 {data.relationships.map((r, idx) => (
                   <li key={`${r.characterA}-${r.characterB}-${idx}`} className="flex items-center justify-between text-xs">
                     <span className="text-ink">{r.characterA} ↔ {r.characterB}</span>
-                    <span className="text-ink-2/50">{r.type} ({r.intensity})</span>
+                    <span className="text-ink-2/50">{relationLabel(r.type)} ({r.intensity})</span>
                   </li>
                 ))}
               </ul>
@@ -435,11 +448,17 @@ export function MemoryInspector({ playthroughId }: MemoryInspectorProps) {
           <Group title={t.map.currentLocation} icon={MapPin} count={data.currentLocation ? 1 : 0}>
             {data.currentLocation ? (
               <div className="text-xs">
-                <p className="text-ink">{data.currentLocation.name}</p>
-                {data.currentLocation.description && (
-                  <p className="text-ink-2/60 mt-0.5 line-clamp-3">
-                    {data.currentLocation.description}
-                  </p>
+                {data.currentLocation.status === 'undiscovered' ? (
+                  <p className="text-ink">{t.map.status.undiscovered}</p>
+                ) : (
+                  <>
+                    <p className="text-ink">{data.currentLocation.name}</p>
+                    {data.currentLocation.description && (
+                      <p className="text-ink-2/60 mt-0.5 line-clamp-3">
+                        {data.currentLocation.description}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             ) : (

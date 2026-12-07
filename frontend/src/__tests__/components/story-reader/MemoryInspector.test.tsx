@@ -80,12 +80,12 @@ describe('MemoryInspector', () => {
     expect(screen.getAllByText('(1)').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('shows empty state when the request returns no data', async () => {
+  it('shows the error state when the response envelope is malformed', async () => {
     mockedGet.mockResolvedValueOnce({ data: { status: 'error' } } as never);
 
     render(<MemoryInspector playthroughId="p1" />);
     await waitFor(() => {
-      expect(screen.getByText(/Chưa có thực thể/i)).toBeInTheDocument();
+      expect(screen.getByText(/Không tải được bộ nhớ/i)).toBeInTheDocument();
     });
   });
 });

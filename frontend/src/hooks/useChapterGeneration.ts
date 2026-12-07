@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import * as storyApi from '../services/storyApi';
-import type { GenerateChapterResponse, GenerationState } from '../services/storyApi';
+import type { ChoiceSelection, GenerateChapterResponse, GenerationState } from '../services/storyApi';
+import { useTranslation } from '../i18n';
 
 interface UseChapterGenerationReturn {
   isGenerating: boolean;
@@ -12,8 +13,8 @@ interface UseChapterGenerationReturn {
   errorDetails: { phase?: string; details?: string } | null;
   generationState: GenerationState | null;
   isAwaitingUser: boolean;
-  generateChapter: (playthroughId: string, choice: string) => Promise<GenerateChapterResponse | null>;
-  generateChapterStream: (playthroughId: string, choice: string) => Promise<GenerateChapterResponse | null>;
+  generateChapter: (playthroughId: string, choice: ChoiceSelection) => Promise<GenerateChapterResponse | null>;
+  generateChapterStream: (playthroughId: string, choice: ChoiceSelection) => Promise<GenerateChapterResponse | null>;
   retryChapter: (chapterId: string) => Promise<GenerateChapterResponse | null>;
   retryTools: (chapterId: string) => Promise<GenerateChapterResponse | null>;
   resumeChapter: (playthroughId: string) => Promise<GenerateChapterResponse | null>;
@@ -23,6 +24,7 @@ interface UseChapterGenerationReturn {
 }
 
 export function useChapterGeneration(): UseChapterGenerationReturn {
+  const t = useTranslation();
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRetryingTools, setIsRetryingTools] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -43,17 +45,39 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
     resolve?.(value);
   }, []);
 
-  // Abort active stream on unmount
+  // Unmount = DETACH, never abort. Aborting the fetch closed the SSE
+  // connection, the server aborted the in-flight LLM stream, and navigation
+  // or an F5 mid-generation killed the chapter — contradicting the
+  // "refresh-safe" promise. The generation now continues server-side and
+  // the poll/backendGenerating path on remount picks it up. Only the
+  // explicit cancelStream() (user-initiated) aborts.
   useEffect(() => {
     return () => {
-      cancelRef.current?.();
+      settlePending(null);
       cancelRef.current = null;
     };
-  }, []);
+  }, [settlePending]);
 
-  const isAwaitingUser = generationState?.status === 'awaiting_user';
+  const isAwaitingUser =
+    generationState?.status === 'awaiting_user' ||
+    (generationState?.status === 'running' && generationState?.stale === true);
 
-  const generateChapter = useCallback(async (playthroughId: string, choice: string): Promise<GenerateChapterResponse | null> => {
+  /** Map internal English stream errors to localized copy. */
+  const localizeStreamError = useCallback(
+    (message: string): string => {
+      if (message === 'Stream failed') return t.storyReader.streamFailed;
+      if (message === 'No stream available') return t.storyReader.streamUnavailable;
+      if (message === 'Connection closed before generation completed') return t.storyReader.connectionClosed;
+      if (message === 'Connection failed') return t.storyReader.connectionFailed;
+      if (message === 'Resume failed') return t.storyReader.resumeFailed;
+      return message;
+    },
+    [t],
+  );
+
+  const generateChapter = useCallback(async (playthroughId: string, choice: ChoiceSelection): Promise<GenerateChapterResponse | null> => {
+    if (isGeneratingRef.current) return null;
+    isGeneratingRef.current = true;
     setIsGenerating(true);
     setError(null);
     setErrorDetails(null);
@@ -64,23 +88,21 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
     } catch (err: unknown) {
       const message = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
-          || 'Generation failed'
-        : err instanceof Error ? err.message : 'Generation failed';
+          || t.storyReader.generationErrorFallback
+        : err instanceof Error ? err.message : t.storyReader.generationErrorFallback;
       setError(message);
       console.error('Chapter generation error:', err);
       return null;
     } finally {
+      isGeneratingRef.current = false;
       setIsGenerating(false);
     }
-  }, []);
+  }, [t]);
 
-  const generateChapterStream = useCallback((playthroughId: string, choice: string): Promise<GenerateChapterResponse | null> => {
-    // Guard against overlapping streams: settle the superseded caller's
-    // promise (null) before aborting its stream, so it never hangs.
-    if (isGeneratingRef.current) {
-      settlePending(null);
-      cancelRef.current?.();
-    }
+  const generateChapterStream = useCallback((playthroughId: string, choice: ChoiceSelection): Promise<GenerateChapterResponse | null> => {
+    // Busy guard: refuse instead of superseding — aborting the in-flight
+    // generation server-side leaves a failed chapter behind.
+    if (isGeneratingRef.current) return Promise.resolve(null);
     isGeneratingRef.current = true;
     setIsGenerating(true);
     setIsStreaming(true);
@@ -108,7 +130,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
         },
         onError: (err, details) => {
           isGeneratingRef.current = false;
-          setError(err);
+          setError(localizeStreamError(err));
           setErrorDetails(details ?? null);
           setIsGenerating(false);
           setIsStreaming(false);
@@ -119,14 +141,11 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
 
       cancelRef.current = cancel;
     });
-  }, [settlePending]);
+  }, [settlePending, localizeStreamError]);
 
   const resumeChapter = useCallback((playthroughId: string): Promise<GenerateChapterResponse | null> => {
-    // Guard against overlapping streams (settle superseded caller first)
-    if (isGeneratingRef.current) {
-      settlePending(null);
-      cancelRef.current?.();
-    }
+    // Busy guard (refuse, never supersede — see generateChapterStream).
+    if (isGeneratingRef.current) return Promise.resolve(null);
     isGeneratingRef.current = true;
     setIsGenerating(true);
     setIsStreaming(true);
@@ -153,7 +172,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
         },
         onError: (err, details) => {
           isGeneratingRef.current = false;
-          setError(err);
+          setError(localizeStreamError(err));
           setErrorDetails(details ?? null);
           setIsGenerating(false);
           setIsStreaming(false);
@@ -164,7 +183,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
 
       cancelRef.current = cancel;
     });
-  }, [settlePending]);
+  }, [settlePending, localizeStreamError]);
 
   const cancelStream = useCallback(() => {
     settlePending(null);
@@ -177,6 +196,8 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   }, [settlePending]);
 
   const retryChapter = useCallback(async (chapterId: string): Promise<GenerateChapterResponse | null> => {
+    if (isGeneratingRef.current) return null;
+    isGeneratingRef.current = true;
     setIsGenerating(true);
     setError(null);
 
@@ -186,17 +207,20 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
     } catch (err: unknown) {
       const message = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
-          || 'Retry failed'
-        : err instanceof Error ? err.message : 'Retry failed';
+          || t.storyReader.retryFailed
+        : err instanceof Error ? err.message : t.storyReader.retryFailed;
       setError(message);
       console.error('Chapter retry error:', err);
       return null;
     } finally {
+      isGeneratingRef.current = false;
       setIsGenerating(false);
     }
-  }, []);
+  }, [t]);
 
   const retryTools = useCallback(async (chapterId: string): Promise<GenerateChapterResponse | null> => {
+    if (isGeneratingRef.current) return null;
+    isGeneratingRef.current = true;
     setIsRetryingTools(true);
     setError(null);
 
@@ -206,15 +230,16 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
     } catch (err: unknown) {
       const message = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
-          || 'Retry tools failed'
-        : err instanceof Error ? err.message : 'Retry tools failed';
+          || t.storyReader.retryToolsFailed
+        : err instanceof Error ? err.message : t.storyReader.retryToolsFailed;
       setError(message);
       console.error('Chapter retry tools error:', err);
       return null;
     } finally {
+      isGeneratingRef.current = false;
       setIsRetryingTools(false);
     }
-  }, []);
+  }, [t]);
 
   const clearError = useCallback(() => {
     setError(null);

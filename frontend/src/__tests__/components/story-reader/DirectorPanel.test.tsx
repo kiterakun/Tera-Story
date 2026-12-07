@@ -40,24 +40,17 @@ describe('DirectorPanel', () => {
     expect(screen.queryByRole('slider')).toBeNull();
   });
 
-  it('falls back to defaults when the envelope is not success', async () => {
+  it('shows the load error when the envelope is not success (no silent defaults)', async () => {
     mockedGet.mockResolvedValueOnce({ data: { status: 'error' } } as never);
 
     render(<DirectorPanel playthroughId="p1" />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Bình thường/i })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      expect(screen.getByText(/Không tải được cài đặt đạo diễn/i)).toBeInTheDocument();
     });
-    // Default narrativeStyle and tone are both "balanced" (Cân bằng).
-    const balancedButtons = screen.getAllByRole('button', { name: /Cân bằng/i });
-    expect(balancedButtons).toHaveLength(2);
-    for (const btn of balancedButtons) {
-      expect(btn).toHaveAttribute('aria-pressed', 'true');
-    }
-    expect(screen.queryByRole('slider')).toBeNull();
+    // No editable controls over substituted defaults (a Save would clobber
+    // the user's real settings).
+    expect(screen.queryByRole('button', { name: /Bình thường/i })).toBeNull();
   });
 
   it('reset button restores defaults', async () => {

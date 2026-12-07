@@ -32,6 +32,8 @@ export default {
     viewWeb: 'View Web',
     showMore: 'Show more',
     showLess: 'Show less',
+    intensityLabel: 'Intensity {value}',
+    relationshipStrengthLabel: 'Relationship strength {value}',
   },
   characterCard: {
     protagonist: 'Protagonist',

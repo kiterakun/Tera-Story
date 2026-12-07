@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { RotateCcw, ChevronRight } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Character, Item, SpecialItem } from '../../../services/playthroughApi';
@@ -20,12 +21,21 @@ interface ArchiveTabProps {
   isLoading: boolean;
   archiveError?: string | null;
   onRetry?: () => void;
-  restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => void;
+  restoreEntity: (entityType: 'character' | 'item' | 'special-item' | 'location' | 'organization', entityId: string) => Promise<void>;
   setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
   t: ReturnType<typeof useTranslation>;
 }
 
 export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restoreEntity, setDetailEntity, t }: ArchiveTabProps) {
+  // One restore at a time: a double-click previously fired a second POST,
+  // whose 404 replaced the whole tab with an error pane.
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const handleRestore = (entityType: Parameters<ArchiveTabProps['restoreEntity']>[0], entityId: string) => {
+    if (restoringId) return;
+    setRestoringId(entityId);
+    void restoreEntity(entityType, entityId).finally(() => setRestoringId(null));
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-48 text-ink-2">
@@ -74,14 +84,15 @@ export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restore
                     aria-label={t.playthrough.viewDetail}
                   >
                     <span className="text-sm text-ink truncate group-hover:text-accent transition-colors">{char.name}</span>
-                    <span className="text-xs text-ink-2 shrink-0">{char.role}</span>
+                    <span className="text-xs text-ink-2 shrink-0">{char.role === 'protagonist' ? t.characterCard.protagonist : t.characterCard.npc}</span>
                     {char.status !== 'active' && (
                       <span className="text-xs text-ink-2 shrink-0">({t.entityStatus[char.status as keyof typeof t.entityStatus] || char.status})</span>
                     )}
                     <ChevronRight size={14} className="text-ink-2 shrink-0 ml-auto" aria-hidden="true" />
                   </button>
                   <button
-                    onClick={() => restoreEntity('character', char._id)}
+                    disabled={restoringId !== null}
+                    onClick={() => handleRestore('character', char._id)}
                     className="text-xs text-accent hover:text-accent/80 flex items-center gap-1 transition-colors shrink-0 min-h-[44px] px-2"
                   >
                     <RotateCcw size={12} aria-hidden="true" />
@@ -111,7 +122,8 @@ export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restore
                     <ChevronRight size={14} className="text-ink-2 shrink-0 ml-auto" aria-hidden="true" />
                   </button>
                   <button
-                    onClick={() => restoreEntity('item', item._id)}
+                    disabled={restoringId !== null}
+                    onClick={() => handleRestore('item', item._id)}
                     className="text-xs text-accent hover:text-accent/80 flex items-center gap-1 transition-colors shrink-0 min-h-[44px] px-2"
                   >
                     <RotateCcw size={12} aria-hidden="true" />
@@ -142,7 +154,8 @@ export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restore
                     <ChevronRight size={14} className="text-ink-2 shrink-0 ml-auto" aria-hidden="true" />
                   </button>
                   <button
-                    onClick={() => restoreEntity('special-item', si._id)}
+                    disabled={restoringId !== null}
+                    onClick={() => handleRestore('special-item', si._id)}
                     className="text-xs text-accent hover:text-accent/80 flex items-center gap-1 transition-colors shrink-0 min-h-[44px] px-2"
                   >
                     <RotateCcw size={12} aria-hidden="true" />
@@ -166,7 +179,8 @@ export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restore
                     <span className="text-xs text-ink-2 shrink-0">{t.playthrough.tiers[loc.tierType as keyof typeof t.playthrough.tiers] || loc.tierType}</span>
                   </div>
                   <button
-                    onClick={() => restoreEntity('location', loc._id)}
+                    disabled={restoringId !== null}
+                    onClick={() => handleRestore('location', loc._id)}
                     className="text-xs text-accent hover:text-accent/80 flex items-center gap-1 transition-colors shrink-0 min-h-[44px] px-2"
                   >
                     <RotateCcw size={12} aria-hidden="true" />
@@ -196,7 +210,8 @@ export function ArchiveTab({ archived, isLoading, archiveError, onRetry, restore
                     <ChevronRight size={14} className="text-ink-2 shrink-0 ml-auto" aria-hidden="true" />
                   </button>
                   <button
-                    onClick={() => restoreEntity('organization', org._id)}
+                    disabled={restoringId !== null}
+                    onClick={() => handleRestore('organization', org._id)}
                     className="text-xs text-accent hover:text-accent/80 flex items-center gap-1 transition-colors shrink-0 min-h-[44px] px-2"
                   >
                     <RotateCcw size={12} aria-hidden="true" />

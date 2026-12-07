@@ -167,6 +167,7 @@ export default {
     daysPassed: '{count} day passed in the world',
     daysPassed_plural: '{count} days passed in the world',
     empty: 'The world rests quietly. Nothing of note happened.',
+    loadFailed: 'Failed to load whispers',
     skip: 'Skip',
     continue: 'Continue',
     types: {

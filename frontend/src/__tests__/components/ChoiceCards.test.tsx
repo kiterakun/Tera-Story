@@ -189,7 +189,7 @@ describe('ChoiceCards', () => {
   });
 
   describe('Click selection', () => {
-    it('calls onChoiceSelect with the choice text on click', () => {
+    it('calls onChoiceSelect with the full structured choice on click', () => {
       const onSelect = vi.fn();
       render(
         <ChoiceCards
@@ -201,7 +201,7 @@ describe('ChoiceCards', () => {
       );
       const radios = screen.getAllByRole('radio');
       fireEvent.click(radios[1]!);
-      expect(onSelect).toHaveBeenCalledWith('Chạy đi');
+      expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ text: 'Chạy đi' }));
     });
 
     it('does not call onChoiceSelect when isGenerating', () => {

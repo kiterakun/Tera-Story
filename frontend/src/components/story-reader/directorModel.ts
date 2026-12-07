@@ -35,7 +35,10 @@ interface DirectorEnvelope {
 export async function fetchDirector(playthroughId: string): Promise<DirectorSettings> {
   const { data } = await api.get<DirectorEnvelope>(`${DIRECTOR_API}/${playthroughId}/director`);
   if (data?.status === 'success' && data.data?.director) return data.data.director;
-  return DEFAULT_DIRECTOR;
+  // Malformed envelope: throw so the panel shows its load-error state instead
+  // of silently substituting defaults that a later Save would write back over
+  // the user's real director settings.
+  throw new Error('Malformed director response');
 }
 
 export async function putDirector(

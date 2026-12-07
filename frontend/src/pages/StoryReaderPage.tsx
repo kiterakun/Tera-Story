@@ -59,6 +59,13 @@ interface CombatResolvedEvent {
   combatEnded?: boolean;
 }
 
+interface LocationTravelEvent {
+  skipped?: boolean;
+  reason?: string;
+  arrived?: boolean;
+  departed?: boolean;
+}
+
 interface EntityUpdatedEvent {
   entityType?: string;
   entityId?: string;
@@ -91,6 +98,15 @@ function toCombatResolvedEvent(value: unknown): CombatResolvedEvent {
   } : {};
 }
 
+function toLocationTravelEvent(value: unknown): LocationTravelEvent {
+  return isRecord(value) ? {
+    skipped: typeof value.skipped === 'boolean' ? value.skipped : undefined,
+    reason: typeof value.reason === 'string' ? value.reason : undefined,
+    arrived: typeof value.arrived === 'boolean' ? value.arrived : undefined,
+    departed: typeof value.departed === 'boolean' ? value.departed : undefined,
+  } : {};
+}
+
 function toEntityUpdatedEvent(value: unknown): EntityUpdatedEvent {
   if (!isRecord(value)) return {};
   // Backend emits { playthroughId, tool, result } — the display name lives
@@ -119,6 +135,9 @@ export default function StoryReaderPage() {
   // True once the first fetchCharacters for this playthrough has settled
   // (success OR failure) — the protagonist guard must wait for it.
   const [charactersSettled, setCharactersSettled] = useState(false);
+  // fetchCharacters FAILED: settled ≠ succeeded — showing the create-
+  // protagonist guard on a transient 500 invited duplicate protagonists.
+  const [charactersError, setCharactersError] = useState(false);
   // Whether the backend is actively generating (from GET /story/:id/state,
   // backed by the server's in-memory activeGenerations set). This survives a
   // page refresh / network drop: the backend keeps generating even after the
@@ -141,6 +160,8 @@ export default function StoryReaderPage() {
   const [gamePanelOpen, setGamePanelOpen] = useState(false);
   const [echoesOpen, setEchoesOpen] = useState(false);
   const [whispersOpen, setWhispersOpen] = useState(false);
+  // Bumped after every post-generation reload so an open Memory tab refetches.
+  const [memoryRefreshKey, setMemoryRefreshKey] = useState(0);
 
   const [eventLogOpen, setEventLogOpen] = useState(false);
   const [confirmSummarizeOpen, setConfirmSummarizeOpen] = useState(false);
@@ -177,6 +198,7 @@ export default function StoryReaderPage() {
   const invalidateCharacters = useStoryStore(s => s.invalidateCharacters);
   const invalidateItems = useStoryStore(s => s.invalidateItems);
   const invalidateSpecialItems = useStoryStore(s => s.invalidateSpecialItems);
+  const invalidateOrganizations = useStoryStore(s => s.invalidateOrganizations);
   const token = useAuthStore(s => s.token ?? undefined);
   const contextWindow = useSettingsStore(s => s.settings?.aiSettings?.contextAgent?.contextWindow);
   const { progress, refetch: refetchProgress } = useProgression();
@@ -245,7 +267,9 @@ export default function StoryReaderPage() {
   const activeChapter = isOnLatest ? chapters[totalChapters - 1] : chapters[currentChapterIdx];
   const latestChapter = chapters.length > 0 ? chapters[totalChapters - 1] : null;
   const isLatestFailed = latestChapter?.status === 'failed';
-  const isLatestToolsFailed = latestChapter?.status === 'completed' && latestChapter?.toolsStatus === 'failed';
+  // Tools-failed chapters now keep status 'generating' (demoted on error), so
+  // key off toolsStatus alone rather than requiring status 'completed'.
+  const isLatestToolsFailed = latestChapter?.toolsStatus === 'failed';
   const isToolsRunning = latestChapter?.toolsStatus === 'running' || latestChapter?.toolsStatus === 'pending';
   const showChoices = isOnLatest && !isGeneratingEffective && !isLatestFailed && !isLatestToolsFailed && choices.length > 0;
 
@@ -268,13 +292,41 @@ export default function StoryReaderPage() {
   useEffect(() => {
     if (playthroughId) {
       const requestId = ++requestIdRef.current;
+      // Clear reader-local state synchronously on switch — until the new
+      // playthrough's loads land, the previous one's chapters/combat/choices
+      // (and combat action buttons posting into the wrong encounter) must
+      // never render under the new id.
+      setChapters([]);
+      setChoices([]);
+      setActiveCombat(null);
+      setRelationships([]);
+      setConsequences([]);
+      setFlashbackQueue([]);
+      setDetailEntity(null);
+      setGamePanelOpen(false);
+      setCurrentChapterIdx(-1);
+      setBackendGenerating(false);
+      setContextTokens(null);
+      setIsNewGame(false);
+      setStoryStateError(false);
+      setRecentEvents([]);
+      reloadInFlightRef.current = null;
       loadStoryState(requestId);
       refreshGenerationState(requestId);
       fetchPlaythrough(playthroughId).catch(console.error);
       setCharactersSettled(false);
+      setCharactersError(false);
       fetchCharacters(playthroughId)
-        .catch(console.error)
-        .finally(() => setCharactersSettled(true));
+        .then(() => {
+          if (requestIdRef.current === requestId) setCharactersError(false);
+        })
+        .catch((err) => {
+          console.error('Failed to load characters:', err);
+          if (requestIdRef.current === requestId) setCharactersError(true);
+        })
+        .finally(() => {
+          if (requestIdRef.current === requestId) setCharactersSettled(true);
+        });
       fetchItems(playthroughId).catch(console.error);
       fetchSpecialItems(playthroughId).catch(console.error);
       loadRelationships(requestId);
@@ -329,7 +381,11 @@ export default function StoryReaderPage() {
             setChoices(state.choices || []);
           }
         }
-        await refreshGenerationState();
+        await refreshGenerationState(requestIdRef.current);
+        // Retry combat load on the poll tick — a transient failure at mount
+        // must not hide an active encounter (backend suppresses choices
+        // while combat runs, leaving an unexplained dead reader).
+        await loadActiveCombat(requestIdRef.current);
       } catch { /* polling error is non-critical */ }
     }, 3000);
 
@@ -340,10 +396,14 @@ export default function StoryReaderPage() {
   }, [isGeneratingEffective, playthroughId]);
 
   const loadStoryState = async (requestId?: number) => {
+    // Capture the CURRENT request id when the caller doesn't pass one (all
+    // reload paths) — responses from a previous playthrough are then always
+    // dropped instead of overwriting the new one's reader state.
+    const rid = requestId ?? requestIdRef.current;
     try {
       setIsLoadingState(true);
       const state = await storyApi.getStoryState(playthroughId!);
-      if (requestId !== undefined && requestId !== requestIdRef.current) return;
+      if (rid !== requestIdRef.current) return;
       
       if (state.chapters && state.chapters.length > 0) {
         setChapters(state.chapters);
@@ -370,7 +430,7 @@ export default function StoryReaderPage() {
         useStoryStore.setState({ currentPlaythrough: state.playthrough });
       }
     } catch (error) {
-      if (requestId !== undefined && requestId !== requestIdRef.current) return;
+      if (rid !== requestIdRef.current) return;
       console.error('Failed to load story state:', error);
       // Keep whatever is already on screen (a transient reload failure must
       // not blank a chapter the user is reading) and surface a retry banner.
@@ -381,28 +441,45 @@ export default function StoryReaderPage() {
         setContextTokens(null);
       }
     } finally {
-      if (requestId === undefined || requestId === requestIdRef.current) {
+      if (rid === requestIdRef.current) {
         setIsLoadingState(false);
       }
     }
   };
 
-  const reloadAfterGeneration = async () => {
+  // Single-flight: stream-complete + SSE chapter:completed + a poll tick can
+  // otherwise run three concurrent full reloads whose responses land out of
+  // order (older snapshot last). Concurrent callers share one reload.
+  const reloadInFlightRef = useRef<Promise<void> | null>(null);
+  const reloadAfterGeneration = async (): Promise<void> => {
     if (!playthroughId) return;
-    await Promise.all([
-      loadStoryState(),
-      fetchCharacters(playthroughId),
-      fetchItems(playthroughId),
-      fetchSpecialItems(playthroughId),
-      fetchArcs(playthroughId),
-      ...(resolvedWorldId ? [fetchOrganizations(resolvedWorldId, playthroughId)] : []),
-      loadRelationships(),
-      loadActiveCombat(),
-      loadConsequences(true),
-      refetchProgress(),
-      refreshGenerationState(),
-    ]);
-    setCurrentChapterIdx(-1);
+    if (reloadInFlightRef.current) return reloadInFlightRef.current;
+    const rid = requestIdRef.current;
+    const run = (async () => {
+      await Promise.all([
+        loadStoryState(rid),
+        fetchCharacters(playthroughId),
+        fetchItems(playthroughId),
+        fetchSpecialItems(playthroughId),
+        fetchArcs(playthroughId),
+        ...(resolvedWorldId ? [fetchOrganizations(resolvedWorldId, playthroughId)] : []),
+        loadRelationships(rid),
+        loadActiveCombat(rid),
+        loadConsequences(true, rid),
+        refetchProgress(),
+        refreshGenerationState(rid),
+      ]);
+      if (rid === requestIdRef.current) {
+        setCurrentChapterIdx(-1);
+        setMemoryRefreshKey((k) => k + 1);
+      }
+    })();
+    reloadInFlightRef.current = run;
+    try {
+      await run;
+    } finally {
+      if (reloadInFlightRef.current === run) reloadInFlightRef.current = null;
+    }
   };
 
   useEffect(() => {
@@ -421,18 +498,20 @@ export default function StoryReaderPage() {
 
   const loadRelationships = async (requestId?: number) => {
     if (!playthroughId) return;
+    const rid = requestId ?? requestIdRef.current;
     try {
       const rels = await playthroughApi.listRelationships(playthroughId);
-      if (requestId !== undefined && requestId !== requestIdRef.current) return;
+      if (rid !== requestIdRef.current) return;
       setRelationships(rels);
     } catch { /* non-critical */ }
   };
 
   const loadConsequences = async (isReload = false, requestId?: number) => {
     if (!playthroughId) return;
+    const rid = requestId ?? requestIdRef.current;
     try {
       const freshConsequences = await playthroughApi.listConsequences(playthroughId);
-      if (requestId !== undefined && requestId !== requestIdRef.current) return;
+      if (rid !== requestIdRef.current) return;
       
       if (isReload && consequencesRef.current.length > 0) {
         const newlyActivated = freshConsequences.filter(fresh => 
@@ -448,22 +527,23 @@ export default function StoryReaderPage() {
 
   const loadActiveCombat = async (requestId?: number) => {
     if (!playthroughId) return;
+    const rid = requestId ?? requestIdRef.current;
     try {
       const combat = await playthroughApi.getActiveCombat(playthroughId);
-      if (requestId !== undefined && requestId !== requestIdRef.current) return;
+      if (rid !== requestIdRef.current) return;
       setActiveCombat(combat);
-    } catch { /* non-critical */ }
+    } catch { /* non-critical — retried on the next poll/reload */ }
   };
 
   useSSE(playthroughId, token, {
     onImageCompleted: async (payload) => {
       const event = toImageCompletedEvent(payload);
-      const entity = event.entityType ?? 'Entity';
+      const entity = event.entityType ?? t.storyReader.entityFallback;
       showSuccess(
         t.storyReader.toast.imageReady,
         t.storyReader.toast.imageReadyDesc.replace('{entity}', entity),
       );
-      await Promise.all([invalidateCharacters(), invalidateItems(), invalidateSpecialItems()]);
+      await Promise.all([invalidateCharacters(), invalidateItems(), invalidateSpecialItems(), invalidateOrganizations()]);
     },
     onChapterCompleted: async (payload) => {
       const event = toChapterCompletedEvent(payload);
@@ -476,21 +556,51 @@ export default function StoryReaderPage() {
     },
     onCombatResolved: async (payload) => {
       const event = toCombatResolvedEvent(payload);
-      const result = event.result ? event.result.replace(/_/g, ' ') : 'resolved';
+      const resultKey = event.result as keyof typeof t.storyReader.combatResults | undefined;
+      const result = (resultKey && t.storyReader.combatResults[resultKey]) || t.storyReader.combatResults.resolved;
       showSuccess(
         t.storyReader.toast.combatResolved,
         t.storyReader.toast.combatResolvedDesc.replace('{result}', result),
       );
       await Promise.all([loadActiveCombat(), invalidateCharacters(), loadStoryState()]);
     },
+    onCombatInitiated: async () => {
+      await loadActiveCombat();
+    },
+    onLocationTravel: async (payload) => {
+      const event = toLocationTravelEvent(payload);
+      if (event.skipped) {
+        showError(
+          t.storyReader.travelSkipped,
+          event.reason
+            ? t.storyReader.travelSkippedDesc.replace('{reason}', event.reason)
+            : undefined,
+        );
+      }
+      // Position/travel banner changed — refresh the playthrough header data.
+      if (playthroughId) {
+        void fetchPlaythrough(playthroughId).catch(() => {});
+      }
+    },
     onEntityUpdated: async (payload) => {
       const event = toEntityUpdatedEvent(payload);
-      const name = event.name ?? event.entityType ?? 'Entity';
-      showSuccess(
-        t.storyReader.toast.entityUpdated,
-        t.storyReader.toast.entityUpdatedDesc.replace('{name}', name),
-      );
-      await Promise.all([invalidateCharacters(), invalidateItems(), invalidateSpecialItems()]);
+      const name = event.name ?? event.entityType ?? t.storyReader.entityFallback;
+      // Tools fire this per call during Pass 2 — toasting every one spams the
+      // reader mid-generation. Invalidate silently; the completion reload
+      // already refreshes everything with a single chapter toast.
+      if (!isGeneratingRef.current) {
+        showSuccess(
+          t.storyReader.toast.entityUpdated,
+          t.storyReader.toast.entityUpdatedDesc.replace('{name}', name),
+        );
+      }
+      await Promise.all([
+        invalidateCharacters(),
+        invalidateItems(),
+        invalidateSpecialItems(),
+        invalidateOrganizations(),
+        loadRelationships(),
+      ]);
     },
     // Both handlers were declared by useSSE but never passed by the
     // reader (W2-S05). The LevelUpModal already exists — it just never
@@ -527,8 +637,9 @@ export default function StoryReaderPage() {
     },
   });
 
-  const handleChoiceSelect = async (choiceText: string) => {
+  const handleChoiceSelect = async (choice: Choice | string) => {
     if (!playthroughId) return;
+    const choiceText = typeof choice === 'string' ? choice : choice.text;
     clearError();
     setChoices([]);
     setIsNewGame(false);
@@ -543,7 +654,10 @@ export default function StoryReaderPage() {
         /* non-critical */
       }
     }
-    const result = await generateChapterStream(playthroughId, choiceText);
+    // Send the FULL structured choice (type/travelTo/travelMode) — the
+    // backend persists it on the generation state instead of re-matching
+    // the text later (duplicate texts used to misapply travel/arc effects).
+    const result = await generateChapterStream(playthroughId, choice);
     // Clear the saved choice only on success. A failed generation resolves
     // `null` (it does not throw) — keep the draft so the user can retry
     // without retyping their choice.
@@ -592,10 +706,13 @@ export default function StoryReaderPage() {
 
   const refreshGenerationState = async (requestId?: number) => {
     if (!playthroughId) return;
+    const rid = requestId ?? requestIdRef.current;
     try {
       const res = await storyApi.getGenerationState(playthroughId);
-      if (requestId !== undefined && requestId !== requestIdRef.current) return;
-      setGenerationState(res.state);
+      if (rid !== requestIdRef.current) return;
+      // Carry the backend stale flag onto the state so a `running` generation
+      // abandoned by a server restart surfaces the Resume overlay.
+      setGenerationState(res.state ? { ...res.state, stale: res.stale ?? false } : null);
       setRecentEvents(res.recentEvents || []);
     } catch { /* non-critical */ }
   };
@@ -630,6 +747,7 @@ export default function StoryReaderPage() {
     try {
       await storyApi.summarizeArc(playthroughId);
       showSuccess(t.toast.arcSummarized);
+      await fetchArcs(playthroughId);
       await loadStoryState();
     } catch (err: unknown) {
       const message = err && typeof err === 'object' && 'response' in err
@@ -642,23 +760,57 @@ export default function StoryReaderPage() {
   };
 
   const handleEntityClick = useCallback((entity: EntityRef) => {
+    let opened = false;
     if (entity.type === 'char') {
       const char = characters.find(c => c.name === entity.name);
-      if (char) setDetailEntity({ type: 'character', data: char });
+      if (char) { setDetailEntity({ type: 'character', data: char }); opened = true; }
     } else if (entity.type === 'item') {
       const item = items.find(i => i.name === entity.name);
-      if (item) setDetailEntity({ type: 'item', data: item });
+      if (item) { setDetailEntity({ type: 'item', data: item }); opened = true; }
     } else if (entity.type === 'special') {
       const si = specialItems.find(s => s.name === entity.name);
-      if (si) setDetailEntity({ type: 'special', data: si });
+      if (si) { setDetailEntity({ type: 'special', data: si }); opened = true; }
     } else if (entity.type === 'org') {
       const org = organizations.find(o => o.name === entity.name);
-      if (org) setDetailEntity({ type: 'organization', data: org });
+      if (org) { setDetailEntity({ type: 'organization', data: org }); opened = true; }
     }
-  }, [characters, items, specialItems, organizations]);
+    if (!opened) {
+      // Silent no-op previously: the user clicked a highlight and nothing
+      // happened (entity not in the loaded slices — e.g. organizations not
+      // fetched yet, or an archived/renamed entity).
+      showError(t.storyReader.entityNotFound.replace('{name}', entity.name));
+    }
+  }, [characters, items, specialItems, organizations, t]);
 
   if (isLoadingState && chapters.length === 0) {
     return <div className="max-w-7xl mx-auto p-8"><LoadingSkeleton variant="story" /></div>;
+  }
+
+  if (!isLoadingState && charactersSettled && !protagonist && charactersError) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 animate-fade-in">
+        <div role="alert" className="rounded-xl border border-danger/30 bg-danger/[0.06] p-6 text-center space-y-4">
+          <p className="text-sm text-danger">{t.storyReader.loadStateFailed}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setCharactersError(false);
+              setCharactersSettled(false);
+              fetchCharacters(playthroughId!)
+                .then(() => setCharactersError(false))
+                .catch((err) => {
+                  console.error('Failed to load characters:', err);
+                  setCharactersError(true);
+                })
+                .finally(() => setCharactersSettled(true));
+            }}
+          >
+            {t.storyReader.loadStateRetry}
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (!isLoadingState && charactersSettled && !protagonist) {
@@ -725,6 +877,7 @@ export default function StoryReaderPage() {
               }
               onSummarizeArc={handleSummarizeArc}
               isSummarizingArc={isSummarizingArc}
+              isGenerating={isGeneratingEffective}
             />
           </div>
         )}
@@ -881,6 +1034,7 @@ export default function StoryReaderPage() {
           setDetailEntity={setDetailEntity}
           setIsRelationshipModalOpen={setIsRelationshipModalOpen}
           t={t}
+          memoryRefreshKey={memoryRefreshKey}
         />
 
         <EntityDetailModal entity={detailEntity} onClose={() => setDetailEntity(null)} />

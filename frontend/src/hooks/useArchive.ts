@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import * as archiveApi from '../services/archiveApi';
 import type { ArchivedEntities } from '../services/archiveApi';
 import { useStoryStore } from '../stores/storyStore';
@@ -9,24 +9,31 @@ export function useArchive(playthroughId: string) {
   const [archived, setArchived] = useState<ArchivedEntities | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Monotonic request counter: a slow fetch for the previous playthrough must
+  // not repopulate state after a switch (the reset effect alone loses that race).
+  const requestCounterRef = useRef(0);
 
   // Reset archived data when playthroughId changes — prevents stale cross-playthrough data
   useEffect(() => {
+    requestCounterRef.current += 1;
     setArchived(null);
     setError(null);
   }, [playthroughId]);
 
   const fetchArchived = useCallback(async () => {
     if (!playthroughId) return;
+    const req = ++requestCounterRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const data = await archiveApi.getArchivedEntities(playthroughId);
+      if (req !== requestCounterRef.current) return;
       setArchived(data);
     } catch (err) {
+      if (req !== requestCounterRef.current) return;
       setError(err instanceof Error ? err.message : t.playthrough.archiveFetchFailed);
     } finally {
-      setIsLoading(false);
+      if (req === requestCounterRef.current) setIsLoading(false);
     }
   }, [playthroughId, t.playthrough.archiveFetchFailed]);
 

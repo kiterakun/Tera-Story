@@ -6,6 +6,9 @@ import { getPlaythrough } from '../services/playthroughApi';
 import { getMapTree, type MapNode } from '../services/mapApi';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 
+/** Indent per depth level (avoids inline styles). */
+const INDENT_CLASSES = ['pl-0', 'pl-5', 'pl-10', 'pl-15', 'pl-20', 'pl-25', 'pl-30', 'pl-35'];
+
 /**
  * Read-only in-playthrough map journal (/playthroughs/:playthroughId/map).
  * Shows world-level geography plus THIS playthrough's own nodes (backend
@@ -17,6 +20,7 @@ export default function PlayMapPage() {
   const { playthroughId } = useParams<{ playthroughId: string }>();
   const [nodes, setNodes] = useState<MapNode[]>([]);
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
+  const [travelToId, setTravelToId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -37,6 +41,7 @@ export default function PlayMapPage() {
       if (cancelled) return;
       setNodes(tree.nodes);
       setCurrentNodeId(typeof pt.currentNodeId === 'string' ? pt.currentNodeId : null);
+      setTravelToId(pt.travelStatus?.toNodeId ?? null);
     })()
       .catch((err) => {
         if (!cancelled) {
@@ -61,8 +66,17 @@ export default function PlayMapPage() {
       arr.push(n);
       childrenOf.set(key, arr);
     }
-    return { roots: childrenOf.get('__root__') ?? [], childrenOf };
+    const ids = new Set(nodes.map((n) => n._id));
+    // Orphan subtrees (parent filtered out) render from their own roots
+    // instead of silently disappearing — possibly including the current node.
+    const roots = nodes.filter((n) => !n.parentId || !ids.has(n.parentId));
+    return { roots, childrenOf };
   }, [nodes]);
+
+  const nodeById = useMemo(() => new Map(nodes.map((n) => [n._id, n])), [nodes]);
+  const travelDestNode = travelToId ? nodeById.get(travelToId) : undefined;
+  const displayNameOf = (n: MapNode) =>
+    n.status === 'undiscovered' ? t.map.status.undiscovered : n.name;
 
   const tierLabel = (tier: string) =>
     (t.playthrough.tiers as unknown as Record<string, string>)[tier] ?? tier;
@@ -73,27 +87,33 @@ export default function PlayMapPage() {
     if (seen.has(node._id)) return null;
     seen.add(node._id);
     const isCurrent = node._id === currentNodeId;
+    const isTravelDest = node._id === travelToId;
     const undiscovered = node.status === 'undiscovered';
-    const displayName = undiscovered ? t.map.status.undiscovered : node.name;
+    const displayName = displayNameOf(node);
+    const indentClass = INDENT_CLASSES[Math.min(depth, INDENT_CLASSES.length - 1)];
 
     return (
       <li key={node._id}>
-        <div
-          className="flex items-start gap-2 py-1.5"
-          style={{ paddingLeft: `${depth * 20}px` }}
-        >
+        <div className={`flex items-start gap-2 py-1.5 ${indentClass}`}>
           <Compass
             size={16}
             aria-hidden="true"
-            className={isCurrent ? 'text-accent shrink-0 mt-0.5' : 'text-ink-2/40 shrink-0 mt-0.5'}
+            className={isCurrent || isTravelDest ? 'text-accent shrink-0 mt-0.5' : 'text-ink-2/40 shrink-0 mt-0.5'}
           />
           <div className="min-w-0">
             <p className="text-sm text-ink">
               <span className="font-medium">{displayName}</span>
-              <span className="text-ink-2/60"> · {tierLabel(node.tierType)}</span>
+              {!undiscovered && (
+                <span className="text-ink-2/60"> · {tierLabel(node.tierType)}</span>
+              )}
               {isCurrent && (
                 <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">
                   {t.map.currentBadge}
+                </span>
+              )}
+              {isTravelDest && (
+                <span className="ml-2 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
+                  {t.playthrough.traveling}
                 </span>
               )}
               {!undiscovered && node.status && node.status !== 'known' && (
@@ -112,11 +132,23 @@ export default function PlayMapPage() {
             )}
           </div>
         </div>
-        {(childrenOf.get(node._id) ?? []).length > 0 && (
-          <ul>
-            {(childrenOf.get(node._id) ?? []).map((child) => renderNode(child, depth + 1, seen))}
-          </ul>
-        )}
+        {(() => {
+          const kids = childrenOf.get(node._id) ?? [];
+          if (kids.length === 0) return null;
+          // Under an undiscovered place, only discovered children surface
+          // (promoted to this depth) — the undiscovered subtree stays hidden.
+          const visibleKids = undiscovered
+            ? kids.filter((c) => c.status !== 'undiscovered')
+            : kids;
+          if (visibleKids.length === 0) return null;
+          return (
+            <ul>
+              {visibleKids.map((child) =>
+                renderNode(child, undiscovered ? depth : depth + 1, seen),
+              )}
+            </ul>
+          );
+        })()}
       </li>
     );
   };
@@ -134,11 +166,31 @@ export default function PlayMapPage() {
       </Link>
 
       <header className="mt-4 mb-6">
-        <h1 className="text-3xl font-display text-ink">{t.map.title}</h1>
-        <p className="text-ink-2/60 mt-1 text-sm">{t.map.subtitle}</p>
-        {!isLoading && !loadFailed && (
-          <p className="text-xs text-ink-2/50 mt-2">
-            {t.map.locationsCount.replace('{count}', String(discoveredCount))}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-display text-ink">{t.map.title}</h1>
+            <p className="text-ink-2/60 mt-1 text-sm">{t.map.subtitle}</p>
+            {!isLoading && !loadFailed && (
+              <p className="text-xs text-ink-2/50 mt-2">
+                {t.map.locationsCount.replace('{count}', String(discoveredCount))}
+              </p>
+            )}
+          </div>
+          {!isLoading && !loadFailed && (
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              aria-label={t.map.retry}
+              className="shrink-0 inline-flex items-center justify-center h-11 w-11 rounded-xl border border-line bg-surface-2 text-ink-2 hover:text-ink transition-colors min-h-[44px] focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {travelDestNode && (
+          <p role="status" className="mt-3 inline-flex items-center gap-2 rounded-full bg-warning/15 border border-warning/30 px-3 py-1.5 text-sm text-warning">
+            <Compass size={14} aria-hidden="true" />
+            {t.playthrough.travelingTo.replace('{name}', displayNameOf(travelDestNode))}
           </p>
         )}
       </header>

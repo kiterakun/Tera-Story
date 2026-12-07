@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Swords, Shield, Heart, Skull } from 'lucide-react';
 import { Spinner } from '../design-system/Spinner';
 import type { CombatEncounter, CombatActionResponse } from '../services/playthroughApi';
 import { performCombatAction } from '../services/playthroughApi';
 import { useTranslation } from '../i18n';
+import { useStoryStore } from '../stores/storyStore';
 
 interface CombatPanelProps {
   combat: CombatEncounter;
@@ -13,9 +14,19 @@ interface CombatPanelProps {
 
 export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanelProps) {
   const t = useTranslation();
+  const invalidateCharacters = useStoryStore((s) => s.invalidateCharacters);
   const [isResolving, setIsResolving] = useState(false);
   const [roundNarrative, setRoundNarrative] = useState('');
   const [error, setError] = useState('');
+  const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Clear the delayed onCombatEnd on unmount — otherwise it fires a reload
+  // into whatever playthrough/view is now open.
+  useEffect(() => {
+    return () => {
+      if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    };
+  }, []);
 
   const playerCombatants = combat.combatants.filter((c) => c.side === 'player');
   const enemyCombatants = combat.combatants.filter((c) => c.side === 'enemy');
@@ -28,15 +39,24 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
       const result: CombatActionResponse = await performCombatAction(combat._id, action);
       setRoundNarrative(result.narrative);
       onCombatUpdate(result.combat);
+      // Sheet HP/stats changed this round — refresh immediately instead of
+      // waiting for the end-of-combat reload.
+      void invalidateCharacters();
 
       if (result.combat.status !== 'active') {
-        setTimeout(() => onCombatEnd(), 3000);
+        if (endTimerRef.current) clearTimeout(endTimerRef.current);
+        endTimerRef.current = setTimeout(() => onCombatEnd(), 3000);
       }
     } catch (err: unknown) {
       const message = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error || t.combat.actionFailed
         : err instanceof Error ? err.message : t.combat.actionFailed;
       setError(message);
+      // Stale encounter (ended / modified elsewhere): refetch truth now
+      // instead of leaving buttons acting on a dead encounter.
+      if (/not active|modified by another action|already ended/i.test(message)) {
+        onCombatEnd();
+      }
     } finally {
       setIsResolving(false);
     }
@@ -77,8 +97,8 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
           <div className="text-xs font-semibold text-success uppercase flex items-center gap-1">
             <Shield size={12} /> {t.combat.player}
           </div>
-          {playerCombatants.map((c) => (
-            <div key={c.name} className={`p-2 rounded-lg bg-success-soft border border-success ${c.defeated ? 'opacity-40' : ''}`}>
+          {playerCombatants.map((c, idx) => (
+            <div key={`${c.characterId ?? c.name}-${idx}`} className={`p-2 rounded-lg bg-success-soft border border-success ${c.defeated ? 'opacity-40' : ''}`}>
               <div className="flex items-center gap-1.5">
                 {c.defeated ? <Skull size={12} className="text-danger" /> : <Heart size={12} className="text-success" />}
                 <span className="text-sm font-medium text-ink">{c.name}</span>
@@ -101,8 +121,8 @@ export function CombatPanel({ combat, onCombatUpdate, onCombatEnd }: CombatPanel
           <div className="text-xs font-semibold text-danger uppercase flex items-center gap-1">
             <Skull size={12} /> {t.combat.enemy}
           </div>
-          {enemyCombatants.map((c) => (
-            <div key={c.name} className={`p-2 rounded-lg bg-danger-soft border border-danger ${c.defeated ? 'opacity-40' : ''}`}>
+          {enemyCombatants.map((c, idx) => (
+            <div key={`${c.characterId ?? c.name}-${idx}`} className={`p-2 rounded-lg bg-danger-soft border border-danger ${c.defeated ? 'opacity-40' : ''}`}>
               <div className="flex items-center gap-1.5">
                 {c.defeated ? <Skull size={12} className="text-muted" /> : <Swords size={12} className="text-danger" />}
                 <span className="text-sm font-medium text-ink">{c.name}</span>

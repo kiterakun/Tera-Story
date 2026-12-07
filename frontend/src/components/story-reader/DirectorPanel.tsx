@@ -94,6 +94,9 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
       } else {
         showError(t.director.saveFailed);
       }
+    } catch (err) {
+      console.error('Failed to save director settings:', err);
+      showError(t.director.saveFailed);
     } finally {
       setSaving(false);
     }

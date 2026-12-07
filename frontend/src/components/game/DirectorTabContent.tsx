@@ -8,6 +8,7 @@ const MemoryInspector = lazy(() =>
 
 export interface DirectorTabContentProps {
   playthroughId: string;
+  memoryRefreshKey?: number;
 }
 
 /**
@@ -16,7 +17,7 @@ export interface DirectorTabContentProps {
  * vertically, each lazy-loaded to keep GamePanel's initial render
  * small.
  */
-export function DirectorTabContent({ playthroughId }: DirectorTabContentProps) {
+export function DirectorTabContent({ playthroughId, memoryRefreshKey }: DirectorTabContentProps) {
   return (
     <div className="space-y-4">
       <Suspense
@@ -27,7 +28,7 @@ export function DirectorTabContent({ playthroughId }: DirectorTabContentProps) {
         }
       >
         <DirectorPanel playthroughId={playthroughId} />
-        <MemoryInspector playthroughId={playthroughId} />
+        <MemoryInspector playthroughId={playthroughId} refreshKey={memoryRefreshKey} />
       </Suspense>
     </div>
   );
