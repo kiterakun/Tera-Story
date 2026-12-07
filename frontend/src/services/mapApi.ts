@@ -65,8 +65,19 @@ export interface MapDraft {
   nodes: MapDraftNode[];
 }
 
-export async function getMapTree(worldId: string): Promise<{ scale: WorldMapScale; nodes: MapNode[] }> {
-  const res = await api.get<{ status: string; data: { scale: WorldMapScale; nodes: MapNode[] } }>(`/map/${worldId}/tree`);
+/**
+ * Load the map tree. Without `playthroughId` this returns world-level nodes
+ * only (map customiser); pass a playthrough id to also include that
+ * playthrough's own nodes (in-playthrough screens).
+ */
+export async function getMapTree(
+  worldId: string,
+  playthroughId?: string,
+): Promise<{ scale: WorldMapScale; nodes: MapNode[] }> {
+  const res = await api.get<{ status: string; data: { scale: WorldMapScale; nodes: MapNode[] } }>(
+    `/map/${worldId}/tree`,
+    playthroughId ? { params: { playthroughId } } : undefined,
+  );
   return res.data.data;
 }
 

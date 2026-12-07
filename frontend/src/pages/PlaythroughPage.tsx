@@ -97,11 +97,11 @@ export default function PlaythroughPage() {
   useEffect(() => {
     if (!worldId) return;
     let cancelled = false;
-    void getMapTree(worldId)
+    void getMapTree(worldId, id)
       .then((tree) => { if (!cancelled) setMapNodes(tree.nodes); })
       .catch((error: unknown) => { if (!cancelled) console.error('Failed to load map tree:', error); });
     return () => { cancelled = true; };
-  }, [worldId, loadAttempt]);
+  }, [worldId, id, loadAttempt]);
 
   const handleDeletePlaythrough = async () => {
     if (!id || !currentPlaythrough) return;

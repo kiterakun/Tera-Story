@@ -4,7 +4,7 @@ import { AuthRequest } from '../middleware/auth';
 import { authMiddleware } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { World } from '../models/World';
-import { MapNode } from '../models/MapNode';
+import { MapNode, visibleMapNodeFilter } from '../models/MapNode';
 import { Playthrough } from '../models/Playthrough';
 import { createUserProviderRegistry } from '../providers/registry';
 import { UserSettings } from '../models/UserSettings';
@@ -106,7 +106,20 @@ router.get('/:worldId/tree', authMiddleware, async (req: AuthRequest, res: Respo
     return;
   }
 
-  const nodes = await MapNode.find({ worldId }).sort({ level: 1 }).lean();
+  // Default: world-level nodes only (the map customiser edits the world map,
+  // never a playthrough's own geography). In-playthrough screens pass
+  // ?playthroughId=<id> to also receive that playthrough's nodes.
+  const playthroughParam = req.query.playthroughId;
+  const playthroughId = typeof playthroughParam === 'string' && playthroughParam ? playthroughParam : null;
+  if (playthroughId) {
+    const playthrough = await Playthrough.findOne({ _id: playthroughId, worldId }).select('_id').lean();
+    if (!playthrough) {
+      notFound(res, 'Playthrough not found');
+      return;
+    }
+  }
+
+  const nodes = await MapNode.find(visibleMapNodeFilter(worldId, playthroughId)).sort({ level: 1 }).lean();
   res.json({ status: 'success', data: { scale: world.mapScale, nodes } });
 });
 

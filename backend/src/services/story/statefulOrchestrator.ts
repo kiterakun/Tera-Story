@@ -5,7 +5,7 @@ import { Character } from '../../models/Character';
 import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
 import { Organization } from '../../models/Organization';
-import { MapNode } from '../../models/MapNode';
+import { MapNode, visibleMapNodeFilter } from '../../models/MapNode';
 import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { UserSettings } from '../../models/UserSettings';
@@ -403,6 +403,10 @@ async function runTravelPhase(
 
         const dest = await MapNode.findById(travelTo).lean();
         if (!dest || dest.worldId.toString() !== playthrough.worldId.toString()) return;
+        // A destination owned by another playthrough of the same world is
+        // not a legal target for this playthrough.
+        const destPlaythroughId = dest.playthroughId?.toString();
+        if (destPlaythroughId && destPlaythroughId !== state.playthroughId.toString()) return;
 
         const fromId = playthrough.currentNodeId?.toString() ?? dest._id.toString();
         const protagonist = await Character.findOne({
@@ -414,7 +418,10 @@ async function runTravelPhase(
         const move: IMovement = modeOverride ? { ...baseMove, mode: modeOverride } : baseMove;
 
         // Validate reachability (skip the move if out of range — the story must respect movement).
-        const nodes = await MapNode.find({ worldId: playthrough.worldId }).lean();
+        // Scope the graph to world-level + this playthrough's nodes only.
+        const nodes = await MapNode.find(
+          visibleMapNodeFilter(playthrough.worldId.toString(), state.playthroughId.toString()),
+        ).lean();
         const graph: MovementGraph = new Map();
         for (const n of nodes) {
           const portalSet = new Set((n.portalEdgeIds ?? []).map((id) => id.toString()));

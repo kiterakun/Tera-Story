@@ -57,7 +57,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
     setTravelLoading(true);
     try {
       const pt = await getPlaythrough(playthroughId);
-      const { nodes } = await getMapTree(pt.worldId);
+      const { nodes } = await getMapTree(pt.worldId, playthroughId);
       const byId: Record<string, string> = {};
       for (const n of nodes) byId[n._id] = n.name;
       setTravelNames((prev) => {

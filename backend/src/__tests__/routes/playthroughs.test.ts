@@ -1,4 +1,5 @@
 import request from 'supertest';
+import mongoose from 'mongoose';
 import { vi } from 'vitest';
 
 vi.mock('../../services/imageService', () => ({
@@ -157,6 +158,44 @@ describe('Playthrough creation (seed + spawn)', () => {
     expect(res2.status).toBe(201);
     const worldNodesAfter = await MapNode.countDocuments({ worldId: world._id, playthroughId: null });
     expect(worldNodesAfter).toBe(2);
+  });
+
+  it('GET /api/map/:worldId/tree returns world-level nodes only by default; ?playthroughId adds that playthroughs nodes', async () => {
+    const world = await World.create({
+      name: 'Tree Scope World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+
+    const resA = await agent.post(`/api/worlds/${world._id}/playthroughs`).send({ name: 'Tree Run A' });
+    const resB = await agent.post(`/api/worlds/${world._id}/playthroughs`).send({ name: 'Tree Run B' });
+    expect(resA.status).toBe(201);
+    expect(resB.status).toBe(201);
+    const ptAId = resA.body.playthrough._id as string;
+    const spawnA = resA.body.playthrough.currentNodeId as string;
+    const spawnB = resB.body.playthrough.currentNodeId as string;
+
+    // Default (map customiser): only the world skeleton, no playthrough locations.
+    const tree = await agent.get(`/api/map/${world._id}/tree`);
+    expect(tree.status).toBe(200);
+    const defaultIds = (tree.body.data.nodes as Array<{ _id: string }>).map((n) => n._id);
+    expect(defaultIds).not.toContain(spawnA);
+    expect(defaultIds).not.toContain(spawnB);
+    expect((tree.body.data.nodes as Array<{ tierType: string }>).map((n) => n.tierType)).toEqual(['planet', 'region']);
+
+    // With ?playthroughId: that playthrough's spawn appears, the other's does not.
+    const treeA = await agent.get(`/api/map/${world._id}/tree?playthroughId=${ptAId}`);
+    expect(treeA.status).toBe(200);
+    const idsA = (treeA.body.data.nodes as Array<{ _id: string }>).map((n) => n._id);
+    expect(idsA).toContain(spawnA);
+    expect(idsA).not.toContain(spawnB);
+
+    // Unknown playthrough in this world is rejected.
+    const bogus = await agent.get(
+      `/api/map/${world._id}/tree?playthroughId=${new mongoose.Types.ObjectId().toString()}`,
+    );
+    expect(bogus.status).toBe(404);
   });
 
   it('rolls back the playthrough when spawning fails (no orphan left behind)', async () => {

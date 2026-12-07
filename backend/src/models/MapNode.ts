@@ -181,3 +181,15 @@ MapNodeSchema.pre(['find', 'findOne', 'findOneAndUpdate', 'countDocuments'], fun
 });
 
 export const MapNode = mongoose.model<IMapNodeDocument>('MapNode', MapNodeSchema);
+
+/**
+ * Scope filter for the map nodes visible in one playthrough: world-level
+ * nodes (`playthroughId` null — which in Mongo also matches documents where
+ * the field is absent) plus that playthrough's own nodes. Other
+ * playthroughs' nodes must never leak into a snapshot, a travel graph, or
+ * the map customiser. With no playthroughId it returns world-level only.
+ */
+export function visibleMapNodeFilter(worldId: string, playthroughId?: string | null) {
+  if (!playthroughId) return { worldId, playthroughId: null };
+  return { worldId, $or: [{ playthroughId: null }, { playthroughId }] };
+}

@@ -10,7 +10,7 @@ import { Relationship } from '../../models/Relationship';
 import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { Organization } from '../../models/Organization';
-import { MapNode } from '../../models/MapNode';
+import { MapNode, visibleMapNodeFilter } from '../../models/MapNode';
 import type {
   IWorldSnapshot,
   IMapNodeRef,
@@ -109,8 +109,11 @@ async function buildMapNodeContext(
   scale: string,
   currentNodeId: string | null | undefined,
   protagonist: { movement?: IMovement } | undefined,
+  playthroughId: string | null,
 ): Promise<{ mapTree: IWorldSnapshot['mapTree']; movement?: IWorldSnapshot['movement'] }> {
-  const nodes = (await MapNode.find({ worldId }).lean()) as unknown as MapNodeDoc[];
+  // World-level nodes plus THIS playthrough's own nodes only — other
+  // playthroughs' nodes in the same world must not leak into the snapshot.
+  const nodes = (await MapNode.find(visibleMapNodeFilter(worldId, playthroughId)).lean()) as unknown as MapNodeDoc[];
   const nodeRefs = nodes.map(toMapNodeRef);
 
   let currentId = currentNodeId ?? null;
@@ -318,6 +321,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     world.mapScale,
     playthrough.currentNodeId?.toString() ?? null,
     protagonist ? { movement: protagonist.movement } : undefined,
+    playthroughId,
   );
 
   return {

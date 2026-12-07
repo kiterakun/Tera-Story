@@ -277,7 +277,7 @@ describe('ChoiceCards', () => {
       await waitFor(() => {
         expect(screen.getByText(/Đi đến Khu rừng/i)).toBeInTheDocument();
       });
-      expect(getMapTree).toHaveBeenCalledWith('w1');
+      expect(getMapTree).toHaveBeenCalledWith('w1', 'p1');
     });
 
     it('never leaks a raw location id to the reader', async () => {
