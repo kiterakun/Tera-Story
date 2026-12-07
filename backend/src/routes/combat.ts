@@ -63,7 +63,7 @@ router.post(
       }
 
       const registry = createUserProviderRegistry(settings.aiSettings);
-      const model = registry.getWriterModel();
+      const writerHandle = registry.getWriterModel();
 
       // Get playthrough & validate ownership
       const combat = await CombatEncounter.findById(combatId).lean();
@@ -104,10 +104,11 @@ router.post(
         combatId,
         action,
         userId,
-        model,
+        writerHandle.model,
         language,
         snapshot,
         currentChapterContent,
+        writerHandle.providerOptions,
       );
 
       res.json({

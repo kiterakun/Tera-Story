@@ -9,7 +9,7 @@ backend/src/
 ├── config/          # DB + app config
 ├── middleware/      # auth, errorHandler, validate, rateLimiter
 ├── models/          # 30+ Mongoose models
-├── providers/       # OpenAI/Gemini/Anthropic registry
+├── providers/       # LLM registry (openai/anthropic/google/custom) + reasoning mapping; image provider tách riêng
 ├── routes/          # 31 route modules
 ├── services/        # business logic (story/, mapGeometry, forkService, …)
 ├── tools/           # 16+ AI SDK tools
@@ -26,12 +26,12 @@ backend/src/
 - **Ownership**: mọi resource theo playthrough verify qua `utils/ownership.ts`.
 - **Models**: `returnDocument:'after'`, `.lean()` cho read; soft-delete pre-hooks (`deletedAt`/`archivedAt`).
 - **LLM sanitization**: ObjectId fields (vd whispers `relatedEntityId`) sanitize slug trước khi persist.
-- **Per-user keys**: provider key từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`), không dùng env server.
-- **Image**: queue in-memory; provider openai/custom/nvidia.
+- **Per-user keys**: provider key từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`), không dùng env server. Tách hai nhóm provider: **LLM agents** (context/writer/support: `openai`/`anthropic`/`google`/`custom`, kèm tuỳ chỉnh **reasoning** `effort` + `thinkingBudget` map sang `providerOptions` theo provider trong `providers/registry.ts`) và **image agent** (`openai`/`google`/`nvidia`).
+- **Image**: queue in-memory; provider openai (`/images/generations`), google (AI SDK `google.image()`), nvidia (`POST {baseUrl}/{model}`).
 - **Character stats**: `POST /playthroughs/:id/characters` nhận `dynamicStats` (tùy chọn) → `characterService.buildDynamicStatsFromInput` validate theo `world.resourceTemplates` (number range, enum options, pool maxV, object con đệ quy); thiếu thì dùng default.
 
 ## Testing
-Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **715 test / 64 files**. `tsc`, `eslint`, `build` phải sạch.
+Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **745 test / 65 files**. `tsc`, `eslint`, `build` phải sạch.
 
 ## Khi thay đổi
 Cập nhật docs/features/story-system nếu đụng agent/tool/workflow/map. Giữ `AGENTS.md` (backend) đồng bộ.

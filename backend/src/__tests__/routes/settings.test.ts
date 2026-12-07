@@ -143,5 +143,53 @@ describe('Settings routes', () => {
       const after = await UserSettings.findOne({ userId: user!._id });
       expect(decrypt(after!.aiSettings!.writerAgent!.apiKey!)).toBe('sk-real-secret-9999');
     });
+
+    it('persists reasoning settings for LLM agents', async () => {
+      const agent = await registerAndGetAgent({ username: 'settingsreason', email: 'settingsreason@test.com' });
+
+      const res = await agent.put('/api/settings/ai').send({
+        writerAgent: {
+          provider: 'anthropic',
+          model: 'claude-sonnet-4-5',
+          reasoning: { effort: 'high', thinkingBudget: 16000 },
+        },
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.settings.aiSettings.writerAgent.reasoning).toEqual({
+        effort: 'high',
+        thinkingBudget: 16000,
+      });
+    });
+
+    it('rejects image-only providers for LLM agents and LLM-only providers for the image agent', async () => {
+      const agent = await registerAndGetAgent({ username: 'settingsplit', email: 'settingsplit@test.com' });
+
+      const badLlm = await agent.put('/api/settings/ai').send({
+        writerAgent: { provider: 'nvidia', model: 'some-llm' },
+      });
+      expect(badLlm.status).toBe(400);
+
+      const badImage = await agent.put('/api/settings/ai').send({
+        imageAgent: { provider: 'anthropic', model: 'claude-sonnet-4-5' },
+      });
+      expect(badImage.status).toBe(400);
+
+      const goodImage = await agent.put('/api/settings/ai').send({
+        imageAgent: { provider: 'google', model: 'gemini-2.5-flash-image' },
+      });
+      expect(goodImage.status).toBe(200);
+      expect(goodImage.body.settings.aiSettings.imageAgent.provider).toBe('google');
+    });
+
+    it('rejects invalid reasoning effort', async () => {
+      const agent = await registerAndGetAgent({ username: 'settingseffort', email: 'settingseffort@test.com' });
+
+      const res = await agent.put('/api/settings/ai').send({
+        writerAgent: { provider: 'openai', model: 'gpt-5', reasoning: { effort: 'ludicrous' } },
+      });
+
+      expect(res.status).toBe(400);
+    });
   });
 });

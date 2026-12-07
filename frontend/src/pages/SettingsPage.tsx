@@ -10,7 +10,7 @@ import {
 import { toWireTheme } from '../utils/themeBridge';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import type { AgentConfig, AISettings, UserSettings } from '../stores/settingsStore';
+import type { AgentConfig, AISettings, ImageAgentConfig, LLMProvider, ReasoningEffort, UserSettings } from '../stores/settingsStore';
 import { checkModel, type ModelCheckResult } from '../services/settingsApi';
 import { PrivacySettings, type PrivacySettingsData } from '../components/social/PrivacySettings';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
@@ -25,7 +25,38 @@ const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?:
   imageAgent: Image,
 };
 
-const PROVIDERS: AgentConfig['provider'][] = ['openai', 'anthropic', 'google', 'custom', 'nvidia'];
+const LLM_PROVIDERS: LLMProvider[] = ['openai', 'anthropic', 'google', 'custom'];
+const IMAGE_PROVIDERS: ImageAgentConfig['provider'][] = ['openai', 'google', 'nvidia'];
+
+const PROVIDER_LABELS: Record<string, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic (Claude)',
+  google: 'Google',
+  custom: 'Custom',
+  nvidia: 'NVIDIA',
+};
+
+const REASONING_OPTIONS = [
+  { value: '', labelKey: 'reasoningDefault' },
+  { value: 'none', labelKey: 'reasoningNone' },
+  { value: 'minimal', labelKey: 'reasoningMinimal' },
+  { value: 'low', labelKey: 'reasoningLow' },
+  { value: 'medium', labelKey: 'reasoningMedium' },
+  { value: 'high', labelKey: 'reasoningHigh' },
+  { value: 'xhigh', labelKey: 'reasoningXhigh' },
+  { value: 'max', labelKey: 'reasoningMax' },
+] as const;
+
+/** Editable local form state for one agent card (superset of both config kinds). */
+interface LocalAgentConfig {
+  provider: string;
+  model: string;
+  baseUrl: string;
+  apiKey: string;
+  contextWindow?: number;
+  reasoningEffort: ReasoningEffort | '';
+  thinkingBudget: string;
+}
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -55,13 +86,17 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
   const { settings, updateAIConfig } = useSettingsStore();
   const config = settings?.aiSettings?.[agentKey] || { provider: 'openai', model: '' };
   const t = useTranslation();
+  const isImage = agentKey === 'imageAgent';
+  const llmConfig = isImage ? undefined : (config as AgentConfig);
 
-  const [localConfig, setLocalConfig] = useState<AgentConfig>({
+  const [localConfig, setLocalConfig] = useState<LocalAgentConfig>({
     provider: config.provider,
     model: config.model,
     baseUrl: config.baseUrl || '',
     apiKey: config.apiKey || '',
-    ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
+    ...(!isImage && llmConfig?.contextWindow ? { contextWindow: llmConfig.contextWindow } : {}),
+    reasoningEffort: llmConfig?.reasoning?.effort ?? '',
+    thinkingBudget: llmConfig?.reasoning?.thinkingBudget?.toString() ?? '',
   });
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -74,9 +109,12 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
       model: config.model,
       baseUrl: config.baseUrl || '',
       apiKey: config.apiKey || '',
-      ...(config.contextWindow ? { contextWindow: config.contextWindow } : {}),
+      ...(!isImage && llmConfig?.contextWindow ? { contextWindow: llmConfig.contextWindow } : {}),
+      reasoningEffort: llmConfig?.reasoning?.effort ?? '',
+      thinkingBudget: llmConfig?.reasoning?.thinkingBudget?.toString() ?? '',
     });
-  }, [config.provider, config.model, config.baseUrl, config.apiKey, config.contextWindow]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.provider, config.model, config.baseUrl, config.apiKey, llmConfig?.contextWindow, llmConfig?.reasoning?.effort, llmConfig?.reasoning?.thinkingBudget]);
 
   const idBase = `agent-${agentKey}`;
 
@@ -89,7 +127,7 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
       const hasFreshKey = localConfig.apiKey && !localConfig.apiKey.startsWith('sk-****');
       const payload = hasFreshKey
         ? {
-            provider: localConfig.provider,
+            provider: localConfig.provider as AgentConfig['provider'],
             model: localConfig.model,
             baseUrl: localConfig.baseUrl || undefined,
             apiKey: localConfig.apiKey,
@@ -111,20 +149,30 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
     setIsSaving(true);
     setSaveSuccess(false);
     try {
-      const payload: Partial<AgentConfig> = {
-        provider: localConfig.provider,
+      const payload: Partial<AgentConfig> & Partial<ImageAgentConfig> = {
+        provider: localConfig.provider as AgentConfig['provider'] & ImageAgentConfig['provider'],
         model: localConfig.model,
         baseUrl: localConfig.baseUrl || '',
       };
-      if (localConfig.contextWindow && localConfig.contextWindow > 0) {
-        payload.contextWindow = localConfig.contextWindow;
+      if (!isImage) {
+        if (localConfig.contextWindow && localConfig.contextWindow > 0) {
+          (payload as Partial<AgentConfig>).contextWindow = localConfig.contextWindow;
+        }
+        const budgetRaw = localConfig.thinkingBudget.trim();
+        const budget = budgetRaw === '' ? undefined : Number(budgetRaw);
+        if (localConfig.reasoningEffort || budget !== undefined) {
+          (payload as Partial<AgentConfig>).reasoning = {
+            ...(localConfig.reasoningEffort ? { effort: localConfig.reasoningEffort } : {}),
+            ...(budget !== undefined && Number.isFinite(budget) ? { thinkingBudget: budget } : {}),
+          };
+        }
       }
       // The server returns a masked key (sk-****1234). Never send the mask back
       // as if it were a real key — only send a freshly typed value.
       if (localConfig.apiKey && !localConfig.apiKey.startsWith('sk-****')) {
         payload.apiKey = localConfig.apiKey;
       }
-      await updateAIConfig(agentKey, payload);
+      await updateAIConfig(agentKey, payload as Partial<AISettings[typeof agentKey]>);
       setSaveSuccess(true);
       showSuccess(t.toast.aiConfigSaved);
       setTimeout(() => setSaveSuccess(false), 2000);
@@ -159,14 +207,11 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
             id={`${idBase}-provider`}
             name="provider"
             value={localConfig.provider}
-            onChange={(e) => setLocalConfig((p) => ({ ...p, provider: e.target.value as AgentConfig['provider'] }))}
+            onChange={(e) => setLocalConfig((p) => ({ ...p, provider: e.target.value }))}
             className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all"
           >
-            {/* No provider-label keys exist in i18n (en or vi), so the enum
-                remains its own label. Report as a missing key rather than
-                inventing one. */}
-            {PROVIDERS.map((p) => (
-              <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
+            {(isImage ? IMAGE_PROVIDERS : LLM_PROVIDERS).map((p) => (
+              <option key={p} value={p}>{PROVIDER_LABELS[p] ?? p}</option>
             ))}
           </select>
         </div>
@@ -204,18 +249,48 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
           helperText={t.settings.apiKeyHint}
         />
 
-        <Input
-          id={`${idBase}-contextwindow`}
-          label={t.settings.contextWindow}
-          type="number"
-          name="contextWindow"
-          value={localConfig.contextWindow ? String(localConfig.contextWindow) : ''}
-          onChange={(e) => {
-            const v = e.target.value ? Number(e.target.value) : undefined;
-            setLocalConfig((p) => ({ ...p, contextWindow: v && v > 0 ? v : undefined }));
-          }}
-          helperText={t.settings.contextWindowHint}
-        />
+        {!isImage && (
+          <>
+            <Input
+              id={`${idBase}-contextwindow`}
+              label={t.settings.contextWindow}
+              type="number"
+              name="contextWindow"
+              value={localConfig.contextWindow ? String(localConfig.contextWindow) : ''}
+              onChange={(e) => {
+                const v = e.target.value ? Number(e.target.value) : undefined;
+                setLocalConfig((p) => ({ ...p, contextWindow: v && v > 0 ? v : undefined }));
+              }}
+              helperText={t.settings.contextWindowHint}
+            />
+
+            <div>
+              <label htmlFor={`${idBase}-reasoning`} className="block text-xs font-medium text-ink-2 mb-1.5">{t.settings.reasoningEffort}</label>
+              <select
+                id={`${idBase}-reasoning`}
+                name="reasoningEffort"
+                value={localConfig.reasoningEffort}
+                onChange={(e) => setLocalConfig((p) => ({ ...p, reasoningEffort: e.target.value as ReasoningEffort | '' }))}
+                className="w-full min-h-[44px] bg-surface border border-line text-ink p-2.5 rounded-xl text-sm focus:border-accent focus:ring-1 focus:ring-accent/30 outline-none transition-all"
+              >
+                {REASONING_OPTIONS.map((o) => (
+                  <option key={o.value || 'default'} value={o.value}>{t.settings[o.labelKey]}</option>
+                ))}
+              </select>
+              <p id={`${idBase}-reasoning-hint`} className="text-xs text-ink-2 mt-1">{t.settings.reasoningEffortHint}</p>
+            </div>
+
+            <Input
+              id={`${idBase}-thinkingbudget`}
+              label={t.settings.thinkingBudget}
+              type="number"
+              name="thinkingBudget"
+              value={localConfig.thinkingBudget}
+              onChange={(e) => setLocalConfig((p) => ({ ...p, thinkingBudget: e.target.value }))}
+              helperText={t.settings.thinkingBudgetHint}
+            />
+          </>
+        )}
 
         <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
           <Button

@@ -14,7 +14,7 @@ backend/src/
 ├── config/          # DB + app config
 ├── middleware/      # auth, errorHandler, validate, rateLimiter
 ├── models/          # 30+ Mongoose models
-├── providers/       # OpenAI/Gemini/Anthropic registry
+├── providers/       # LLM registry (openai/anthropic/google/custom) + reasoning → providerOptions
 ├── routes/          # 31 route modules
 ├── services/        # story/, mapGeometry, forkService, …
 ├── tools/           # 16+ AI SDK tools
@@ -56,7 +56,8 @@ backend/src/
 - `uploads/images/` gitignored.
 - Rate limit: auth 15/15min, api 100/15min; `app.set('trust proxy', 1)` key theo IP thật sau proxy Render.
 - ts-node-dev `--respawn --transpile-only`.
-- **Image**: `imageAgent.generateImage` branch theo provider (openai/custom → `/images/generations`; nvidia → `POST {baseUrl}/{model}`). Queue dedupe (entityType+entityId, 2 phút). `buildImagePrompt` NO_TEXT_LEAD + GAME_ART_STYLE; degrade rich→minimal→generic khi safety filter.
+- **Image**: `imageAgent.generateImage` branch theo provider ảnh (openai → `/images/generations`; google → AI SDK `google.image()`; nvidia → `POST {baseUrl}/{model}`). Queue dedupe (entityType+entityId, 2 phút). `buildImagePrompt` NO_TEXT_LEAD + GAME_ART_STYLE; degrade rich→minimal→generic khi safety filter.
+- **Provider tách nhóm**: LLM agents (context/writer/support) chỉ `openai`/`anthropic`/`google`/`custom` + reasoning (`effort`/`thinkingBudget` → `providerOptions`); imageAgent chỉ `openai`/`google`/`nvidia`.
 - **Masked API keys**: `PUT /api/settings/ai` giữ key đã lưu khi mask.
 - **Auth refresh**: 401 `token_expired`; `/auth/refresh` clear stale cookies.
 - **Chapter metadata**: `runContextPhase` persist `metadata.contextTokens`; `runToolsPhase` điền newCharacters/newItems/newSpecialItems.

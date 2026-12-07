@@ -110,6 +110,18 @@ vi.mock('../../i18n', () => ({
       autoDetected: 'auto-detected',
       contextWindow: 'Context Window (tokens)',
       contextWindowHint: 'Max input tokens.',
+      reasoningEffort: 'Reasoning effort',
+      reasoningEffortHint: 'Provider dependent.',
+      reasoningDefault: 'Provider default',
+      reasoningNone: 'No reasoning',
+      reasoningMinimal: 'Minimal',
+      reasoningLow: 'Low',
+      reasoningMedium: 'Medium',
+      reasoningHigh: 'High',
+      reasoningXhigh: 'Extra high',
+      reasoningMax: 'Maximum',
+      thinkingBudget: 'Thinking budget (tokens)',
+      thinkingBudgetHint: 'Explicit thinking budget.',
       saved: 'Saved!',
       privacyHint: 'Story visibility only hides identity.',
       contextAgent: 'Context Agent',
@@ -173,6 +185,23 @@ describe('SettingsPage (W5-S02)', () => {
   it('mounts the privacy section', () => {
     render(<SettingsPage />);
     expect(screen.getByTestId('privacy-settings')).toBeInTheDocument();
+  });
+
+  it('shows reasoning controls only on LLM agents and splits provider lists', () => {
+    render(<SettingsPage />);
+    // Reasoning effort selects exist for the three LLM agents, not the image agent.
+    expect(document.getElementById('agent-writerAgent-reasoning')).not.toBeNull();
+    expect(document.getElementById('agent-contextAgent-reasoning')).not.toBeNull();
+    expect(document.getElementById('agent-supportAgent-reasoning')).not.toBeNull();
+    expect(document.getElementById('agent-imageAgent-reasoning')).toBeNull();
+    expect(document.getElementById('agent-imageAgent-thinkingbudget')).toBeNull();
+
+    const writerProvider = document.getElementById('agent-writerAgent-provider') as HTMLSelectElement;
+    const imageProvider = document.getElementById('agent-imageAgent-provider') as HTMLSelectElement;
+    const writerOptions = Array.from(writerProvider.options).map((o) => o.value);
+    const imageOptions = Array.from(imageProvider.options).map((o) => o.value);
+    expect(writerOptions).toEqual(['openai', 'anthropic', 'google', 'custom']);
+    expect(imageOptions).toEqual(['openai', 'google', 'nvidia']);
   });
 
   it('has no axe violations', async () => {

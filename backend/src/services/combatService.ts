@@ -1,4 +1,5 @@
 import { streamText } from 'ai';
+import type { AgentProviderOptions } from '../providers/registry';
 import type { LanguageModel } from 'ai';
 import { extractJson } from '../utils/jsonExtractor';
 import { z } from 'zod';
@@ -26,7 +27,8 @@ export async function resolveCombatAction(
   model: LanguageModel,
   language: string,
   snapshot?: IWorldSnapshot,
-  currentChapterContent?: string
+  currentChapterContent?: string,
+  providerOptions?: AgentProviderOptions
 ): Promise<CombatActionResult> {
   const encounter = await CombatEncounter.findById(combatId);
   if (!encounter) throw new Error('Combat encounter not found');
@@ -50,6 +52,7 @@ export async function resolveCombatAction(
   // Resolve combat using AI
   const result = streamText({
     model,
+    providerOptions,
     system: `You are a combat narrator for an interactive RPG novel. You are given the full story context — the world and its tone, recent story events, the current location and nearby geography, the protagonist and every combatant's profile, the items and special items/abilities in play, relationships, organizations and pending consequences — followed by the live combat state and the player's action. Resolve this combat round.
 
 Respond ONLY with valid JSON matching this schema:

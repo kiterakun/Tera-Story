@@ -165,7 +165,7 @@ export async function peekGhostThread(
   }
 
   const registry = createUserProviderRegistry(settings.aiSettings);
-  const model = registry.getContextModel();
+  const contextHandle = registry.getContextModel();
 
   // Build a prompt that tricks contextAgent into describing the alternate path.
   // contextAgent normally analyses the story state; here we ask about a what-if
@@ -177,7 +177,8 @@ export async function peekGhostThread(
     currentArcId: chapter.arcId.toString(),
     playerChoice: whatIfChoice,
     userId,
-    model,
+    model: contextHandle.model,
+    providerOptions: contextHandle.providerOptions,
     language,
   });
 

@@ -55,10 +55,10 @@ router.post('/enrich-world', validate(enrichWorldSchema), async (req: AuthReques
     }
 
     const registry = createUserProviderRegistry(settings.aiSettings);
-    const model = registry.getSupportModel();
+    const supportHandle = registry.getSupportModel();
     const lang = language || settings.language || 'en';
 
-    const result = await enrichWorld(description, model, lang, mapScale);
+    const result = await enrichWorld(description, supportHandle.model, lang, mapScale, supportHandle.providerOptions);
     res.json({ success: true, data: result });
   } catch (err) {
     logger.error({ err }, 'Enrich world error:');
@@ -104,10 +104,10 @@ router.post('/enrich-character', validate(enrichCharacterSchema), async (req: Au
     }
 
     const registry = createUserProviderRegistry(settings.aiSettings);
-    const model = registry.getSupportModel();
+    const supportHandle = registry.getSupportModel();
     const lang = language || settings.language || 'en';
 
-    const result = await enrichCharacter(description, worldContext, model, lang);
+    const result = await enrichCharacter(description, worldContext, supportHandle.model, lang, supportHandle.providerOptions);
     res.json({ success: true, data: result });
   } catch (err) {
     logger.error({ err }, 'Enrich character error:');
@@ -150,10 +150,10 @@ router.post('/enrich-choices', validate(enrichChoicesSchema), async (req: AuthRe
     }
 
     const registry = createUserProviderRegistry(settings.aiSettings);
-    const model = registry.getSupportModel();
+    const supportHandle = registry.getSupportModel();
     const lang = language || settings.language || 'en';
 
-    const choices = await enrichChoices(context, model, lang);
+    const choices = await enrichChoices(context, supportHandle.model, lang, supportHandle.providerOptions);
     res.json({ success: true, data: { choices } });
   } catch (err) {
     logger.error({ err }, 'Enrich choices error:');
@@ -203,10 +203,10 @@ router.post('/enrich-custom-choice', validate(enrichCustomChoiceSchema), async (
     }
 
     const registry = createUserProviderRegistry(settings.aiSettings);
-    const model = registry.getSupportModel();
+    const supportHandle = registry.getSupportModel();
     const lang = language || settings.language || 'en';
 
-    const result = await enrichCustomChoice(customChoice, storyContext, worldContext, model, lang);
+    const result = await enrichCustomChoice(customChoice, storyContext, worldContext, supportHandle.model, lang, supportHandle.providerOptions);
     res.json({ success: true, data: result });
   } catch (err) {
     logger.error({ err }, 'Enrich custom choice error:');

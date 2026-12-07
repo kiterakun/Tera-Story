@@ -16,7 +16,7 @@ import type { IWorldSnapshot } from '../../types/agent.types';
 vi.mock('../../services/combatService', () => ({ resolveCombatAction: vi.fn() }));
 vi.mock('../../services/story/worldSnapshot', () => ({ buildWorldSnapshot: vi.fn() }));
 vi.mock('../../providers/registry', () => ({
-  createUserProviderRegistry: () => ({ getWriterModel: () => ({ mocked: 'model' }) }),
+  createUserProviderRegistry: () => ({ getWriterModel: () => ({ model: { mocked: 'model' } }) }),
 }));
 
 const mockedResolve = vi.mocked(resolveCombatAction);

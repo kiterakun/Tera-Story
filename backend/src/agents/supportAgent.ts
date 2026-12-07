@@ -1,4 +1,5 @@
 import { streamText } from 'ai';
+import type { AgentProviderOptions } from '../providers/registry';
 import type { LanguageModel } from 'ai';
 import { extractJson } from '../utils/jsonExtractor';
 import { renderPrompt } from './prompts/renderPrompt';
@@ -37,10 +38,12 @@ export async function enrichWorld(
   description: string,
   model: LanguageModel,
   language: string,
-  mapScale?: string
+  mapScale?: string,
+  providerOptions?: AgentProviderOptions
 ): Promise<EnrichWorldResult> {
   const result = streamText({
     model,
+    providerOptions,
     system: renderPrompt('support-world.prompt.md', {
       language,
       mapScale: mapScale || 'not chosen yet (you must suggest the most fitting one)',
@@ -57,10 +60,12 @@ export async function enrichCharacter(
   description: string,
   worldContext: string,
   model: LanguageModel,
-  language: string
+  language: string,
+  providerOptions?: AgentProviderOptions
 ): Promise<EnrichCharacterResult> {
   const result = streamText({
     model,
+    providerOptions,
     system: renderPrompt('support-character.prompt.md', { language }),
     prompt: worldContext
       ? `Character idea: ${description}\n\n=== WORLD CONTEXT (LOOSE reference only — match the genre/tone, do NOT tie the character to specific places, factions, events, or lore) ===\n${worldContext}`
@@ -75,10 +80,12 @@ export async function enrichCharacter(
 export async function enrichChoices(
   context: string,
   model: LanguageModel,
-  language: string
+  language: string,
+  providerOptions?: AgentProviderOptions
 ): Promise<string[]> {
   const result = streamText({
     model,
+    providerOptions,
     system: `You are a story continuation expert. Given the current story context, suggest 3 engaging choices for the reader. Respond ONLY with a valid JSON array of strings, e.g. ["choice 1", "choice 2", "choice 3"]. Language: ${language}`,
     prompt: context,
     temperature: 0.7,
@@ -100,10 +107,12 @@ export async function enrichCustomChoice(
   storyContext: string,
   worldContext: string,
   model: LanguageModel,
-  language: string
+  language: string,
+  providerOptions?: AgentProviderOptions
 ): Promise<EnrichCustomChoiceResult> {
   const result = streamText({
     model,
+    providerOptions,
     system: `You are a story consistency expert and creative writing advisor. The user has written a custom choice for their interactive story. Your job is to:
 1. Evaluate if this choice is logically consistent with the story so far and world rules.
 2. If it breaks story logic, world rules, or character consistency, set isValid=false and explain WHY in warnings[].
@@ -146,10 +155,12 @@ export async function generateWhispers(
   playthroughContext: string,
   daysAway: number,
   model: LanguageModel,
-  language: string
+  language: string,
+  providerOptions?: AgentProviderOptions
 ): Promise<GenerateWhispersResult> {
   const result = streamText({
     model,
+    providerOptions,
     system: `You are a world storyteller for an interactive RPG novel. The player has been away for ${daysAway} day(s). Generate 3-5 short "whispers" — world news, rumors, letters, or diary entries about what happened in the world during their absence.
 
 Whisper types:

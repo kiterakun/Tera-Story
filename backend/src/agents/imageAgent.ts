@@ -1,7 +1,9 @@
 import fs from "fs";
 import path from "path";
 import { decrypt } from "../services/encryption";
-import { IAgentConfig } from "../types/user.types";
+import { generateImage as aiGenerateImage } from "ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import type { IImageConfig } from "../types/user.types";
 import { emit } from "../services/sseManager";
 import { cloudinaryEnabled, uploadImageBuffer } from "../services/cloudinary";
 
@@ -47,9 +49,11 @@ function getImageSize(
   model: string,
   provider: string,
 ): string {
-  // OpenAI (DALL-E 3 / gpt-image) renders the full size range.
+  // OpenAI (DALL-E 3 / gpt-image) and Google image models render wide sizes;
+  // other providers fall back to square.
   const isOpenAI =
     provider === "openai" ||
+    provider === "google" ||
     model.includes("dall-e") ||
     model.includes("gpt-image");
 
@@ -349,7 +353,7 @@ function extractNvidiaUrl(result: Record<string, unknown>): string | undefined {
  * empty artifact (finishReason=CONTENT_FILTERED), retry once with a minimal prompt.
  */
 async function generateNvidiaImage(
-  imageConfig: IAgentConfig,
+  imageConfig: IImageConfig,
   model: string,
   prompt: string,
   fallbackPrompt: string,
@@ -442,6 +446,33 @@ async function generateNvidiaImage(
 }
 
 /**
+ * Generate an image via a Google image model (Gemini image / Imagen) through
+ * the AI SDK. Google image models take `aspectRatio` instead of `size`.
+ */
+async function generateGoogleImage(
+  imageConfig: IImageConfig,
+  model: string,
+  prompt: string,
+  size: string,
+  apiKey: string,
+): Promise<Buffer> {
+  const google = createGoogleGenerativeAI({
+    apiKey: apiKey || undefined,
+    baseURL: imageConfig.baseUrl,
+  });
+  const aspectRatio = size === "1792x1024" ? "16:9" : "1:1";
+  const { image } = await aiGenerateImage({
+    model: google.image(model),
+    prompt,
+    aspectRatio,
+  });
+  if (!image?.base64) {
+    throw new Error("Google image generation returned no image data");
+  }
+  return Buffer.from(image.base64.replace(/^data:image\/\w+;base64,/, ""), "base64");
+}
+
+/**
  * Generate an image via DALL-E compatible API (fire-and-forget).
  * Prompt is built internally from entity details + world context.
  * Caller does NOT await — errors are logged, not thrown.
@@ -451,7 +482,7 @@ export async function generateImage(
   entityType: EntityType,
   entityId: string,
   worldContext: WorldContext,
-  imageConfig: IAgentConfig,
+  imageConfig: IImageConfig,
 ): Promise<void> {
   try {
     const apiKey = imageConfig.apiKey ? decrypt(imageConfig.apiKey) : "";
@@ -470,7 +501,9 @@ export async function generateImage(
       const fallbackPrompt = buildMinimalImagePrompt(entityDetails, entityType, worldContext);
       const genericPrompt = buildGenericImagePrompt(entityType, worldContext);
       buffer = await generateNvidiaImage(imageConfig, model, prompt, fallbackPrompt, genericPrompt, size, apiKey);
-    } else {
+    } else if (imageConfig.provider === "google") {
+      buffer = await generateGoogleImage(imageConfig, model, prompt, size, apiKey);
+    } else if (imageConfig.provider === "openai") {
       const baseUrl = imageConfig.baseUrl || "https://api.openai.com/v1";
       const endpoint = `${baseUrl.replace(/\/+$/, "")}/images/generations`;
 
@@ -536,6 +569,10 @@ export async function generateImage(
         console.error(`[Image] ${errorMsg}`);
         throw new Error(errorMsg);
       }
+    } else {
+      throw new Error(
+        `Unsupported image provider "${imageConfig.provider}". Image generation supports openai, google, and nvidia only.`,
+      );
     }
 
     let imageUrl: string;

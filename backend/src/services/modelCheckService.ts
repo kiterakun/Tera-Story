@@ -1,4 +1,6 @@
-import type { IAgentConfig } from '../types/user.types';
+import type { IAgentConfig, IImageConfig } from '../types/user.types';
+
+export type AnyAgentConfig = IAgentConfig | IImageConfig;
 
 /**
  * Resolve a model's context window (max input tokens).
@@ -47,8 +49,9 @@ function lookupBuiltin(provider: string, model: string): number | null {
 }
 
 /** Synchronous best-effort resolution (config → builtin → null). */
-export function resolveContextWindow(config: IAgentConfig): number | null {
-  if (config.contextWindow && config.contextWindow > 0) return config.contextWindow;
+export function resolveContextWindow(config: AnyAgentConfig): number | null {
+  const configured = 'contextWindow' in config ? config.contextWindow : undefined;
+  if (configured && configured > 0) return configured;
   return lookupBuiltin(config.provider, config.model);
 }
 
@@ -76,7 +79,7 @@ async function fetchJson(url: string, headers: Record<string, string>): Promise<
 }
 
 /** Best-effort provider-side context-window lookup (Gemini / OpenRouter / OpenAI-compatible /models). */
-async function fetchProviderContextWindow(config: IAgentConfig, apiKey?: string): Promise<number | null> {
+async function fetchProviderContextWindow(config: AnyAgentConfig, apiKey?: string): Promise<number | null> {
   const model = config.model;
   try {
     if (config.provider === 'google') {
@@ -111,8 +114,9 @@ async function fetchProviderContextWindow(config: IAgentConfig, apiKey?: string)
  * Ping a model (tiny request) and resolve its context window.
  * Never throws — returns `{ ok: false, error }` on failure.
  */
-export async function checkModel(config: IAgentConfig, apiKey?: string): Promise<ModelCheckResult> {
+export async function checkModel(config: AnyAgentConfig, apiKey?: string): Promise<ModelCheckResult> {
   const started = Date.now();
+  const configuredWindow = 'contextWindow' in config ? config.contextWindow : undefined;
 
   // Image-only providers (NVIDIA NIM) have no text context window to probe —
   // report success without a misleading chat ping.
@@ -120,20 +124,20 @@ export async function checkModel(config: IAgentConfig, apiKey?: string): Promise
     return {
       ok: true,
       latencyMs: Date.now() - started,
-      contextWindow: config.contextWindow ?? null,
-      source: config.contextWindow ? 'config' : 'none',
+      contextWindow: configuredWindow ?? null,
+      source: configuredWindow ? 'config' : 'none',
     };
   }
 
   // 1. Explicit config value wins.
   const fromConfig = resolveContextWindow(config);
-  if (config.contextWindow && config.contextWindow > 0) {
+  if (configuredWindow && configuredWindow > 0) {
     // Still ping to confirm the model works.
     const ping = await pingModel(config, apiKey);
     return {
       ok: ping.ok,
       latencyMs: Date.now() - started,
-      contextWindow: config.contextWindow,
+      contextWindow: configuredWindow,
       source: 'config',
       ...(ping.ok ? {} : { error: ping.error }),
     };
@@ -159,7 +163,7 @@ export async function checkModel(config: IAgentConfig, apiKey?: string): Promise
   return { ok: true, latencyMs: Date.now() - started, contextWindow: null, source: 'none' };
 }
 
-async function pingModel(config: IAgentConfig, apiKey?: string): Promise<{ ok: boolean; error?: string }> {
+async function pingModel(config: AnyAgentConfig, apiKey?: string): Promise<{ ok: boolean; error?: string }> {
   try {
     if (config.provider === 'google') {
       const base = (config.baseUrl || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');

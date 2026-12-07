@@ -1,5 +1,11 @@
 import { generateImage, ImageJobDetails, WorldContext } from '../../agents/imageAgent';
-import type { IAgentConfig } from '../../types/user.types';
+import type { IImageConfig } from '../../types/user.types';
+
+vi.mock('ai', () => ({
+  generateImage: vi.fn(async () => ({
+    image: { base64: Buffer.from('google-png-bytes').toString('base64') },
+  })),
+}));
 
 vi.mock('fs', () => ({
   default: { mkdirSync: vi.fn(), writeFileSync: vi.fn() },
@@ -18,7 +24,7 @@ vi.mock('../../services/sseManager', () => ({
 const mockFetch = vi.fn();
 global.fetch = mockFetch as unknown as typeof fetch;
 
-function fakeImageConfig(overrides?: Partial<IAgentConfig>): IAgentConfig {
+function fakeImageConfig(overrides?: Partial<IImageConfig>): IImageConfig {
   return {
     provider: 'openai',
     model: 'dall-e-3',
@@ -414,5 +420,20 @@ describe('generateImage — prompt building via fetch spy', () => {
       baseWorld,
       fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
     )).rejects.toThrow(/NVIDIA image error \(401\)/);
+  });
+
+  it('google provider: generates via AI SDK google.image and resolves', async () => {
+    const { generateImage: aiGenerateImage } = await import('ai');
+    await expect(generateImage(
+      { ...baseDetails, name: 'Google Hero' },
+      'character',
+      '507f1f77bcf86cd79943a033',
+      baseWorld,
+      fakeImageConfig({ provider: 'google', model: 'gemini-2.5-flash-image', apiKey: 'x' }),
+    )).resolves.toBeUndefined();
+    expect(aiGenerateImage).toHaveBeenCalled();
+    const call = vi.mocked(aiGenerateImage).mock.calls[0]?.[0] as { aspectRatio?: string; prompt?: string };
+    expect(call.aspectRatio).toBe('1:1');
+    expect(call.prompt).toContain('Google Hero');
   });
 });

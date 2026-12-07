@@ -115,7 +115,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       }
 
       const registry = createUserProviderRegistry(settings.aiSettings);
-      const model = registry.getSupportModel();
+      const supportHandle = registry.getSupportModel();
 
       // Build context from available playthrough data
       const playthroughContext = JSON.stringify({
@@ -128,8 +128,9 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       const whisperResult = await generateWhispers(
         playthroughContext,
         daysAway,
-        model,
-        settings.language ?? 'en'
+        supportHandle.model,
+        settings.language ?? 'en',
+        supportHandle.providerOptions
       );
 
       // The LLM sometimes returns a slug (e.g. "gieng_can_dau_lang") for

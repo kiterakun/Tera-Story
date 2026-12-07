@@ -117,12 +117,14 @@ async function runContextPhase(
 
   const result = await withAgentRetry(
     async () => {
+      const contextHandle = registry.getContextModel();
       const output = await runContextAgent({
         playthroughId: state.playthroughId.toString(),
         currentArcId: state.arcId.toString(),
         playerChoice: state.playerChoice,
         userId: state.userId.toString(),
-        model: registry.getContextModel(),
+        model: contextHandle.model,
+        providerOptions: contextHandle.providerOptions,
         language: settings.language,
         snapshot,
       });
@@ -179,6 +181,7 @@ async function runWritingPhase(
 
   const result = await withAgentRetry(
     async () => {
+      const writerHandle = registry.getWriterModel();
       const output = await runWriterAgent({
         contextOutput,
         snapshot,
@@ -187,7 +190,8 @@ async function runWritingPhase(
         chapterId: chapter._id.toString(),
         worldId: playthroughWorldId,
         userId: state.userId.toString(),
-        model: registry.getWriterModel(),
+        model: writerHandle.model,
+        providerOptions: writerHandle.providerOptions,
         language: settings.language,
         onToken: callbacks.onToken,
       });
@@ -266,6 +270,7 @@ async function runToolsPhase(
 
   await withAgentRetry(
     async () => {
+      const writerHandle = registry.getWriterModel();
       await runWriterAgent({
         contextOutput,
         snapshot,
@@ -274,7 +279,8 @@ async function runToolsPhase(
         chapterId,
         worldId: playthroughWorldId,
         userId: state.userId.toString(),
-        model: registry.getWriterModel(),
+        model: writerHandle.model,
+        providerOptions: writerHandle.providerOptions,
         language: settings.language,
         skipPass1: true,
         onToolsStart: callbacks.onToolsStart,
@@ -772,8 +778,10 @@ export async function summarizeCurrentArc(
 
   const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts}`;
 
+  const contextHandle = registry.getContextModel();
   const result = streamText({
-    model: registry.getContextModel(),
+    model: contextHandle.model,
+    providerOptions: contextHandle.providerOptions,
     system: 'You are a story analyst. Create concise but comprehensive arc summaries that preserve all important plot information. Respond with the summary text only, no JSON or formatting.',
     prompt: summaryPrompt,
     temperature: 0.3,

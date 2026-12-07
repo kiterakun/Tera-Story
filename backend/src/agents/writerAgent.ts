@@ -1,4 +1,5 @@
 import { streamText, stepCountIs } from 'ai';
+import type { AgentProviderOptions } from '../providers/registry';
 import type { LanguageModel } from 'ai';
 import { z } from 'zod';
 import type { ContextOutput } from './contextAgent';
@@ -39,6 +40,8 @@ export interface WriterAgentParams {
   worldId: string;
   userId: string;
   model: LanguageModel;
+  /** Reasoning/thinking provider options from user agent settings. */
+  providerOptions?: AgentProviderOptions;
   language: string;
   maxSteps?: number;
   /** If true, skip Pass 1 (prose) and only run Pass 2 (tools). Content must already exist in DB. */
@@ -160,6 +163,7 @@ export async function runWriterAgent(
     worldId,
     userId,
     model,
+    providerOptions,
     language,
     maxSteps = 1,
     skipPass1 = false,
@@ -366,6 +370,7 @@ ${cleanProseInstruction}`.trim();
 
     const writeStream = streamText({
       model,
+      providerOptions,
       system: getWriterSystemPrompt(language),
       prompt: writePrompt,
     });
@@ -493,6 +498,7 @@ Call all applicable tools NOW in ONE step. Do NOT output any text — ONLY tool 
 
   const toolStream = streamText({
     model,
+    providerOptions,
     system: getToolsSystemPrompt(language),
     prompt: toolsPrompt,
     tools,
@@ -568,6 +574,7 @@ Do NOT output any text — ONLY call generateChoices.`.trim();
 
     const retryStream = streamText({
       model,
+      providerOptions,
       system: getToolsSystemPrompt(language),
       prompt: retryPrompt,
       tools: { generateChoices: choicesTool },
@@ -602,6 +609,7 @@ ${chapterContent}`.trim();
 
         const langStream = streamText({
           model,
+          providerOptions,
           system: getToolsSystemPrompt(language),
           prompt: langPrompt,
         });

@@ -1,4 +1,5 @@
 import type { LanguageModel } from 'ai';
+import type { AgentProviderOptions } from '../providers/registry';
 import { streamText } from 'ai';
 import { extractJson } from '../utils/jsonExtractor';
 import { renderPrompt } from './prompts/renderPrompt';
@@ -30,6 +31,8 @@ export interface GenerateMapDraftParams {
   genre: string;
   scale: WorldMapScale;
   model: LanguageModel;
+  /** Reasoning/thinking provider options from user agent settings. */
+  providerOptions?: AgentProviderOptions;
   language: string;
   hint?: string;
 }
@@ -43,12 +46,13 @@ export interface GenerateMapDraftParams {
  * tier, and normalises dynamic-stat keys to readable labels.
  */
 export async function generateMapDraft(params: GenerateMapDraftParams): Promise<MapDraft> {
-  const { worldDescription, genre, scale, model, language, hint } = params;
+  const { worldDescription, genre, scale, model, providerOptions, language, hint } = params;
 
   const userPrompt = `World Description: ${worldDescription}\nGenre: ${genre}\nWorld scale: ${scale}.${hint ? `\nUser map hint (follow it closely — themes, names, layout): ${hint}` : ''}\n\nGenerate a DRAFT map skeleton (nested nodes) for the customiser. Start at the top tier for scale "${scale}" and nest downward, stopping at the tier above location.`;
 
   const result = streamText({
     model,
+    providerOptions,
     system: renderPrompt('map-multiverse.prompt.md', { language, scale }),
     prompt: userPrompt,
     temperature: 0.7,

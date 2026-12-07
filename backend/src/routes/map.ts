@@ -73,7 +73,7 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
   }
 
   const registry = createUserProviderRegistry(settings.aiSettings);
-  const model = modelProvider === 'context'
+  const handle = modelProvider === 'context'
     ? registry.getContextModel()
     : modelProvider === 'support'
       ? registry.getSupportModel()
@@ -84,7 +84,8 @@ router.post('/:worldId/generate', authMiddleware, validate(generateMapSchema), a
     worldDescription: world.description,
     genre: world.genre,
     scale: world.mapScale,
-    model,
+    model: handle.model,
+    providerOptions: handle.providerOptions,
     language: settings.language,
     hint: prompt,
   });

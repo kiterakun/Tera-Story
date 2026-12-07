@@ -110,9 +110,9 @@ describe('statefulOrchestrator', () => {
 
     const fakeModel = { id: 'fake-model' } as unknown;
     const fakeRegistry = {
-      getContextModel: () => fakeModel,
-      getWriterModel: () => fakeModel,
-      getSupportModel: () => fakeModel,
+      getContextModel: () => ({ model: fakeModel }),
+      getWriterModel: () => ({ model: fakeModel }),
+      getSupportModel: () => ({ model: fakeModel }),
     };
 
     mockContextAgent.mockResolvedValue({ ...baseContextOutput, usage: { inputTokens: 10, outputTokens: 5 } });

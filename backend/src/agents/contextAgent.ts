@@ -1,4 +1,5 @@
 import { streamText } from 'ai';
+import type { AgentProviderOptions } from '../providers/registry';
 import type { LanguageModel } from 'ai';
 import { z } from 'zod';
 import { extractJson } from '../utils/jsonExtractor';
@@ -17,6 +18,8 @@ export interface ContextAgentParams {
   playerChoice: string;
   userId: string;
   model: LanguageModel;
+  /** Reasoning/thinking provider options from user agent settings. */
+  providerOptions?: AgentProviderOptions;
   language: string;
   /** How many recent chapters to load into context (default: whole arc). */
   recentChapterLimit?: number;
@@ -37,7 +40,7 @@ function getSystemPrompt(language: string): string {
 export async function runContextAgent(
   params: ContextAgentParams
 ): Promise<ContextOutput> {
-  const { playerChoice, model, language } = params;
+  const { playerChoice, model, providerOptions, language } = params;
 
   const snapshot =
     params.snapshot ??
@@ -194,6 +197,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
 
   const result = streamText({
     model,
+    providerOptions,
     system: getSystemPrompt(language),
     prompt: userPrompt,
     temperature: 0.3,

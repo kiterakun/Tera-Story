@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth';
 import { UserSettings } from '../models/UserSettings';
 import { encrypt, decrypt } from '../services/encryption';
 import { checkModel } from '../services/modelCheckService';
-import { IAgentConfig, IAISettings } from '../types/user.types';
+import { IAgentConfig, IAISettings, IImageConfig, ReasoningEffort } from '../types/user.types';
 
 const router = Router();
 
@@ -11,9 +11,16 @@ const AGENT_KEYS = ['contextAgent', 'writerAgent', 'supportAgent', 'imageAgent']
 
 // Mirror the UserSettings model enums so bad input is rejected with 400
 // instead of being persisted (an invalid provider later breaks the registry).
+// LLM agents and the image agent accept disjoint provider sets.
 const VALID_LANGUAGES = ['en', 'vi'];
 const VALID_THEMES = ['dark', 'light', 'cyberpunk', 'sepia', 'abyssal'];
-const VALID_PROVIDERS = ['openai', 'anthropic', 'google', 'custom', 'nvidia'];
+const VALID_LLM_PROVIDERS = ['openai', 'anthropic', 'google', 'custom'];
+const VALID_IMAGE_PROVIDERS = ['openai', 'google', 'nvidia'];
+const VALID_REASONING_EFFORTS: ReasoningEffort[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+function validProvidersForKey(key: (typeof AGENT_KEYS)[number]): string[] {
+  return key === 'imageAgent' ? VALID_IMAGE_PROVIDERS : VALID_LLM_PROVIDERS;
+}
 
 const DEFAULT_AI_SETTINGS: IAISettings = {
   contextAgent: { provider: 'openai', model: 'gpt-4o' },
@@ -136,20 +143,47 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
     const current = await UserSettings.findOne({ userId });
     const currentAI = current?.aiSettings;
 
-    const updatedAI: Record<string, IAgentConfig> = {};
+    const updatedAI: Record<string, IAgentConfig | IImageConfig> = {};
 
     for (const key of AGENT_KEYS) {
-      const incoming = req.body[key] as IAgentConfig | undefined;
+      const isImage = key === 'imageAgent';
+      const incoming = req.body[key] as (IAgentConfig & IImageConfig) | undefined;
       const existing = currentAI?.[key];
 
       if (incoming) {
-        if (incoming.provider !== undefined && !VALID_PROVIDERS.includes(incoming.provider)) {
+        if (incoming.provider !== undefined && !validProvidersForKey(key).includes(incoming.provider)) {
           res.status(400).json({ error: `Invalid provider for ${key}` });
           return;
         }
-        const merged: IAgentConfig = {
-          provider: incoming.provider ?? existing?.provider ?? 'openai',
-          model: incoming.model ?? existing?.model ?? 'gpt-4o',
+
+        // Reasoning/thinking is LLM-only; validate before merging.
+        let reasoning: IAgentConfig['reasoning'];
+        if (!isImage && (incoming.reasoning !== undefined || (existing as IAgentConfig | undefined)?.reasoning)) {
+          const inc = incoming.reasoning;
+          const exc = isImage ? undefined : (existing as IAgentConfig | undefined)?.reasoning;
+          const effort = inc?.effort ?? exc?.effort;
+          const thinkingBudget = inc?.thinkingBudget ?? exc?.thinkingBudget;
+          if (effort !== undefined && !VALID_REASONING_EFFORTS.includes(effort)) {
+            res.status(400).json({ error: `Invalid reasoning effort for ${key}` });
+            return;
+          }
+          if (
+            thinkingBudget !== undefined &&
+            (typeof thinkingBudget !== 'number' || !Number.isFinite(thinkingBudget) || thinkingBudget < 0)
+          ) {
+            res.status(400).json({ error: `Invalid thinking budget for ${key}` });
+            return;
+          }
+          reasoning = {
+            ...(effort !== undefined ? { effort } : {}),
+            ...(thinkingBudget !== undefined ? { thinkingBudget } : {}),
+          };
+          if (Object.keys(reasoning).length === 0) reasoning = undefined;
+        }
+
+        const merged: IAgentConfig & IImageConfig = {
+          provider: (incoming.provider ?? existing?.provider ?? 'openai') as never,
+          model: incoming.model ?? existing?.model ?? (isImage ? 'dall-e-3' : 'gpt-4o'),
         };
 
         if (incoming.baseUrl !== undefined) {
@@ -164,26 +198,40 @@ router.put('/ai', async (req: AuthRequest, res: Response): Promise<void> => {
           merged.apiKey = existing.apiKey;
         }
 
-        if (incoming.contextWindow !== undefined) {
-          merged.contextWindow = incoming.contextWindow;
-        } else if (existing?.contextWindow) {
-          merged.contextWindow = existing.contextWindow;
+        if (!isImage) {
+          const existingWindow = (existing as IAgentConfig | undefined)?.contextWindow;
+          if (incoming.contextWindow !== undefined) {
+            merged.contextWindow = incoming.contextWindow;
+          } else if (existingWindow) {
+            merged.contextWindow = existingWindow;
+          }
+          if (reasoning) merged.reasoning = reasoning;
         }
 
         updatedAI[key] = merged;
       } else if (existing) {
-        updatedAI[key] = {
-          provider: existing.provider,
-          model: existing.model,
-          ...(existing.baseUrl && { baseUrl: existing.baseUrl }),
-          ...(existing.apiKey && { apiKey: existing.apiKey }),
-          ...(existing.contextWindow && { contextWindow: existing.contextWindow }),
-        };
+        updatedAI[key] = isImage
+          ? {
+              provider: (existing as IImageConfig).provider,
+              model: existing.model,
+              ...(existing.baseUrl && { baseUrl: existing.baseUrl }),
+              ...(existing.apiKey && { apiKey: existing.apiKey }),
+            }
+          : {
+              provider: (existing as IAgentConfig).provider,
+              model: existing.model,
+              ...(((existing as IAgentConfig).baseUrl && { baseUrl: (existing as IAgentConfig).baseUrl }) || {}),
+              ...(existing.apiKey && { apiKey: existing.apiKey }),
+              ...(((existing as IAgentConfig).contextWindow && {
+                contextWindow: (existing as IAgentConfig).contextWindow,
+              }) ||
+                {}),
+              ...(((existing as IAgentConfig).reasoning && { reasoning: (existing as IAgentConfig).reasoning }) || {}),
+            };
       } else {
-        updatedAI[key] =
-          key === 'imageAgent'
-            ? { provider: 'openai', model: 'dall-e-3' }
-            : { provider: 'openai', model: 'gpt-4o' };
+        updatedAI[key] = isImage
+          ? { provider: 'openai', model: 'dall-e-3' }
+          : { provider: 'openai', model: 'gpt-4o' };
       }
     }
 
@@ -214,13 +262,13 @@ router.post('/check-model', async (req: AuthRequest, res: Response): Promise<voi
     const userId = req.user!.id;
     const { agentKey, provider, model, baseUrl, apiKey } = req.body as {
       agentKey?: string;
-      provider?: IAgentConfig['provider'];
+      provider?: IAgentConfig['provider'] | IImageConfig['provider'];
       model?: string;
       baseUrl?: string;
       apiKey?: string;
     };
 
-    let config: IAgentConfig;
+    let config: IAgentConfig | IImageConfig;
     let resolvedKey: string | undefined;
 
     if (agentKey) {
@@ -241,11 +289,11 @@ router.post('/check-model', async (req: AuthRequest, res: Response): Promise<voi
         res.status(400).json({ error: 'provider and model are required' });
         return;
       }
-      if (!VALID_PROVIDERS.includes(provider)) {
+      if (!VALID_LLM_PROVIDERS.includes(provider) && !VALID_IMAGE_PROVIDERS.includes(provider)) {
         res.status(400).json({ error: 'Invalid provider' });
         return;
       }
-      config = { provider, model, ...(baseUrl && { baseUrl }) };
+      config = { provider, model, ...(baseUrl && { baseUrl }) } as IAgentConfig | IImageConfig;
       resolvedKey = apiKey || undefined;
     }
 

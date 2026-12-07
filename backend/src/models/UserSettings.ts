@@ -11,27 +11,53 @@ export interface IUserSettingsDocument extends Document {
   updatedAt: Date;
 }
 
-const AgentConfigSchema = new Schema(
+const ReasoningSettingsSchema = new Schema(
+  {
+    effort: {
+      type: String,
+      enum: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    },
+    thinkingBudget: { type: Number, min: 0 },
+  },
+  { _id: false }
+);
+
+const LLMConfigSchema = new Schema(
   {
     provider: {
       type: String,
-      enum: ['openai', 'anthropic', 'google', 'custom', 'nvidia'],
+      enum: ['openai', 'anthropic', 'google', 'custom'],
       required: true,
     },
     model: { type: String, required: true },
     baseUrl: { type: String },
     apiKey: { type: String }, // stored encrypted
     contextWindow: { type: Number, min: 1 },
+    reasoning: { type: ReasoningSettingsSchema },
+  },
+  { _id: false }
+);
+
+const ImageConfigSchema = new Schema(
+  {
+    provider: {
+      type: String,
+      enum: ['openai', 'google', 'nvidia'],
+      required: true,
+    },
+    model: { type: String, required: true },
+    baseUrl: { type: String },
+    apiKey: { type: String }, // stored encrypted
   },
   { _id: false }
 );
 
 const AISettingsSchema = new Schema(
   {
-    contextAgent: { type: AgentConfigSchema, required: true },
-    writerAgent: { type: AgentConfigSchema, required: true },
-    supportAgent: { type: AgentConfigSchema, required: true },
-    imageAgent: { type: AgentConfigSchema, required: true },
+    contextAgent: { type: LLMConfigSchema, required: true },
+    writerAgent: { type: LLMConfigSchema, required: true },
+    supportAgent: { type: LLMConfigSchema, required: true },
+    imageAgent: { type: ImageConfigSchema, required: true },
   },
   { _id: false }
 );

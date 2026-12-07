@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import * as settingsApi from '../services/settingsApi';
-import type { AgentConfig, AISettings, UserSettings } from '@/types';
+import type { AISettings, UserSettings } from '@/types';
 
-export type { AgentConfig, AISettings, UserSettings } from '@/types';
+export type { AgentConfig, AISettings, ImageAgentConfig, ImageProvider, LLMProvider, ReasoningEffort, UserSettings } from '@/types';
 
 interface SettingsState {
   settings: UserSettings | null;
   isLoading: boolean;
   fetchSettings: () => Promise<void>;
   updateSettings: (data: Partial<UserSettings>) => Promise<void>;
-  updateAIConfig: (agent: keyof AISettings, config: Partial<AgentConfig>) => Promise<void>;
+  updateAIConfig: <K extends keyof AISettings>(agent: K, config: Partial<AISettings[K]>) => Promise<void>;
 }
 
 export const useSettingsStore = create<SettingsState>()((set, get) => ({

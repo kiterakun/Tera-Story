@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { AgentConfig, UserSettings } from '@/types';
+import type { AgentConfig, ImageAgentConfig, UserSettings } from '@/types';
 
 export async function getSettings(): Promise<UserSettings> {
   const response = await api.get('/settings');
@@ -27,7 +27,7 @@ export interface ModelCheckResult {
 /** Ping a model + resolve its context window (agentKey = saved config, or inline). */
 export async function checkModel(data: {
   agentKey?: string;
-  provider?: AgentConfig['provider'];
+  provider?: AgentConfig['provider'] | ImageAgentConfig['provider'];
   model?: string;
   baseUrl?: string;
   apiKey?: string;
