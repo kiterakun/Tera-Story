@@ -9,6 +9,8 @@ import { checkAchievements } from '../services/achievementService';
 import { addXp, XP_REWARDS } from '../services/progressionService';
 import { upsertMapNodes, ensureWorldMapSeeded } from '../agents/mapAgent';
 import { MapNode } from '../models/MapNode';
+import { Chapter } from '../models/Chapter';
+import { CombatEncounter } from '../models/CombatEncounter';
 import { AppError } from '../utils/AppError';
 
 const router = Router({ mergeParams: true });
@@ -221,6 +223,35 @@ router.put('/:id', validate(updatePlaythroughSchema), async (req: AuthRequest, r
           type: 'playthrough_completed',
           data: { playthroughId: id },
         });
+        // Hidden completion conditions, evaluated from actual play history:
+        // pacifist = no won combat encounter; speed_run = last 5 completed
+        // scenes created within a 10-minute window.
+        try {
+          const victoryCount = await CombatEncounter.countDocuments({ playthroughId: id, status: 'victory' });
+          if (victoryCount === 0) {
+            await checkAchievements(userId, {
+              type: 'playthrough_completed',
+              data: { condition: 'pacifist_playthrough', playthroughId: id },
+            });
+          }
+          const recent = await Chapter.find({ playthroughId: id, status: 'completed' })
+            .sort({ chapterIndex: -1 })
+            .limit(5)
+            .select('createdAt')
+            .lean();
+          if (recent.length >= 5) {
+            const spanMs =
+              new Date(recent[0]!.createdAt).getTime() - new Date(recent[recent.length - 1]!.createdAt).getTime();
+            if (spanMs <= 10 * 60 * 1000) {
+              await checkAchievements(userId, {
+                type: 'playthrough_completed',
+                data: { condition: 'speed_run', playthroughId: id },
+              });
+            }
+          }
+        } catch (condErr) {
+          console.error('Failed hidden completion achievement checks:', condErr);
+        }
       } catch (err) {
         console.error('Failed to generate chronicle:', err);
       }

@@ -89,6 +89,13 @@ export const updateCharacterOutput = z.discriminatedUnion('updated', [
   z.object({ updated: z.literal(false), error: z.string() }),
 ]);
 
+// ── Echoes ──
+
+export const resolveEchoOutput = z.discriminatedUnion('resolved', [
+  z.object({ resolved: z.literal(true), echoId: z.string() }),
+  z.object({ resolved: z.literal(false), error: z.string() }),
+]);
+
 // ── Combat ──
 
 export const initiateCombatOutput = z.discriminatedUnion('initiated', [
@@ -145,10 +152,10 @@ export const activateConsequenceOutput = z.discriminatedUnion('activated', [
 
 // ── Arc ──
 
-export const summarizeArcOutput = z.object({
-  arcId: z.string(),
-  summarized: z.literal(true),
-});
+export const summarizeArcOutput = z.discriminatedUnion('summarized', [
+  z.object({ summarized: z.literal(true), arcId: z.string(), newArcId: z.string().optional() }),
+  z.object({ summarized: z.literal(false), error: z.string() }),
+]);
 
 // ── Entity Status ──
 

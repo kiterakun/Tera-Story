@@ -6,6 +6,10 @@ import { User } from '../models/User';
 import { generateWhispers } from '../agents/supportAgent';
 import { createUserProviderRegistry } from '../providers/registry';
 import { UserSettings } from '../models/UserSettings';
+import { Character } from '../models/Character';
+import { Organization } from '../models/Organization';
+import { Chapter } from '../models/Chapter';
+import { MapNode } from '../models/MapNode';
 
 const router = Router({ mergeParams: true });
 
@@ -45,7 +49,26 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       (now.getTime() - (playthrough.lastActiveAt?.getTime() ?? now.getTime())) /
       (1000 * 60 * 60);
 
-    // No whispers needed if active within 24 hours unless forced
+    // Unviewed cached whispers are always delivered first — an activity ping
+    // (e.g. opening the reader) must not hide a batch the user never saw.
+    if (!forceRegenerate) {
+      const cached = await WhispersCache.findOne({ playthroughId }).lean();
+      if (cached && cached.expiresAt > now && !cached.viewedAt) {
+        res.json({
+          status: 'success',
+          data: {
+            playthroughId,
+            whispers: cached.whispers,
+            daysAway: Math.floor(hoursSinceActive / 24),
+            generatedAt: cached.generatedAt,
+            hasNew: true,
+          },
+        });
+        return;
+      }
+    }
+
+    // No NEW whispers needed if active within 24 hours unless forced.
     if (hoursSinceActive < 24 && !forceRegenerate) {
       res.json({
         status: 'success',
@@ -60,41 +83,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       return;
     }
 
-    // Check cache
-    if (!forceRegenerate) {
-      const cached = await WhispersCache.findOne({ playthroughId }).lean();
-      if (cached && cached.expiresAt > now) {
-        res.json({
-          status: 'success',
-          data: {
-            playthroughId,
-            whispers: cached.whispers,
-            daysAway: Math.floor(hoursSinceActive / 24),
-            generatedAt: cached.generatedAt,
-            hasNew: !cached.viewedAt,
-          },
-        });
-        return;
-      }
-    }
-
     const daysAway = Math.floor(hoursSinceActive / 24);
-
-    // forceRegenerate=true skips cache but does NOT trigger generation.
-    // Return needsGeneration so client can request fresh after.
-    if (forceRegenerate) {
-      res.json({
-        status: 'success',
-        data: {
-          playthroughId,
-          whispers: [],
-          daysAway,
-          hasNew: false,
-          needsGeneration: true,
-        },
-      });
-      return;
-    }
 
     try {
       // Generate whispers via supportAgent
@@ -117,12 +106,35 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       const registry = createUserProviderRegistry(settings.aiSettings);
       const supportHandle = registry.getSupportModel();
 
-      // Build context from available playthrough data
+      // Build a grounded context: real characters/organizations, where the
+      // story currently is, and the tail of the latest chapter — the prompt
+      // demands consistency with the story, which an empty context cannot give.
+      const [characters, organizations, latestChapter] = await Promise.all([
+        Character.find({ playthroughId }).select('name role status').lean(),
+        Organization.find({ playthroughId }).select('name type').lean(),
+        Chapter.findOne({ playthroughId, status: 'completed' })
+          .sort({ chapterIndex: -1 })
+          .select('content chapterIndex')
+          .lean(),
+      ]);
+      const currentNode = playthrough.currentNodeId
+        ? await MapNode.findById(playthrough.currentNodeId).select('name tierType').lean()
+        : null;
+      const validEntityIds = new Set<string>([
+        ...characters.map((c) => c._id.toString()),
+        ...organizations.map((o) => o._id.toString()),
+      ]);
+
       const playthroughContext = JSON.stringify({
         name: playthrough.name,
         status: playthrough.status,
         currentArcIndex: playthrough.currentArcIndex,
         lastActiveAt: playthrough.lastActiveAt,
+        currentLocation: currentNode ? `${currentNode.name} (${currentNode.tierType})` : null,
+        characters: characters.map((c) => ({ id: c._id.toString(), name: c.name, role: c.role, status: c.status })),
+        organizations: organizations.map((o) => ({ id: o._id.toString(), name: o.name, type: o.type })),
+        latestChapterIndex: latestChapter?.chapterIndex ?? null,
+        latestChapterExcerpt: latestChapter?.content?.slice(-800) ?? null,
       });
 
       const whisperResult = await generateWhispers(
@@ -138,11 +150,14 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       // this field to ObjectId, so a slug throws a CastError that aborts the
       // whole cache write. Drop the field when it is not a valid ObjectId —
       // the whisper content is still useful without the relation.
+      // Drop relatedEntityId values that are slugs OR well-formed hex ids of
+      // entities that do not exist in this playthrough — only real entities
+      // may be linked (the prompt is given their ids above).
       const objectIdPattern = /^[a-fA-F0-9]{24}$/;
       const sanitizedWhispers = whisperResult.whispers.map((whisper) => {
         if (
           whisper.relatedEntityId &&
-          !objectIdPattern.test(whisper.relatedEntityId)
+          (!objectIdPattern.test(whisper.relatedEntityId) || !validEntityIds.has(whisper.relatedEntityId))
         ) {
           // Drop the invalid relation; the content is still useful without it.
           const rest = { ...whisper };
@@ -152,7 +167,8 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         return whisper;
       });
 
-      // Cache result (7-day TTL)
+      // Cache result (7-day TTL). viewedAt resets so the new batch counts as
+      // unread (hasNew / mark-viewed / loremaster all key off it).
       await WhispersCache.findOneAndUpdate(
         { playthroughId },
         {
@@ -161,6 +177,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
           whispers: sanitizedWhispers,
           generatedAt: new Date(),
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          viewedAt: null,
         },
         { upsert: true, returnDocument: 'after' }
       );

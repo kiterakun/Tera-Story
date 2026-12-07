@@ -57,17 +57,30 @@ export function makeActivateConsequenceTool(playthroughId: string, chapterId: st
     description:
       'Mark a consequence seed as activated — call this when you incorporate a mature consequence into the current chapter.',
     inputSchema: z.object({
+      consequenceId: z
+        .string()
+        .optional()
+        .describe('The seed id from the MATURE CONSEQUENCES list — preferred, exact match'),
       consequenceDescription: z
         .string()
-        .describe('The description of the consequence seed being activated (match it from the MATURE CONSEQUENCES list)'),
+        .optional()
+        .describe('Fallback: description prefix to match when no id is available'),
     }),
-    execute: async ({ consequenceDescription }) => {
-      // Find by partial match on description
-      const seed = await ConsequenceSeed.findOne({
-        playthroughId,
-        activated: false,
-        description: { $regex: consequenceDescription.slice(0, 50), $options: 'i' },
-      });
+    execute: async ({ consequenceId, consequenceDescription }) => {
+      let seed = null;
+      if (consequenceId && mongoose.isValidObjectId(consequenceId)) {
+        seed = await ConsequenceSeed.findOne({ _id: consequenceId, playthroughId, activated: false });
+      }
+      if (!seed && consequenceDescription) {
+        // Escape user text before using it as a regex — descriptions routinely
+        // contain brackets/plus signs that would break or skew the match.
+        const escaped = consequenceDescription.slice(0, 50).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        seed = await ConsequenceSeed.findOne({
+          playthroughId,
+          activated: false,
+          description: { $regex: escaped, $options: 'i' },
+        }).sort({ triggerChapterIndex: 1 });
+      }
 
       if (!seed) return validateToolOutput({ activated: false, error: 'Consequence seed not found or already activated' }, activateConsequenceOutput, 'activateConsequence');
 

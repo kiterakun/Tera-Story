@@ -7,6 +7,7 @@ import {
   generateShareId,
   getChronicleStats,
 } from '../services/chronicleService';
+import { checkAchievements } from '../services/achievementService';
 
 const router = Router({ mergeParams: true });
 
@@ -83,6 +84,15 @@ router.post('/share', async (req: AuthRequest, res: Response): Promise<void> => 
     }
 
     const shareId = playthrough.shareId ?? (await generateShareId(playthroughId as string));
+
+    try {
+      await checkAchievements(userId, {
+        type: 'scene_completed',
+        data: { condition: 'chronicle_shared', playthroughId: playthroughId as string },
+      });
+    } catch (achErr) {
+      console.error('Failed to check chronicle_shared achievement:', achErr);
+    }
 
     res.json({
       status: 'success',

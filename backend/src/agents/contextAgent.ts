@@ -117,8 +117,16 @@ export async function runContextAgent(
 
   const consequencesInfo =
     matureConsequences.length > 0
-      ? matureConsequences.map((s) => `- [${s.impact.toUpperCase()}] ${s.description} (planted in chapter ${s.triggerChapterIndex + 1}, tags: ${s.tags.join(', ')})`).join('\n')
+      ? matureConsequences.map((s) => `- [id:${s.id}] [${s.impact.toUpperCase()}] ${s.description} (planted in chapter ${s.triggerChapterIndex + 1}, tags: ${s.tags.join(', ')})`).join('\n')
       : 'No mature consequences.';
+
+  const pendingEchoes = snapshot.pendingEchoes ?? [];
+  const echoesInfo =
+    pendingEchoes.length > 0
+      ? pendingEchoes
+          .map((e) => `- [${e.type.toUpperCase()}] ${e.description} (planted in chapter ${e.triggerChapterIndex + 1}, comes due around chapter ${e.targetChapterIndex + 1})`)
+          .join('\n')
+      : 'No pending echoes.';
 
   const combatInfo = activeCombat
     ? `ACTIVE COMBAT: ${activeCombat.context}\nCombatants: ${activeCombat.combatants.map((c) => `${c.name} (${c.side}) HP:${c.currentHp}/${c.maxHp}`).join(', ')}\nRounds played: ${activeCombat.roundCount}`
@@ -190,6 +198,9 @@ ${organizationsInfo}
 
 === MATURE CONSEQUENCES (Butterfly Effect — incorporate these into the story when appropriate) ===
 ${consequencesInfo}
+
+=== PENDING ECHOES (delayed consequences of earlier choices — when one comes due in this chapter, weave its payoff in naturally) ===
+${echoesInfo}
 
 ${combatInfo ? `=== ACTIVE COMBAT ===\n${combatInfo}\n` : ''}${geographyInfo ? `${geographyInfo}\n` : ''}=== PREVIOUS ARC SUMMARIES ===
 ${arcSummaries}

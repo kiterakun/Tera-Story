@@ -806,7 +806,7 @@ export async function summarizeCurrentArc(
   const currentArc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 });
   if (!currentArc) throw new Error('No active arc found');
 
-  const chapters = await Chapter.find({ arcId: currentArc._id })
+  const chapters = await Chapter.find({ arcId: currentArc._id, status: 'completed' })
     .sort({ chapterIndex: 1 })
     .select('content chapterIndex')
     .lean();
@@ -817,11 +817,24 @@ export async function summarizeCurrentArc(
   const registry = createUserProviderRegistry(settings.aiSettings);
 
   const { streamText } = await import('ai');
-  const chapterTexts = chapters
-    .map((ch: { content?: string; chapterIndex: number }) => `[Chapter ${ch.chapterIndex + 1}]\n${ch.content ?? ''}`)
-    .join('\n---\n');
+  // Cap the prompt: per-chapter excerpt (head+tail) with a total budget, so a
+  // very long arc summarizes instead of overflowing the model window.
+  const PER_CHAPTER_CAP = 6000;
+  const TOTAL_CAP = 120_000;
+  const chapterTexts: string[] = [];
+  let totalChars = 0;
+  for (const ch of chapters as Array<{ content?: string; chapterIndex: number }>) {
+    const raw = ch.content ?? '';
+    const excerpt = raw.length > PER_CHAPTER_CAP
+      ? `${raw.slice(0, PER_CHAPTER_CAP / 2)}…${raw.slice(-PER_CHAPTER_CAP / 2)}`
+      : raw;
+    const block = `[Chapter ${ch.chapterIndex + 1}]\n${excerpt}`;
+    if (totalChars + block.length > TOTAL_CAP) break;
+    chapterTexts.push(block);
+    totalChars += block.length;
+  }
 
-  const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts}`;
+  const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts.join('\n---\n')}`;
 
   const contextHandle = registry.getContextModel();
   const result = streamText({
@@ -834,16 +847,28 @@ export async function summarizeCurrentArc(
 
   const summary = await result.text;
 
-  currentArc.status = 'completed';
-  currentArc.summary = summary;
-  await currentArc.save();
+  // Atomic close: only the caller that flips active→completed proceeds to
+  // open the next arc (double-click safe).
+  const completedArc = await Arc.findOneAndUpdate(
+    { _id: currentArc._id, status: 'active' },
+    { $set: { status: 'completed', summary } },
+    { returnDocument: 'after' },
+  );
+  if (!completedArc) throw new Error('Arc already completed');
 
-  const newArc = await Arc.create({
-    playthroughId,
-    arcIndex: currentArc.arcIndex + 1,
-    title: `Arc ${currentArc.arcIndex + 2}`,
-    status: 'active',
-  });
+  let newArc;
+  try {
+    newArc = await Arc.create({
+      playthroughId,
+      arcIndex: currentArc.arcIndex + 1,
+      title: `Arc ${currentArc.arcIndex + 2}`,
+      status: 'active',
+    });
+  } catch {
+    // A concurrent completion already opened the next arc — reuse it.
+    newArc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 });
+    if (!newArc) throw new Error('Failed to create the next arc');
+  }
 
   console.log(`[Story] Arc ${currentArc.arcIndex} summarized and completed. New arc ${newArc.arcIndex} created.`);
 

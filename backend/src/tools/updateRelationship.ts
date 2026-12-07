@@ -2,9 +2,10 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { Character } from '../models/Character';
 import { Relationship } from '../models/Relationship';
+import { checkAchievements } from '../services/achievementService';
 import { updateRelationshipOutput, validateToolOutput } from './schemas';
 
-export function makeUpdateRelationshipTool(playthroughId: string) {
+export function makeUpdateRelationshipTool(playthroughId: string, userId?: string) {
   return tool({
     description:
       'Create or update a relationship between two characters. Use when story events change how characters relate to each other (forming alliances, betrayals, romantic developments, etc.)',
@@ -43,11 +44,27 @@ export function makeUpdateRelationshipTool(playthroughId: string) {
         );
       }
 
+      const previous = await Relationship.findOne({ playthroughId, characterA: idA, characterB: idB })
+        .select('intensity')
+        .lean();
+
       await Relationship.findOneAndUpdate(
         { playthroughId, characterA: idA, characterB: idB },
         { type, intensity: Math.max(-100, Math.min(100, intensity)) },
         { upsert: true, returnDocument: 'after' }
       );
+
+      // A relationship flipping from positive to hostile is a betrayal.
+      if (userId && previous && previous.intensity > 0 && intensity < 0) {
+        try {
+          await checkAchievements(userId, {
+            type: 'scene_completed',
+            data: { condition: 'betrayed_ally', playthroughId },
+          });
+        } catch (achErr) {
+          console.error('Failed betrayed_ally achievement hook:', achErr);
+        }
+      }
 
       return validateToolOutput({ updated: true, characterA: characterAName, characterB: characterBName, type, intensity }, updateRelationshipOutput, 'updateRelationship');
     },

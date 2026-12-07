@@ -51,13 +51,43 @@ export async function prepareChapterGeneration(
   }
   const registry = createUserProviderRegistry(settings.aiSettings);
 
-  // 3. Determine current arc: find most recent active, or create first one
+  // 2b. A "new_arc" choice made at the end of the previous chapter closes the
+  // current arc BEFORE this chapter is placed in a fresh one. (The choice
+  // type only exists on the previous chapter's choices; the incoming
+  // playerChoice is its text.)
+  const latestChapter = await Chapter.findOne({ playthroughId })
+    .sort({ chapterIndex: -1 })
+    .select('choices content')
+    .lean();
+  const chosenChoice = latestChapter?.choices?.find((c) => c.text === playerChoice);
+  if (latestChapter && chosenChoice?.type === 'new_arc') {
+    const activeArc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 });
+    if (activeArc) {
+      await Arc.findOneAndUpdate(
+        { _id: activeArc._id, status: 'active' },
+        {
+          $set: {
+            status: 'completed',
+            summary: latestChapter.content
+              ? latestChapter.content.slice(-800)
+              : 'The player chose to begin a new arc.',
+          },
+        },
+      );
+    }
+  }
+
+  // 3. Determine current arc: find most recent active, or create the next one
+  // (arcIndex derived from the highest existing index — never hardcoded 0,
+  // which would collide with the unique index once any arc exists).
   let arc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 });
   if (!arc) {
+    const latestArc = await Arc.findOne({ playthroughId }).sort({ arcIndex: -1 }).select('arcIndex').lean();
+    const nextIndex = (latestArc?.arcIndex ?? -1) + 1;
     arc = await Arc.create({
       playthroughId,
-      arcIndex: 0,
-      title: 'Arc 1',
+      arcIndex: nextIndex,
+      title: `Arc ${nextIndex + 1}`,
       status: 'active',
     });
   }

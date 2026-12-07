@@ -17,6 +17,7 @@ import { makeGenerateChoicesTool } from '../tools/generateChoices';
 import { makeUpdateRelationshipTool } from '../tools/updateRelationship';
 import { makePlantConsequenceTool, makeActivateConsequenceTool } from '../tools/plantConsequence';
 import { makeInitiateCombatTool } from '../tools/initiateCombat';
+import { makeResolveEchoTool } from '../tools/resolveEcho';
 import { makeUpsertMapNodesTool } from '../tools/upsertMapNodes';
 import { makeArchiveEntityTool } from '../tools/archiveEntity';
 import { makeCreateOrganizationTool } from '../tools/createOrganization';
@@ -168,6 +169,7 @@ export async function runWriterAgent(
   const {
     contextOutput,
     playthroughId,
+    arcId,
     chapterId,
     worldId,
     userId,
@@ -265,8 +267,14 @@ export async function runWriterAgent(
 
   // --- Mature consequences ---
   const consequencesBlock = contextOutput.matureConsequences.length > 0
-    ? contextOutput.matureConsequences.map(c => `- [${c.impact.toUpperCase()}] ${c.description} (planted ch.${c.triggerChapterIndex + 1}, tags: ${c.tags.join(', ')})`).join('\n')
+    ? contextOutput.matureConsequences.map(c => `- [id:${c.id}] [${c.impact.toUpperCase()}] ${c.description} (planted ch.${c.triggerChapterIndex + 1}, tags: ${c.tags.join(', ')})`).join('\n')
     : 'No mature consequences.';
+
+  // --- Pending echoes (delayed choice consequences; resolve in-story when due) ---
+  const pendingEchoes = snapshot?.pendingEchoes ?? [];
+  const pendingEchoesBlock = pendingEchoes.length > 0
+    ? pendingEchoes.map(e => `- [id:${e.id}] [${e.type.toUpperCase()}] ${e.description} (planted ch.${e.triggerChapterIndex + 1}, comes due around ch.${e.targetChapterIndex + 1})`).join('\n')
+    : 'No pending echoes.';
 
   // --- Active combat ---
   const combatBlock = contextOutput.activeCombat
@@ -438,13 +446,14 @@ ${cleanProseInstruction}`.trim();
     updateStats: makeUpdateStatsTool(playthroughId, userId),
     updateCharacter: makeUpdateCharacterTool(playthroughId, worldId, userId),
     updateEntityStatus: makeUpdateEntityStatusTool(playthroughId),
-    updateRelationship: makeUpdateRelationshipTool(playthroughId),
+    updateRelationship: makeUpdateRelationshipTool(playthroughId, userId),
     plantConsequence: makePlantConsequenceTool(playthroughId, chapterId),
     activateConsequence: makeActivateConsequenceTool(playthroughId, chapterId),
     initiateCombat: makeInitiateCombatTool(playthroughId, chapterId),
-    summarizeArc: makeSummarizeArcTool(),
+    resolveEcho: makeResolveEchoTool(playthroughId, userId),
+    summarizeArc: makeSummarizeArcTool({ playthroughId, arcId }),
     generateChoices: choicesTool,
-    upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId, language }),
+    upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId, language, userId }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
     createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
     updateOrganization: makeUpdateOrganizationTool(playthroughId),
@@ -496,6 +505,9 @@ ${locationGraphBlock ? `\n${locationGraphBlock}\n` : ''}
 === MATURE CONSEQUENCES (mark as activated if woven into this chapter) ===
 ${consequencesBlock}
 
+=== PENDING ECHOES (delayed consequences of earlier choices — call resolveEcho with its id when its payoff happens in THIS chapter) ===
+${pendingEchoesBlock}
+
 === INSTRUCTIONS ===
 Based on the chapter above:
 1. Create NEW characters that genuinely appeared and matter (named in the prose / [[char:]] markup) and are not in EXISTING CHARACTERS — never generic background figures or unnamed extras. Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
@@ -514,6 +526,7 @@ Based on the chapter above:
 11. Archive entities (characters, items, special items, locations) ONLY when they died, were consumed/destroyed, or will NEVER appear again — never merely because they left the current scene.
 12. Update location stats if locations changed (e.g., a town was attacked, corruption spread, population changed).
 13. ALWAYS call generateChoices with 3-4 choices for the end of this chapter (unless combat just started and the story continues in combat).
+14. Call resolveEcho for any PENDING ECHO whose delayed consequence came due and paid off in this chapter (pass its id + how it played out).
 
 Call all applicable tools NOW. Do NOT output any text — ONLY tool calls. You may use follow-up steps to fix any failed tool calls (wrong name, key, or value) before finishing.`.trim();
 

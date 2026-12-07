@@ -282,7 +282,7 @@ describe('Echoes Routes', () => {
   });
 
   describe('PATCH /api/playthroughs/:playthroughId/echoes/:echoId/status', () => {
-    it.each(['approaching', 'active', 'resolved'] as const)('updates status to %s', async (status) => {
+    it.each(['approaching', 'active'] as const)('updates status to %s', async (status) => {
       const res = await agent
         .patch(`${basePath(playthroughId)}/${plantedEchoId}/status`)
         .send({ status });
@@ -294,6 +294,16 @@ describe('Echoes Routes', () => {
 
       const echo = await Echo.findById(plantedEchoId).orFail();
       expect(echo.status).toBe(status);
+    });
+
+    it('rejects resolving through the status endpoint (resolve needs narrative + counters)', async () => {
+      const res = await agent
+        .patch(`${basePath(playthroughId)}/${plantedEchoId}/status`)
+        .send({ status: 'resolved' });
+
+      expect(res.status).toBe(400);
+      const echo = await Echo.findById(plantedEchoId).orFail();
+      expect(echo.status).not.toBe('resolved');
     });
 
     it('returns 400 for invalid status', async () => {

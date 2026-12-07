@@ -1,4 +1,5 @@
 import { Playthrough } from '../../models/Playthrough';
+import { Chapter } from '../../models/Chapter';
 import { Echo } from '../../models/Echo';
 import { StoryCard } from '../../models/StoryCard';
 import type { StoryCardRarity } from '../../models/StoryCard';
@@ -62,7 +63,7 @@ export async function createStoryCard(params: {
   sceneId: string;
   chapterIndex: number;
   content: string;
-}): Promise<void> {
+}): Promise<StoryCardRarity> {
   const { userId, playthroughId, worldId, sceneId, chapterIndex, content } = params;
 
   const pivotIndex = chapterIndex + 1;
@@ -94,6 +95,8 @@ export async function createStoryCard(params: {
   } catch (err) {
     console.error('Failed to increment totalStoryCards:', err);
   }
+
+  return rarity;
 }
 
 export interface PostChapterEffectsParams {
@@ -235,8 +238,23 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     }
   }
 
-  // Plant Echo for major choices
-  if (playerChoice && playerChoice.length > 200) {
+  // Plant an echo for significant choices: a custom player choice (the
+  // previous chapter's choice list marks it type 'custom'), or a long
+  // free-form input. System-generated short choices don't plant echoes —
+  // they carry no distinctive player intent to come back to.
+  let shouldPlantEcho = playerChoice.length > 200;
+  if (!shouldPlantEcho && chapterIndex > 0) {
+    try {
+      const prevChapter = await Chapter.findOne({ playthroughId, chapterIndex: chapterIndex - 1 })
+        .select('choices')
+        .lean();
+      const chosen = prevChapter?.choices?.find((c) => c.text === playerChoice);
+      shouldPlantEcho = chosen?.type === 'custom';
+    } catch {
+      shouldPlantEcho = playerChoice.length > 200;
+    }
+  }
+  if (playerChoice && shouldPlantEcho) {
     const echoKey = makeKey('echo');
     if (!(await shouldSkip(echoKey, stateId, tracker))) {
       try {
@@ -271,6 +289,13 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
           data: { playthroughId, sceneId: chapterId, chapterIndex },
         });
       }
+      // Night owl: a scene completed in the small hours (server local time).
+      if (new Date().getHours() < 5) {
+        await checkAchievements(userId, {
+          type: 'scene_completed',
+          data: { condition: 'night_play', playthroughId, sceneId: chapterId, chapterIndex },
+        });
+      }
       await log('achievement_checked', 'info', 'Achievements checked for scene completion', { chapterIndex });
     } catch (err) {
       await unmarkApplied(achievementKey, stateId, tracker);
@@ -285,7 +310,7 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
     if (!(await shouldSkip(storyCardKey, stateId, tracker))) {
       try {
         await markApplied(storyCardKey, stateId, tracker);
-        await createStoryCard({
+        const rarity = await createStoryCard({
           userId,
           playthroughId,
           worldId,
@@ -293,6 +318,12 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
           chapterIndex,
           content,
         });
+        if (rarity === 'epic') {
+          await checkAchievements(userId, {
+            type: 'card_unlocked',
+            data: { condition: 'epic_card_unlocked', playthroughId, sceneId: chapterId },
+          });
+        }
         await log('story_card_created', 'success', `Story card created for scene ${chapterIndex + 1}`, { chapterIndex });
         // Advance the daily collect_card quest.
         try {

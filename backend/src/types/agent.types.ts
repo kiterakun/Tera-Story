@@ -40,6 +40,7 @@ export interface IRelationshipRef {
 }
 
 export interface IConsequenceSeedRef {
+  id: string;
   description: string;
   impact: string;
   tags: string[];
@@ -121,6 +122,8 @@ export interface IWorldSnapshot {
   organizations: IOrganizationRef[];
   relationships: IRelationshipRef[];
   matureConsequences: IConsequenceSeedRef[];
+  /** Delayed-choice echoes still pending (planted/approaching) so agents can weave + resolve them in-story. */
+  pendingEchoes?: Array<{ id: string; description: string; type: string; targetChapterIndex: number; triggerChapterIndex: number }>;
   activeCombat: ICombatRef | null;
   templates: {
     resource: IResourceTemplate[];

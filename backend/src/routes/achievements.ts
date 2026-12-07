@@ -6,6 +6,7 @@ import { Achievement } from '../models/Achievement';
 import { UserAchievement } from '../models/UserAchievement';
 import { User } from '../models/User';
 import { checkAchievements, getAchievements, getRecentAchievements } from '../services/achievementService';
+import { env } from '../config/env';
 
 const router = Router();
 
@@ -96,6 +97,16 @@ router.get('/:key', async (req: AuthRequest, res: Response): Promise<void> => {
 // caller cannot trigger unlocks (and their XP) for arbitrary accounts.
 router.post(
   '/check',
+  // SECURITY: achievements are awarded server-side only (mirrors the XP
+  // endpoint lock in routes/progression.ts) — a client-supplied event type /
+  // condition would let anyone self-grant unlocks and their XP rewards.
+  (req, res, next) => {
+    if (env.NODE_ENV === 'production') {
+      res.status(403).json({ status: 'error', message: 'Achievements are awarded server-side only' });
+      return;
+    }
+    next();
+  },
   validate(checkSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {

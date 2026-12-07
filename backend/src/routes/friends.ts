@@ -15,6 +15,7 @@ import {
   unblockUser,
   searchUsers,
 } from '../services/socialService';
+import { checkAchievements } from '../services/achievementService';
 
 const router = Router();
 
@@ -107,6 +108,14 @@ router.put('/:requestId/accept', validate(requestIdParam, 'params'), async (req:
     const userId = req.user!.id;
     const requestId = routeParam(req.params.requestId);
     const result = await acceptFriendRequest(userId, requestId);
+    try {
+      await checkAchievements(userId, {
+        type: 'scene_completed',
+        data: { condition: 'first_friend' },
+      });
+    } catch (achErr) {
+      logger.error({ err: achErr }, 'Failed to check first_friend achievement:');
+    }
     res.json({ status: 'success', data: { friendship: result } });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Internal server error';

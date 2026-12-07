@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { buildWorldSnapshot } from '../../../services/story/worldSnapshot';
 import { Arc } from '../../../models/Arc';
 import { Chapter } from '../../../models/Chapter';
+import { Echo } from '../../../models/Echo';
 import { Character } from '../../../models/Character';
 import { formatDynamicStats, findHealthStat } from '../../../utils/entityStats';
 import { MapNode } from '../../../models/MapNode';
@@ -202,5 +203,65 @@ describe('buildWorldSnapshot map scope', () => {
 
     // Vietnamese health key is found via the pool/health matching, not just "hp".
     expect(findHealthStat(hero.dynamicStats)?.k).toBe('Sinh lực');
+  });
+
+  it('surfaces pending echoes in the snapshot and advances due ones to approaching', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const world = await World.create({
+      name: 'Echo World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+    const pt = await Playthrough.create({ name: 'Echo Run', worldId: world._id, userId });
+
+    // Due echo: target index 5 once 5 chapters are completed (model minimum
+    // delay is 5, hence the chapter scaffolding below).
+    await Arc.create({ title: 'Arc 1', playthroughId: pt._id, arcIndex: 0, status: 'active' });
+    const arc = await Arc.findOne({ playthroughId: pt._id }).orFail();
+    for (let i = 0; i < 5; i++) {
+      await Chapter.create({
+        content: `Chapter ${i + 1}.`,
+        arcId: arc._id,
+        playthroughId: pt._id,
+        chapterIndex: i,
+        status: 'completed',
+        toolsStatus: 'completed',
+      });
+    }
+
+    const due = await Echo.create({
+      playthroughId: pt._id,
+      triggerChapterId: new mongoose.Types.ObjectId(),
+      triggerChapterIndex: 0,
+      targetChapterIndex: 5,
+      type: 'mercy',
+      description: 'Consequence of choice: "spare the assassin"',
+      status: 'planted',
+      minChapterDelay: 5,
+      maxChapterDelay: 10,
+    });
+    await Echo.create({
+      playthroughId: pt._id,
+      triggerChapterId: new mongoose.Types.ObjectId(),
+      triggerChapterIndex: 0,
+      targetChapterIndex: 12,
+      type: 'betrayal',
+      description: 'Future echo.',
+      status: 'planted',
+      minChapterDelay: 12,
+      maxChapterDelay: 17,
+    });
+
+    const snapshot = await buildWorldSnapshot({
+      playthroughId: pt._id.toString(),
+      playerChoice: 'continue',
+      language: 'en',
+    });
+
+    expect(snapshot.pendingEchoes?.map((e) => e.id)).toContain(due._id.toString());
+    expect(snapshot.pendingEchoes?.length).toBeGreaterThanOrEqual(2);
+    const dueAfter = await Echo.findById(due._id).orFail();
+    expect(dueAfter.status).toBe('approaching');
   });
 });

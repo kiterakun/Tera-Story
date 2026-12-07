@@ -2,6 +2,8 @@ import { Achievement } from '../models/Achievement';
 import type { IAchievementDocument } from '../models/Achievement';
 import { UserAchievement } from '../models/UserAchievement';
 import { User } from '../models/User';
+import { StoryCard } from '../models/StoryCard';
+import mongoose from 'mongoose';
 import { ACHIEVEMENT_SEEDS } from '../seed/achievements';
 import { emit, emitToUser } from './sseManager';
 
@@ -24,17 +26,24 @@ function getFieldValue(user: unknown, field: string): number {
 }
 
 export async function initializeUserAchievements(userId: string): Promise<void> {
-  const existing = await UserAchievement.findOne({ userId }).lean();
-  if (existing) return;
+  // Insert only MISSING seeds so achievements added to the catalogue later
+  // also reach existing users (previously any existing row short-circuited
+  // the whole init and new achievements were never granted).
+  const existingKeys = new Set(
+    (await UserAchievement.find({ userId }).select('achievementKey').lean()).map((d) => d.achievementKey),
+  );
+  const missing = ACHIEVEMENT_SEEDS.filter((seed) => !existingKeys.has(seed.key));
+  if (missing.length === 0) return;
 
-  const docs = ACHIEVEMENT_SEEDS.map((seed) => ({
-    userId,
-    achievementKey: seed.key,
-    progress: 0,
-    unlockedAt: null,
-  }));
-
-  await UserAchievement.insertMany(docs);
+  try {
+    await UserAchievement.insertMany(
+      missing.map((seed) => ({ userId, achievementKey: seed.key, progress: 0, unlockedAt: null })),
+      { ordered: false },
+    );
+  } catch {
+    // Concurrent init race — the unique index guards duplicates; the next
+    // checkAchievements call will see the winning insert's rows.
+  }
 }
 
 export async function checkAchievements(
@@ -178,6 +187,39 @@ export async function checkAchievements(
         emitToUser(userId, 'achievement_unlock', achievementPayload);
         // Mirror on the playthrough channel so the reader (which subscribes to
         // that stream, not the user stream) shows the unlock toast in real time.
+        const playthroughId = event.data?.playthroughId;
+        if (typeof playthroughId === 'string') {
+          emit(playthroughId, 'achievement_unlock', achievementPayload);
+        }
+      }
+      continue;
+    }
+
+    // Collection threshold check (e.g. 5 StoryCards of every rarity)
+    if (criteria.type === 'collection_threshold' && criteria.condition === 'all_rarities_5') {
+      const counts = await StoryCard.aggregate<{ _id: string; n: number }>([
+        { $match: { userId: new mongoose.Types.ObjectId(userId) } },
+        { $group: { _id: '$rarity', n: { $sum: 1 } } },
+      ]);
+      const byRarity = new Map(counts.map((c) => [c._id, c.n]));
+      const rarities = ['common', 'uncommon', 'rare', 'epic'];
+      const minCount = Math.min(...rarities.map((r) => byRarity.get(r) ?? 0));
+      if (minCount !== ua.progress) {
+        await UserAchievement.updateOne(
+          { userId, achievementKey: ach.key },
+          { $set: { progress: minCount } },
+        );
+        progressUpdated.push(ach.key);
+      }
+      if (rarities.every((r) => (byRarity.get(r) ?? 0) >= 5)) {
+        await unlockAchievement(userId, ach, minCount);
+        unlocked.push(ach as unknown as IAchievementDocument);
+        const achievementPayload = {
+          achievementKey: ach.key,
+          achievementName: ach.name,
+          xpReward: ach.xpReward,
+        };
+        emitToUser(userId, 'achievement_unlock', achievementPayload);
         const playthroughId = event.data?.playthroughId;
         if (typeof playthroughId === 'string') {
           emit(playthroughId, 'achievement_unlock', achievementPayload);

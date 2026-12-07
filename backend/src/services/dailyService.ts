@@ -374,6 +374,16 @@ export async function claimDaily(
   const leveledUp = baseXpResult.leveledUp || (milestoneXpResult?.leveledUp ?? false);
   const finalLevel = milestoneXpResult?.newLevel ?? baseXpResult.newLevel;
 
+  // Evaluate streak achievements with the new streak (previously only when a
+  // chapter later triggered a check). Dynamic import avoids a cycle:
+  // achievementService imports this module lazily for quest updates.
+  try {
+    const { checkAchievements } = await import('./achievementService');
+    await checkAchievements(userId, { type: 'scene_completed', data: {} });
+  } catch (aErr) {
+    console.error('Failed to check achievements after daily claim:', aErr);
+  }
+
   return {
     streak,
     xpEarned: reward.xp,

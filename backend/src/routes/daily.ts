@@ -14,6 +14,7 @@ import {
   getDailyStatus,
   updateQuestProgress,
 } from '../services/dailyService';
+import { env } from '../config/env';
 
 const router = Router();
 
@@ -117,6 +118,15 @@ router.post(
 router.post(
   '/quest/progress',
   authMiddleware,
+  // SECURITY: quest progress is server-driven (mirrors the XP endpoint lock);
+  // a client-supplied increment would let anyone complete quests instantly.
+  (req, res, next) => {
+    if (env.NODE_ENV === 'production') {
+      res.status(403).json({ status: 'error', message: 'Quest progress is awarded server-side only' });
+      return;
+    }
+    next();
+  },
   validate(questProgressSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {

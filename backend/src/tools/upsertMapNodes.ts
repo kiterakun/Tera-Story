@@ -1,6 +1,9 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { upsertMapNodes, type UpsertNodeInput } from '../agents/mapAgent';
+import { MapNode } from '../models/MapNode';
+import { User } from '../models/User';
+import { checkAchievements } from '../services/achievementService';
 import { validateToolOutput } from './schemas';
 
 const tierTypeSchema = z.enum(['multiverse', 'world', 'planet', 'super-continent', 'region', 'location']);
@@ -65,6 +68,8 @@ export interface MapNodeToolParams {
   chapterId?: string | null;
   /** Story language label interpolated into schema descriptions (e.g. "vi"). */
   language?: string;
+  /** Owner for achievement hooks (map discoveries count as secrets found). */
+  userId?: string;
 }
 
 /**
@@ -81,12 +86,37 @@ export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
       nodes: z.array(buildNodeInputSchema(params.language ? `"${params.language}"` : 'the story language')).describe('One or more nodes to create/update'),
     }),
     execute: async ({ nodes }) => {
+      const scopeFilter = params.playthroughId
+        ? { playthroughId: params.playthroughId }
+        : { worldId: params.worldId };
+      const beforeCount = await MapNode.countDocuments(scopeFilter);
+
       const result = await upsertMapNodes({
         worldId: params.worldId,
         playthroughId: params.playthroughId ?? null,
         chapterId: params.chapterId ?? null,
         nodes: nodes as UpsertNodeInput[],
       });
+
+      // New geography entering the story counts as a secret discovered.
+      if (params.userId) {
+        try {
+          const afterCount = await MapNode.countDocuments(scopeFilter);
+          if (afterCount > beforeCount) {
+            await User.findByIdAndUpdate(params.userId, { $inc: { totalSecretsFound: 1 } });
+            await checkAchievements(params.userId, {
+              type: 'secret_discovered',
+              data: {
+                condition: 'secret_discovered',
+                ...(params.playthroughId ? { playthroughId: params.playthroughId } : {}),
+              },
+            });
+          }
+        } catch (achErr) {
+          console.error('Failed secret_discovered achievement hook:', achErr);
+        }
+      }
+
       return validateToolOutput(result, upsertOutput, 'upsertMapNodes');
     },
   });

@@ -286,17 +286,30 @@ router.patch(
 
       if (!(await verifyOwnership(playthroughId as string, userId, res))) return;
 
+      // Resolving must go through the resolve endpoint (narrative + counters);
+      // this endpoint only moves between unresolved states.
+      const requestedStatus = (req.body as { status: EchoStatus }).status;
+      if (requestedStatus === 'resolved') {
+        res.status(400).json({ status: 'error', message: 'Use the resolve endpoint to resolve an echo' });
+        return;
+      }
+
       const echo = await Echo.findOneAndUpdate(
-        { _id: echoId, playthroughId },
+        { _id: echoId, playthroughId, status: { $ne: 'resolved' as EchoStatus } },
         {
           $set: {
-            status: (req.body as { status: EchoStatus }).status,
+            status: requestedStatus,
           },
         },
         { returnDocument: 'after' }
       );
 
       if (!echo) {
+        const existing = await Echo.findOne({ _id: echoId, playthroughId }).lean();
+        if (existing) {
+          res.status(409).json({ status: 'error', message: 'Echo already resolved' });
+          return;
+        }
         res.status(404).json({ status: 'error', message: 'Echo not found' });
         return;
       }

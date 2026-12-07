@@ -4,6 +4,7 @@ import { Arc } from '../models/Arc';
 import { UserSettings } from '../models/UserSettings';
 import { createUserProviderRegistry } from '../providers/registry';
 import { runContextAgent } from '../agents/contextAgent';
+import { buildWorldSnapshot } from './story/worldSnapshot';
 import type {
   FateThreadsGraph,
   ThreadNode,
@@ -88,13 +89,15 @@ export async function buildFateThreadsGraph(
     const next = completedSorted[i + 1] ?? null;
     const arcIndex = arcIndexMap.get(curr.arcId.toString()) ?? 0;
 
-    // Chosen edge to the next chapter
+    // Chosen edge to the next chapter — its type is the type of the choice
+    // (in THIS chapter's end-of-chapter list) that opened the next chapter.
     if (curr.playerChoice && next) {
+      const chosenType = (curr.choices ?? []).find((c) => c.text === next.playerChoice)?.type ?? 'continue';
       edges.push({
         from: curr._id.toString(),
         to: next._id.toString(),
         choiceText: curr.playerChoice,
-        choiceType: 'continue',
+        choiceType: chosenType,
         isChosen: true,
         arcIndex,
       });
@@ -142,9 +145,10 @@ export async function peekGhostThread(
 
   await verifyPlaythroughOwnership(playthroughId, userId);
 
-  // Get the chapter and its choices
+  // Get the chapter and its choices — scoped to THIS playthrough (a chapter
+  // id from another playthrough must not leak its choices via peek).
   const chapter = await Chapter.findById(currentChapterId).lean();
-  if (!chapter) {
+  if (!chapter || chapter.playthroughId.toString() !== playthroughId) {
     throw new Error('Chapter not found');
   }
 
@@ -172,6 +176,15 @@ export async function peekGhostThread(
   // scenario so it returns an outline that serves as the alternate description.
   const whatIfChoice = `What if the player had chosen "${choice.text}" instead of "${chapter.playerChoice}" at chapter ${chapter.chapterIndex}? Describe the alternate immediate outcome in 2-3 sentences, in ${language}.`;
 
+  // Truncate the snapshot at the peeked chapter so the alternate timeline is
+  // NOT contaminated by chapters written after it in the real timeline.
+  // (Entity state is still current — full point-in-time rebuilds are out of
+  // scope — but the chapter prose the agent reasons over stops at the fork.)
+  const snapshot = await buildWorldSnapshot({ playthroughId, playerChoice: whatIfChoice, language });
+  snapshot.arc.recentChapters = snapshot.arc.recentChapters.filter(
+    (c) => c.chapterIndex <= chapter.chapterIndex,
+  );
+
   const contextOutput = await runContextAgent({
     playthroughId,
     currentArcId: chapter.arcId.toString(),
@@ -180,6 +193,7 @@ export async function peekGhostThread(
     model: contextHandle.model,
     providerOptions: contextHandle.providerOptions,
     language,
+    snapshot,
   });
 
   return {

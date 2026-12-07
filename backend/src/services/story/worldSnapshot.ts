@@ -11,6 +11,7 @@ import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { Organization } from '../../models/Organization';
 import { MapNode, visibleMapNodeFilter } from '../../models/MapNode';
+import { Echo } from '../../models/Echo';
 import type {
   IWorldSnapshot,
   IMapNodeRef,
@@ -299,8 +300,36 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   // Completed chapters only: the current chapter's placeholder (and any
   // failed ones) must not count toward consequence maturity delays.
   const chapterCount = await Chapter.countDocuments({ playthroughId, status: 'completed' });
-  const matureSeeds = allConsequences.filter((s) => chapterCount >= s.triggerChapterIndex + s.minChapterDelay);
+
+  // Pending echoes: advance due planted echoes to 'approaching', then load
+  // the unresolved set into the snapshot so context/writer can weave them
+  // in and resolve them in-story (previously echoes never re-entered the
+  // story at all).
+  await Echo.updateMany(
+    { playthroughId, status: 'planted', targetChapterIndex: { $lte: chapterCount } },
+    { $set: { status: 'approaching' } },
+  );
+  const pendingEchoDocs = await Echo.find({ playthroughId, status: { $in: ['planted', 'approaching'] } })
+    .sort({ targetChapterIndex: 1 })
+    .limit(10)
+    .lean();
+  const pendingEchoes = pendingEchoDocs.map((e) => ({
+    id: e._id.toString(),
+    description: e.description,
+    type: e.type,
+    targetChapterIndex: e.targetChapterIndex,
+    triggerChapterIndex: e.triggerChapterIndex,
+  }));
+  // Maturity window: due seeds surface for 10 chapters, then expire from
+  // the prompt instead of being re-pumped forever when never activated.
+  const MATURE_WINDOW = 10;
+  const matureSeeds = allConsequences.filter(
+    (s) =>
+      chapterCount >= s.triggerChapterIndex + s.minChapterDelay &&
+      chapterCount <= s.triggerChapterIndex + s.minChapterDelay + MATURE_WINDOW,
+  );
   const consequenceRefs: IConsequenceSeedRef[] = matureSeeds.map((s) => ({
+    id: s._id.toString(),
     description: s.description,
     impact: s.impact,
     tags: s.tags,
@@ -364,6 +393,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     organizations: organizationRefs,
     relationships: relationshipRefs,
     matureConsequences: consequenceRefs,
+    pendingEchoes,
     activeCombat,
     templates: {
       resource: (world.resourceTemplates || []) as IWorldSnapshot['templates']['resource'],

@@ -7,6 +7,7 @@ import { CombatEncounter, ICombatEncounterDocument } from '../models/CombatEncou
 import { Character } from '../models/Character';
 import { updateStat } from './characterService';
 import { findHealthStat } from '../utils/entityStats';
+import { checkAchievements } from './achievementService';
 import { addXp, XP_REWARDS } from './progressionService';
 import { emit } from './sseManager';
 import { buildCombatContext } from './story/combatContext';
@@ -241,6 +242,15 @@ RULES:
         await updateQuestProgress(userId, 'win_combat', 1);
       } catch (qErr) {
         console.error('Failed to update win_combat quest progress:', qErr);
+      }
+      // Evaluate combat achievements now (previously only on the next chapter).
+      try {
+        await checkAchievements(userId, {
+          type: 'combat_won',
+          data: { playthroughId: encounter.playthroughId.toString() },
+        });
+      } catch (aErr) {
+        console.error('Failed to check combat achievements:', aErr);
       }
     } catch (err) {
       console.error('Failed to award combat XP:', err);
