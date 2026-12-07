@@ -25,6 +25,8 @@ export default {
     generationFailed: 'Chapter generation failed',
     generationFailedHint: 'Something went wrong while generating this chapter. You can retry with the same choice.',
     retryGeneration: 'Retry Generation',
+    loadStateFailed: 'Could not load the story. Your place is kept — try again.',
+    loadStateRetry: 'Retry loading',
     updatingGameState: 'Updating game state...',
     toolsFailedTitle: 'Game state update failed',
     toolsFailedHint: 'The chapter content was saved, but updating characters, items, and choices failed. You can retry the update without regenerating the chapter.',

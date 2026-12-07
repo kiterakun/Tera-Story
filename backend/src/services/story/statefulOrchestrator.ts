@@ -31,6 +31,8 @@ export interface GenerationCallbacks {
   onToken?: (token: string) => void;
   onToolsStart?: () => void;
   onToolsComplete?: () => void;
+  /** Client disconnect/cancel — aborts in-flight LLM streams. */
+  signal?: AbortSignal;
 }
 
 const PHASE_ORDER: GenerationPhase[] = [
@@ -110,6 +112,7 @@ async function runContextPhase(
   registry: ReturnType<typeof createUserProviderRegistry>,
   settings: { language: string },
   snapshot: import('../../types/agent.types').IWorldSnapshot,
+  signal?: AbortSignal,
 ): Promise<import('../../types/agent.types').IContextOutput> {
   if (state.contextOutput) {
     return state.contextOutput;
@@ -127,6 +130,7 @@ async function runContextPhase(
         providerOptions: contextHandle.providerOptions,
         language: settings.language,
         snapshot,
+        signal,
       });
       // Cache INSIDE the retried operation: completePhase runs only after the
       // operation returns, so a crash after completing the phase but before
@@ -200,6 +204,7 @@ async function runWritingPhase(
         // here too doubled the LLM call and made tools failures look like
         // writing failures (resume then rewrote already-saved prose).
         proseOnly: true,
+        signal: callbacks.signal,
         onToken: callbacks.onToken,
       });
       return output;
@@ -290,6 +295,7 @@ async function runToolsPhase(
         providerOptions: writerHandle.providerOptions,
         language: settings.language,
         skipPass1: true,
+        signal: callbacks.signal,
         onToolsStart: callbacks.onToolsStart,
         onToolsComplete: callbacks.onToolsComplete,
         onToolCall: handleToolCall,
@@ -577,7 +583,7 @@ async function runGenerationFromState(
     }
 
     if (phase === 'context') {
-      contextOutput = await runContextPhase(state, chapter, registry, { language }, snapshot);
+      contextOutput = await runContextPhase(state, chapter, registry, { language }, snapshot, callbacks.signal);
     } else if (phase === 'writing') {
       if (!contextOutput) throw new Error('Missing context output before writing phase');
       writerResult = await runWritingPhase(state, chapter, contextOutput, registry, { language }, callbacks, playthrough.worldId.toString(), snapshot);
@@ -667,7 +673,8 @@ export async function generateChapterStream(
   userId: string,
   onToken: (token: string) => void,
   onToolsStart?: () => void,
-  onToolsComplete?: () => void
+  onToolsComplete?: () => void,
+  signal?: AbortSignal
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId);
 
@@ -680,7 +687,7 @@ export async function generateChapterStream(
     modelSnapshot: prep.settings.aiSettings,
   });
 
-  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete };
+  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete, signal };
 
   await log(playthroughId, userId, 'chapter_generation_started', 'info', 'Chapter generation started (stream)', {
     chapterId: prep.chapter._id.toString(),
@@ -701,7 +708,8 @@ export async function resumeChapter(
   userId: string,
   onToken?: (token: string) => void,
   onToolsStart?: () => void,
-  onToolsComplete?: () => void
+  onToolsComplete?: () => void,
+  signal?: AbortSignal
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const playthrough = await Playthrough.findById(playthroughId);
   if (!playthrough) throw new Error('Playthrough not found');
@@ -720,7 +728,7 @@ export async function resumeChapter(
   }
   if (state.status === 'completed') throw new Error('Generation already completed');
 
-  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete };
+  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete, signal };
 
   await log(playthroughId, userId, 'chapter_retried', 'info', 'User resumed chapter generation', {
     chapterId: state.chapterId.toString(),

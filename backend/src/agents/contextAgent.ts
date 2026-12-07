@@ -26,6 +26,8 @@ export interface ContextAgentParams {
   recentChapterLimit?: number;
   /** Pre-built deterministic snapshot. When omitted, one is built from the DB. */
   snapshot?: IWorldSnapshot;
+  /** Aborts the LLM stream when the client disconnects/cancels. */
+  signal?: AbortSignal;
 }
 
 export type ContextOutput = IContextOutput;
@@ -41,7 +43,7 @@ function getSystemPrompt(language: string): string {
 export async function runContextAgent(
   params: ContextAgentParams
 ): Promise<ContextOutput> {
-  const { playerChoice, model, providerOptions, language } = params;
+  const { playerChoice, model, providerOptions, language, signal } = params;
 
   const snapshot =
     params.snapshot ??
@@ -218,6 +220,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
   const result = streamText({
     model,
     providerOptions,
+    abortSignal: signal,
     system: getSystemPrompt(language),
     prompt: userPrompt,
     temperature: 0.3,

@@ -50,6 +50,8 @@ export interface WriterAgentParams {
   skipPass1?: boolean;
   /** If true, run Pass 1 (prose) only and return before Pass 2 (tools phase runs it separately). */
   proseOnly?: boolean;
+  /** Aborts the underlying LLM streams when the client disconnects/cancels. */
+  signal?: AbortSignal;
   /** Optional callback for each text token during Pass 1 streaming */
   onToken?: (token: string) => void;
   /** Called when Pass 2 (tools) starts */
@@ -179,6 +181,7 @@ export async function runWriterAgent(
     maxSteps = 3,
     skipPass1 = false,
     proseOnly = false,
+    signal,
     onToken,
     onToolsStart,
     onToolsComplete,
@@ -388,6 +391,7 @@ ${cleanProseInstruction}`.trim();
     const writeStream = streamText({
       model,
       providerOptions,
+      abortSignal: signal,
       system: getWriterSystemPrompt(language),
       prompt: writePrompt,
     });
@@ -538,6 +542,7 @@ Call all applicable tools NOW. Do NOT output any text — ONLY tool calls. You m
   const toolStream = streamText({
     model,
     providerOptions,
+    abortSignal: signal,
     system: getToolsSystemPrompt(language),
     prompt: toolsPrompt,
     tools,
@@ -621,6 +626,7 @@ Do NOT output any text — ONLY call generateChoices.`.trim();
     const retryStream = streamText({
       model,
       providerOptions,
+      abortSignal: signal,
       system: getToolsSystemPrompt(language),
       prompt: retryPrompt,
       tools: { generateChoices: choicesTool },
@@ -656,6 +662,7 @@ ${chapterContent}`.trim();
         const langStream = streamText({
           model,
           providerOptions,
+          abortSignal: signal,
           system: getToolsSystemPrompt(language),
           prompt: langPrompt,
         });

@@ -33,6 +33,15 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   const [generationState, setGenerationState] = useState<GenerationState | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
   const isGeneratingRef = useRef(false);
+  // Resolver of the in-flight stream promise. Aborting a stream (cancel or a
+  // superseding generation) never reaches onComplete/onError, so without
+  // settling here the awaiting caller would hang forever.
+  const pendingResolveRef = useRef<((value: GenerateChapterResponse | null) => void) | null>(null);
+  const settlePending = useCallback((value: GenerateChapterResponse | null) => {
+    const resolve = pendingResolveRef.current;
+    pendingResolveRef.current = null;
+    resolve?.(value);
+  }, []);
 
   // Abort active stream on unmount
   useEffect(() => {
@@ -66,8 +75,10 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   }, []);
 
   const generateChapterStream = useCallback((playthroughId: string, choice: string): Promise<GenerateChapterResponse | null> => {
-    // Guard against overlapping streams
+    // Guard against overlapping streams: settle the superseded caller's
+    // promise (null) before aborting its stream, so it never hangs.
     if (isGeneratingRef.current) {
+      settlePending(null);
       cancelRef.current?.();
     }
     isGeneratingRef.current = true;
@@ -80,6 +91,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
     setGenerationState(null);
 
     return new Promise((resolve) => {
+      pendingResolveRef.current = resolve;
       const { cancel } = storyApi.generateChapterStream(playthroughId, choice, {
         onToken: (token) => {
           setStreamingText((prev) => prev + token);
@@ -92,25 +104,27 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
           setIsGenerating(false);
           setIsStreaming(false);
           setStreamPhase('');
-          resolve(data);
+          settlePending(data);
         },
-        onError: (err) => {
+        onError: (err, details) => {
           isGeneratingRef.current = false;
           setError(err);
+          setErrorDetails(details ?? null);
           setIsGenerating(false);
           setIsStreaming(false);
           setStreamPhase('');
-          resolve(null);
+          settlePending(null);
         },
       });
 
       cancelRef.current = cancel;
     });
-  }, []);
+  }, [settlePending]);
 
   const resumeChapter = useCallback((playthroughId: string): Promise<GenerateChapterResponse | null> => {
-    // Guard against overlapping streams
+    // Guard against overlapping streams (settle superseded caller first)
     if (isGeneratingRef.current) {
+      settlePending(null);
       cancelRef.current?.();
     }
     isGeneratingRef.current = true;
@@ -121,6 +135,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
     setErrorDetails(null);
 
     return new Promise((resolve) => {
+      pendingResolveRef.current = resolve;
       const { cancel } = storyApi.resumeChapterStream(playthroughId, {
         onToken: (token) => {
           setStreamingText((prev) => prev + token);
@@ -134,7 +149,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
           setIsStreaming(false);
           setStreamPhase('');
           setGenerationState(null);
-          resolve(data);
+          settlePending(data);
         },
         onError: (err, details) => {
           isGeneratingRef.current = false;
@@ -143,22 +158,23 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
           setIsGenerating(false);
           setIsStreaming(false);
           setStreamPhase('');
-          resolve(null);
+          settlePending(null);
         },
       });
 
       cancelRef.current = cancel;
     });
-  }, []);
+  }, [settlePending]);
 
   const cancelStream = useCallback(() => {
+    settlePending(null);
     cancelRef.current?.();
     cancelRef.current = null;
     isGeneratingRef.current = false;
     setIsGenerating(false);
     setIsStreaming(false);
     setStreamPhase('');
-  }, []);
+  }, [settlePending]);
 
   const retryChapter = useCallback(async (chapterId: string): Promise<GenerateChapterResponse | null> => {
     setIsGenerating(true);

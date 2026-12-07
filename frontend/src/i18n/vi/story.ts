@@ -25,6 +25,8 @@ export default {
     generationFailed: 'Tạo chương thất bại',
     generationFailedHint: 'Đã xảy ra lỗi khi tạo chương này. Bạn có thể thử lại với cùng lựa chọn.',
     retryGeneration: 'Thử lại',
+    loadStateFailed: 'Không tải được câu chuyện. Vị trí của bạn vẫn được giữ — hãy thử lại.',
+    loadStateRetry: 'Tải lại',
     updatingGameState: 'Đang cập nhật trạng thái trò chơi...',
     toolsFailedTitle: 'Cập nhật trạng thái trò chơi thất bại',
     toolsFailedHint: 'Nội dung chương đã được lưu, nhưng cập nhật nhân vật, vật phẩm và lựa chọn thất bại. Bạn có thể thử lại mà không cần tạo lại chương.',

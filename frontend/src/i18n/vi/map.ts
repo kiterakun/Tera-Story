@@ -17,6 +17,7 @@ export default {
     loading: 'Đang tải dữ liệu địa điểm...',
     error: 'Tải địa điểm thất bại',
     retry: 'Thử lại',
+    backToStory: 'Quay lại câu chuyện',
     emptyTitle: 'Chưa phát hiện Địa điểm',
     emptyHint: 'Cuộc hành trình chưa bắt đầu. Tạo một lượt chơi để bắt đầu khám phá thế giới.',
     emptySubtitle: 'Hành trình của bạn chưa bắt đầu. Hãy khởi động một playthrough để khám phá thế giới.',

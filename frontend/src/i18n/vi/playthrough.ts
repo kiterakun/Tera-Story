@@ -42,6 +42,8 @@ export default {
     restore: 'Khôi Phục',
     viewDetail: 'Xem chi tiết',
     archivedEntities: 'Thực Thể Đã Lưu Trữ',
+    archiveFetchFailed: 'Không tải được thực thể đã lưu trữ',
+    archiveRestoreFailed: 'Không khôi phục được thực thể',
     noArchived: 'Chưa có thực thể nào được lưu trữ.',
     noOrganizations: 'Chưa phát hiện tổ chức nào.',
     noCompanions: 'Chưa có đồng hành nào.',

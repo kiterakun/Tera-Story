@@ -17,6 +17,7 @@ export default {
     loading: 'Loading location data...',
     error: 'Failed to load locations',
     retry: 'Retry',
+    backToStory: 'Back to story',
     emptyTitle: 'No Locations Discovered',
     emptyHint: 'Your journey has not yet begun. Start a playthrough to begin exploring the world.',
     emptySubtitle: 'Your journey has not yet begun. Start a playthrough to begin exploring the world.',

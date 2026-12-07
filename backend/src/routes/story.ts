@@ -107,9 +107,11 @@ router.post(
 
     activeGenerations.add(playthroughId);
 
-    // Handle client disconnect
+    // Handle client disconnect: stop writing SSE AND abort the LLM streams
+    // so a cancelled generation frees its slot instead of running to the end.
+    const abortController = new AbortController();
     let clientDisconnected = false;
-    req.on('close', () => { clientDisconnected = true; });
+    req.on('close', () => { clientDisconnected = true; abortController.abort(); });
 
     const sendSSE = (event: string, data: unknown) => {
       if (clientDisconnected) return;
@@ -130,7 +132,8 @@ router.post(
         userId,
         (token: string) => sendSSE('token', { token }),
         () => sendSSE('phase', { phase: 'tools', message: 'Updating game state...' }),
-        () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' })
+        () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' }),
+        abortController.signal
       );
 
       // Reload chapter to include choices and tool results
@@ -181,8 +184,9 @@ router.post(
 
     activeGenerations.add(playthroughId);
 
+    const abortController = new AbortController();
     let clientDisconnected = false;
-    req.on('close', () => { clientDisconnected = true; });
+    req.on('close', () => { clientDisconnected = true; abortController.abort(); });
 
     const sendSSE = (event: string, data: unknown) => {
       if (clientDisconnected) return;
@@ -200,7 +204,8 @@ router.post(
         userId,
         (token: string) => sendSSE('token', { token }),
         () => sendSSE('phase', { phase: 'tools', message: 'Updating game state...' }),
-        () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' })
+        () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' }),
+        abortController.signal
       );
 
       const updatedChapter = await Chapter.findById(result.chapter?._id).lean();

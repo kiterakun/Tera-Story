@@ -28,6 +28,7 @@ interface ReaderContentProps {
   generationState: GenerationState | null;
   recentEvents: EventLogEntry[];
   error: string | null;
+  errorDetails?: { phase?: string; details?: string } | null;
   choices: Choice[];
   playthroughId: string;
   activeCombat: CombatEncounter | null;
@@ -63,6 +64,7 @@ export function ReaderContent({
   generationState,
   recentEvents,
   error,
+  errorDetails,
   choices,
   playthroughId,
   activeCombat,
@@ -165,6 +167,7 @@ export function ReaderContent({
           <ChapterStatusOverlay
             status="failed"
             error={error}
+            errorDetails={errorDetails}
             onRetry={onRetry}
             onChangeSettings={onChangeSettings}
           />
@@ -174,6 +177,7 @@ export function ReaderContent({
           <ChapterStatusOverlay
             status="awaiting-user"
             error={error}
+            errorDetails={errorDetails}
             generationState={generationState}
             recentEvents={recentEvents}
             onResume={onResume}
@@ -199,7 +203,7 @@ export function ReaderContent({
         )}
 
         {error && !isLatestFailed && !isGenerating && (
-          <ChapterStatusOverlay status="generic-error" error={error} />
+          <ChapterStatusOverlay status="generic-error" error={error} errorDetails={errorDetails} />
         )}
 
         {/* Combat Panel — active combat encounter */}

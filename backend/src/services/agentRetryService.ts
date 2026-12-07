@@ -32,6 +32,8 @@ function isContextOverflowError(err?: unknown): boolean {
 }
 
 function isRetryableError(err?: unknown): boolean {
+  // Client disconnect / abort: never retry an intentionally cancelled call.
+  if (err && typeof err === 'object' && (err as { name?: unknown }).name === 'AbortError') return false;
   // Context-window overflow is permanent for this model — retrying just wastes
   // tokens and time. The user must switch models or summarize the arc.
   if (isContextOverflowError(err)) return false;

@@ -40,7 +40,7 @@ export function generateChapterStream(
     onToken: (token: string) => void;
     onPhase?: (phase: string, message: string) => void;
     onComplete: (data: GenerateChapterResponse) => void;
-    onError: (error: string) => void;
+    onError: (error: string, details?: { phase?: string; details?: string }) => void;
   }
 ): { cancel: () => void } {
   const controller = new AbortController();
@@ -69,7 +69,7 @@ export function generateChapterStream(
     .then(async (response) => {
       if (!response.ok) {
         const err = await response.json().catch(() => ({ error: 'Stream failed' }));
-        callbacks.onError(err.error || 'Stream failed');
+        callbacks.onError(err.error || 'Stream failed', { phase: err.phase, details: err.details });
         return;
       }
 
@@ -107,7 +107,7 @@ export function generateChapterStream(
               if (eventType === 'complete') {
                 settle(() => callbacks.onComplete(data));
               } else if (eventType === 'error') {
-                settle(() => callbacks.onError(data.error));
+                settle(() => callbacks.onError(data.error, { phase: data.phase, details: data.details }));
               }
             } catch { /* skip malformed data */ }
             eventType = '';
@@ -137,7 +137,7 @@ export function generateChapterStream(
               } else if (eventType === 'complete') {
                 settle(() => callbacks.onComplete(data));
               } else if (eventType === 'error') {
-                settle(() => callbacks.onError(data.error));
+                settle(() => callbacks.onError(data.error, { phase: data.phase, details: data.details }));
               }
             } catch { /* skip malformed data */ }
             eventType = '';
@@ -236,7 +236,7 @@ export function resumeChapterStream(
     .then(async (response) => {
       if (!response.ok) {
         const err = await response.json().catch(() => ({ error: 'Resume failed' }));
-        callbacks.onError(err.error || 'Resume failed');
+        callbacks.onError(err.error || 'Resume failed', { phase: err.phase, details: err.details });
         return;
       }
 

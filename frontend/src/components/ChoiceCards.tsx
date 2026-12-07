@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Star, ArrowRight, Sparkles, AlertTriangle, X, MapPin, Loader2 } from 'lucide-react';
 import { Spinner } from '../design-system/Spinner';
 import { cn, Input } from '../design-system';
@@ -57,9 +57,21 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
     setTravelLoading(true);
     try {
       const pt = await getPlaythrough(playthroughId);
-      const { nodes } = await getMapTree(pt.worldId, playthroughId);
+      // GET /playthroughs/:id populates worldId to { _id, name } — extract
+      // the id (using the object directly produced "/map/[object Object]/tree").
+      const worldIdValue: unknown = pt.worldId;
+      const worldIdStr =
+        typeof worldIdValue === 'string'
+          ? worldIdValue
+          : (worldIdValue as { _id?: string } | null)?._id;
+      if (!worldIdStr) return;
+      const { nodes } = await getMapTree(worldIdStr, playthroughId);
       const byId: Record<string, string> = {};
-      for (const n of nodes) byId[n._id] = n.name;
+      for (const n of nodes) {
+        // Never name an undiscovered place the player has not found yet.
+        if (n.status === 'undiscovered') continue;
+        byId[n._id] = n.name;
+      }
       setTravelNames((prev) => {
         const next = { ...prev };
         for (const id of travelIds) {
@@ -74,6 +86,16 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
       setTravelLoading(false);
     }
   };
+
+  // Resolve destination names as soon as travel choices appear — hover-only
+  // resolution left touch/keyboard users without the destination label.
+  const resolveRef = useRef(resolveTravelNames);
+  resolveRef.current = resolveTravelNames;
+  const travelKey = travelIds.join('|');
+  useEffect(() => {
+    if (!travelKey) return;
+    void resolveRef.current();
+  }, [travelKey]);
 
   const handleEnrichChoice = async () => {
     if (!customChoice.trim() || isEnriching) return;

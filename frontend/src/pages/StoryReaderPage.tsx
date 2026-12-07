@@ -10,7 +10,7 @@ import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
-import { Swords, Compass, ScrollText, Sparkles, Layers } from 'lucide-react';
+import { Swords, Compass, ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
@@ -92,11 +92,17 @@ function toCombatResolvedEvent(value: unknown): CombatResolvedEvent {
 }
 
 function toEntityUpdatedEvent(value: unknown): EntityUpdatedEvent {
-  return isRecord(value) ? {
-    entityType: typeof value.entityType === 'string' ? value.entityType : undefined,
+  if (!isRecord(value)) return {};
+  // Backend emits { playthroughId, tool, result } — the display name lives
+  // in the tool result (name / characterName), the kind in the tool name.
+  const result = isRecord(value.result) ? value.result : {};
+  return {
+    entityType: typeof value.tool === 'string' ? value.tool : undefined,
     entityId: typeof value.entityId === 'string' ? value.entityId : undefined,
-    name: typeof value.name === 'string' ? value.name : undefined,
-  } : {};
+    name:
+      (typeof result.name === 'string' ? result.name : undefined) ??
+      (typeof result.characterName === 'string' ? result.characterName : undefined),
+  };
 }
 
 export default function StoryReaderPage() {
@@ -107,6 +113,12 @@ export default function StoryReaderPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [isLoadingState, setIsLoadingState] = useState(true);
+  // Story-state load failed (transient): keep whatever chapters are already
+  // on screen and offer a retry instead of blanking the reader.
+  const [storyStateError, setStoryStateError] = useState(false);
+  // True once the first fetchCharacters for this playthrough has settled
+  // (success OR failure) — the protagonist guard must wait for it.
+  const [charactersSettled, setCharactersSettled] = useState(false);
   // Whether the backend is actively generating (from GET /story/:id/state,
   // backed by the server's in-memory activeGenerations set). This survives a
   // page refresh / network drop: the backend keeps generating even after the
@@ -142,7 +154,7 @@ export default function StoryReaderPage() {
     xpToNext: 0,
   });
   
-  const { isGenerating, isRetryingTools, isStreaming, streamingText, streamPhase, error, generationState, isAwaitingUser, generateChapterStream, retryChapter, retryTools, resumeChapter, setGenerationState, clearError } = useChapterGeneration();
+  const { isGenerating, isRetryingTools, isStreaming, streamingText, streamPhase, error, errorDetails, generationState, isAwaitingUser, generateChapterStream, retryChapter, retryTools, resumeChapter, setGenerationState, clearError } = useChapterGeneration();
 
   // Effective generating state: a local stream may be running (isGenerating)
   // OR the backend may still be generating after a refresh / dropped stream
@@ -161,6 +173,7 @@ export default function StoryReaderPage() {
   const fetchItems = useStoryStore(s => s.fetchItems);
   const fetchSpecialItems = useStoryStore(s => s.fetchSpecialItems);
   const fetchOrganizations = useStoryStore(s => s.fetchOrganizations);
+  const fetchArcs = useStoryStore(s => s.fetchArcs);
   const fetchPlaythrough = useStoryStore(s => s.fetchPlaythrough);
   const playthrough = useStoryStore(s => s.currentPlaythrough);
   const invalidateCharacters = useStoryStore(s => s.invalidateCharacters);
@@ -266,7 +279,10 @@ export default function StoryReaderPage() {
       loadStoryState(requestId);
       refreshGenerationState(requestId);
       fetchPlaythrough(playthroughId).catch(console.error);
-      fetchCharacters(playthroughId).catch(console.error);
+      setCharactersSettled(false);
+      fetchCharacters(playthroughId)
+        .catch(console.error)
+        .finally(() => setCharactersSettled(true));
       fetchItems(playthroughId).catch(console.error);
       fetchSpecialItems(playthroughId).catch(console.error);
       loadRelationships(requestId);
@@ -355,13 +371,23 @@ export default function StoryReaderPage() {
       setChoices(state.choices || []);
       setIsNewGame(state.isNewGame || false);
       setBackendGenerating(Boolean(state.isGenerating));
+      setStoryStateError(false);
+      // Refresh currentPlaythrough (currentNodeId/travelStatus move during
+      // generation) without a full fetchPlaythrough reset of the slices.
+      if (state.playthrough) {
+        useStoryStore.setState({ currentPlaythrough: state.playthrough });
+      }
     } catch (error) {
       if (requestId !== undefined && requestId !== requestIdRef.current) return;
       console.error('Failed to load story state:', error);
-      // Clear stale data to prevent cross-playthrough leak
-      setChapters([]);
-      setChoices([]);
-      setContextTokens(null);
+      // Keep whatever is already on screen (a transient reload failure must
+      // not blank a chapter the user is reading) and surface a retry banner.
+      // Only an initial load with nothing to show clears to the empty state.
+      setStoryStateError(true);
+      if (chapters.length === 0) {
+        setChoices([]);
+        setContextTokens(null);
+      }
     } finally {
       if (requestId === undefined || requestId === requestIdRef.current) {
         setIsLoadingState(false);
@@ -376,6 +402,8 @@ export default function StoryReaderPage() {
       fetchCharacters(playthroughId),
       fetchItems(playthroughId),
       fetchSpecialItems(playthroughId),
+      fetchArcs(playthroughId),
+      ...(resolvedWorldId ? [fetchOrganizations(resolvedWorldId, playthroughId)] : []),
       loadRelationships(),
       loadActiveCombat(),
       loadConsequences(true),
@@ -641,7 +669,7 @@ export default function StoryReaderPage() {
     return <div className="max-w-7xl mx-auto p-8"><LoadingSkeleton variant="story" /></div>;
   }
 
-  if (!isLoadingState && !protagonist) {
+  if (!isLoadingState && charactersSettled && !protagonist) {
     return (
       <ProtagonistGuard 
         worldId={resolvedWorldId} 
@@ -715,6 +743,20 @@ export default function StoryReaderPage() {
             element is only a shareable/bookmarkable target, never scrolled to. */}
         <div id="section-game" className="scroll-mt-24" aria-hidden="true" />
         
+        {storyStateError && (
+          <div role="alert" className="mx-4 sm:mx-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/[0.06] px-4 py-3">
+            <p className="text-sm text-danger">{t.storyReader.loadStateFailed}</p>
+            <button
+              type="button"
+              onClick={() => void loadStoryState()}
+              className="inline-flex items-center gap-2 rounded-xl bg-danger-soft hover:bg-danger-soft text-danger px-4 py-2 text-sm font-medium transition-colors min-h-[44px] focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              {t.storyReader.loadStateRetry}
+            </button>
+          </div>
+        )}
+
         <ReaderContent
           isNewGame={isNewGame}
           chapters={chapters}
@@ -733,6 +775,7 @@ export default function StoryReaderPage() {
           generationState={generationState}
           recentEvents={recentEvents}
           error={error}
+          errorDetails={errorDetails}
           choices={choices}
           playthroughId={playthroughId!}
           activeCombat={activeCombat}

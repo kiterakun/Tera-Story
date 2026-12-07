@@ -38,7 +38,7 @@ vi.mock('../../services/mapApi', () => ({
 }));
 
 vi.mock('../../services/playthroughApi', () => ({
-  getPlaythrough: vi.fn().mockResolvedValue({ worldId: 'w1' }),
+  getPlaythrough: vi.fn().mockResolvedValue({ worldId: { _id: 'w1', name: 'World One' } }),
 }));
 
 const defaultChoices = [

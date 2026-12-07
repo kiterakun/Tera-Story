@@ -11,6 +11,7 @@ interface ChapterStatusOverlayProps {
   streamingText?: string;
   streamPhase?: string;
   error?: string | null;
+  errorDetails?: { phase?: string; details?: string } | null;
   generationState?: GenerationState | null;
   recentEvents?: EventLogEntry[];
   onRetry?: () => void;
@@ -34,11 +35,21 @@ function phaseLabelKey(phase?: string): PhaseLabelKey {
     case 'context': return 'phaseContext';
     case 'writing': return 'phaseWriting';
     case 'tools': return 'phaseTools';
+    // Stream-only phases emitted by the backend route (not persisted phases).
+    case 'tools_complete': return 'phasePostEffects';
+    case 'resuming': return 'phaseContext';
     case 'post_effects': return 'phasePostEffects';
     case 'travel': return 'phaseTravel';
     case 'complete': return 'phaseComplete';
     default: return 'phaseWriting';
   }
+}
+
+/** Map stream-only phase names onto the persisted pipeline order. */
+function normalizeStreamPhase(phase?: string): string {
+  if (phase === 'tools_complete') return 'post_effects';
+  if (phase === 'resuming') return 'context';
+  return phase ?? 'writing';
 }
 
 export function ChapterStatusOverlay({
@@ -47,6 +58,7 @@ export function ChapterStatusOverlay({
   streamingText,
   streamPhase,
   error,
+  errorDetails,
   generationState,
   recentEvents,
   onRetry,
@@ -68,7 +80,7 @@ export function ChapterStatusOverlay({
     // Ordered pipeline so the reader can see how far along generation is,
     // including after a refresh (phase falls back to the persisted phase).
     const phaseOrder = ['context', 'writing', 'tools', 'post_effects', 'travel'] as const;
-    const activeIdx = Math.max(0, phaseOrder.indexOf((streamPhase as (typeof phaseOrder)[number]) ?? 'writing'));
+    const activeIdx = Math.max(0, phaseOrder.indexOf(normalizeStreamPhase(streamPhase) as (typeof phaseOrder)[number]));
 
     return (
       <div
@@ -140,7 +152,7 @@ export function ChapterStatusOverlay({
 
   // Awaiting user (auto-retries exhausted)
   if (status === 'awaiting-user') {
-    const failedPhase = generationState?.error?.failedPhase;
+    const failedPhase = generationState?.error?.failedPhase ?? errorDetails?.phase;
     const attemptCount = failedPhase
       ? generationState?.phases.find((p) => p.phase === failedPhase)?.attempts ?? 0
       : 0;
@@ -239,6 +251,11 @@ export function ChapterStatusOverlay({
           <div className="flex-1">
             <p className="text-sm font-sans font-medium text-danger">{t.storyReader.generationFailed}</p>
             <p className="text-xs font-sans text-ink-2/50 mt-1">{error || t.storyReader.generationFailedHint}</p>
+            {errorDetails?.phase && (
+              <p className="text-xs font-sans text-ink-2/40 mt-1">
+                {t.storyReader[phaseLabelKey(errorDetails.phase)]}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2 mt-4">
               {onRetry && (
                 <button

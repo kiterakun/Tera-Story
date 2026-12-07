@@ -42,6 +42,8 @@ export default {
     restore: 'Restore',
     viewDetail: 'View detail',
     archivedEntities: 'Archived Entities',
+    archiveFetchFailed: 'Failed to fetch archived entities',
+    archiveRestoreFailed: 'Failed to restore entity',
     noArchived: 'No archived entities.',
     noOrganizations: 'No organizations discovered yet.',
     noCompanions: 'No companions acquired yet.',
