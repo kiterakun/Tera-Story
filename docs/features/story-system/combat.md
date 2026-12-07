@@ -1,0 +1,49 @@
+# Combat (encounter chiến đấu theo lượt)
+
+Combat là encounter **turn-based** do AI điều phối, tách khỏi luồng sinh prose. Model dùng chính **Writer Agent** (`registry.getWriterModel()`).
+
+## Thành phần
+
+| Thành phần | File | Vai trò |
+|---|---|---|
+| Model | `backend/src/models/CombatEncounter.ts` | Lưu combatants, rounds, status, availableActions, `xpAwarded` (idempotent) |
+| Tool khởi tạo | `backend/src/tools/initiateCombat.ts` | Writer Pass 2 gọi khi chương bắt đầu trận đánh; idempotent theo chương |
+| Service | `backend/src/services/combatService.ts` | `resolveCombatAction`: gọi AI phân giải 1 hiệp, áp damage, sync HP, XP, append narrative, SSE |
+| Context builder | `backend/src/services/story/combatContext.ts` | Dựng context giàu (WorldSnapshot + chương hiện tại + combat state) |
+| Snapshot cache | `backend/src/services/story/snapshotCache.ts` | Cache WorldSnapshot ngắn hạn (TTL 5 phút) theo `playthroughId+chapterId`; invalidate khi combat kết thúc |
+| Route | `backend/src/routes/combat.ts` | `GET …/combat`, `POST /combat/:id/action` |
+| Frontend | `frontend/src/components/CombatPanel.tsx` | Hiển thị encounter, nút action, thanh HP; đồng bộ qua SSE `combat:resolved` |
+
+## Thời điểm xuất hiện
+
+Theo `workflow.md`: `context → writing (Pass 1 prose) → tools (Pass 2 initiateCombat) → …`. Combat **không chèn giữa prose**; nó xuất hiện ở **cuối chương** (sau khi prose viết xong, kết tại endingHook ngay trước khi trận đánh bùng nổ).
+
+## Context của AI combat (`buildCombatContext`)
+
+Tái dùng `buildWorldSnapshot` (nguồn tất định dùng chung Context/Writer) + nội dung chương hiện tại, gồm các block:
+
+- **WORLD**: name/genre/description + premise + director (tone/pacing/style)
+- **STORY BACKGROUND**: tóm tắt arc cũ + bridge (chương hiện tại KHÔNG lặp ở đây — đã có block CURRENT CHAPTER)
+- **CURRENT CHAPTER**: prose chương hiện tại (cap 6000 ký tự, giữ **phần cuối** dẫn vào trận đánh)
+- **GEOGRAPHY**: `buildMapGeographyBlock(mapTree, movement)` — vị trí hiện tại + lân cận + reachable
+- **PROTAGONIST** và **COMBATANTS**: hồ sơ đầy đủ (description/personality/background/goals/appearance/dynamicStats; **bỏ key HP/health/生命** vì HP chuẩn đã ở COMBAT STATE, tránh mâu thuẫn giữa chừng)
+- **ITEMS**, **SPECIAL ITEMS / ABILITIES** (dùng được trong combat)
+- **RELATIONSHIPS**, **ORGANIZATIONS**, **MATURE CONSEQUENCES**
+- **COMBAT STATE**: scene, round, HP 2 phe, 3 hiệp gần nhất, player action
+
+System prompt yêu cầu: bám context (địa lý/tính cách/ability), không bịa entity mới, damage tỉ lệ sức mạnh, HP ∈ [0, maxHp], `newAvailableActions` và `choicesForNextChapter` grounded (tham chiếu nhân vật/địa điểm/consequence thật).
+
+## Kết thúc & nối tiếp truyện
+
+- Mỗi hiệp: narrative append vào chương hiện tại (`$concat` atomic).
+- Khi kết thúc: AI sinh `choicesForNextChapter` set vào `chapter.choices`; HP player sync vào `dynamicStats`; victory → XP (1 lần) + daily quest `win_combat`; emit SSE `combat:resolved`.
+- Chương kế build WorldSnapshot mới → Context Agent thấy state đã cập nhật → truyện tiếp nối dựa trên kết quả combat.
+
+## An toàn
+
+- Optimistic concurrency (`findOneAndUpdate` điều kiện `status:'active'` + số round) chống double-submit.
+- `xpAwarded` idempotent; append chapter atomic.
+
+## Hiệu năng (snapshot cache)
+
+`buildWorldSnapshot` đọc DB nhiều + toàn arc, nên `snapshotCache.ts` cache snapshot theo `playthroughId+chapterId` với TTL 5 phút (tối đa 200 entry, evict oldest). Combat theo nhịp người chơi và world state gần như đóng băng khi encounter active (HP nằm trên encounter, không trên snapshot) → TTL ngắn an toàn. Khi combat kết thúc, cache được `invalidateSnapshot` để giải phóng bộ nhớ. Nội dung chương hiện tại vẫn đọc mới mỗi hiệp (rẻ, 1 query) vì nó lớn dần theo narrative append.

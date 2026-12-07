@@ -28,6 +28,7 @@
 - [Map & Geography](map-geography.md) — định lượng, toạ độ, di chuyển 3 tầng.
 - [Workflow sinh chương](workflow.md) — chi tiết state machine.
 - [Tools](tools.md) — danh sách 16+ tool và mục đích.
+- [Combat](combat.md) — encounter chiến đấu theo lượt, context AI, nối tiếp truyện.
 
 ## Bất biến & ràng buộc
 

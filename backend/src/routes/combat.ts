@@ -6,6 +6,9 @@ import { CombatEncounter } from '../models/CombatEncounter';
 import { resolveCombatAction } from '../services/combatService';
 import { createUserProviderRegistry } from '../providers/registry';
 import { UserSettings } from '../models/UserSettings';
+import { buildWorldSnapshot } from '../services/story/worldSnapshot';
+import { getCachedSnapshot, setCachedSnapshot } from '../services/story/snapshotCache';
+import { Chapter } from '../models/Chapter';
 
 const router = Router();
 
@@ -73,7 +76,39 @@ router.post(
 
       const language: string = String(settings.language || 'en');
 
-      const result = await resolveCombatAction(combatId, action, userId, model, language);
+      // Build (or reuse a short-lived cached) WorldSnapshot so the combat
+      // narrator has full, grounded context without rebuilding it every round.
+      const snapshotKey = combat.playthroughId.toString();
+      const chapterKey = combat.chapterId.toString();
+      let snapshot = getCachedSnapshot(snapshotKey, chapterKey);
+      if (!snapshot) {
+        snapshot = await buildWorldSnapshot({
+          playthroughId: snapshotKey,
+          playerChoice: '',
+          language,
+        });
+        setCachedSnapshot(snapshotKey, chapterKey, snapshot);
+      }
+
+      // Load the current chapter's prose so the narrator understands where the
+      // fight broke out (combat begins at the end of this chapter).
+      const currentChapter = await Chapter.findById(combat.chapterId)
+        .select('content')
+        .lean();
+      const currentChapterContent =
+        currentChapter && typeof currentChapter.content === 'string'
+          ? currentChapter.content
+          : undefined;
+
+      const result = await resolveCombatAction(
+        combatId,
+        action,
+        userId,
+        model,
+        language,
+        snapshot,
+        currentChapterContent,
+      );
 
       res.json({
         success: true,

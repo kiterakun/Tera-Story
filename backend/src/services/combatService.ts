@@ -7,6 +7,9 @@ import { Character } from '../models/Character';
 import { updateStat } from './characterService';
 import { addXp, XP_REWARDS } from './progressionService';
 import { emit } from './sseManager';
+import { buildCombatContext } from './story/combatContext';
+import { invalidateSnapshot } from './story/snapshotCache';
+import type { IWorldSnapshot } from '../types/agent.types';
 
 interface CombatActionResult {
   narrative: string;
@@ -21,7 +24,9 @@ export async function resolveCombatAction(
   playerAction: string,
   userId: string,
   model: LanguageModel,
-  language: string
+  language: string,
+  snapshot?: IWorldSnapshot,
+  currentChapterContent?: string
 ): Promise<CombatActionResult> {
   const encounter = await CombatEncounter.findById(combatId);
   if (!encounter) throw new Error('Combat encounter not found');
@@ -34,26 +39,18 @@ export async function resolveCombatAction(
     throw new Error('Combat has already ended');
   }
 
-  // Build combat state for AI
-  const combatState = `
-Combat Scene: ${encounter.context}
-Round: ${encounter.rounds.length + 1}
-
-Player Side:
-${playerCombatants.map((c) => `- ${c.name}: HP ${c.currentHp}/${c.maxHp}`).join('\n')}
-
-Enemy Side:
-${enemyCombatants.map((c) => `- ${c.name}: HP ${c.currentHp}/${c.maxHp}`).join('\n')}
-
-Previous Rounds:
-${encounter.rounds.length > 0 ? encounter.rounds.slice(-3).map((r) => `Round ${r.roundIndex + 1}: ${r.playerAction} → ${r.narrative}`).join('\n') : 'First round'}
-
-Player Action: "${playerAction}"`;
+  // Build a rich, grounded combat context from the deterministic WorldSnapshot
+  // (world, arc memory, geography, protagonist, combatant profiles, items,
+  // special items/abilities, relationships, organizations, consequences) plus
+  // the current chapter's prose (so the narrator knows where the fight began)
+  // and the live combat state. Falls back to the bare combat state when no
+  // snapshot is supplied (e.g. unit tests that exercise the validation branches).
+  const combatState = buildCombatContext(snapshot, encounter, playerAction, currentChapterContent);
 
   // Resolve combat using AI
   const result = streamText({
     model,
-    system: `You are a combat narrator for an interactive RPG novel. Given the combat state and the player's action, resolve this combat round.
+    system: `You are a combat narrator for an interactive RPG novel. You are given the full story context — the world and its tone, recent story events, the current location and nearby geography, the protagonist and every combatant's profile, the items and special items/abilities in play, relationships, organizations and pending consequences — followed by the live combat state and the player's action. Resolve this combat round.
 
 Respond ONLY with valid JSON matching this schema:
 {
@@ -68,12 +65,13 @@ Respond ONLY with valid JSON matching this schema:
 }
 
 RULES:
-- Damage should be proportional to combatant strength and action quality
-- HP cannot go below 0
-- newAvailableActions: provide 3-4 new context-aware actions for the NEXT round (if combatEnded is false)
-- Set combatEnded=true if all enemies are defeated (victory), player HP reaches 0 (defeat), or player successfully flees
-- endReason: "victory" | "defeat" | "fled" | null
-- choicesForNextChapter: MUST provide 3-4 choices IF AND ONLY IF combatEnded is true.
+- Ground the narrative in the provided context: use the real location and geography, the characters' personalities and goals, and the items/special abilities they actually possess. Do not contradict established facts or the story's tone.
+- Damage should be proportional to combatant strength and action quality. A combatant may only be healed up to their maxHp; HP cannot go below 0.
+- Only reference characters, items, abilities and locations that appear in the context above — never invent new named entities.
+- newAvailableActions: provide 3-4 new context-aware actions for the NEXT round (if combatEnded is false). Tie them to the scene, the combatants' abilities and the surroundings.
+- Set combatEnded=true if all enemies are defeated (victory), player HP reaches 0 (defeat), or player successfully flees.
+- endReason: "victory" | "defeat" | "fled" | null.
+- choicesForNextChapter: MUST provide 3-4 choices IF AND ONLY IF combatEnded is true. Each choice must be a genuinely different path that follows naturally from how the combat ended, reference real characters/locations/consequences where relevant, and carry real stakes — not generic "go left/go right".
 - Write the narrative in ${language}`,
     prompt: combatState,
     temperature: 0.7,
@@ -181,6 +179,9 @@ RULES:
 
   // Sync HP changes to character stats (after successful save)
   if (parsed.combatEnded) {
+    // Combat is over — drop any cached snapshot for this encounter so memory is
+    // freed and a fresh snapshot is built if the chapter is ever resolved again.
+    invalidateSnapshot(encounter.playthroughId.toString(), encounter.chapterId.toString());
     for (const combatant of encounter.combatants) {
       if (combatant.side === 'player') {
         const char = await Character.findById(combatant.characterId).lean();
