@@ -228,7 +228,7 @@ AI provider keys are **per-user**, not server environment variables. Each user c
 | Custom | Any OpenAI-compatible endpoint (requires a base URL) |
 | NVIDIA | Image generation only (text models run via the LLM providers above / custom endpoints) |
 
-LLM agents (context / writer / support) additionally accept per-agent **reasoning** settings in Settings — reasoning effort plus an optional explicit thinking budget — mapped to each provider's native options by `providers/registry.ts`. The image agent only accepts OpenAI / Google / NVIDIA.
+LLM agents (context / writer / support) additionally accept per-agent **reasoning** settings in Settings — reasoning effort plus an optional explicit thinking budget — mapped to each provider's native options by `providers/registry.ts`. The image agent only accepts OpenAI / Google / NVIDIA / Custom (any OpenAI-compatible image endpoint exposing `POST /images/generations`; requires a base URL).
 
 > **Context window** — in **Settings → AI**, each agent has a **Check Model** button that pings the model and auto-detects its context window (Gemini / OpenRouter expose it; OpenAI / Anthropic require manual entry). The context agent reads the **whole current arc** and sizes it from the real `usage.inputTokens`. When the budget reaches `0.7 × contextWindow` the reader shows a summarize-arc hint; if a chapter would overflow, generation **pauses without retry** and asks the reader to summarize the arc or switch to a larger-context model. The first chapter of a new arc bridges in the previous arc's final chapter for a seamless continuation. Each chapter's deterministic snapshot is persisted on its generation state, so a resumed generation reuses the exact world state its outline was derived from.
 
@@ -312,8 +312,8 @@ Base URL: `/api`. Authenticated routes require the JWT httpOnly cookie.
 
 | Package | Tests | Tooling |
 |---------|-------|---------|
-| Backend | **770** (69 files) | Vitest + MongoDB Memory Server |
-| Frontend | **863** (108 files) | Vitest + Testing Library |
+| Backend | **781** (70 files) | Vitest + MongoDB Memory Server |
+| Frontend | **864** (108 files) | Vitest + Testing Library |
 
 Both packages are **TypeScript strict**, **ESLint clean**, and the frontend **production build** succeeds.
 

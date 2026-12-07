@@ -99,6 +99,7 @@ vi.mock('../../i18n', () => ({
       modelName: 'Model Name',
       apiUrl: 'API Base URL',
       apiUrlHint: 'Override endpoint',
+      customImageProviderHint: 'OpenAI-compatible endpoint required',
       apiKey: 'API Key',
       apiKeyHint: 'Leave masked to keep.',
       applyDetails: 'Apply',
@@ -201,7 +202,19 @@ describe('SettingsPage (W5-S02)', () => {
     const writerOptions = Array.from(writerProvider.options).map((o) => o.value);
     const imageOptions = Array.from(imageProvider.options).map((o) => o.value);
     expect(writerOptions).toEqual(['openai', 'anthropic', 'google', 'custom']);
-    expect(imageOptions).toEqual(['openai', 'google', 'nvidia']);
+    expect(imageOptions).toEqual(['openai', 'google', 'nvidia', 'custom']);
+  });
+
+  it('shows the OpenAI-compatible hint when the image provider is custom', async () => {
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+
+    expect(screen.queryByText('OpenAI-compatible endpoint required')).not.toBeInTheDocument();
+
+    const imageProvider = document.getElementById('agent-imageAgent-provider') as HTMLSelectElement;
+    await user.selectOptions(imageProvider, 'custom');
+
+    expect(screen.getByText('OpenAI-compatible endpoint required')).toBeInTheDocument();
   });
 
   it('has no axe violations', async () => {

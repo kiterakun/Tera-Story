@@ -28,6 +28,7 @@ export default {
     modelName: 'Model Name',
     apiUrl: 'API Base URL',
     apiUrlHint: 'Override default endpoint for this provider',
+    customImageProviderHint: 'OpenAI-compatible: point this at a base URL exposing POST /images/generations (e.g. https://your-gateway/v1). Only standard OpenAI image parameters are sent.',
     apiKey: 'API Key',
     applyDetails: 'Apply Details',
     checkModel: 'Check Model',

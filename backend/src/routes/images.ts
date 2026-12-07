@@ -33,7 +33,10 @@ router.post(
         if (!char) { res.status(404).json({ error: 'Character not found' }); return; }
         if (char.userId.toString() !== userId) { res.status(403).json({ error: 'Forbidden' }); return; }
         queueImageGeneration(
-          { name: char.name, description: char.description || 'A mysterious character' },
+          {
+            name: char.name,
+            description: [char.description, char.appearance].filter(Boolean).join(' ') || 'A mysterious character',
+          },
           'character',
           entityId,
           char.worldId.toString(),
@@ -70,7 +73,7 @@ router.post(
         if (!org) { res.status(404).json({ error: 'Organization not found' }); return; }
         if (org.userId.toString() !== userId) { res.status(403).json({ error: 'Forbidden' }); return; }
         queueImageGeneration(
-          { name: org.name, description: org.description || 'A mysterious organization' },
+          { name: org.name, description: org.description || 'A mysterious organization', category: org.type },
           'organization',
           entityId,
           org.worldId.toString(),

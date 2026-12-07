@@ -154,9 +154,14 @@ router.post(
         ...(parsedMovement ? { movement: parsedMovement } : {}),
       });
 
-      // Fire-and-forget image generation
+      // Fire-and-forget image generation. Compose description + appearance
+      // so manually created portraits use the entered physical details.
+      const imageDescription = [description, appearance]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || 'A mysterious character in a story world';
       queueImageGeneration(
-        { name: name.trim(), description: description || 'A mysterious character in a story world' },
+        { name: name.trim(), description: imageDescription },
         'character',
         character._id.toString(),
         worldId.toString(),

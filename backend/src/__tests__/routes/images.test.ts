@@ -1,5 +1,9 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
+
+const { queueImageGeneration } = vi.hoisted(() => ({ queueImageGeneration: vi.fn() }));
+vi.mock('../../services/imageService', () => ({ queueImageGeneration }));
+
 import { app } from '../../index';
 import { registerAndGetAgent } from '../helpers';
 import { User } from '../../models/User';
@@ -8,10 +12,15 @@ import { Playthrough } from '../../models/Playthrough';
 import { Character } from '../../models/Character';
 import { Item } from '../../models/Item';
 import { SpecialItem } from '../../models/SpecialItem';
+import { Organization } from '../../models/Organization';
 
 describe('Image routes — POST /api/images/regenerate', () => {
   beforeAll(async () => {
     await User.syncIndexes();
+  });
+
+  beforeEach(() => {
+    queueImageGeneration.mockClear();
   });
 
   async function createScenario(email = 'images@test.com') {
@@ -19,7 +28,7 @@ describe('Image routes — POST /api/images/regenerate', () => {
     const user = await User.findOne({ email }).orFail();
     const world = await World.create({ mapScale: 'world', name: 'TestWorld', description: 'A test world', genre: 'fantasy', userId: user._id });
     const playthrough = await Playthrough.create({ name: 'PT', worldId: world._id, userId: user._id });
-    const character = await Character.create({ name: 'Hero', role: 'protagonist', playthroughId: playthrough._id, worldId: world._id, userId: user._id });
+    const character = await Character.create({ name: 'Hero', role: 'protagonist', playthroughId: playthrough._id, worldId: world._id, userId: user._id, description: 'A wandering swordsman', appearance: 'Silver hair, scarred cheek' });
     const item = await Item.create({ name: 'Sword', playthroughId: playthrough._id });
     const specialItem = await SpecialItem.create({ name: 'Excalibur', category: 'weapon', playthroughId: playthrough._id });
     return { agent, user, world, playthrough, character, item, specialItem };
@@ -108,6 +117,50 @@ describe('Image routes — POST /api/images/regenerate', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.message).toBe('Image generation queued');
+  });
+
+  it('regenerate character composes description + appearance for the prompt', async () => {
+    const { agent, character } = await createScenario('imgchar@test.com');
+
+    const res = await agent
+      .post('/api/images/regenerate')
+      .send({ entityType: 'character', entityId: String(character._id) });
+
+    expect(res.status).toBe(200);
+    expect(queueImageGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: expect.stringContaining('Silver hair, scarred cheek'),
+      }),
+      'character',
+      String(character._id),
+      expect.any(String),
+      expect.any(String),
+      true,
+    );
+    const queuedDescription = vi.mocked(queueImageGeneration).mock.calls[0]![0].description as string;
+    expect(queuedDescription).toContain('A wandering swordsman');
+  });
+
+  it('regenerate organization passes the org type as category', async () => {
+    const { agent, user, world, playthrough } = await createScenario('imgorg@test.com');
+    const org = await Organization.create({
+      name: 'Azure Guild', description: 'Merchants guild', type: 'guild',
+      worldId: world._id, playthroughId: playthrough._id, userId: user._id,
+    });
+
+    const res = await agent
+      .post('/api/images/regenerate')
+      .send({ entityType: 'organization', entityId: String(org._id) });
+
+    expect(res.status).toBe(200);
+    expect(queueImageGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Azure Guild', category: 'guild' }),
+      'organization',
+      String(org._id),
+      String(world._id),
+      expect.any(String),
+      true,
+    );
   });
 
   it('returns 404 for non-existent character', async () => {

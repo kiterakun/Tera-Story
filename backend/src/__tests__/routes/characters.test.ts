@@ -5,6 +5,8 @@ vi.mock('../../services/imageService', () => ({
   queueImageGeneration: vi.fn(),
 }));
 
+import { queueImageGeneration } from '../../services/imageService';
+
 import { app } from '../../index';
 import { registerAndGetAgent } from '../helpers';
 import { User } from '../../models/User';
@@ -28,13 +30,27 @@ describe('Characters routes', () => {
   });
 
   it('POST /api/playthroughs/:playthroughId/characters creates character', async () => {
+    vi.mocked(queueImageGeneration).mockClear();
     const res = await agent
       .post(`/api/playthroughs/${playthroughId}/characters`)
-      .send({ name: 'Aragorn', role: 'protagonist', description: 'A ranger from the North' });
+      .send({
+        name: 'Aragorn', role: 'protagonist', description: 'A ranger from the North',
+        appearance: 'Silver-streaked hair, weathered ranger cloak',
+      });
 
     expect(res.status).toBe(201);
     expect(res.body.character).toMatchObject({ name: 'Aragorn', role: 'protagonist' });
     expect(res.body.character._id).toBeDefined();
+    // The queued portrait prompt composes description + appearance.
+    expect(queueImageGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: expect.stringContaining('Silver-streaked hair'),
+      }),
+      'character',
+      res.body.character._id,
+      expect.any(String),
+      expect.any(String),
+    );
   });
 
   it('POST /api/playthroughs/:playthroughId/characters returns 400 for missing name', async () => {

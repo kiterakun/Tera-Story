@@ -42,7 +42,7 @@ const ImageConfigSchema = new Schema(
   {
     provider: {
       type: String,
-      enum: ['openai', 'google', 'nvidia'],
+      enum: ['openai', 'google', 'nvidia', 'custom'],
       required: true,
     },
     model: { type: String, required: true },

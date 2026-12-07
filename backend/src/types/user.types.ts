@@ -1,8 +1,10 @@
 /** Providers available to the three text (LLM) agents — image generation is separate. */
 export type LLMProvider = 'openai' | 'anthropic' | 'google' | 'custom';
 
-/** Providers available to the image agent only. */
-export type ImageProvider = 'openai' | 'google' | 'nvidia';
+/** Providers available to the image agent only. `custom` is any
+ *  OpenAI-compatible image endpoint (`POST {baseUrl}/images/generations`,
+ *  requires a baseUrl; only standard OpenAI image parameters are sent). */
+export type ImageProvider = 'openai' | 'google' | 'nvidia' | 'custom';
 
 /** Cross-provider reasoning effort levels (mapped per provider at call time). */
 export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';

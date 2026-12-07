@@ -60,13 +60,13 @@ backend/src/
 - `uploads/images/` gitignored.
 - Rate limit: auth 15/15min, api 100/15min; `app.set('trust proxy', 1)` key theo IP thật sau proxy Render.
 - ts-node-dev `--respawn --transpile-only`.
-- **Image**: `imageAgent.generateImage` branch theo provider ảnh (openai → `/images/generations`; google → AI SDK `google.image()`; nvidia → `POST {baseUrl}/{model}`). Queue dedupe (entityType+entityId, 2 phút). `buildImagePrompt` NO_TEXT_LEAD + GAME_ART_STYLE; degrade rich→minimal→generic khi safety filter.
-- **Provider tách nhóm**: LLM agents (context/writer/support) chỉ `openai`/`anthropic`/`google`/`custom` + reasoning (`effort`/`thinkingBudget` → `providerOptions`); imageAgent chỉ `openai`/`google`/`nvidia`.
+- **Image**: `imageAgent.generateImage` branch theo provider ảnh (openai → `/images/generations`; google → AI SDK `google.image()`; nvidia → `POST {baseUrl}/{model}`; custom → OpenAI-compatible `POST {baseUrl}/images/generations`, bắt buộc `baseUrl`, chỉ tham số chuẩn OpenAI). Queue dedupe (entityType+entityId, 2 phút). `buildImagePrompt`: NO_TEXT_LEAD + GAME_ART_STYLE lõi (composition/background tách theo từng loại — character bust/1 subject, item+special-item icon trên nền tối, world vista rộng không lặp world-hint, organization luôn crest đối xứng với type truyền qua `category`); description clamp 400 ký tự word-boundary; caller character luôn ghép description+appearance. NVIDIA degrade rich→minimal→generic khi safety filter (provider khác chưa có degrade này).
+- **Provider tách nhóm**: LLM agents (context/writer/support) chỉ `openai`/`anthropic`/`google`/`custom` + reasoning (`effort`/`thinkingBudget` → `providerOptions`); imageAgent chỉ `openai`/`google`/`nvidia`/`custom` (custom = endpoint ảnh tương thích OpenAI).
 - **Masked API keys**: `PUT /api/settings/ai` giữ key đã lưu khi mask.
 - **Auth refresh**: 401 `token_expired`; `/auth/refresh` clear stale cookies.
 - **Chapter metadata**: `runContextPhase` persist `metadata.contextTokens`; `runToolsPhase` điền newCharacters/newItems/newSpecialItems. Snapshot tất định được persist vào `ChapterGenerationState.snapshot` và dùng lại khi resume; state kẹt `running` >20 phút được coi là abandoned.
 - **Memory inspector**: `GET /api/v1/playthroughs/:id/memory`.
 - **Chapter changes**: `GET /api/playthroughs/:pid/chapters/:cid/changes`.
 - **Items & special items thuộc protagonist**; context không còn `ownerName`/`owner`.
-- **Tests: 770 / 69 files.** tsc/lint/build sạch.
+- **Tests: 781 / 70 files.** tsc/lint/build sạch.
 - **Khi đổi code: cập nhật docs/backend + docs/features/story-system.**

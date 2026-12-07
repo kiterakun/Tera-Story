@@ -27,12 +27,13 @@ frontend/src/
 - **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
+- **Settings AI**: Image Agent có thêm provider `custom` (OpenAI-compatible) — khi chọn Custom, hint dưới ô Base URL giải thích cần endpoint có `POST /images/generations` (`customImageProviderHint`, EN+VI).
 - **i18n**: keys, không inline; VI khớp EN shape (`LocaleShape`/`DeepLocale`). **Mọi chuỗi hiển thị phải qua `t.*`; KHÔNG hardcode (kể cả tiếng Việt). Key mới: thêm vào `i18n/en/*` (chuẩn) + `i18n/vi/*` (khớp shape); placeholder `{x}` dùng `.replace('{x}', …)`.**
 - **Fonts**: `@fontsource/*` weight-level CSS import từ `src/main.tsx` (không `index.css`).
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **863 test / 108 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **864 test / 108 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

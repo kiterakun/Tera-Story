@@ -70,9 +70,10 @@ export function makeCreateOrganizationTool(
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 
-      // Fire-and-forget image generation
+      // Fire-and-forget image generation. `category` carries the org type
+      // (guild/kingdom/cult/...) so the crest prompt can name its subject.
       queueImageGeneration(
-        { name, description },
+        { name, description, category: type },
         'organization',
         organization._id.toString(),
         worldId,

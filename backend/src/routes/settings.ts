@@ -15,7 +15,7 @@ const AGENT_KEYS = ['contextAgent', 'writerAgent', 'supportAgent', 'imageAgent']
 const VALID_LANGUAGES = ['en', 'vi'];
 const VALID_THEMES = ['dark', 'light', 'cyberpunk', 'sepia', 'abyssal'];
 const VALID_LLM_PROVIDERS = ['openai', 'anthropic', 'google', 'custom'];
-const VALID_IMAGE_PROVIDERS = ['openai', 'google', 'nvidia'];
+const VALID_IMAGE_PROVIDERS = ['openai', 'google', 'nvidia', 'custom'];
 const VALID_REASONING_EFFORTS: ReasoningEffort[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 function validProvidersForKey(key: (typeof AGENT_KEYS)[number]): string[] {

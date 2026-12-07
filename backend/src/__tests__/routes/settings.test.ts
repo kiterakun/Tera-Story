@@ -182,6 +182,19 @@ describe('Settings routes', () => {
       expect(goodImage.body.settings.aiSettings.imageAgent.provider).toBe('google');
     });
 
+    it('accepts custom (OpenAI-compatible) for the image agent', async () => {
+      const agent = await registerAndGetAgent({ username: 'settingscustomimg', email: 'settingscustomimg@test.com' });
+
+      const res = await agent.put('/api/settings/ai').send({
+        imageAgent: { provider: 'custom', model: 'flux-1-schnell', baseUrl: 'https://gateway.example/v1', apiKey: 'sk-custom-test1234' },
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.settings.aiSettings.imageAgent.provider).toBe('custom');
+      expect(res.body.settings.aiSettings.imageAgent.baseUrl).toBe('https://gateway.example/v1');
+      expect(res.body.settings.aiSettings.imageAgent.apiKey).toMatch(/sk-\*{4}/);
+    });
+
     it('rejects invalid reasoning effort', async () => {
       const agent = await registerAndGetAgent({ username: 'settingseffort', email: 'settingseffort@test.com' });
 

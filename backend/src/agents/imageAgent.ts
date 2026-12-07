@@ -84,12 +84,15 @@ const GENRE_STYLE_MAP: Record<string, string> = {
 // ── Shared game-art asset style ───────────────────────────────────────
 // Appended to EVERY prompt so all images in a playthrough read as one
 // cohesive "Game Art / Art Assets" set — same rendering, lighting and finish.
+// Composition/background clauses (centered bust, dark void, clean emblem
+// field, sweeping vista) deliberately live in each entity branch below: a
+// single shared "isolated on a clean simple background / single focal
+// subject" fought the world panorama and crest compositions.
 const GAME_ART_STYLE =
   "Game art asset in a consistent, professional digital-illustration style: " +
-  "cohesive art direction, clean readable silhouette, strong single focal subject, " +
-  "balanced centered composition, controlled harmonious color palette, soft dramatic " +
-  "lighting, crisp high detail, painterly RPG asset finish, sharp focus, game-ready " +
-  "quality that matches the rest of the game's art assets, isolated on a clean simple background";
+  "cohesive art direction, controlled harmonious color palette, soft dramatic " +
+  "lighting, crisp high detail, painterly RPG finish, sharp focus, game-ready " +
+  "quality that matches the rest of the game's art assets";
 
 // ── Front-loaded "no text" directive ──────────────────────────────────
 // Diffusion models weight the FIRST tokens most, so lead with the constraint
@@ -107,6 +110,20 @@ const NO_TEXT_RULE =
   "no logos, no signature, no border, no frame, no user interface, no HUD";
 
 // ── Centralized prompt builder ────────────────────────────────────────
+// Free-form entity text is capped + whitespace-normalized here: long
+// narrative descriptions (backstory, goals, history) dilute the visual
+// subject and bloat every prompt. Callers compose the visual fields into
+// `description` (e.g. description + appearance for characters), so this is
+// the single choke point. Cut at a word boundary where possible.
+const MAX_PROMPT_DETAILS_CHARS = 400;
+function clampPromptDetails(text: string): string {
+  const normalized = text.trim().replace(/\s+/g, " ");
+  if (normalized.length <= MAX_PROMPT_DETAILS_CHARS) return normalized;
+  const cut = normalized.slice(0, MAX_PROMPT_DETAILS_CHARS);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim();
+}
+
 function buildImagePrompt(
   entityDetails: ImageJobDetails,
   entityType: EntityType,
@@ -114,31 +131,41 @@ function buildImagePrompt(
 ): string {
   const genreStyle =
     GENRE_STYLE_MAP[worldContext.genre] || GENRE_STYLE_MAP.custom;
+  const details = clampPromptDetails(entityDetails.description);
   const worldHint = worldContext.description
     ? `World setting: "${worldContext.name}" — ${worldContext.description.slice(0, 150)}.`
     : `World setting: "${worldContext.name}".`;
+  // Organizations are rendered as ONE consistent subject — a centered crest
+  // (square avatar in lists/details) — never a coin-flip between emblem and
+  // headquarters scene. `category` carries the org type (guild/cult/...).
+  const orgCategory = entityDetails.category?.trim();
+  const orgSubject = orgCategory
+    ? `Organization crest emblem for a ${orgCategory}, centered: ${entityDetails.name}.`
+    : `Organization crest emblem, centered: ${entityDetails.name}.`;
 
   switch (entityType) {
     case "character":
       return [
         NO_TEXT_LEAD,
         `Character portrait, close-up bust shot facing the viewer: ${entityDetails.name}.`,
-        entityDetails.description,
+        details,
         worldHint,
-        `Art direction: ${genreStyle}. ${GAME_ART_STYLE}.`,
-        `${NO_TEXT_RULE}.`,
-      ].join(" ");
+        `Art direction: ${genreStyle}. Centered bust portrait, clean simple background. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}, single subject only.`,
+      ]
+        .filter(Boolean)
+        .join(" ");
 
     case "item":
       return [
         NO_TEXT_LEAD,
         `Single item illustration, centered on dark background: ${entityDetails.name}.`,
-        entityDetails.description,
+        details,
         entityDetails.rarity
           ? `${entityDetails.rarity} tier quality glow.`
           : "",
         worldHint,
-        `Art direction: ${genreStyle}. RPG inventory icon. ${GAME_ART_STYLE}.`,
+        `Art direction: ${genreStyle}. RPG inventory icon, single centered object. ${GAME_ART_STYLE}.`,
         `${NO_TEXT_RULE}, no hands, no characters.`,
       ]
         .filter(Boolean)
@@ -147,9 +174,8 @@ function buildImagePrompt(
     case "special-item":
       return [
         NO_TEXT_LEAD,
-        `Magical ability icon, centered glowing effect on dark background: ${entityDetails.name}.`,
-        entityDetails.description,
-        entityDetails.category ? `Category: ${entityDetails.category}.` : "",
+        `Magical ability icon${entityDetails.category ? ` (${entityDetails.category})` : ""}, centered glowing effect on dark background: ${entityDetails.name}.`,
+        details,
         entityDetails.rarity ? `${entityDetails.rarity} tier quality.` : "",
         worldHint,
         `Art direction: ${genreStyle}. Ethereal energy visualization, mystical RPG skill icon. ${GAME_ART_STYLE}.`,
@@ -159,24 +185,30 @@ function buildImagePrompt(
         .join(" ");
 
     case "world":
+      // No worldHint here: for the world entity itself, entityDetails IS the
+      // world (name + description), so the hint only repeated both verbatim.
       return [
         NO_TEXT_LEAD,
         `Panoramic landscape vista, epic establishing hero shot of the realm of ${entityDetails.name}.`,
-        entityDetails.description,
+        details,
         `Genre: ${worldContext.genre}.`,
-        `Art direction: ${genreStyle}. Epic scale, sweeping scenery, atmospheric depth, concept art, cinematic composition, matte-painting finish. ${GAME_ART_STYLE}.`,
+        `Art direction: ${genreStyle}. Wide establishing composition, epic scale, sweeping scenery, layered atmospheric depth, concept art, cinematic composition, matte-painting finish. ${GAME_ART_STYLE}.`,
         `${NO_TEXT_RULE}, no title, no typography, no signage, no runes, no glyphs, no characters.`,
-      ].join(" ");
+      ]
+        .filter(Boolean)
+        .join(" ");
 
     case "organization":
       return [
         NO_TEXT_LEAD,
-        `Organization emblem, crest, or headquarters illustration: ${entityDetails.name}.`,
-        entityDetails.description,
+        orgSubject,
+        details,
         worldHint,
-        `Art direction: ${genreStyle}. Professional RPG banner or crest design. ${GAME_ART_STYLE}.`,
-        `${NO_TEXT_RULE}.`,
-      ].join(" ");
+        `Art direction: ${genreStyle}. Professional RPG crest design, symmetric centered emblem on a clean simple background. ${GAME_ART_STYLE}.`,
+        `${NO_TEXT_RULE}, no people.`,
+      ]
+        .filter(Boolean)
+        .join(" ");
   }
 }
 
@@ -473,9 +505,10 @@ async function generateGoogleImage(
 }
 
 /**
- * Generate an image via DALL-E compatible API (fire-and-forget).
- * Prompt is built internally from entity details + world context.
- * Caller does NOT await — errors are logged, not thrown.
+ * Generate an image via the OpenAI-compatible images API — the real OpenAI
+ * endpoint (`openai`) or any user-supplied OpenAI-compatible endpoint
+ * (`custom`, requires a baseUrl). Prompt is built internally from entity
+ * details + world context. Caller does NOT await — errors are logged, not thrown.
  */
 export async function generateImage(
   entityDetails: ImageJobDetails,
@@ -503,9 +536,21 @@ export async function generateImage(
       buffer = await generateNvidiaImage(imageConfig, model, prompt, fallbackPrompt, genericPrompt, size, apiKey);
     } else if (imageConfig.provider === "google") {
       buffer = await generateGoogleImage(imageConfig, model, prompt, size, apiKey);
-    } else if (imageConfig.provider === "openai") {
+    } else if (imageConfig.provider === "openai" || imageConfig.provider === "custom") {
+      // `custom` = any OpenAI-compatible endpoint; like the LLM custom
+      // provider it has no default host, so a baseUrl is required. Unlike
+      // `openai`, only standard OpenAI image parameters are sent — strict
+      // OpenAI-compatible queues reject extras such as num_inference_steps.
+      if (imageConfig.provider === "custom" && !imageConfig.baseUrl?.trim()) {
+        throw new Error("Custom image provider requires a baseUrl");
+      }
       const baseUrl = imageConfig.baseUrl || "https://api.openai.com/v1";
       const endpoint = `${baseUrl.replace(/\/+$/, "")}/images/generations`;
+      const requestBody: Record<string, unknown> = { model, prompt, n: 1, size };
+      if (imageConfig.provider === "openai") {
+        requestBody.num_inference_steps = 4; // Mid-level steps for good quality without long wait
+        requestBody.response_format = "url";
+      }
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -513,14 +558,7 @@ export async function generateImage(
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          model,
-          prompt,
-          n: 1,
-          size,
-          num_inference_steps: 4, // Mid-level steps for good quality without long wait
-          response_format: "url",
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
@@ -571,7 +609,7 @@ export async function generateImage(
       }
     } else {
       throw new Error(
-        `Unsupported image provider "${imageConfig.provider}". Image generation supports openai, google, and nvidia only.`,
+        `Unsupported image provider "${imageConfig.provider}". Image generation supports openai, google, nvidia, and custom only.`,
       );
     }
 

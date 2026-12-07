@@ -87,9 +87,15 @@ export function makeCreateCharacterTool(
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 
-      // Fire-and-forget image generation
+      // Fire-and-forget image generation. Compose description + appearance
+      // (mirrors updateCharacter) so the portrait uses the physical details
+      // the tool is asked to provide, not just the brief description.
+      const imageDescription = [description, appearance]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || 'A character in the story';
       queueImageGeneration(
-        { name, description },
+        { name, description: imageDescription },
         'character',
         character._id.toString(),
         worldId,

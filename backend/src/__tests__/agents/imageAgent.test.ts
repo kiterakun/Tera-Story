@@ -82,6 +82,8 @@ describe('generateImage — prompt building via fetch spy', () => {
     const prompt = extractPrompt();
     expect(prompt).toBeDefined();
     expect(prompt).toContain('Character portrait');
+    expect(prompt).toContain('Centered bust portrait, clean simple background');
+    expect(prompt).toContain('single subject only');
     expect(prompt).toContain('Aria');
     expect(prompt).toContain('high fantasy art style');
     expect(prompt).toContain('Eldoria');
@@ -141,7 +143,8 @@ describe('generateImage — prompt building via fetch spy', () => {
     const prompt = extractPrompt();
     expect(prompt).toContain('Magical ability icon');
     expect(prompt).toContain('Fireball');
-    expect(prompt).toContain('Category: Spell');
+    expect(prompt).toContain('Magical ability icon (Spell)');
+    expect(prompt).not.toContain('Category:');
     expect(prompt).toContain('epic tier quality');
     expect(prompt).toContain('Ethereal energy visualization');
   });
@@ -161,13 +164,68 @@ describe('generateImage — prompt building via fetch spy', () => {
     expect(prompt).toContain('Panoramic landscape vista');
     expect(prompt).toContain('Avalon');
     expect(prompt).toContain('Genre: fantasy');
-    expect(prompt).toContain('Epic scale');
+    expect(prompt).toContain('epic scale');
     expect(prompt).toContain('cinematic composition');
     expect(prompt).toContain('no characters');
+    // The world entity IS the world context: its description appears once
+    // (as the subject details), not repeated via the world-setting hint.
+    expect(prompt.split('Mystic island').length - 1).toBe(1);
+    expect(prompt).toContain('Wide establishing composition');
     // World art must not bake in a title / lettering.
     expect(prompt).toContain('no letters');
     expect(prompt).toContain('no title');
     expect(prompt).toContain('no typography');
+  });
+
+  it('generates organization crest prompt with the org type as category', async () => {
+    mockSuccessResponseWithBytes('Azure Guild crest');
+
+    await expect(generateImage(
+      { name: 'Azure Guild', description: 'A merchants guild controlling the trade routes', category: 'guild' },
+      'organization',
+      '507f1f77bcf86cd79943d011',
+      baseWorld,
+      fakeImageConfig(),
+    )).resolves.toBeUndefined();
+
+    const prompt = extractPrompt();
+    expect(prompt).toContain('Organization crest emblem for a guild');
+    expect(prompt).toContain('symmetric centered emblem on a clean simple background');
+    // One consistent crest subject — no emblem-or-headquarters coin flip.
+    expect(prompt).not.toContain('headquarters');
+  });
+
+  it('generates organization crest prompt without a category', async () => {
+    mockSuccessResponseWithBytes('Silent Order crest');
+
+    await expect(generateImage(
+      { name: 'Silent Order', description: 'A secretive order of oath-bound knights' },
+      'organization',
+      '507f1f77bcf86cd79943d012',
+      baseWorld,
+      fakeImageConfig(),
+    )).resolves.toBeUndefined();
+
+    const prompt = extractPrompt();
+    expect(prompt).toContain('Organization crest emblem, centered: Silent Order');
+  });
+
+  it('caps overlong entity descriptions in the prompt', async () => {
+    const longDescription = `${'word '.repeat(200)}TAILMARKER`;
+    mockSuccessResponseWithBytes('Verbose hero');
+
+    await expect(generateImage(
+      { name: 'Verbose', description: longDescription },
+      'character',
+      '507f1f77bcf86cd79943d013',
+      baseWorld,
+      fakeImageConfig(),
+    )).resolves.toBeUndefined();
+
+    const prompt = extractPrompt();
+    expect(prompt).toContain('word word');
+    expect(prompt).not.toContain('TAILMARKER');
+    expect(prompt!.length).toBeLessThan(1400);
   });
 
   it('uses sci-fi style for sci-fi genre', async () => {
@@ -266,6 +324,9 @@ describe('generateImage — prompt building via fetch spy', () => {
     const prompt = extractPrompt();
     // Consistent "Game Art / Art Assets" styling…
     expect(prompt).toMatch(/game art asset/i);
+    // Composition now lives per entity type, not in the shared style string.
+    expect(prompt).toContain('single centered object');
+    expect(prompt).not.toContain('isolated on a clean simple background');
     // …and a strict no-text rule so no lettering is baked into the image.
     expect(prompt).toContain('no letters');
     expect(prompt).toContain('no words');
@@ -420,6 +481,62 @@ describe('generateImage — prompt building via fetch spy', () => {
       baseWorld,
       fakeImageConfig({ provider: 'nvidia', model: 'black-forest-labs/flux-3-image-klein', apiKey: 'x' }),
     )).rejects.toThrow(/NVIDIA image error \(401\)/);
+  });
+
+  it('custom provider: posts standard OpenAI-compatible params to {baseUrl}/images/generations without num_inference_steps', async () => {
+    mockSuccessResponseWithBytes('Custom hero');
+
+    await expect(generateImage(
+      { ...baseDetails, name: 'Custom Hero' },
+      'character',
+      '507f1f77bcf86cd79943c011',
+      baseWorld,
+      fakeImageConfig({
+        provider: 'custom',
+        model: 'flux-1-schnell',
+        baseUrl: 'https://gateway.example/v1/',
+        apiKey: 'cust-key',
+      }),
+    )).resolves.toBeUndefined();
+
+    const call = mockFetch.mock.calls[0]!;
+    expect(call[0]).toBe('https://gateway.example/v1/images/generations');
+    const opts = call[1] as { headers: Record<string, string>; body: string };
+    expect(opts.headers.Authorization).toBe('Bearer cust-key');
+    const body = JSON.parse(opts.body) as Record<string, unknown>;
+    expect(body).toMatchObject({ model: 'flux-1-schnell', n: 1, size: '1024x1024' });
+    expect(body.prompt).toContain('Custom Hero');
+    // Strict OpenAI-compatible queues reject non-standard parameters.
+    expect(body).not.toHaveProperty('num_inference_steps');
+    expect(body).not.toHaveProperty('response_format');
+  });
+
+  it('custom provider: requires a baseUrl', async () => {
+    await expect(generateImage(
+      baseDetails,
+      'character',
+      '507f1f77bcf86cd79943c012',
+      baseWorld,
+      fakeImageConfig({ provider: 'custom', model: 'flux-1-schnell' }),
+    )).rejects.toThrow('Custom image provider requires a baseUrl');
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('openai provider: still sends num_inference_steps and response_format', async () => {
+    mockSuccessResponseWithBytes('OpenAI hero');
+
+    await expect(generateImage(
+      { ...baseDetails, name: 'OpenAI Hero' },
+      'character',
+      '507f1f77bcf86cd79943c013',
+      baseWorld,
+      fakeImageConfig(),
+    )).resolves.toBeUndefined();
+
+    const body = JSON.parse(mockFetch.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+    expect(body.num_inference_steps).toBe(4);
+    expect(body.response_format).toBe('url');
   });
 
   it('google provider: generates via AI SDK google.image and resolves', async () => {

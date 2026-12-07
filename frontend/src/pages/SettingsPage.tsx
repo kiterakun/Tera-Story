@@ -26,7 +26,7 @@ const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?:
 };
 
 const LLM_PROVIDERS: LLMProvider[] = ['openai', 'anthropic', 'google', 'custom'];
-const IMAGE_PROVIDERS: ImageAgentConfig['provider'][] = ['openai', 'google', 'nvidia'];
+const IMAGE_PROVIDERS: ImageAgentConfig['provider'][] = ['openai', 'google', 'nvidia', 'custom'];
 
 const PROVIDER_LABELS: Record<string, string> = {
   openai: 'OpenAI',
@@ -235,7 +235,11 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
           name="baseUrl"
           value={localConfig.baseUrl}
           onChange={(e) => setLocalConfig((p) => ({ ...p, baseUrl: e.target.value }))}
-          helperText={t.settings.apiUrlHint}
+          helperText={
+            isImage && localConfig.provider === 'custom'
+              ? t.settings.customImageProviderHint
+              : t.settings.apiUrlHint
+          }
         />
 
         <Input

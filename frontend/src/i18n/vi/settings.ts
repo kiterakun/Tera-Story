@@ -28,6 +28,7 @@ export default {
     modelName: 'Tên model',
     apiUrl: 'URL API cơ sở',
     apiUrlHint: 'Ghi đè endpoint mặc định cho provider này',
+    customImageProviderHint: 'Chuẩn OpenAI-compatible: trỏ URL này tới base URL có sẵn POST /images/generations (ví dụ https://gateway-của-bạn/v1). Chỉ các tham số ảnh chuẩn OpenAI mới được gửi.',
     apiKey: 'Khóa API',
     applyDetails: 'Áp dụng',
     checkModel: 'Kiểm tra Model',
