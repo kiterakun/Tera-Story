@@ -1,5 +1,6 @@
 import type { IWorldSnapshot, ICharacterRef } from '../../types/agent.types';
 import type { ICombatEncounterDocument } from '../../models/CombatEncounter';
+import { formatDynamicStats } from '../../utils/entityStats';
 import { buildMapGeographyBlock } from './mapTreeRender';
 
 /**
@@ -59,14 +60,17 @@ function buildCurrentChapterBlock(currentChapterContent?: string): string {
 /** HP-like stat keys are dropped from profiles: the authoritative live HP is in
  *  COMBAT STATE, and the character-sheet HP is only synced when combat ends. */
 function isHpKey(k: string): boolean {
-  return /hp|health|生命/i.test(k);
+  return /hp|health|máu|mau|sinh lực|sinh mệnh|生命/i.test(k);
 }
 
 function buildCharacterLine(c: ICharacterRef): string {
-  const stats = Object.entries(c.dynamicStats).filter(([k]) => !isHpKey(k));
-  const statsStr = stats.length > 0
-    ? ` [Stats: ${stats.map(([k, v]) => `${k}=${v}`).join(', ')}]`
-    : '';
+  // Accept both the structured stat array and the legacy flat Record shape.
+  const rawStats = c.dynamicStats as unknown;
+  const stats = Array.isArray(rawStats)
+    ? rawStats.filter((s: { k: string }) => !isHpKey(s.k))
+    : Object.fromEntries(Object.entries((rawStats ?? {}) as Record<string, unknown>).filter(([k]) => !isHpKey(k)));
+  const formatted = formatDynamicStats(stats as never);
+  const statsStr = formatted ? ` [Stats: ${formatted}]` : '';
   const statusTag = c.status && c.status !== 'active' ? ` [STATUS: ${c.status.toUpperCase()}]` : '';
   const extra: string[] = [];
   if (c.background) extra.push(`Background: ${c.background}`);

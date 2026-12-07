@@ -1,6 +1,6 @@
 # Tools (game mechanics)
 
-Factory pattern `makeXxxTool(params)` → Vercel AI SDK `tool()` với Zod schema. Gọi trong Writer Pass 2 (`writerAgent.ts`), một step duy nhất.
+Factory pattern `makeXxxTool(params)` → Vercel AI SDK `tool()` với Zod schema. Gọi trong Writer Pass 2 (`writerAgent.ts`), tối đa 3 steps để model sửa các call lỗi (tool trả `{updated:false,error}`/danh sách `errors` thay vì báo thành công giả).
 
 | Tool | Mục đích |
 |---|---|

@@ -36,15 +36,31 @@ export function makeUpdateStatsTool(playthroughId: string, userId: string) {
 
       const characterId = character._id.toString();
 
+      const errors: string[] = [];
       for (const { key, value, maxV } of updates) {
         try {
           await updateStat(characterId, key, value, userId, playthroughId, maxV);
-        } catch {
-          // Skip stats that don't exist in template — non-fatal
+        } catch (err) {
+          // Surface the failure in the tool result (with follow-up steps the
+          // model can correct the key/value) instead of silently pretending
+          // the update succeeded.
+          errors.push(`${key}: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
 
-      return validateToolOutput({ updated: true }, updateStatsOutput, 'updateStats');
+      if (errors.length > 0 && errors.length === updates.length) {
+        return validateToolOutput(
+          { updated: false, error: `All stat updates failed — ${errors.join('; ')}` },
+          updateStatsOutput,
+          'updateStats',
+        );
+      }
+
+      return validateToolOutput(
+        errors.length > 0 ? { updated: true, errors } : { updated: true },
+        updateStatsOutput,
+        'updateStats',
+      );
     },
   });
 }

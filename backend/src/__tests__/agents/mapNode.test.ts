@@ -133,6 +133,54 @@ describe('mapAgent multiverse', () => {
       await World.deleteMany({ _id: world._id });
     });
 
+    it('wires a symmetric travel edge to the parent for nodes created by parentId', async () => {
+      const world = await World.create({
+        name: 'Wired',
+        genre: 'fantasy',
+        userId: new mongoose.Types.ObjectId(),
+        mapScale: 'planet',
+      });
+      const { nodeIds } = await upsertMapNodes({
+        worldId: world._id.toString(),
+        nodes: [
+          {
+            tierType: 'planet',
+            name: 'Wired Planet',
+            area: 510,
+            areaUnit: 'triệu km²',
+            mandatory: planetMandatory,
+            children: [
+              { tierType: 'region', name: 'Wired Region', area: 10, areaUnit: 'nghìn km²', mandatory: regionMandatory },
+            ],
+          },
+        ],
+      });
+      const region = await MapNode.findById(nodeIds[1]).orFail();
+
+      // A later, separate upsert attaching a location under the existing region.
+      const playthroughId = new mongoose.Types.ObjectId().toString();
+      const { nodeIds: locIds } = await upsertMapNodes({
+        worldId: world._id.toString(),
+        playthroughId,
+        nodes: [
+          {
+            tierType: 'location',
+            name: 'Wired Village',
+            parentId: region._id.toString(),
+            mandatory: locationMandatory,
+          },
+        ],
+      });
+
+      const village = await MapNode.findById(locIds[0]).orFail();
+      expect(village.connectedNodeIds.map((id) => id.toString())).toContain(region._id.toString());
+      const regionAfter = await MapNode.findById(region._id).orFail();
+      expect(regionAfter.connectedNodeIds.map((id) => id.toString())).toContain(village._id.toString());
+
+      await MapNode.deleteMany({ worldId: world._id });
+      await World.deleteMany({ _id: world._id });
+    });
+
     it('creates a super-continent (same level as planet) with area', async () => {
       const world = await World.create({
         name: 'Super',

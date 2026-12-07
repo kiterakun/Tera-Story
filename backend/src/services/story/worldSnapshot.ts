@@ -14,6 +14,7 @@ import { MapNode, visibleMapNodeFilter } from '../../models/MapNode';
 import type {
   IWorldSnapshot,
   IMapNodeRef,
+  IStatRef,
   IReachableNode,
   ICharacterRef,
   IEntityRef,
@@ -57,8 +58,23 @@ type MapNodeDoc = {
   connectedNodeIds?: Array<{ toString(): string }>;
   portalEdgeIds?: Array<{ toString(): string }>;
   mandatory?: Record<string, unknown>;
-  dynamicStats?: Array<{ k: string; v: string | number | boolean }>;
+  dynamicStats?: Array<{ k: string; v: string | number | boolean; t?: string; maxV?: number; children?: unknown }>;
 };
+
+/** Convert raw dynamicStats into structured refs (keeps pool max + object children). */
+function toStatRefs(
+  stats: ReadonlyArray<{ k: string; v: string | number | boolean; t?: string; maxV?: number; children?: unknown }> | undefined,
+): IStatRef[] {
+  return (stats ?? []).map((s) => ({
+    k: s.k,
+    v: s.v,
+    t: s.t ?? 'number',
+    ...(typeof s.maxV === 'number' ? { maxV: s.maxV } : {}),
+    ...(Array.isArray(s.children) && s.children.length > 0
+      ? { children: toStatRefs(s.children as Array<{ k: string; v: string | number | boolean; t?: string; maxV?: number; children?: unknown }>) }
+      : {}),
+  }));
+}
 
 function toMapNodeRef(n: MapNodeDoc): IMapNodeRef {
   return {
@@ -74,8 +90,9 @@ function toMapNodeRef(n: MapNodeDoc): IMapNodeRef {
     parentId: n.parentId ? n.parentId.toString() : null,
     neighborIds: (n.neighbors ?? []).map((id) => id.toString()),
     connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+    portalEdgeIds: (n.portalEdgeIds ?? []).map((id) => id.toString()),
     mandatory: n.mandatory,
-    dynamicStats: Object.fromEntries((n.dynamicStats ?? []).map((s) => [s.k, s.v])),
+    dynamicStats: toStatRefs(n.dynamicStats),
   };
 }
 
@@ -253,7 +270,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     role: c.role as 'protagonist' | 'npc',
     status: (c as { status?: string }).status ?? 'active',
     description: c.description,
-    dynamicStats: Object.fromEntries(c.dynamicStats.map((s) => [s.k, s.v])),
+    dynamicStats: toStatRefs(c.dynamicStats),
     background: (c as { background?: string }).background || '',
     personality: (c as { personality?: string }).personality || '',
     goals: (c as { goals?: string }).goals || '',
@@ -314,7 +331,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     description: o.description,
     goals: (o as { goals?: string }).goals || '',
     structure: (o as { structure?: string }).structure || '',
-    dynamicStats: Object.fromEntries((o.dynamicStats || []).map((s) => [s.k, s.v])),
+    dynamicStats: toStatRefs(o.dynamicStats || []),
     memberCount: Array.isArray(o.memberIds) ? o.memberIds.length : 0,
   }));
 

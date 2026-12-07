@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CombatEncounter } from '../models/CombatEncounter';
 import { Character } from '../models/Character';
 import { initiateCombatOutput, validateToolOutput } from './schemas';
+import { findHealthStat } from '../utils/entityStats';
 
 export function makeInitiateCombatTool(playthroughId: string, chapterId: string) {
   return tool({
@@ -40,11 +41,14 @@ export function makeInitiateCombatTool(playthroughId: string, chapterId: string)
       const protagonist = await Character.findOne({ playthroughId, role: 'protagonist' }).lean();
       if (!protagonist) return validateToolOutput({ initiated: false, error: 'No protagonist found' }, initiateCombatOutput, 'initiateCombat');
 
-      // Get protagonist HP from dynamic stats
-      const hpStat = protagonist.dynamicStats.find(
-        (s) => s.k.toLowerCase().includes('hp') || s.k.toLowerCase().includes('health') || s.k.toLowerCase().includes('生命')
-      );
+      // Get protagonist HP from dynamic stats (health-key match, else first pool)
+      const hpStat = findHealthStat(protagonist.dynamicStats);
       const protagonistHp = hpStat ? Number(hpStat.v) || 100 : 100;
+      // The pool's real maximum (maxV) — an injured protagonist must not enter
+      // combat with their current HP silently becoming the cap.
+      const protagonistMaxHp = hpStat && typeof hpStat.maxV === 'number' && hpStat.maxV > 0
+        ? hpStat.maxV
+        : protagonistHp;
 
       // Build combatants
       const combatants: Array<{
@@ -60,7 +64,7 @@ export function makeInitiateCombatTool(playthroughId: string, chapterId: string)
           name: protagonist.name,
           side: 'player',
           currentHp: protagonistHp,
-          maxHp: protagonistHp,
+          maxHp: protagonistMaxHp,
           defeated: false,
         },
       ];

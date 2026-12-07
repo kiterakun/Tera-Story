@@ -3,6 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { buildWorldSnapshot } from '../../../services/story/worldSnapshot';
 import { Arc } from '../../../models/Arc';
 import { Chapter } from '../../../models/Chapter';
+import { Character } from '../../../models/Character';
+import { formatDynamicStats, findHealthStat } from '../../../utils/entityStats';
 import { MapNode } from '../../../models/MapNode';
 import { Playthrough } from '../../../models/Playthrough';
 import { World } from '../../../models/World';
@@ -156,5 +158,49 @@ describe('buildWorldSnapshot map scope', () => {
       toNodeId: toId.toString(),
       mode: 'foot',
     });
+  });
+
+  it('keeps stat structure (pool max + object children) in snapshot refs and formats it readably', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const world = await World.create({
+      name: 'Stats World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+    const pt = await Playthrough.create({ name: 'Stats Run', worldId: world._id, userId });
+    await Character.create({
+      name: 'Anh Hùng',
+      role: 'protagonist',
+      playthroughId: pt._id,
+      worldId: world._id,
+      userId,
+      dynamicStats: [
+        { k: 'Sinh lực', v: 40, t: 'pool', maxV: 100 },
+        {
+          k: 'Trang bị',
+          v: '',
+          t: 'object',
+          children: [{ k: 'Vũ khí', v: 'Kiếm gỗ', t: 'text' }],
+        },
+      ],
+    });
+
+    const snapshot = await buildWorldSnapshot({
+      playthroughId: pt._id.toString(),
+      playerChoice: 'rest',
+      language: 'vi',
+    });
+
+    const hero = snapshot.characters.find((c) => c.name === 'Anh Hùng')!;
+    expect(hero.dynamicStats[0]).toMatchObject({ k: 'Sinh lực', v: 40, t: 'pool', maxV: 100 });
+    expect(hero.dynamicStats[1]?.children?.[0]).toMatchObject({ k: 'Vũ khí', v: 'Kiếm gỗ', t: 'text' });
+
+    const formatted = formatDynamicStats(hero.dynamicStats);
+    expect(formatted).toContain('Sinh lực=40/100');
+    expect(formatted).toContain('Trang bị={Vũ khí=Kiếm gỗ}');
+
+    // Vietnamese health key is found via the pool/health matching, not just "hp".
+    expect(findHealthStat(hero.dynamicStats)?.k).toBe('Sinh lực');
   });
 });

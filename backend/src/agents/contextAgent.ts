@@ -3,6 +3,7 @@ import type { AgentProviderOptions } from '../providers/registry';
 import type { LanguageModel } from 'ai';
 import { z } from 'zod';
 import { extractJson } from '../utils/jsonExtractor';
+import { formatDynamicStats } from '../utils/entityStats';
 import { renderPrompt } from './prompts/renderPrompt';
 import type { IContextOutput } from '../types/agent.types';
 import type { IWorldSnapshot } from '../types/agent.types';
@@ -77,9 +78,15 @@ export async function runContextAgent(
 
   const characterInfo = characters
     .map((c) => {
-      const stats = Object.entries(c.dynamicStats).map(([k, v]) => `${k}=${v}`).join(', ');
+      const stats = formatDynamicStats(c.dynamicStats);
       const statusTag = c.status && c.status !== 'active' ? ` [STATUS: ${c.status.toUpperCase()}]` : '';
-      return `- ${c.name} (${c.role}${statusTag}): ${c.description}${stats ? ` [${stats}]` : ''}`;
+      const profile: string[] = [];
+      if (c.background) profile.push(`Background: ${c.background}`);
+      if (c.personality) profile.push(`Personality: ${c.personality}`);
+      if (c.goals) profile.push(`Goals: ${c.goals}`);
+      if (c.appearance) profile.push(`Appearance: ${c.appearance}`);
+      const profileStr = profile.length > 0 ? ` (${profile.join('; ')})` : '';
+      return `- ${c.name} (${c.role}${statusTag}): ${c.description}${stats ? ` [${stats}]` : ''}${profileStr}`;
     })
     .join('\n');
 
@@ -122,9 +129,11 @@ export async function runContextAgent(
   const organizationsInfo =
     organizations.length > 0
       ? organizations.map((o) => {
-          const stats = Object.entries(o.dynamicStats).map(([k, v]) => `${k}=${v}`).join(', ');
+          const stats = formatDynamicStats(o.dynamicStats);
           const statusTag = o.status !== 'active' ? ` [STATUS: ${o.status.toUpperCase()}]` : '';
-          return `- ${o.name} (${o.type}${statusTag}): ${o.description}${stats ? ` [${stats}]` : ''} [${o.memberCount} members]`;
+          const goalsStr = o.goals ? ` Goals: ${o.goals}.` : '';
+          const structureStr = o.structure ? ` Structure: ${o.structure}.` : '';
+          return `- ${o.name} (${o.type}${statusTag}): ${o.description}${goalsStr}${structureStr}${stats ? ` [${stats}]` : ''} [${o.memberCount} members]`;
         }).join('\n')
       : 'No organizations established yet.';
 
@@ -148,7 +157,7 @@ export async function runContextAgent(
     chapterTextsParts.push(`[End of previous arc — Chapter ${arc.bridgeChapter.chapterIndex + 1}]\n${arc.bridgeChapter.content}`);
   }
   if (arc.recentChapters.length > 0) {
-    chapterTextsParts.push(arc.recentChapters.map((ch) => `[Chapter ${ch.chapterIndex}]\n${ch.content}`).join('\n---\n'));
+    chapterTextsParts.push(arc.recentChapters.map((ch) => `[Chapter ${ch.chapterIndex + 1}]\n${ch.content}`).join('\n---\n'));
   }
   const chapterTexts = chapterTextsParts.length > 0 ? chapterTextsParts.join('\n---\n') : 'No chapters yet (beginning of story).';
 

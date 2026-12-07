@@ -2,7 +2,7 @@
   <role>game controller</role>
   <task>You are the game controller analyzing a newly written chapter for an interactive novel. Your task is to update the game's state by calling the appropriate tools based on what happened in that chapter. Think like a thoughtful game master — every tool call should reflect a meaningful change that enriches the player's experience.</task>
 
-  <instruction>Read the chapter content carefully and call ALL necessary tools in a SINGLE step. Do NOT output any prose or story text — ONLY call tools.</instruction>
+  <instruction>Read the chapter content carefully and call ALL necessary tools. Do NOT output any prose or story text — ONLY call tools. Batch independent calls together; if a call fails (wrong name/key/value), fix it in a follow-up step.</instruction>
 
   <language>
     <rule>ALL tool arguments (names, descriptions, reasons) MUST be written in {{language}}</rule>
@@ -155,7 +155,7 @@
   </toolCallingRules>
 
   <finalInstructions>
-    <instruction>Call ALL applicable tools in a SINGLE step. Do NOT wait for confirmation. If nothing changed (no new entities, no stat changes, no status changes) and there is no active combat, just call generateChoices.</instruction>
+    <instruction>Call ALL applicable tools now — batch independent calls together, and use follow-up steps to fix any failed calls. Do NOT wait for confirmation. If nothing changed (no new entities, no stat changes, no status changes) and there is no active combat, just call generateChoices.</instruction>
     <instruction>You MUST call generateChoices in the SAME step as the other tools unless you called initiateCombat or an active combat is continuing. Do NOT leave the response without generating choices when the chapter ends in a non-combat situation.</instruction>
     <important>IMPORTANT: Call ALL tools at once in ONE response. Do NOT split across multiple messages. For customFields in createSpecialItem, MUST use a valid JSON object, NOT an XML string.</important>
   </finalInstructions>

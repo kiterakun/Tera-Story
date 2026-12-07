@@ -271,8 +271,10 @@ export async function upsertMapNodes(params: {
   }
   const topTier = topTierForScale(scale);
   const topLevel = tierLevel(topTier);
+  const createdIdByIndex = new Map<number, string>();
 
-  for (const input of nodes) {
+  for (let inputIndex = 0; inputIndex < nodes.length; inputIndex++) {
+    const input = nodes[inputIndex]!;
     if (input.id) {
       const existing = await MapNode.findById(input.id).lean();
       if (existing) {
@@ -300,6 +302,14 @@ export async function upsertMapNodes(params: {
           },
         });
         created.push(input.id);
+        createdIdByIndex.set(inputIndex, input.id);
+        // Travel edges supplied on update: wire symmetrically (add-only, so
+        // parent/child edges are never dropped by a partial update).
+        for (const otherId of input.connectedNodeIds ?? []) {
+          if (otherId === input.id) continue;
+          await MapNode.findByIdAndUpdate(input.id, { $addToSet: { connectedNodeIds: otherId } });
+          await MapNode.findByIdAndUpdate(otherId, { $addToSet: { connectedNodeIds: input.id } });
+        }
         continue;
       }
     }
@@ -323,16 +333,27 @@ export async function upsertMapNodes(params: {
       topLevel,
       created,
     );
-    void id;
+    createdIdByIndex.set(inputIndex, id);
+    // Wire the parent↔child travel edge for nodes created by parentId (the
+    // children-recursion path wires its own edges inside createNodeTree).
+    // Without this a freshly discovered place stands detached from the
+    // movement graph and travelTo it is silently skipped.
+    if (input.parentId) {
+      await MapNode.findByIdAndUpdate(id, { $addToSet: { connectedNodeIds: input.parentId } });
+      await MapNode.findByIdAndUpdate(input.parentId, { $addToSet: { connectedNodeIds: id } });
+    }
   }
 
-  // Wire symmetric same-tier neighbours (by id).
-  for (const input of nodes) {
-    if (!input.id || !Array.isArray(input.neighborIds)) continue;
+  // Wire symmetric same-tier neighbours (by id) — for updated nodes via
+  // their input id, for newly created nodes via the id just produced.
+  for (let inputIndex = 0; inputIndex < nodes.length; inputIndex++) {
+    const input = nodes[inputIndex]!;
+    const nodeId = input.id ?? createdIdByIndex.get(inputIndex);
+    if (!nodeId || !Array.isArray(input.neighborIds)) continue;
     for (const otherId of input.neighborIds) {
-      if (otherId === input.id) continue;
-      await MapNode.findByIdAndUpdate(input.id, { $addToSet: { neighbors: otherId } });
-      await MapNode.findByIdAndUpdate(otherId, { $addToSet: { neighbors: input.id } });
+      if (otherId === nodeId) continue;
+      await MapNode.findByIdAndUpdate(nodeId, { $addToSet: { neighbors: otherId } });
+      await MapNode.findByIdAndUpdate(otherId, { $addToSet: { neighbors: nodeId } });
     }
   }
 

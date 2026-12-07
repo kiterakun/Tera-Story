@@ -73,7 +73,7 @@ export const updateSpecialItemOutput = z.discriminatedUnion('updated', [
 // ── Stats ──
 
 export const updateStatsOutput = z.discriminatedUnion('updated', [
-  z.object({ updated: z.literal(true) }),
+  z.object({ updated: z.literal(true), errors: z.array(z.string()).optional() }),
   z.object({ updated: z.literal(false), error: z.string() }),
 ]);
 

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CombatEncounter, ICombatEncounterDocument } from '../models/CombatEncounter';
 import { Character } from '../models/Character';
 import { updateStat } from './characterService';
+import { findHealthStat } from '../utils/entityStats';
 import { addXp, XP_REWARDS } from './progressionService';
 import { emit } from './sseManager';
 import { buildCombatContext } from './story/combatContext';
@@ -216,9 +217,7 @@ RULES:
       if (combatant.side === 'player') {
         const char = await Character.findById(combatant.characterId).lean();
         if (char) {
-          const hpStat = char.dynamicStats.find(
-            (s) => s.k.toLowerCase().includes('hp') || s.k.toLowerCase().includes('health') || s.k.toLowerCase().includes('生命')
-          );
+          const hpStat = findHealthStat(char.dynamicStats);
           if (hpStat) {
             try {
               await updateStat(char._id.toString(), hpStat.k, combatant.currentHp, userId);

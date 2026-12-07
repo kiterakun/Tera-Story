@@ -24,6 +24,7 @@ import { makeUpdateOrganizationTool } from '../tools/updateOrganization';
 import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
 import { extractJson } from '../utils/jsonExtractor';
+import { formatDynamicStats } from '../utils/entityStats';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
@@ -86,14 +87,14 @@ function getToolsSystemPrompt(language: string): string {
 
 // ────────────────────────────────────────────────────────────────────────────
 
-/** Location graph block for Pass 2 (valid node IDs for travelTo / connectedTo). */
+/** Location graph block for Pass 2 (valid node IDs for travelTo / upsertMapNodes). */
 function buildLocationGraphBlock(
   mapTree?: IWorldSnapshot['mapTree'],
   movement?: IWorldSnapshot['movement'],
   travelStatus?: IWorldSnapshot['travelStatus'],
 ): string {
   return buildMapGeographyBlock(mapTree, movement, {
-    heading: '=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo / upsertMapNodes) ===',
+    heading: '=== LOCATION GRAPH (use these node IDs for travelTo / upsertMapNodes) ===',
     reachableLimit: 0,
     travelStatus,
     footer: `valid node ids: ${(mapTree?.nodes ?? []).map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`,
@@ -140,8 +141,10 @@ function buildPreviousChapterBlock(
   }
   if (!prev) return '';
 
+  // Keep the TAIL: continuation happens from where the previous chapter
+  // ENDED (its cliffhanger), not from its opening. Mirrors combatContext.
   const body = prev.content.length > PREVIOUS_CHAPTER_CHAR_CAP
-    ? `${prev.content.slice(0, PREVIOUS_CHAPTER_CHAR_CAP)}…`
+    ? `…${prev.content.slice(-PREVIOUS_CHAPTER_CHAR_CAP)}`
     : prev.content;
 
   return `=== PREVIOUS CHAPTER (Chapter ${prev.chapterIndex + 1} — the one immediately before this) ===
@@ -171,7 +174,7 @@ export async function runWriterAgent(
     model,
     providerOptions,
     language,
-    maxSteps = 1,
+    maxSteps = 3,
     skipPass1 = false,
     proseOnly = false,
     onToken,
@@ -196,9 +199,8 @@ export async function runWriterAgent(
 
   const existingCharactersBlock = orderedCharacters.length > 0
     ? orderedCharacters.map(c => {
-        const statsStr = Object.entries(c.dynamicStats).length > 0
-          ? ` [Stats: ${Object.entries(c.dynamicStats).map(([k, v]) => `${k}=${v}`).join(', ')}]`
-          : '';
+        const formattedStats = formatDynamicStats(c.dynamicStats);
+        const statsStr = formattedStats ? ` [Stats: ${formattedStats}]` : '';
         const statusTag = c.status && c.status !== 'active' ? ` [STATUS: ${c.status.toUpperCase()}]` : '';
         const relevantTag = c.sceneRelevant ? ' [SCENE-RELEVANT]' : '';
         const extra: string[] = [];
@@ -442,7 +444,7 @@ ${cleanProseInstruction}`.trim();
     initiateCombat: makeInitiateCombatTool(playthroughId, chapterId),
     summarizeArc: makeSummarizeArcTool(),
     generateChoices: choicesTool,
-    upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId }),
+    upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId, language }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
     createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
     updateOrganization: makeUpdateOrganizationTool(playthroughId),
@@ -496,12 +498,12 @@ ${consequencesBlock}
 
 === INSTRUCTIONS ===
 Based on the chapter above:
-1. Create any NEW characters that appeared (not in EXISTING CHARACTERS). Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
+1. Create NEW characters that genuinely appeared and matter (named in the prose / [[char:]] markup) and are not in EXISTING CHARACTERS — never generic background figures or unnamed extras. Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
 2. Create any NEW items that appeared (not in EXISTING ITEMS).
 3. Create any NEW special items/abilities (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
 4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV.
 4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
-4c. Update EXISTING items with updateItem when they change hands (ownerName), are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.
+4c. Update EXISTING items with updateItem when they are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.
 4d. Update EXISTING special items with updateSpecialItem when their power/rank changes (customFields), they change owner, or their description/name/rarity changes — do NOT recreate them.
 5. Update entity statuses for any deaths, injuries, destructions, etc. (For items/special-items, updateItem/updateSpecialItem can also set status alongside other edits.)
 6. Update relationships with updateRelationship if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.). Also update organizations with updateOrganization when a faction's power, membership, or status shifts.
@@ -509,10 +511,11 @@ Based on the chapter above:
 8. Activate any MATURE CONSEQUENCES that were incorporated into this chapter.
 9. Initiate combat if a fight scene begins in this chapter.
 10. Call summarizeArc ONLY if a major story arc concluded.
-11. Archive entities (characters, items, special items, locations) that have died, been consumed, destroyed, or are no longer relevant to the story.
+11. Archive entities (characters, items, special items, locations) ONLY when they died, were consumed/destroyed, or will NEVER appear again — never merely because they left the current scene.
 12. Update location stats if locations changed (e.g., a town was attacked, corruption spread, population changed).
+13. ALWAYS call generateChoices with 3-4 choices for the end of this chapter (unless combat just started and the story continues in combat).
 
-Call all applicable tools NOW in ONE step. Do NOT output any text — ONLY tool calls.`.trim();
+Call all applicable tools NOW. Do NOT output any text — ONLY tool calls. You may use follow-up steps to fix any failed tool calls (wrong name, key, or value) before finishing.`.trim();
 
   // Mark tools as running & notify caller
   await Chapter.findByIdAndUpdate(chapterId, { toolsStatus: 'running' });

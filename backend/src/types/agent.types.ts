@@ -1,5 +1,15 @@
 import type { IResourceTemplate } from './world.types';
 
+/** One dynamic stat as handed to agents — keeps type/max/children so pools
+ *  render as current/maximum and object stats stay nested. */
+export interface IStatRef {
+  k: string;
+  v: string | number | boolean;
+  t: string;
+  maxV?: number;
+  children?: IStatRef[];
+}
+
 export interface IEntityRef {
   name: string;
   rarity: string;
@@ -15,7 +25,7 @@ export interface ICharacterRef {
    *  current scene. The writer prioritizes these when weaving characters in. */
   sceneRelevant?: boolean;
   description: string;
-  dynamicStats: Record<string, string | number | boolean>;
+  dynamicStats: IStatRef[];
   background?: string;
   personality?: string;
   goals?: string;
@@ -52,7 +62,7 @@ export interface IOrganizationRef {
   description: string;
   goals: string;
   structure: string;
-  dynamicStats: Record<string, string | number | boolean>;
+  dynamicStats: IStatRef[];
   memberCount: number;
 }
 
@@ -70,8 +80,9 @@ export interface IMapNodeRef {
   parentId?: string | null;
   neighborIds: string[];
   connectedNodeIds: string[];
+  portalEdgeIds?: string[];
   mandatory?: Record<string, unknown>;
-  dynamicStats?: Record<string, string | number | boolean>;
+  dynamicStats?: IStatRef[];
 }
 
 /** A node reachable by the protagonist's movement, with travel cost. */

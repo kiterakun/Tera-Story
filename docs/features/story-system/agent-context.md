@@ -39,7 +39,7 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 
 - **Context = bộ nhớ + phân tích**: thấy L0→L3, quyết định cái gì quan trọng cho chương này; là "story bible analyst".
 - **Writer Pass 1 = người viết**: thấy L0–L2 + entity (kèm status) để viết đúng không gian, đúng trạng thái; không thấy template/ID (không cần).
-- **Writer Pass 2 = game master**: thấy LOCATION GRAPH (ID thật) + templates để cập nhật state và sinh choice có `travelTo`/`connectedTo` hợp lệ.
+- **Writer Pass 2 = game master**: thấy LOCATION GRAPH (ID thật) + templates để cập nhật state và sinh choice có `travelTo` hợp lệ.
 
 ## Nguồn dữ liệu
 

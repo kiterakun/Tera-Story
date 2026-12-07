@@ -1,4 +1,5 @@
 import type { IMapNodeRef, IWorldSnapshot } from '../../types/agent.types';
+import { formatDynamicStats } from '../../utils/entityStats';
 
 /**
  * Shared renderer for the multiverse map tree.
@@ -31,18 +32,33 @@ function areaLabel(n: Node): string {
   return `, ${Math.round(n.area)} ${n.areaUnit || 'km²'}`;
 }
 
-/** Compact `key=value` list from a node's dynamicStats + mandatory. */
+/** Compact `key=value` list from a node's dynamicStats + mandatory.
+ *  Focus nodes also carry their description so the agent knows the place it
+ *  is about to write about. */
 function statsLabel(n: Node): string {
   const parts: string[] = [];
-  if (n.dynamicStats) {
-    for (const [k, v] of Object.entries(n.dynamicStats)) parts.push(`${k}=${v}`);
+  if (n.description) {
+    const desc = n.description.length > 140 ? `${n.description.slice(0, 140)}…` : n.description;
+    parts.push(`“${desc}”`);
   }
+  const formattedStats = formatDynamicStats(n.dynamicStats);
+  if (formattedStats) parts.push(formattedStats);
   if (n.mandatory) {
     for (const [k, v] of Object.entries(n.mandatory)) {
       if (v !== null && v !== undefined && v !== '') parts.push(`${k}=${v}`);
     }
   }
   return parts.length > 0 ? ` {${parts.join(', ')}}` : '';
+}
+
+/** Lifecycle tag for a node — `known` is the unmarked default. */
+function statusLabel(n: Node): string {
+  return n.status && n.status !== 'known' ? ` [${n.status}]` : '';
+}
+
+/** Portal-connected marker so agents know an edge needs special means. */
+function portalLabel(n: Node): string {
+  return n.portalEdgeIds && n.portalEdgeIds.length > 0 ? ' [portal]' : '';
 }
 
 /** Ids of the current node, all its ancestors, and every node of the same level. */
@@ -92,7 +108,7 @@ export function renderFullMapTree(
     const indent = '  '.repeat(depth);
     const marker = n.id === currentNodeId ? '* ' : '';
     const stats = showStats(n);
-    lines.push(`${indent}${marker}${n.name} (${n.tierType}${areaLabel(n)}) [id:${n.id}]${stats}`);
+    lines.push(`${indent}${marker}${n.name} (${n.tierType}${areaLabel(n)}) [id:${n.id}]${statusLabel(n)}${portalLabel(n)}${stats}`);
     for (const c of childrenOf.get(n.id) ?? []) renderNode(c, depth + 1);
   };
 
@@ -110,7 +126,7 @@ export function renderFullMapTree(
   for (const r of start) collect(r);
   const orphans = nodes.filter((n) => !rendered.has(n.id) && !byId.has(n.parentId ?? ''));
   for (const o of orphans) {
-    lines.push(`${o.name} (${o.tierType}${areaLabel(o)}) [id:${o.id}]${showStats(o)}`);
+    lines.push(`${o.name} (${o.tierType}${areaLabel(o)}) [id:${o.id}]${statusLabel(o)}${portalLabel(o)}${showStats(o)}`);
   }
 
   return lines.join('\n');
