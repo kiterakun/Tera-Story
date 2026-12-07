@@ -53,7 +53,7 @@ function buildNodeInputSchema(languageLabel: string): z.ZodType<NodeInput> {
     .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))
     .optional()
     .describe(
-      `Custom stats only (never mandatory metrics). Provide 3-6 specific, meaningful stats grounded in the chapter. The key \`k\` MUST be a clear, human-readable label in ${languageLabel} with proper spacing/capitalisation (e.g. "Địa hình", "Hiện tượng", "Mức đe dọa", "Dân số") — NEVER snake_case or joined words like "địa_hình", "hien_tuong", "danger_level". Avoid empty, all-zero, or generic filler stats.`,
+      `Custom stats only (never mandatory metrics). Provide 3-6 specific, meaningful stats grounded in the chapter. The key \`k\` MUST be a clear, human-readable label in ${languageLabel} with proper spacing/capitalisation (e.g. "Địa hình", "Hiện tượng", "Mức đe dọa", "Dân số") — NEVER snake_case or joined words like "địa_hình", "hien_tuong", "danger_level". Avoid empty, all-zero, or generic filler stats. For pool stats, maxV is this node's CURRENT cap (at or below the template hard ceiling) — not the ceiling itself.`,
     ),
   children: z.lazy(() => z.array(nodeInputSchema)).optional().describe('Child nodes (next tier down) — optional, do not force depth'),
   });

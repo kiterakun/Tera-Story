@@ -6,7 +6,7 @@ import { updateStatsOutput, validateToolOutput } from './schemas';
 
 export function makeUpdateStatsTool(playthroughId: string, userId: string) {
   return tool({
-    description: 'Update character statistics after story events. For pool type stats (HP, MP, etc.), you can also update maxV to change the current maximum. For object type stats, use dot notation (e.g., "equipment.weapon").',
+    description: 'Update character statistics after story events. For pool type stats (HP, MP, etc.), you can also update maxV to change this character\'s CURRENT maximum/cap. The template `max` is a hard ceiling distinct from `maxV` — only change `maxV` when the narrative permanently changes the cap. For object type stats, use dot notation (e.g., "equipment.weapon").',
     inputSchema: z.object({
       characterName: z.string().describe('Name of the character to update'),
       updates: z
@@ -19,7 +19,7 @@ export function makeUpdateStatsTool(playthroughId: string, userId: string) {
             maxV: z
               .number()
               .optional()
-              .describe('New max value (only for pool type stats like HP, MP)'),
+              .describe('New CURRENT maximum/cap for this character (only for pool type stats like HP, MP). Must stay within the template hard ceiling [min, max] — do not set it to the template max by default; only when the narrative permanently changes the cap'),
           })
         )
         .describe('Array of stat updates to apply'),

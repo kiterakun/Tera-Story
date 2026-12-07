@@ -197,7 +197,7 @@ export default {
     displayFormatHint: 'Dùng {v} làm chỗ trống cho giá trị — hệ thống sẽ tự thay.',
     previewLabel: 'Xem trước',
     rangeHint: 'Khoảng giá trị hợp lệ cho chỉ số này.',
-    poolHint: 'Pool: giá trị hiện tại tăng/giảm, tối đa bằng mức trần.',
+    poolHint: 'Pool: giá trị hiện tại tăng/giảm. Max là TRẦN CỨNG pool không bao giờ vượt qua; pool khởi đầu ở giá trị mặc định (đó là mức tối đa hiện tại ban đầu).',
     cancel: 'Hủy',
     createWorld: 'Tạo thế giới',
     forging: 'Đang tạo...',

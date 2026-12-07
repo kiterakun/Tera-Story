@@ -67,11 +67,11 @@ The snippets below illustrate the **shape** of each template kind only. Invent y
 { "key": "<human-readable name>", "type": "pool", "min": 0, "max": 100, "defaultValue": 100, "displayFormat": "{v} <unit>" }
 ```
 
-Fields: `key` (string, required), `type` (required, see kinds below), `min` / `max` (numbers, when the kind uses bounds), `defaultValue` (string | number, when meaningful), `displayFormat` (string with `{v}` placeholder — **required for every non-text, non-object stat**), `options` (string array — required for `enum`), `children` (ResourceTemplate array — required for `object`, may nest).
+Fields: `key` (string, required), `type` (required, see kinds below), `min` / `max` (numbers, when the kind uses bounds), `defaultValue` (string | number, when meaningful), `displayFormat` (string with `{v}` placeholder — **required for every non-text, non-object stat**), `options` (string array — required for `enum`), `children` (ResourceTemplate array — required for `object`, may nest). **For `pool`, `min`/`max` are the template's HARD BOUNDS: `max` is the absolute ceiling the pool can ever reach, while `defaultValue` is both the starting current value AND the starting current maximum (`maxV`) of a new character's pool. So `defaultValue` ≤ `max` always — never use `max` to mean "starts at".**
 
 One schematic per kind (shape only — invent fitting values):
 
-- `pool` — depletes and regenerates (health, stamina, energy…): `{ "key": "...", "type": "pool", "min": 0, "max": 100, "defaultValue": 100, "displayFormat": "{v} ..." }` — always carry both `min` and `max`.
+- `pool` — depletes and regenerates (health, stamina, energy…): `{ "key": "...", "type": "pool", "min": 0, "max": 100, "defaultValue": 100, "displayFormat": "{v} ..." }` — always carry both `min` and `max`. Remember: `max` is the HARD CEILING, `defaultValue` is where a new character starts (current value = current maximum). A pool that starts partially filled but may grow higher looks like `"max": 100, "defaultValue": 80` (starts 80/80, cap can rise toward the 100 ceiling) — never shrink `max` to the intended starting value.
 - `number` — unbounded-ish magnitude in a range (currency, counts, skill points…): `{ "key": "...", "type": "number", "min": 0, "defaultValue": 0, "displayFormat": "{v} ..." }`
 - `progress` — percentage-style tracker, always `min: 0`, `max: 100`: `{ "key": "...", "type": "progress", "min": 0, "max": 100, "defaultValue": 0, "displayFormat": "{v}% ..." }`
 - `text` — free-form descriptive value (title, mood, affiliation…): `{ "key": "...", "type": "text", "defaultValue": "<short phrase>" }` — no `displayFormat`.

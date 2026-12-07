@@ -56,7 +56,7 @@ export function makeCreateCharacterTool(
       description: z.string().describe('A brief description of the character'),
       role: z.enum(['npc']).describe('Character role — always npc for tool-created characters'),
       dynamicStats: z.record(z.string(), z.union([z.string(), z.number()])).optional().describe(
-        'An object mapping stat keys (from resource templates) to values. E.g. { "HP": 80, "MP": 50, "Strength": 65, "equipment.weapon": "Iron Sword" }. For object type stats, use dot notation for nested children. Values must respect the stat type and min/max constraints.'
+        'An object mapping stat keys (from resource templates) to values. E.g. { "HP": 80, "MP": 50, "Strength": 65, "equipment.weapon": "Iron Sword" }. For object type stats, use dot notation for nested children. Values must respect the stat type and min/max constraints. For pool stats, the value is the CURRENT value; its current maximum starts at the template defaultValue (the template max is only a hard ceiling, not the starting cap).'
       ),
       background: z.string().optional().describe('Backstory and origin of the character'),
       personality: z.string().optional().describe('Personality traits and behavioral patterns'),

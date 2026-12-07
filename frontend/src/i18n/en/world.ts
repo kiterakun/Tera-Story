@@ -197,7 +197,7 @@ export default {
     displayFormatHint: 'Use {v} as the placeholder for the value — it is replaced automatically.',
     previewLabel: 'Preview',
     rangeHint: 'Allowed range for this stat.',
-    poolHint: 'Pool: a current value that rises and falls, up to the maximum.',
+    poolHint: 'Pool: a current value that rises and falls. Max is the HARD CEILING it can never exceed; the pool starts at its default value (its initial current maximum).',
     cancel: 'Cancel',
     createWorld: 'Create World',
     forging: 'Forging...',

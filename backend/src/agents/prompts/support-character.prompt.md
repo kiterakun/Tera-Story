@@ -43,7 +43,7 @@ Respond ONLY with valid JSON matching this schema:
 
 - Use **EXACT** keys from the world's resource templates (e.g. if the template key is "Sinh Lực", use "Sinh Lực" — not "HP").
 - Stats should be coherent for a starting character: a scholar is not maxed on strength; a wanderer has little gold.
-- For `pool` type stats: set `v` as the current value and `maxV` as the maximum.
+- For `pool` type stats: set `v` as the current value and `maxV` as this character's CURRENT maximum (its cap right now — distinct from the template's hard ceiling `max`, which lives in the resource template). Keep `v` ≤ `maxV` ≤ template ceiling.
 - For `enum` type stats: use ONLY values from the template's options array.
 - For `object` type stats: provide a `children` array with a value for EVERY child key of the template (nested objects recurse the same way).
 - For `text` type stats: short and specific, not a sentence of lore.

@@ -57,7 +57,7 @@ export function makeCreateOrganizationTool(
       goals: z.string().optional().describe('The organization\'s goals and motivations'),
       structure: z.string().optional().describe('Organizational structure (hierarchy, leadership, ranks)'),
       dynamicStats: z.record(z.string(), z.union([z.string(), z.number()])).optional().describe(
-        'An object mapping stat keys to values. For object type stats, use dot notation for nested children.'
+        'An object mapping stat keys to values. For object type stats, use dot notation for nested children. For pool stats, the value is the CURRENT value; its current maximum starts at the template defaultValue (the template max is a hard ceiling, not the starting cap).'
       ),
     }),
     execute: async ({ name, description, type, goals, structure, dynamicStats: aiStats }) => {

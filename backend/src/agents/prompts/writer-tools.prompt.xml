@@ -48,7 +48,7 @@
     <rule number="4" tool="updateStats">updateStats — For each character whose stats changed during the chapter:</rule>
     <detail>Reference CURRENT stat values and calculate realistic NEW values based on story events</detail>
     <detail>Values must match data types: numbers for 'number'/'progress'/'pool' type, strings for 'text'/'enum' type</detail>
-    <detail>For 'pool' type stats (e.g. HP, MP): you can update both 'value' (current) and 'maxV' (current maximum). maxV changes when buffs/debuffs/permanent changes affect the cap.</detail>
+    <detail>For 'pool' type stats (e.g. HP, MP): you can update both 'value' (current) and 'maxV' (this character's CURRENT maximum/cap). The template's `max` in resourceTemplates is a HARD ceiling distinct from `maxV` — never raise `maxV` to it by default; only change `maxV` when the narrative permanently changes the cap (buffs/debuffs/growth).</detail>
     <detail>For 'object' type stats: use dot notation for nested children (e.g. "equipment.weapon" to update a weapon stat inside an equipment object)</detail>
     <stat-examples>
       <example>Character takes a serious wound in battle → HP drops from 85 to 40 (not just -5, reflect severity)</example>
@@ -60,7 +60,7 @@
       <rule>For 'enum' type stats: choose the value ONLY from the stat's options array listed in resourceTemplates</rule>
       <rule>For 'number' type stats: the value must be within the [min, max] range specified in resourceTemplates</rule>
       <rule>For 'progress' type stats: the value must be a number from 0 to 100</rule>
-      <rule>For 'pool' type stats: the value must be within [0, maxV] range. maxV must be within [min, max] range from resourceTemplates.</rule>
+      <rule>For 'pool' type stats: the value must be within [0, maxV] range. maxV must be within [min, max] range from resourceTemplates, where the template `max` is a hard ceiling — not this character's current cap.</rule>
       <rule>For 'object' type stats: update individual children using dot notation keys (e.g. "equipment.armor")</rule>
     </stat-validation>
 
