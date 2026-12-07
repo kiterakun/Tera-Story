@@ -158,7 +158,7 @@ export function ResourceTemplateEditor({
                   </select>
                 </div>
 
-                {res.type === 'number' || res.type === 'progress' ? (
+                {res.type === 'number' || res.type === 'progress' || res.type === 'pool' ? (
                   <div className="space-y-4">
                     <Input
                       type="number"
@@ -167,22 +167,38 @@ export function ResourceTemplateEditor({
                       onChange={(e) => handleChange(index, 'defaultValue', e.target.value)}
                       className="bg-surface-2"
                     />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Input
-                        type="number"
-                        label={t.worldCreate.min}
-                        value={res.min ?? ''}
-                        onChange={(e) => handleChange(index, 'min', e.target.value)}
-                        className="bg-surface-2"
-                      />
-                      <Input
-                        type="number"
-                        label={t.worldCreate.max}
-                        value={res.max ?? ''}
-                        onChange={(e) => handleChange(index, 'max', e.target.value)}
-                        className="bg-surface-2"
-                      />
-                    </div>
+                    {res.type === 'pool' ? (
+                      <div className="space-y-1.5">
+                        <Input
+                          type="number"
+                          label={t.worldCreate.max}
+                          value={res.max ?? ''}
+                          onChange={(e) => handleChange(index, 'max', e.target.value)}
+                          className="bg-surface-2"
+                        />
+                        <p className="text-xs text-ink-2">{t.worldCreate.poolHint}</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <Input
+                            type="number"
+                            label={t.worldCreate.min}
+                            value={res.min ?? ''}
+                            onChange={(e) => handleChange(index, 'min', e.target.value)}
+                            className="bg-surface-2"
+                          />
+                          <Input
+                            type="number"
+                            label={t.worldCreate.max}
+                            value={res.max ?? ''}
+                            onChange={(e) => handleChange(index, 'max', e.target.value)}
+                            className="bg-surface-2"
+                          />
+                        </div>
+                        <p className="text-xs text-ink-2">{t.worldCreate.rangeHint}</p>
+                      </div>
+                    )}
                   </div>
                 ) : res.type === 'enum' ? (
                   <div className="space-y-4">
@@ -253,12 +269,10 @@ export function ResourceTemplateEditor({
                   />
                 )}
 
-                <Input
-                  label={t.worldCreate.displayFormat}
-                  placeholder={t.worldCreate.displayFormatPlaceholder}
+                <DisplayFormatField
                   value={res.displayFormat ?? ''}
-                  onChange={(e) => handleChange(index, 'displayFormat', e.target.value)}
-                  className="bg-surface-2"
+                  sample={res.defaultValue}
+                  onChange={(v) => handleChange(index, 'displayFormat', v)}
                 />
               </div>
             </div>
@@ -464,11 +478,10 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
                   </div>
                 )}
 
-                <Input
-                  label={t.worldCreate.displayFormat}
-                  placeholder={t.worldCreate.displayFormatPlaceholder}
+                <DisplayFormatField
                   value={child.displayFormat ?? ''}
-                  onChange={(e) => handleChange(childIdx, 'displayFormat', e.target.value)}
+                  sample={child.defaultValue}
+                  onChange={(v) => handleChange(childIdx, 'displayFormat', v)}
                 />
 
                 {child.type === 'object' && depth < maxDepth && (
@@ -500,6 +513,40 @@ function ObjectChildrenEditor({ children, onChange, depth }: ObjectChildrenEdito
           + {t.worldCreate.addSubProperty}
         </button>
       </div>
+    </div>
+  );
+}
+
+interface DisplayFormatFieldProps {
+  value: string;
+  sample?: string | number;
+  onChange: (value: string) => void;
+}
+
+/**
+ * Display-format input with a live preview so users do not have to understand
+ * the raw `{v}` placeholder. The preview substitutes `{v}` with the stat's
+ * default value (or a sample) exactly as the game will render it.
+ */
+function DisplayFormatField({ value, sample, onChange }: DisplayFormatFieldProps) {
+  const t = useTranslation();
+  const sampleText = sample !== undefined && sample !== '' ? String(sample) : '0';
+  const preview = value.includes('{v}') ? value.replace(/\{v\}/g, sampleText) : value;
+  return (
+    <div className="space-y-1.5">
+      <Input
+        label={t.worldCreate.displayFormat}
+        placeholder={t.worldCreate.displayFormatPlaceholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-surface-2"
+      />
+      <p className="text-xs text-ink-2">{t.worldCreate.displayFormatHint}</p>
+      {preview && (
+        <p className="text-xs text-ink-2">
+          {t.worldCreate.previewLabel}: <span className="font-medium text-ink">{preview}</span>
+        </p>
+      )}
     </div>
   );
 }
