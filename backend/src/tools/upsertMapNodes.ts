@@ -18,6 +18,8 @@ type NodeInput = {
   connectedNodeIds?: string[];
   portalEdgeIds?: string[];
   status?: 'undiscovered' | 'known' | 'visited' | 'cleared' | 'traveling';
+  /** Locked mandatory metrics for this tier (fixed keys; provide meaningful values). */
+  mandatory?: Record<string, unknown>;
   dynamicStats?: Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>;
   children?: NodeInput[];
 };
@@ -37,10 +39,18 @@ const nodeInputSchema: z.ZodType<NodeInput> = z.object({
     .optional()
     .describe('Edges (subset of connectedNodeIds) that require a special event / teleport-portal mode — e.g. travel between worlds'),
   status: z.enum(['undiscovered', 'known', 'visited', 'cleared', 'traveling']).optional(),
+  mandatory: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'Locked mandatory metrics for this tier — fixed keys, provide MEANINGFUL values grounded in the chapter (do NOT leave blank/zero, do NOT invent new keys). Keys by tier: planet/super-continent → climate, environment, dangerLevel, population; region → terrainType, dangerLevel, resources (array of strings), controllingFaction; location → type, population, defense, leader. Values in {{language}}.',
+    ),
   dynamicStats: z
     .array(z.object({ k: z.string(), v: z.union([z.string(), z.number(), z.boolean()]), t: z.string(), maxV: z.number().optional() }))
     .optional()
-    .describe('Custom stats only (never mandatory metrics). Provide 3-6 specific, meaningful stats grounded in the chapter (e.g. population, threat level, controlling faction, corruption) — avoid empty, all-zero, or generic filler stats.'),
+    .describe(
+      'Custom stats only (never mandatory metrics). Provide 3-6 specific, meaningful stats grounded in the chapter. The key `k` MUST be a clear, human-readable label in {{language}} with proper spacing/capitalisation (e.g. "Địa hình", "Hiện tượng", "Mức đe dọa", "Dân số") — NEVER snake_case or joined words like "địa_hình", "hien_tuong", "danger_level". Avoid empty, all-zero, or generic filler stats.',
+    ),
   children: z.lazy(() => z.array(nodeInputSchema)).optional().describe('Child nodes (next tier down) — optional, do not force depth'),
 });
 
@@ -61,7 +71,7 @@ export interface MapNodeToolParams {
 export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
   return tool({
     description:
-      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. Provide custom dynamicStats only (never mandatory metrics). Use parentId to nest under an existing node.',
+      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. Provide the tier mandatory metrics (meaningful values) AND custom dynamicStats (never duplicate mandatory). Use parentId to nest under an existing node.',
     inputSchema: z.object({
       nodes: z.array(nodeInputSchema).describe('One or more nodes to create/update'),
     }),
