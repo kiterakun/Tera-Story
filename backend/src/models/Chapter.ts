@@ -15,6 +15,9 @@ export interface IChapterDocument extends Document {
   metadata: {
     tokensUsed?: number;
     contextTokens?: number;
+    writerTokens?: number;
+    writerPromptTokens?: number;
+    writerCompletionTokens?: number;
     model?: string;
     generatedAt: Date;
   };
@@ -67,6 +70,9 @@ const MetadataSchema = new Schema(
   {
     tokensUsed: { type: Number },
     contextTokens: { type: Number },
+    writerTokens: { type: Number },
+    writerPromptTokens: { type: Number },
+    writerCompletionTokens: { type: Number },
     model: { type: String },
     generatedAt: { type: Date, default: Date.now },
   },

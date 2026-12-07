@@ -12,7 +12,6 @@ import { logEvent } from '../eventLogService';
 import * as stateService from '../chapterGenerationStateService';
 
 const ECHO_DELAYS = [5, 10, 20] as const;
-const ECHO_TYPES = ['mercy', 'betrayal', 'discovery', 'consequence'] as const;
 
 export async function plantEcho(
   playthroughId: string,
@@ -28,7 +27,16 @@ export async function plantEcho(
   if (existing) return;
 
   const delay = ECHO_DELAYS[Math.floor(Math.random() * ECHO_DELAYS.length)]!;
-  const echoType = ECHO_TYPES[Math.floor(Math.random() * ECHO_TYPES.length)]!;
+  // Derive the echo type from the choice itself instead of rolling dice — a
+  // random label ("mercy" on a betrayal) makes the eventual payoff incoherent.
+  const text = playerChoice.toLowerCase();
+  const echoType = /betray|kill|murder|steal|attack|lie|deceiv|phản bội|phản|giết|đánh cắp|nói dối|tấn công|hãm hại/.test(text)
+    ? 'betrayal'
+    : /mercy|spare|forgive|save|help|protect|tha thứ|tha mạng|cứu|giúp|bảo vệ|dung tha/.test(text)
+      ? 'mercy'
+      : /discover|find|learn|secret|reveal|khám phá|tìm thấy|phát hiện|bí mật|vạch trần|mở ra/.test(text)
+        ? 'discovery'
+        : 'consequence';
 
   const echo = new Echo({
     playthroughId,
@@ -106,6 +114,8 @@ export interface PostChapterEffectsParams {
   chapterId: string;
   chapterIndex: number;
   playerChoice: string;
+  /** Structured type of the picked choice (preferred over text re-matching). */
+  chosenChoiceType?: 'continue' | 'new_arc' | 'custom';
   content: string;
   stateId?: string;
   language?: string;
@@ -243,9 +253,18 @@ export async function applyPostChapterEffects(params: PostChapterEffectsParams):
   // free-form input. System-generated short choices don't plant echoes —
   // they carry no distinctive player intent to come back to.
   let shouldPlantEcho = playerChoice.length > 200;
-  if (!shouldPlantEcho && chapterIndex > 0) {
+  if (!shouldPlantEcho && params.chosenChoiceType) {
+    shouldPlantEcho = params.chosenChoiceType === 'custom';
+  } else if (!shouldPlantEcho && chapterIndex > 0) {
     try {
-      const prevChapter = await Chapter.findOne({ playthroughId, chapterIndex: chapterIndex - 1 })
+      // Latest COMPLETED chapter before this one — a failed placeholder at
+      // index-1 has no choices and would silently suppress the echo.
+      const prevChapter = await Chapter.findOne({
+        playthroughId,
+        chapterIndex: { $lt: chapterIndex },
+        status: 'completed',
+      })
+        .sort({ chapterIndex: -1 })
         .select('choices')
         .lean();
       const chosen = prevChapter?.choices?.find((c) => c.text === playerChoice);

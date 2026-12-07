@@ -8,6 +8,8 @@ import { Organization } from '../../models/Organization';
 import { MapNode, visibleMapNodeFilter } from '../../models/MapNode';
 import { ConsequenceSeed } from '../../models/ConsequenceSeed';
 import { CombatEncounter } from '../../models/CombatEncounter';
+import { Echo } from '../../models/Echo';
+import { User } from '../../models/User';
 import { UserSettings } from '../../models/UserSettings';
 import { World } from '../../models/World';
 import { createUserProviderRegistry } from '../../providers/registry';
@@ -15,6 +17,7 @@ import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
 import { buildWorldSnapshot } from './worldSnapshot';
 import { buildMovementGraph, reachableWithin } from './movementGraph';
+import { buildArcExcerpt } from './arcSummary';
 import { DEFAULT_MOVEMENT, type IMovement } from '../../types/character.types';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
@@ -177,6 +180,16 @@ async function runWritingPhase(
   playthroughWorldId: string,
   snapshot: import('../../types/agent.types').IWorldSnapshot,
 ): Promise<{ text: string; usage?: { totalTokens: number; promptTokens: number; completionTokens: number } }> {
+  // Prose cached inside the retried operation (below): a crash after the
+  // phase completed in DB but before bookkeeping finished must not re-stream
+  // different prose on resume.
+  if (state.cachedProse) {
+    await Chapter.findByIdAndUpdate(chapter._id, {
+      content: state.cachedProse,
+      toolsStatus: 'pending',
+    });
+    return { text: state.cachedProse };
+  }
   // Reset chapter if resuming a failed writing phase
   if (chapter.content) {
     await Chapter.findByIdAndUpdate(chapter._id, {
@@ -207,6 +220,16 @@ async function runWritingPhase(
         signal: callbacks.signal,
         onToken: callbacks.onToken,
       });
+      // Cache prose INSIDE the retried operation (mirrors cacheContextOutput):
+      // if completePhase fails after this returns, the retry reuses this text
+      // instead of streaming a different chapter.
+      try {
+        await ChapterGenerationState.findByIdAndUpdate(state._id, {
+          $set: { cachedProse: output.text },
+        });
+      } catch (cacheErr) {
+        console.error('[StatefulOrchestrator] Failed to cache prose (continuing):', cacheErr);
+      }
       return output;
     },
     {
@@ -243,26 +266,50 @@ async function runToolsPhase(
   playthroughWorldId: string,
   snapshot: import('../../types/agent.types').IWorldSnapshot,
 ): Promise<void> {
-  // Idempotency: clean entities created in this chapter and clear old choices.
-  // Covers ALL tool-created entity types so retries/resumes don't accumulate duplicates.
-  // Map nodes are NOT included here — upsertMapNodes has its
-  // own idempotency, so a time-window delete would risk wiping nodes created by
-  // concurrent chapters or the user.
   const chapterId = chapter._id.toString();
-  await Promise.all([
-    Character.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
-    Item.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
-    SpecialItem.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
-    Organization.deleteMany({ playthroughId: state.playthroughId, createdInChapterId: chapterId }),
-    // ConsequenceSeed: delete seeds triggered by this chapter (re-created on retry)
-    ConsequenceSeed.deleteMany({ playthroughId: state.playthroughId, triggerChapterId: chapterId }),
-    // CombatEncounter: delete encounters for this chapter (re-created on retry)
-    CombatEncounter.deleteMany({ playthroughId: state.playthroughId, chapterId }),
-  ]);
-  await Chapter.findByIdAndUpdate(chapter._id, {
-    choices: [],
-    toolsStatus: 'running',
-  });
+  const playthroughId = state.playthroughId;
+
+  // Idempotent attempt cleanup — run INSIDE every retried attempt, not just
+  // once before the loop: a failed Pass 2 attempt may have created entities,
+  // activated consequences, resolved echoes, or created map nodes, and the
+  // retry must start from the pre-chapter state (its prompt blocks come from
+  // the stale pre-chapter context output).
+  const cleanupAttempt = async (): Promise<void> => {
+    const [specialDeleted] = await Promise.all([
+      SpecialItem.deleteMany({ playthroughId, createdInChapterId: chapterId }),
+      Character.deleteMany({ playthroughId, createdInChapterId: chapterId }),
+      Item.deleteMany({ playthroughId, createdInChapterId: chapterId }),
+      Organization.deleteMany({ playthroughId, createdInChapterId: chapterId }),
+      // ConsequenceSeed: delete seeds triggered by this chapter (re-created on retry)
+      ConsequenceSeed.deleteMany({ playthroughId, triggerChapterId: chapterId }),
+      // Map nodes created by this chapter's tools (re-created on retry)
+      MapNode.deleteMany({ playthroughId, createdInChapterId: chapterId }),
+      // CombatEncounter: delete encounters for this chapter (re-created on retry)
+      CombatEncounter.deleteMany({ playthroughId, chapterId }),
+    ]);
+    // Seeds ACTIVATED by this chapter become activatable again.
+    await ConsequenceSeed.updateMany(
+      { playthroughId, activatedInChapterId: chapterId, activated: true },
+      { $set: { activated: false }, $unset: { activatedInChapterId: '' } },
+    );
+    // Echoes resolved during this chapter's attempts (resolvedAt can only fall
+    // inside this generation window — chapters generate sequentially) reopen.
+    await Echo.updateMany(
+      { playthroughId, resolvedAt: { $gte: chapter.createdAt } },
+      { $set: { status: 'planted' }, $unset: { narrative: '', resolvedAt: '' } },
+    );
+    // createSpecialItem incremented the profile counter per creation; undo the
+    // deleted attempt's increments so retries do not double-count.
+    if (specialDeleted.deletedCount > 0) {
+      await User.findByIdAndUpdate(state.userId, {
+        $inc: { totalSpecialItems: -specialDeleted.deletedCount },
+      });
+    }
+    await Chapter.findByIdAndUpdate(chapter._id, {
+      choices: [],
+      toolsStatus: 'running',
+    });
+  };
 
   const handleToolCall = (toolName: string, result: unknown) => {
     log(
@@ -282,8 +329,9 @@ async function runToolsPhase(
 
   await withAgentRetry(
     async () => {
+      await cleanupAttempt();
       const writerHandle = registry.getWriterModel();
-      await runWriterAgent({
+      const toolsOutput = await runWriterAgent({
         contextOutput,
         snapshot,
         playthroughId: state.playthroughId.toString(),
@@ -300,6 +348,15 @@ async function runToolsPhase(
         onToolsComplete: callbacks.onToolsComplete,
         onToolCall: handleToolCall,
       });
+      if (toolsOutput.usage && toolsOutput.usage.totalTokens > 0) {
+        await Chapter.findByIdAndUpdate(chapter._id, {
+          $inc: {
+            'metadata.writerTokens': toolsOutput.usage.totalTokens,
+            'metadata.writerPromptTokens': toolsOutput.usage.promptTokens,
+            'metadata.writerCompletionTokens': toolsOutput.usage.completionTokens,
+          },
+        });
+      }
     },
     {
       stateId: state._id.toString(),
@@ -361,6 +418,7 @@ async function runPostEffectsPhase(
         chapterId: chapter._id.toString(),
         chapterIndex: chapter.chapterIndex,
         playerChoice: state.playerChoice,
+        chosenChoiceType: state.chosenChoiceType,
         content,
         stateId: state._id.toString(),
         language: settings.language,
@@ -629,6 +687,10 @@ async function runGenerationFromState(
     await ChapterGenerationState.findByIdAndUpdate(state._id, {
       $set: { modelSnapshot: settings.aiSettings },
     });
+    // Keep the in-memory copy in sync: preflight below reads
+    // state.modelSnapshot — the stale lean copy would apply the PREVIOUS
+    // model's context ceiling (blocking valid resumes / passing invalid ones).
+    state.modelSnapshot = settings.aiSettings;
   }
 
   let contextOutput: import('../../types/agent.types').IContextOutput | undefined =
@@ -657,6 +719,33 @@ async function runGenerationFromState(
         code: 'arc_context_full',
         provider: state.modelSnapshot.contextAgent.provider,
         model: state.modelSnapshot.contextAgent.model,
+      });
+      throw new Error(message);
+    }
+  }
+
+  // Writer-model preflight (rough estimate): Pass 1/Pass 2 prompts embed the
+  // full snapshot + chapter prose on the WRITER model — a window that fits
+  // the context model can still overflow the writer. Estimate from the
+  // serialized snapshot (+ cached context output) at ~3.5 chars/token plus
+  // output headroom; block at the same 70% ceiling.
+  const writerWindow = resolveContextWindow(state.modelSnapshot.writerAgent);
+  if (writerWindow && (phase === 'context' || phase === 'writing')) {
+    const cap = Math.floor(writerWindow * 0.7);
+    const estimated =
+      Math.ceil(
+        (JSON.stringify(snapshot).length + JSON.stringify(state.contextOutput ?? '').length) / 3.5,
+      ) + 8000;
+    if (estimated >= cap) {
+      const message =
+        settings.language === 'vi'
+          ? `Ngữ cảnh ước tính của writer (~${estimated} token) đã đạt trần an toàn ${cap} token của model writer. Hãy tự tóm tắt Arc hoặc chuyển sang model writer có cửa sổ ngữ cảnh lớn hơn.`
+          : `Estimated writer context (~${estimated} tokens) has reached the safe ceiling (${cap}) for the writer model. Summarize the arc yourself or switch the writer to a larger-context model.`;
+      await stateService.failPhase(state._id.toString(), 'writing', {
+        message,
+        code: 'arc_context_full',
+        provider: state.modelSnapshot.writerAgent.provider,
+        model: state.modelSnapshot.writerAgent.model,
       });
       throw new Error(message);
     }
@@ -703,6 +792,11 @@ async function runGenerationFromState(
     });
   }
 
+  // The chapter becomes 'completed' only NOW — after tools/post-effects/
+  // travel — so snapshot maturity, arc summaries and recent-chapter context
+  // never treat a prose-only chapter as a finished beat.
+  await Chapter.findByIdAndUpdate(chapter._id, { status: 'completed' });
+
   await stateService.completeGenerationState(state._id.toString());
   const updatedChapter = await Chapter.findById(chapter._id).lean();
 
@@ -731,9 +825,10 @@ async function runGenerationFromState(
 export async function generateChapter(
   playthroughId: string,
   playerChoice: string,
-  userId: string
+  userId: string,
+  structuredChoice?: { type?: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string }
 ): Promise<{ chapter: IChapterDocument; content: string }> {
-  const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId);
+  const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId, structuredChoice);
 
   const state = await stateService.createGenerationState({
     playthroughId,
@@ -741,6 +836,9 @@ export async function generateChapter(
     arcId: prep.arc._id.toString(),
     userId,
     playerChoice,
+    chosenChoiceType: prep.chosenChoice?.type,
+    chosenTravelTo: prep.chosenChoice?.travelTo,
+    chosenTravelMode: prep.chosenChoice?.travelMode,
     modelSnapshot: prep.settings.aiSettings,
   });
 
@@ -765,9 +863,10 @@ export async function generateChapterStream(
   onToken: (token: string) => void,
   onToolsStart?: () => void,
   onToolsComplete?: () => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  structuredChoice?: { type?: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string }
 ): Promise<{ chapter: IChapterDocument; content: string }> {
-  const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId);
+  const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId, structuredChoice);
 
   const state = await stateService.createGenerationState({
     playthroughId,
@@ -775,6 +874,9 @@ export async function generateChapterStream(
     arcId: prep.arc._id.toString(),
     userId,
     playerChoice,
+    chosenChoiceType: prep.chosenChoice?.type,
+    chosenTravelTo: prep.chosenChoice?.travelTo,
+    chosenTravelMode: prep.chosenChoice?.travelMode,
     modelSnapshot: prep.settings.aiSettings,
   });
 
@@ -794,20 +896,16 @@ export async function generateChapterStream(
   }
 }
 
-export async function resumeChapter(
+async function resumeGenerationState(
+  state: IChapterGenerationStateDocument,
   playthroughId: string,
   userId: string,
-  onToken?: (token: string) => void,
-  onToolsStart?: () => void,
-  onToolsComplete?: () => void,
-  signal?: AbortSignal
+  callbacks: GenerationCallbacks,
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const playthrough = await Playthrough.findById(playthroughId);
   if (!playthrough) throw new Error('Playthrough not found');
   if (playthrough.userId.toString() !== userId) throw new Error('Unauthorized');
 
-  const state = await stateService.getLatestGenerationState(playthroughId);
-  if (!state) throw new Error('No generation state found to resume');
   if (state.status === 'running' && !stateService.isGenerationStale(state)) {
     throw new Error('Generation is already in progress');
   }
@@ -819,25 +917,42 @@ export async function resumeChapter(
   }
   if (state.status === 'completed') throw new Error('Generation already completed');
 
-  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete, signal };
-
   await log(playthroughId, userId, 'chapter_retried', 'info', 'User resumed chapter generation', {
     chapterId: state.chapterId.toString(),
     language: 'en',
     details: { failedPhase: state.error?.failedPhase, userRetryCount: state.userRetryCount + 1 },
   });
 
-  // Reset current phase to pending for retry
-  await stateService.resetPhaseForRetry(state._id.toString(), state.currentPhase);
+  // Reset ONLY an incomplete phase for retry. Unconditionally resetting the
+  // current phase defeated completion-skip: a crash after completePhase but
+  // before advancing currentPhase re-ran a finished phase (writing wipes and
+  // regenerates prose; tools re-ran) even though the loop would have skipped it.
+  const currentPhaseState = state.phases.find((p) => p.phase === state.currentPhase);
+  if (currentPhaseState?.status !== 'completed') {
+    await stateService.resetPhaseForRetry(state._id.toString(), state.currentPhase);
+  }
 
   try {
     return await runGenerationFromState(state, callbacks, true);
   } catch (err) {
     // Reload state from DB before marking error, in case a sub-phase failed
-    const freshState = await stateService.getLatestGenerationState(playthroughId);
+    const freshState = await stateService.getGenerationStateByChapter(state.chapterId.toString());
     if (freshState) await handleGenerationError(freshState);
     throw err;
   }
+}
+
+export async function resumeChapter(
+  playthroughId: string,
+  userId: string,
+  onToken?: (token: string) => void,
+  onToolsStart?: () => void,
+  onToolsComplete?: () => void,
+  signal?: AbortSignal
+): Promise<{ chapter: IChapterDocument; content: string }> {
+  const state = await stateService.getLatestGenerationState(playthroughId);
+  if (!state) throw new Error('No generation state found to resume');
+  return resumeGenerationState(state, playthroughId, userId, { onToken, onToolsStart, onToolsComplete, signal });
 }
 
 async function handleGenerationError(
@@ -849,7 +964,9 @@ async function handleGenerationError(
   if (!chapter.content) {
     await Chapter.findByIdAndUpdate(chapter._id, { status: 'failed' });
   } else if (chapter.toolsStatus !== 'completed') {
-    await Chapter.findByIdAndUpdate(chapter._id, { toolsStatus: 'failed' });
+    // Prose exists but the chapter never finished: demote to 'generating' so
+    // it is not treated as a completed beat by snapshot/arc logic.
+    await Chapter.findByIdAndUpdate(chapter._id, { status: 'generating', toolsStatus: 'failed' });
   }
 
   // Errors that escape per-phase retry handling (snapshot build, missing
@@ -872,7 +989,12 @@ export async function retryChapter(
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const chapter = await Chapter.findById(chapterId);
   if (!chapter) throw new Error('Chapter not found');
-  return resumeChapter(chapter.playthroughId.toString(), userId);
+  // Resume THIS chapter's generation state — resuming "latest" could silently
+  // restart a newer chapter's generation instead of the requested one.
+  const state = await stateService.getGenerationStateByChapter(chapterId);
+  const playthroughId = chapter.playthroughId.toString();
+  if (!state) return resumeChapter(playthroughId, userId);
+  return resumeGenerationState(state, playthroughId, userId, {});
 }
 
 export async function retryChapterTools(
@@ -916,22 +1038,9 @@ export async function summarizeCurrentArc(
   const registry = createUserProviderRegistry(settings.aiSettings);
 
   const { streamText } = await import('ai');
-  // Cap the prompt: per-chapter excerpt (head+tail) with a total budget, so a
-  // very long arc summarizes instead of overflowing the model window.
-  const PER_CHAPTER_CAP = 6000;
-  const TOTAL_CAP = 120_000;
-  const chapterTexts: string[] = [];
-  let totalChars = 0;
-  for (const ch of chapters as Array<{ content?: string; chapterIndex: number }>) {
-    const raw = ch.content ?? '';
-    const excerpt = raw.length > PER_CHAPTER_CAP
-      ? `${raw.slice(0, PER_CHAPTER_CAP / 2)}…${raw.slice(-PER_CHAPTER_CAP / 2)}`
-      : raw;
-    const block = `[Chapter ${ch.chapterIndex + 1}]\n${excerpt}`;
-    if (totalChars + block.length > TOTAL_CAP) break;
-    chapterTexts.push(block);
-    totalChars += block.length;
-  }
+  // Cap the prompt: newest-first allocation (buildArcExcerpt) so a long arc's
+  // ending/climax is never the part dropped by the budget.
+  const chapterTexts = [buildArcExcerpt(chapters as Array<{ content?: string; chapterIndex: number }>)];
 
   const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts.join('\n---\n')}`;
 

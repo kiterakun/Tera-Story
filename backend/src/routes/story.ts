@@ -8,7 +8,7 @@ import {
   resumeChapter,
   summarizeCurrentArc,
 } from '../services/storyOrchestrator';
-import { getLatestGenerationState } from '../services/chapterGenerationStateService';
+import { getLatestGenerationState, isGenerationStale } from '../services/chapterGenerationStateService';
 import { listEvents } from '../services/eventLogService';
 import { Arc } from '../models/Arc';
 import { Chapter } from '../models/Chapter';
@@ -37,14 +37,53 @@ function extractErrorDetails(err: unknown): { message: string; phase?: string; a
   return { message: String(err) };
 }
 
+interface StructuredChoiceInput {
+  type?: 'continue' | 'new_arc' | 'custom';
+  travelTo?: string;
+  travelMode?: string;
+}
+
+/**
+ * Accept `choice` as a plain string (legacy) or a structured object
+ * `{ text, type, travelTo, travelMode }` (current frontend). The structured
+ * form is persisted on the generation state so travel/arc/echo logic never
+ * has to re-match the choice by exact text.
+ */
+function parseChoiceInput(raw: unknown): { text: string; structured?: StructuredChoiceInput } | null {
+  if (typeof raw === 'string') {
+    return raw.trim() ? { text: raw } : null;
+  }
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>;
+    const text = typeof obj.text === 'string' ? obj.text : '';
+    if (!text.trim()) return null;
+    const structured: StructuredChoiceInput = {};
+    if (obj.type === 'continue' || obj.type === 'new_arc' || obj.type === 'custom') {
+      structured.type = obj.type;
+    }
+    if (typeof obj.travelTo === 'string' && obj.travelTo.trim()) {
+      structured.travelTo = obj.travelTo.trim();
+    }
+    if (
+      typeof obj.travelMode === 'string' &&
+      ['foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom'].includes(obj.travelMode)
+    ) {
+      structured.travelMode = obj.travelMode;
+    }
+    return { text, structured };
+  }
+  return null;
+}
+
 // POST /api/story/generate — full JSON response (no streaming)
 router.post(
   '/story/generate',
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const { playthroughId, choice } = req.body;
+    const { playthroughId } = req.body;
+    const parsedChoice = parseChoiceInput(req.body.choice);
     const userId = req.user!.id;
 
-    if (!playthroughId || !choice) {
+    if (!playthroughId || !parsedChoice) {
       res.status(400).json({ error: 'playthroughId and choice are required' });
       return;
     }
@@ -60,8 +99,9 @@ router.post(
     try {
       const result = await generateChapter(
         playthroughId,
-        choice,
-        userId
+        parsedChoice.text,
+        userId,
+        parsedChoice.structured
       );
 
       res.json({
@@ -85,10 +125,11 @@ router.post(
 router.post(
   '/story/generate-stream',
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const { playthroughId, choice } = req.body;
+    const { playthroughId } = req.body;
+    const parsedChoice = parseChoiceInput(req.body.choice);
     const userId = req.user!.id;
 
-    if (!playthroughId || !choice) {
+    if (!playthroughId || !parsedChoice) {
       res.status(400).json({ error: 'playthroughId and choice are required' });
       return;
     }
@@ -128,12 +169,13 @@ router.post(
     try {
       const result = await generateChapterStream(
         playthroughId,
-        choice,
+        parsedChoice.text,
         userId,
         (token: string) => sendSSE('token', { token }),
         () => sendSSE('phase', { phase: 'tools', message: 'Updating game state...' }),
         () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' }),
-        abortController.signal
+        abortController.signal,
+        parsedChoice.structured
       );
 
       // Reload chapter to include choices and tool results
@@ -241,6 +283,14 @@ router.post(
       return;
     }
 
+    const chapter = await Chapter.findById(chapterId).select('playthroughId').lean();
+    const playthroughId = chapter?.playthroughId?.toString();
+    if (playthroughId && activeGenerations.has(playthroughId)) {
+      res.status(429).json({ error: 'Generation already in progress for this playthrough' });
+      return;
+    }
+    if (playthroughId) activeGenerations.add(playthroughId);
+
     try {
       const result = await retryChapter(chapterId, userId);
 
@@ -255,6 +305,8 @@ router.post(
         error: STORY_ERROR_MESSAGES.retry,
         details: extractErrorDetails(err),
       });
+    } finally {
+      if (playthroughId) activeGenerations.delete(playthroughId);
     }
   }
 );
@@ -271,6 +323,14 @@ router.post(
       return;
     }
 
+    const chapter = await Chapter.findById(chapterId).select('playthroughId').lean();
+    const playthroughId = chapter?.playthroughId?.toString();
+    if (playthroughId && activeGenerations.has(playthroughId)) {
+      res.status(429).json({ error: 'Generation already in progress for this playthrough' });
+      return;
+    }
+    if (playthroughId) activeGenerations.add(playthroughId);
+
     try {
       const result = await retryChapterTools(chapterId, userId);
 
@@ -285,6 +345,8 @@ router.post(
         error: STORY_ERROR_MESSAGES.retryTools,
         details: extractErrorDetails(err),
       });
+    } finally {
+      if (playthroughId) activeGenerations.delete(playthroughId);
     }
   }
 );
@@ -372,13 +434,20 @@ router.get(
       const recentEvents = await listEvents(playthroughId, { limit: 20 });
 
       if (!state) {
-        res.json({ state: null, recentEvents: recentEvents.events });
+        res.json({ state: null, recentEvents: recentEvents.events, stale: false, resumable: false });
         return;
       }
+
+      // Surface staleness so the client can offer Resume for a `running`
+      // state abandoned by a server restart instead of spinning forever.
+      const stale = state.status === 'running' && isGenerationStale(state);
+      const resumable = state.status === 'awaiting_user' || stale;
 
       res.json({
         state,
         recentEvents: recentEvents.events,
+        stale,
+        resumable,
       });
     } catch (err: unknown) {
       console.error('[Story] Generation state error:', err);
@@ -396,6 +465,11 @@ router.post(
 
     if (!playthroughId) {
       res.status(400).json({ error: 'playthroughId is required' });
+      return;
+    }
+
+    if (activeGenerations.has(playthroughId)) {
+      res.status(429).json({ error: 'Generation already in progress for this playthrough' });
       return;
     }
 

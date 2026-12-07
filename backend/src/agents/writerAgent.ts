@@ -290,7 +290,7 @@ export async function runWriterAgent(
   const organizationsBlock = contextOutput.organizations && contextOutput.organizations.length > 0
     ? contextOutput.organizations.map(o => {
         const statusTag = o.status !== 'active' ? ` [${o.status.toUpperCase()}]` : '';
-        return `- ${o.name} (${o.type}${statusTag}): ${o.description}${o.goals ? ` Goals: ${o.goals}` : ''} [${o.memberCount} members]`;
+        return `- ${o.name} (${o.type}${statusTag}): ${o.description}${o.goals ? ` Goals: ${o.goals}` : ''}${o.structure ? ` Structure: ${o.structure}` : ''} [${o.memberCount} members]`;
       }).join('\n')
     : '';
 
@@ -319,6 +319,19 @@ export async function runWriterAgent(
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
   const openingPhase = getOpeningPhase(currentChapterIndex);
   const openingInstruction = buildOpeningWriterInstruction(openingPhase, currentChapterIndex);
+  // Final recency reminder must match THIS chapter's opening job — the old
+  // one told inciting/rising chapters to "introduce the main character" and
+  // not open with action, directly contradicting their directives.
+  const openingReminder =
+    openingPhase === 'world'
+      ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (INTRODUCE THE WORLD) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in the setting and a quiet moment of everyday life in this world. Reveal where and when this is and the basic rules of the world gradually, through lived experience rather than exposition.\n`
+      : openingPhase === 'protagonist'
+        ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (INTRODUCE THE MAIN CHARACTER) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in the protagonist and their ordinary world. Reveal who the protagonist is — their desires, fears, and values — gradually, through lived experience rather than exposition.\n`
+        : openingPhase === 'inciting'
+          ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (THE INCITING INCIDENT) ===\nBuild on the small hint planted earlier and let the disruption arrive. Do NOT re-introduce the world or protagonist, and do NOT reset to an ordinary establishing scene — this chapter BREAKS the ordinary.\n`
+          : openingPhase === 'rising'
+            ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (FIRST RISING ACTION) ===\nOpen in the direct aftermath of the inciting incident. Do NOT reset to a calm establishing scene, do NOT open with quiet routine — the story is already in motion.\n`
+            : '';
   const arcPhase = getArcPhase(contextOutput.arcChapterCount ?? 0);
   const arcEndInstruction = arcPhase === 'ending' ? buildArcEndWriterInstruction(currentChapterIndex + 1) : '';
   // First chapter of a NEW arc (global index > 0 but the current arc has no
@@ -346,7 +359,7 @@ ${previousChapterBlock ? `\n${previousChapterBlock}\n` : ''}
 === STORY CONTEXT ===
 ${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Pacing: ${contextOutput.directorSettings.pacing}, Narrative Style: ${narrativeStyle}\n` : ''}
 Outline: ${contextOutput.outline}
-
+${snapshot?.playerChoice ? `\nPlayer's Chosen Action (verbatim — this exact action opens the chapter; honor its intent, do not soften or replace it): "${snapshot.playerChoice}"\n` : ''}
 Scene: ${contextOutput.currentScene}
 ${sceneBeatsBlock ? `\nScene Beats (follow in order, do not resolve the dilemma early):\n${sceneBeatsBlock}\n` : ''}
 Active Characters: ${existingCharacterNames.join(', ') || 'None specified'}
@@ -371,7 +384,7 @@ ${existingSpecialItemsBlock}
 ${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}${geographyBlock ? `${geographyBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
 ${consequencesBlock}
 
-${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${endingHookBlock}${openingPhase ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (${openingPhase === 'world' ? 'INTRODUCE THE WORLD' : 'INTRODUCE THE MAIN CHARACTER'}) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in ${openingPhase === 'world' ? 'the setting and a quiet moment of everyday life in this world' : 'the protagonist and their ordinary world'}. Reveal ${openingPhase === 'world' ? 'where and when this is and the basic rules of the world' : 'who the protagonist is — their desires, fears, and values'} gradually, through lived experience rather than exposition.\n` : ''}
+${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${endingHookBlock}${openingReminder}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
 ${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}
 ${cleanProseInstruction}`.trim();
@@ -412,10 +425,13 @@ ${cleanProseInstruction}`.trim();
 
     pass1Usage = await writeStream.usage;
 
-    // Save content immediately so the user can start reading
+    // Save content immediately so the user can start reading. Status stays
+    // 'generating' until the WHOLE generation completes (tools + travel) —
+    // marking it completed here made snapshot/maturity/arc logic treat a
+    // tools-failed chapter as a finished beat.
     await Chapter.findByIdAndUpdate(chapterId, {
       content: chapterContent,
-      status: 'completed',
+      status: 'generating',
       toolsStatus: 'pending',
     });
 
@@ -513,7 +529,7 @@ ${consequencesBlock}
 
 === PENDING ECHOES (delayed consequences of earlier choices — call resolveEcho with its id when its payoff happens in THIS chapter) ===
 ${pendingEchoesBlock}
-
+${snapshot?.activeCombat ? `\n=== ACTIVE COMBAT (already running from an earlier chapter — do NOT call initiateCombat again; encounter HP is authoritative: do NOT updateStats sheet HP and do NOT mark combatants dead/alive with updateEntityStatus for this fight) ===\nContext: ${snapshot.activeCombat.context}\nCombatants: ${snapshot.activeCombat.combatants.map((c) => `${c.name} (${c.side}) HP:${c.currentHp}/${c.maxHp}${c.defeated ? ' [DEFEATED]' : ''}`).join(', ')}\nRounds played: ${snapshot.activeCombat.roundCount}\nAvailable actions: ${snapshot.activeCombat.availableActions.join(', ')}\n` : ''}
 === INSTRUCTIONS ===
 Based on the chapter above:
 1. Create NEW characters that genuinely appeared and matter (named in the prose / [[char:]] markup) and are not in EXISTING CHARACTERS — never generic background figures or unnamed extras. Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
@@ -527,14 +543,14 @@ Based on the chapter above:
 6. Update relationships with updateRelationship if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.). Also update organizations with updateOrganization when a faction's power, membership, or status shifts.
 7. Plant consequence seeds for significant player decisions with delayed effects.
 8. Activate any MATURE CONSEQUENCES that were incorporated into this chapter.
-9. Initiate combat if a fight scene begins in this chapter.
-10. Call summarizeArc ONLY if a major story arc concluded.
+9. Initiate combat if a NEW fight scene begins in this chapter (only when there is NO active combat above).
+10. Call summarizeArc ONLY if a major story arc concluded (never emit a new_arc choice in the same chapter — pick ONE way to end the arc).
 11. Archive entities (characters, items, special items, locations) ONLY when they died, were consumed/destroyed, or will NEVER appear again — never merely because they left the current scene.
 12. Update location stats if locations changed (e.g., a town was attacked, corruption spread, population changed).
-13. ALWAYS call generateChoices with 3-4 choices for the end of this chapter (unless combat just started and the story continues in combat).
+13. ALWAYS call generateChoices with 3-4 choices for the end of this chapter (unless combat just started and the story continues in combat). Call it LAST — after map/character creation — so travelTo can reference nodes created this chapter by their returned ids.
 14. Call resolveEcho for any PENDING ECHO whose delayed consequence came due and paid off in this chapter (pass its id + how it played out).
 
-Call all applicable tools NOW. Do NOT output any text — ONLY tool calls. You may use follow-up steps to fix any failed tool calls (wrong name, key, or value) before finishing.`.trim();
+Call all applicable tools NOW. Do NOT output any text — ONLY tool calls. Work in phases across steps when calls depend on each other: (1) creators first (createCharacter/createItem/createSpecialItem/createOrganization/upsertMapNodes), (2) dependent updates next (updateStats/updateCharacter/updateRelationship/updateOrganization/initiateCombat), (3) generateChoices LAST. You may use follow-up steps to fix any failed tool calls (wrong name, key, or value) before finishing.`.trim();
 
   // Mark tools as running & notify caller
   await Chapter.findByIdAndUpdate(chapterId, { toolsStatus: 'running' });

@@ -9,6 +9,15 @@ import type { IChapterDocument } from '../../models/Chapter';
 import type { IPlaythroughDocument } from '../../models/Playthrough';
 import type { IArcDocument } from '../../models/Arc';
 import type { IUserSettingsDocument } from '../../models/UserSettings';
+import { ChapterGenerationState } from '../../models/ChapterGenerationState';
+import { isGenerationStale } from '../chapterGenerationStateService';
+import { buildArcExcerpt } from './arcSummary';
+
+export interface StructuredChoice {
+  type?: 'continue' | 'new_arc' | 'custom';
+  travelTo?: string;
+  travelMode?: string;
+}
 
 export interface ChapterPreparation {
   playthrough: IPlaythroughDocument;
@@ -17,12 +26,15 @@ export interface ChapterPreparation {
   arc: IArcDocument;
   chapter: IChapterDocument;
   chapterCount: number;
+  /** The picked choice resolved structurally (or by text match for legacy clients). */
+  chosenChoice?: { text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string };
 }
 
 export async function prepareChapterGeneration(
   playthroughId: string,
   playerChoice: string,
-  userId: string
+  userId: string,
+  structuredChoice?: StructuredChoice
 ): Promise<ChapterPreparation> {
   // 1. Load playthrough — verify ownership & active status
   const playthrough = await Playthrough.findById(playthroughId);
@@ -33,6 +45,22 @@ export async function prepareChapterGeneration(
   // 1b. Protagonist must exist before generating any chapter
   const protagonist = await Character.findOne({ playthroughId, role: 'protagonist' }).lean();
   if (!protagonist) throw new Error('Protagonist must be created before starting the story');
+
+  // 1c. No concurrent generation: a fresh running state or an awaiting_user
+  // state must be resumed/finished first. Starting a new chapter on top of
+  // them interleaves content saves, tools cleanup and travel transitions,
+  // and poisons latest-chapter choice resolution with placeholders.
+  const latestGenState = await ChapterGenerationState.findOne({ playthroughId })
+    .sort({ createdAt: -1 })
+    .lean();
+  if (latestGenState) {
+    if (latestGenState.status === 'awaiting_user') {
+      throw new Error('A previous chapter generation needs attention — resume it before starting a new chapter.');
+    }
+    if (latestGenState.status === 'running' && !isGenerationStale(latestGenState)) {
+      throw new Error('A chapter generation is already in progress for this playthrough.');
+    }
+  }
 
   // 2. Load user AI settings → build provider registry (auto-create defaults if missing)
   let settings = await UserSettings.findOne({ userId });
@@ -52,28 +80,52 @@ export async function prepareChapterGeneration(
   const registry = createUserProviderRegistry(settings.aiSettings);
 
   // 2b. A "new_arc" choice made at the end of the previous chapter closes the
-  // current arc BEFORE this chapter is placed in a fresh one. (The choice
-  // type only exists on the previous chapter's choices; the incoming
-  // playerChoice is its text.)
-  const latestChapter = await Chapter.findOne({ playthroughId })
+  // current arc BEFORE this chapter is placed in a fresh one. Resolve the
+  // picked choice from the latest COMPLETED chapter (failed placeholders at
+  // the tail must not hide it); a structurally-passed choice wins over the
+  // exact-text match.
+  const latestChapter = await Chapter.findOne({ playthroughId, status: 'completed' })
     .sort({ chapterIndex: -1 })
-    .select('choices content')
+    .select('choices content arcId')
     .lean();
-  const chosenChoice = latestChapter?.choices?.find((c) => c.text === playerChoice);
-  if (latestChapter && chosenChoice?.type === 'new_arc') {
+  const matchedChoice = latestChapter?.choices?.find((c) => c.text === playerChoice);
+  const chosenChoice = structuredChoice?.type
+    ? {
+        text: playerChoice,
+        type: structuredChoice.type,
+        ...(structuredChoice.travelTo ? { travelTo: structuredChoice.travelTo } : {}),
+        ...(structuredChoice.travelMode ? { travelMode: structuredChoice.travelMode } : {}),
+      }
+    : matchedChoice
+      ? {
+          text: matchedChoice.text,
+          type: matchedChoice.type,
+          ...(matchedChoice.travelTo ? { travelTo: matchedChoice.travelTo } : {}),
+          ...(matchedChoice.travelMode ? { travelMode: matchedChoice.travelMode } : {}),
+        }
+      : undefined;
+  if (chosenChoice?.type === 'new_arc') {
     const activeArc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 });
+    // Only close an arc that actually has chapters. An empty active arc means
+    // summarizeArc already closed the story arc this chapter and opened this
+    // fresh one — closing it again would strand the new chapter in yet
+    // another arc with a meaningless summary.
     if (activeArc) {
-      await Arc.findOneAndUpdate(
-        { _id: activeArc._id, status: 'active' },
-        {
-          $set: {
-            status: 'completed',
-            summary: latestChapter.content
-              ? latestChapter.content.slice(-800)
-              : 'The player chose to begin a new arc.',
+      const arcChapters = await Chapter.find({ arcId: activeArc._id, status: 'completed' })
+        .sort({ chapterIndex: 1 })
+        .select('content chapterIndex')
+        .lean();
+      if (arcChapters.length > 0) {
+        await Arc.findOneAndUpdate(
+          { _id: activeArc._id, status: 'active' },
+          {
+            $set: {
+              status: 'completed',
+              summary: buildArcExcerpt(arcChapters, 20_000, 6000),
+            },
           },
-        },
-      );
+        );
+      }
     }
   }
 
@@ -107,5 +159,5 @@ export async function prepareChapterGeneration(
   });
   console.log(`[Story] Placeholder chapter created: id=${chapter._id}, arcId=${arc._id}, index=${chapterCount}`);
 
-  return { playthrough, settings, registry, arc, chapter, chapterCount };
+  return { playthrough, settings, registry, arc, chapter, chapterCount, chosenChoice };
 }
