@@ -139,6 +139,7 @@ export const generateChoicesOutput = z.object({
         .optional(),
     }),
   ),
+  warnings: z.array(z.string()).optional(),
 });
 
 // ── Consequence ──

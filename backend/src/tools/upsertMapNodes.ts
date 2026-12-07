@@ -10,6 +10,8 @@ const tierTypeSchema = z.enum(['multiverse', 'world', 'planet', 'super-continent
 
 /** Recursive node input for the LLM (children nest to the next tier down). */
 type NodeInput = {
+  /** Existing node id — provide to UPDATE that node instead of creating a new one. */
+  id?: string;
   tierType: z.infer<typeof tierTypeSchema>;
   name: string;
   description?: string;
@@ -29,6 +31,7 @@ type NodeInput = {
 
 function buildNodeInputSchema(languageLabel: string): z.ZodType<NodeInput> {
   const nodeInputSchema: z.ZodType<NodeInput> = z.object({
+  id: z.string().optional().describe('Existing node id (from the LOCATION GRAPH) — provide to UPDATE that node (only changed fields) instead of creating a new one'),
   tierType: tierTypeSchema.describe('Tier of this node'),
   name: z.string().describe('Node name'),
   description: z.string().optional().describe('Short description'),
@@ -60,7 +63,40 @@ function buildNodeInputSchema(languageLabel: string): z.ZodType<NodeInput> {
   return nodeInputSchema;
 }
 
-const upsertOutput = z.object({ nodeIds: z.array(z.string()) });
+const upsertOutput = z.object({
+  nodeIds: z.array(z.string()),
+  errors: z.array(z.object({ name: z.string(), error: z.string() })).optional(),
+});
+
+/** Area units the movement graph understands; anything else is silently read as km². */
+const KNOWN_AREA_UNITS = new Set(['km²', 'ha', 'm²', 'nghìn km²', 'triệu km²', 'tỷ km²', 'AU', 'năm ánh sáng']);
+const AREA_REQUIRED_TIERS = new Set(['planet', 'super-continent', 'region', 'location']);
+
+/**
+ * Tool-side pre-validation for CREATE nodes: a missing pos defaults to the
+ * parent centre (near-zero travel cost to everywhere) and a missing/invalid
+ * area or unit silently corrupts travel costs, so reject here with a
+ * fixable per-node error instead of persisting nonsense.
+ */
+function validateCreateNode(node: NodeInput): string | null {
+  if (node.id) return null;
+  if (!node.pos) {
+    return `Node "${node.name}" needs a pos (normalised [0,1] position in its parent) — omit it only for the top tier. Vary positions so places are not stacked at the centre.`;
+  }
+  if (AREA_REQUIRED_TIERS.has(node.tierType)) {
+    if (typeof node.area !== 'number' || !(node.area > 0)) {
+      return `Node "${node.name}" (${node.tierType}) needs a positive area estimate.`;
+    }
+    if (!node.areaUnit || !KNOWN_AREA_UNITS.has(node.areaUnit)) {
+      return `Node "${node.name}" has a missing/unknown areaUnit "${node.areaUnit ?? ''}" — use one of: ${[...KNOWN_AREA_UNITS].join(', ')}.`;
+    }
+  }
+  for (const child of node.children ?? []) {
+    const childError = validateCreateNode(child);
+    if (childError) return childError;
+  }
+  return null;
+}
 
 export interface MapNodeToolParams {
   worldId: string;
@@ -91,12 +127,30 @@ export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
         : { worldId: params.worldId };
       const beforeCount = await MapNode.countDocuments(scopeFilter);
 
-      const result = await upsertMapNodes({
-        worldId: params.worldId,
-        playthroughId: params.playthroughId ?? null,
-        chapterId: params.chapterId ?? null,
-        nodes: nodes as UpsertNodeInput[],
-      });
+      const errors: Array<{ name: string; error: string }> = [];
+      const validNodes: NodeInput[] = [];
+      for (const node of nodes) {
+        const problem = validateCreateNode(node);
+        if (problem) errors.push({ name: node.name, error: problem });
+        else validNodes.push(node);
+      }
+
+      let result: { nodeIds: string[]; errors: Array<{ name: string; error: string }> } = {
+        nodeIds: [],
+        errors: [],
+      };
+      try {
+        result = await upsertMapNodes({
+          worldId: params.worldId,
+          playthroughId: params.playthroughId ?? null,
+          chapterId: params.chapterId ?? null,
+          nodes: validNodes as UpsertNodeInput[],
+          collectErrors: true,
+        });
+      } catch (err) {
+        errors.push({ name: '', error: err instanceof Error ? err.message : String(err) });
+      }
+      const allErrors = [...errors, ...result.errors];
 
       // New geography entering the story counts as a secret discovered.
       if (params.userId) {
@@ -117,7 +171,11 @@ export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
         }
       }
 
-      return validateToolOutput(result, upsertOutput, 'upsertMapNodes');
+      return validateToolOutput(
+        { nodeIds: result.nodeIds, ...(allErrors.length > 0 ? { errors: allErrors } : {}) },
+        upsertOutput,
+        'upsertMapNodes',
+      );
     },
   });
 }

@@ -1,4 +1,4 @@
-import { Playthrough } from '../../models/Playthrough';
+﻿import { Playthrough } from '../../models/Playthrough';
 import { Arc } from '../../models/Arc';
 import { Chapter } from '../../models/Chapter';
 import { Character } from '../../models/Character';
@@ -14,7 +14,7 @@ import { createUserProviderRegistry } from '../../providers/registry';
 import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
 import { buildWorldSnapshot } from './worldSnapshot';
-import { reachableWithin, type MovementGraph, type MovementNode } from './movementGraph';
+import { buildMovementGraph, reachableWithin } from './movementGraph';
 import { DEFAULT_MOVEMENT, type IMovement } from '../../types/character.types';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
@@ -377,6 +377,154 @@ async function runPostEffectsPhase(
   );
 }
 
+/**
+ * Resolve the choice that opened this chapter from the latest COMPLETED
+ * chapter before it. Structured fields stored on the generation state win;
+ * otherwise fall back to exact-text matching (legacy clients/states).
+ * Failed placeholders at index-1 must not poison this lookup.
+ */
+async function resolveChosenChoice(
+  state: IChapterGenerationStateDocument,
+  chapter: IChapterDocument,
+): Promise<{ travelTo?: string; travelMode?: IMovement['mode'] } | null> {
+  if (state.chosenTravelTo) {
+    return {
+      travelTo: state.chosenTravelTo,
+      travelMode: state.chosenTravelMode as IMovement['mode'] | undefined,
+    };
+  }
+  const prevChapter = await Chapter.findOne({
+    playthroughId: state.playthroughId,
+    chapterIndex: { $lt: chapter.chapterIndex },
+    status: 'completed',
+  })
+    .sort({ chapterIndex: -1 })
+    .select('choices')
+    .lean();
+  const selected = prevChapter?.choices?.find((c) => c.text === state.playerChoice);
+  if (!selected?.travelTo) return null;
+  return { travelTo: selected.travelTo, travelMode: selected.travelMode as IMovement['mode'] | undefined };
+}
+
+/** Effective current node id in the scoped graph; repairs + persists an invalid stored id. */
+async function resolveEffectiveCurrentNode(
+  playthrough: { _id: unknown; worldId: unknown; currentNodeId?: { toString(): string } | null },
+  nodes: Array<{ _id: { toString(): string }; parentId?: { toString(): string } | null; level: number }>,
+): Promise<string | null> {
+  const ids = new Set(nodes.map((n) => n._id.toString()));
+  const stored = playthrough.currentNodeId?.toString() ?? null;
+  if (stored && ids.has(stored)) return stored;
+  const top =
+    nodes.find((n) => !n.parentId) ??
+    nodes.reduce<(typeof nodes)[number] | null>(
+      (best, n) => (best === null || n.level < best.level ? n : best),
+      null,
+    );
+  const fallback = top?._id.toString() ?? nodes[0]?._id.toString() ?? null;
+  if (fallback && fallback !== stored) {
+    await Playthrough.findByIdAndUpdate(playthrough._id, { $set: { currentNodeId: fallback } });
+    console.warn(
+      `[Travel] currentNodeId ${stored ?? '(none)'} not in visible map — repaired to ${fallback}.`,
+    );
+  }
+  return fallback;
+}
+
+/** Only playthrough-scoped nodes may have their status mutated by this playthrough's travel. */
+async function markNodeStatusForPlaythrough(
+  nodeId: string,
+  playthroughId: string,
+  status: string,
+): Promise<void> {
+  const node = await MapNode.findById(nodeId).select('playthroughId').lean();
+  if (node?.playthroughId && node.playthroughId.toString() === playthroughId) {
+    await MapNode.findByIdAndUpdate(nodeId, { $set: { status } });
+  }
+}
+
+/**
+ * Register departure for the choice that OPENED this chapter — BEFORE the
+ * snapshot is built, so this chapter is generated as the journey chapter
+ * (travelStatus visible to context/writer) and arrival completes at its end.
+ *
+ * Idempotent across resumes/retries: an already-pending journey is kept as
+ * this chapter's journey. Returns a skip reason (unreachable/invalid) or
+ * null; the reason is persisted on the generation state and emitted so the
+ * client can tell the player instead of silently staying put.
+ */
+async function registerDepartureIfNeeded(
+  state: IChapterGenerationStateDocument,
+  chapter: IChapterDocument,
+): Promise<string | null> {
+  const playthrough = await Playthrough.findById(state.playthroughId).lean();
+  if (!playthrough) return 'Playthrough not found';
+
+  const nodes = await MapNode.find(
+    visibleMapNodeFilter(playthrough.worldId.toString(), state.playthroughId.toString()),
+  ).lean();
+  if (nodes.length === 0) return null;
+  const graph = buildMovementGraph(nodes);
+  const fromId = await resolveEffectiveCurrentNode(playthrough, nodes);
+  if (!fromId) return null;
+
+  const skip = async (reason: string): Promise<string> => {
+    await ChapterGenerationState.findByIdAndUpdate(state._id, { $set: { travelSkippedReason: reason } });
+    emit(state.playthroughId.toString(), 'location:travel', { skipped: true, reason });
+    return reason;
+  };
+
+  // Already traveling (registered by a previous attempt of this chapter, or
+  // left pending by an abandoned chapter): this chapter IS the journey.
+  const pendingTo = playthrough.travelStatus?.toNodeId?.toString();
+  if (pendingTo) {
+    if (graph.has(pendingTo)) return null;
+    // Destination vanished from the visible map — clear and fall through.
+    await Playthrough.findByIdAndUpdate(state.playthroughId, { $set: { travelStatus: null } });
+  }
+
+  const chosen = await resolveChosenChoice(state, chapter);
+  if (!chosen?.travelTo) return null;
+
+  const dest = graph.get(chosen.travelTo);
+  if (!dest) {
+    return skip(`Travel destination "${chosen.travelTo}" is not in this story's visible map.`);
+  }
+  if (chosen.travelTo === fromId) return null; // already there — nothing to register
+
+  const protagonist = await Character.findOne({
+    playthroughId: state.playthroughId,
+    role: 'protagonist',
+  })
+    .select('movement')
+    .lean();
+  const baseMove: IMovement = protagonist?.movement ?? DEFAULT_MOVEMENT;
+  const move: IMovement = chosen.travelMode ? { ...baseMove, mode: chosen.travelMode } : baseMove;
+
+  const reach = reachableWithin(fromId, move, graph);
+  if (!reach.has(dest.id)) {
+    return skip(
+      `Destination ${dest.name ?? dest.id} is outside movement range (mode=${move.mode}, range=${move.range}${move.unit}).`,
+    );
+  }
+
+  await Playthrough.findByIdAndUpdate(state.playthroughId, {
+    $set: {
+      travelStatus: { fromNodeId: fromId, toNodeId: dest.id, mode: move.mode },
+      lastActiveAt: new Date(),
+    },
+  });
+  if (fromId !== dest.id) {
+    await markNodeStatusForPlaythrough(fromId, state.playthroughId.toString(), 'traveling');
+  }
+  emit(state.playthroughId.toString(), 'location:travel', {
+    from: fromId,
+    to: dest.id,
+    mode: move.mode,
+    departed: true,
+  });
+  return null;
+}
+
 async function runTravelPhase(
   state: IChapterGenerationStateDocument,
   chapter: IChapterDocument,
@@ -391,105 +539,30 @@ async function runTravelPhase(
 
       // ── Multiverse model (MapNode) — every world has a mapScale ──
       if (world) {
-        // 1) Arrive at a pending destination (travel declared in the previous chapter).
+        // Arrive at the journey registered before this chapter's snapshot.
+        // Departure is NOT handled here anymore (see registerDepartureIfNeeded):
+        // registering at the end of the chapter that opens with the choice made
+        // the following chapter narrate the same journey twice, and a phase
+        // re-run could consume its own just-created departure as an arrival.
+        // Idempotent: arrival clears travelStatus atomically with the move, so
+        // a re-run finds nothing pending and does nothing.
         if (playthrough.travelStatus?.toNodeId) {
           const { fromNodeId, toNodeId } = playthrough.travelStatus;
           await Playthrough.findByIdAndUpdate(state.playthroughId, {
             $set: { currentNodeId: toNodeId, travelStatus: null, lastActiveAt: new Date() },
           });
-          if (fromNodeId) await MapNode.findByIdAndUpdate(fromNodeId, { $set: { status: 'visited' } });
-          await MapNode.findByIdAndUpdate(toNodeId, { $set: { status: 'visited' } });
+          // Shared world-level nodes keep their own status — only this
+          // playthrough's nodes are marked visited.
+          if (fromNodeId) {
+            await markNodeStatusForPlaythrough(fromNodeId.toString(), state.playthroughId.toString(), 'visited');
+          }
+          await markNodeStatusForPlaythrough(toNodeId.toString(), state.playthroughId.toString(), 'visited');
           emit(state.playthroughId.toString(), 'location:travel', {
             from: fromNodeId?.toString() ?? null,
             to: toNodeId.toString(),
             arrived: true,
           });
         }
-
-        // 2) Depart toward the chosen destination. The player's choice was
-        // made at the END of the PREVIOUS chapter (its text opens this
-        // chapter), so look the travelTo up there — searching this chapter's
-        // fresh choices (written for the NEXT decision) almost never matches.
-        const prevChapter = chapter.chapterIndex > 0
-          ? await Chapter.findOne({ playthroughId: state.playthroughId, chapterIndex: chapter.chapterIndex - 1 })
-              .select('choices')
-              .lean()
-          : null;
-        const selectedChoice = prevChapter?.choices?.find(
-          (c: { text: string; travelTo?: string }) => c.text === state.playerChoice
-        );
-        const travelTo = (selectedChoice as { travelTo?: string } | undefined)?.travelTo;
-        if (!travelTo) return;
-
-        const dest = await MapNode.findById(travelTo).lean();
-        if (!dest || dest.worldId.toString() !== playthrough.worldId.toString()) return;
-        // A destination owned by another playthrough of the same world is
-        // not a legal target for this playthrough.
-        const destPlaythroughId = dest.playthroughId?.toString();
-        if (destPlaythroughId && destPlaythroughId !== state.playthroughId.toString()) return;
-
-        const fromId = playthrough.currentNodeId?.toString() ?? dest._id.toString();
-        const protagonist = await Character.findOne({
-          playthroughId: state.playthroughId,
-          role: 'protagonist',
-        }).lean();
-        const baseMove: IMovement = protagonist?.movement ?? DEFAULT_MOVEMENT;
-        const modeOverride = (selectedChoice as { travelMode?: IMovement['mode'] } | undefined)?.travelMode;
-        const move: IMovement = modeOverride ? { ...baseMove, mode: modeOverride } : baseMove;
-
-        // Validate reachability (skip the move if out of range — the story must respect movement).
-        // Scope the graph to world-level + this playthrough's nodes only.
-        const nodes = await MapNode.find(
-          visibleMapNodeFilter(playthrough.worldId.toString(), state.playthroughId.toString()),
-        ).lean();
-        const graph: MovementGraph = new Map();
-        for (const n of nodes) {
-          const portalSet = new Set((n.portalEdgeIds ?? []).map((id) => id.toString()));
-          const edgeMeta: Record<string, { portal?: boolean }> = {};
-          for (const id of n.connectedNodeIds ?? []) {
-            const key = id.toString();
-            if (portalSet.has(key)) edgeMeta[key] = { portal: true };
-          }
-          graph.set(n._id.toString(), {
-            id: n._id.toString(),
-            name: n.name,
-            tierType: n.tierType,
-            level: n.level,
-            parentId: n.parentId ? n.parentId.toString() : null,
-            pos: n.pos as { x: number; y: number },
-            area: n.area,
-            areaUnit: n.areaUnit,
-            connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
-            edgeMeta,
-          } satisfies MovementNode);
-        }
-        const reach = reachableWithin(fromId, move, graph);
-        if (!reach.has(dest._id.toString())) {
-          console.warn(
-            `[Travel] destination ${dest.name} (${dest.tierType}) out of movement range for mode=${move.mode} range=${move.range}${move.unit}; travel skipped.`
-          );
-          return;
-        }
-
-        await Playthrough.findByIdAndUpdate(state.playthroughId, {
-          $set: {
-            travelStatus: {
-              fromNodeId: fromId,
-              toNodeId: dest._id,
-              mode: move.mode,
-            },
-            lastActiveAt: new Date(),
-          },
-        });
-        if (fromId !== dest._id.toString()) {
-          await MapNode.findByIdAndUpdate(fromId, { $set: { status: 'traveling' } });
-        }
-        emit(state.playthroughId.toString(), 'location:travel', {
-          from: fromId,
-          to: dest._id.toString(),
-          mode: move.mode,
-          departed: true,
-        });
         return;
       }
     },
@@ -524,6 +597,12 @@ async function runGenerationFromState(
   const registry = createUserProviderRegistry(settings.aiSettings);
   const language = settings.language;
 
+  // Register the opening choice's travel BEFORE building the snapshot, so
+  // agents generate this chapter as the journey (travelStatus in snapshot)
+  // and arrival completes at this chapter's travel phase. Idempotent: an
+  // already-pending journey (prior attempt) is kept as-is.
+  await registerDepartureIfNeeded(state, chapter);
+
   // Build the deterministic snapshot once for this chapter (shared by context +
   // both writer passes). On resume, REUSE the persisted snapshot: the cached
   // context output was derived from it, and rebuilding would mix in mutations
@@ -534,6 +613,8 @@ async function runGenerationFromState(
       playthroughId: state.playthroughId.toString(),
       playerChoice: state.playerChoice,
       language,
+      arcId: state.arcId.toString(),
+      chapterIndex: chapter.chapterIndex,
     });
     try {
       await stateService.persistSnapshot(state._id.toString(), snapshot);

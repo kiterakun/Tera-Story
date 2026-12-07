@@ -8,7 +8,7 @@ export interface IChapterDocument extends Document {
   status: 'generating' | 'completed' | 'failed';
   toolsStatus: 'pending' | 'running' | 'completed' | 'failed';
   playerChoice: string;
-  choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string }>;
+  choices: Array<{ text: string; type: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string }>;
   newCharacters: Array<{ name: string; description: string; role: string }>;
   newItems: Array<{ name: string; description: string; rarity?: string; ownerId?: mongoose.Types.ObjectId }>;
   newSpecialItems: Array<{ name: string; description: string; category: string; rarity?: string }>;
@@ -26,6 +26,10 @@ const ChoiceSchema = new Schema(
     text: { type: String, required: true },
     type: { type: String, enum: ['continue', 'new_arc', 'custom'], required: true },
     travelTo: { type: String, default: null },
+    travelMode: {
+      type: String,
+      enum: ['foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom'],
+    },
   },
   { _id: false }
 );

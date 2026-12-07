@@ -441,7 +441,7 @@ ${cleanProseInstruction}`.trim();
   // PASS 2 — TOOLS: Analyze chapter, update game state, generate choices
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  const choicesTool = makeGenerateChoicesTool(chapterId);
+  const choicesTool = makeGenerateChoicesTool(chapterId, playthroughId, worldId);
 
   const tools = {
     createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId),

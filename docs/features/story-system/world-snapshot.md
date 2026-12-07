@@ -1,6 +1,6 @@
 # WorldSnapshot
 
-`backend/src/services/story/worldSnapshot.ts` — `buildWorldSnapshot({ playthroughId, playerChoice, language, recentChapterLimit? })`.
+`backend/src/services/story/worldSnapshot.ts` — `buildWorldSnapshot({ playthroughId, playerChoice, language, recentChapterLimit?, arcId?, chapterIndex? })`. `arcId`/`chapterIndex` do orchestrator truyền (arc của chính generation + chỉ số chương thật) để context/writer dùng đúng pha mở đầu; không truyền thì suy từ arc active + số chương completed.
 
 ## Mục đích
 Một nguồn sự thật **tất định** (không qua LLM), build 1 lần cho mỗi chương, dùng chung Context agent + Writer Pass 1 + Writer Pass 2. Snapshot được **persist vào `ChapterGenerationState.snapshot`** khi build; khi resume, orchestrator dùng lại đúng bản đã persist (không build lại) để outline/context cũ không bị trộn với state sau khi tools phase đã chạy một phần.
@@ -31,7 +31,7 @@ matureConsequences: IConsequenceSeedRef[]   // đã chín trong cửa sổ 10 ch
 pendingEchoes: { id, description, type, targetChapterIndex, triggerChapterIndex }[]  // tối đa 10, sắp đến hạn trước
 activeCombat: ICombatRef | null
 templates: { resource, locationResource, specialItemCategories }
-arc: { currentArcId, chapterCount, recentChapters, bridgeChapter, previousArcSummaries }
+arc: { currentArcId, chapterCount, nextChapterIndex, recentChapters, bridgeChapter, previousArcSummaries }
 premise?, directorSettings?, playerChoice, language, usage?
 ```
 

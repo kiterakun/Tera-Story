@@ -88,6 +88,48 @@ export function normalizeDynamicStats<T extends DynamicStatInput>(stats: T[] | u
   return out;
 }
 
+const DYNAMIC_STAT_TYPES = new Set(['number', 'text', 'progress', 'enum', 'pool', 'object']);
+/** Cap on custom stats per node — enough for grounded detail, stops stat dumps. */
+const MAX_DYNAMIC_STATS = 8;
+
+/**
+ * Validate + normalise node dynamic stats: known type only, numeric stats
+ * coerced to finite numbers, pool maxV respected (value clamped to it).
+ * Throws AppError with a fixable message on invalid input.
+ */
+export function validateDynamicStats(stats: DynamicStatInput[] | undefined): DynamicStatInput[] {
+  const normalized = normalizeDynamicStats(stats ?? []);
+  if (normalized.length > MAX_DYNAMIC_STATS) {
+    throw new AppError(`A map node may carry at most ${MAX_DYNAMIC_STATS} custom stats (got ${normalized.length}). Keep the most meaningful ones.`, 400);
+  }
+  const seen = new Set<string>();
+  const out: DynamicStatInput[] = [];
+  for (const s of normalized) {
+    if (!DYNAMIC_STAT_TYPES.has(s.t)) {
+      throw new AppError(`Custom stat "${s.k}" has invalid type "${s.t}" — use number, text, progress, enum or pool.`, 400);
+    }
+    if (seen.has(s.k)) continue;
+    seen.add(s.k);
+    if (s.t === 'number' || s.t === 'progress' || s.t === 'pool') {
+      const num = typeof s.v === 'number' ? s.v : Number(s.v);
+      if (!Number.isFinite(num)) {
+        throw new AppError(`Custom stat "${s.k}" must be a number.`, 400);
+      }
+      s.v = num;
+    }
+    if (s.maxV !== undefined) {
+      const maxV = typeof s.maxV === 'number' ? s.maxV : Number(s.maxV);
+      if (!Number.isFinite(maxV) || maxV < 0) {
+        throw new AppError(`Custom stat "${s.k}" has invalid maxV — must be a finite number >= 0.`, 400);
+      }
+      s.maxV = maxV;
+      if (typeof s.v === 'number' && s.v > maxV) s.v = maxV;
+    }
+    out.push(s);
+  }
+  return out;
+}
+
 const NUMERIC_MANDATORY_KEYS = new Set(['dangerLevel', 'population', 'defense']);
 /** String mandatory keys that may legitimately be empty (uninhabited places have no leader). */
 const ALLOW_EMPTY_MANDATORY_KEYS = new Set(['leader']);
@@ -127,6 +169,9 @@ export function validateMandatory(tierType: MapTierType, mandatory: Record<strin
       }
       if (key === 'dangerLevel' && num < 1) {
         throw new AppError('Mandatory metric "dangerLevel" must be at least 1.', 400);
+      }
+      if (key === 'dangerLevel' && num > 10) {
+        throw new AppError('Mandatory metric "dangerLevel" must be at most 10.', 400);
       }
       if (key !== 'dangerLevel' && num < 0) {
         throw new AppError(`Mandatory metric "${key}" must be non-negative.`, 400);
@@ -224,7 +269,7 @@ async function createNodeTree(
     // playthrough-scoped nodes are created because the story reached them.
     status: input.status ?? (playthroughId ? 'known' : 'undiscovered'),
     mandatory,
-    dynamicStats: normalizeDynamicStats(input.dynamicStats),
+    dynamicStats: validateDynamicStats(input.dynamicStats),
     createdInChapterId: chapterId,
   });
   const nodeId = node._id.toString();
@@ -252,15 +297,22 @@ async function createNodeTree(
  * Create (or update) one node and, in a single call, any descendant nodes.
  * Does NOT force depth — callers may stop at any tier. Wires parent/child
  * travel edges and symmetric same-tier neighbours by id.
+ *
+ * With `collectErrors` (Writer tool), a failing node is rolled back and
+ * reported in `errors` instead of throwing mid-batch — the model can then
+ * fix and retry. Without it the first failure throws (routes/customizer
+ * keep their strict 400 semantics), after rolling back that node's creates.
  */
 export async function upsertMapNodes(params: {
   worldId: string;
   playthroughId?: string | null;
   chapterId?: string | null;
   nodes: UpsertNodeInput[];
-}): Promise<{ nodeIds: string[] }> {
-  const { worldId, playthroughId = null, chapterId = null, nodes } = params;
+  collectErrors?: boolean;
+}): Promise<{ nodeIds: string[]; errors: Array<{ name: string; error: string }> }> {
+  const { worldId, playthroughId = null, chapterId = null, nodes, collectErrors = false } = params;
   const created: string[] = [];
+  const errors: Array<{ name: string; error: string }> = [];
 
   // `mapScale` is required on every world — there is no scale-less fallback.
   const world = await World.findOne({ _id: worldId }).select('mapScale name').lean();
@@ -275,82 +327,131 @@ export async function upsertMapNodes(params: {
   const topLevel = tierLevel(topTier);
   const createdIdByIndex = new Map<number, string>();
 
+  /** A node may be updated only within this call's scope (same world; world-level or this playthrough). */
+  const isUpdateInScope = (nodePlaythroughId: unknown): boolean => {
+    const owner = nodePlaythroughId ? String(nodePlaythroughId) : null;
+    return playthroughId ? owner === null || owner === playthroughId : owner === null;
+  };
+
   for (let inputIndex = 0; inputIndex < nodes.length; inputIndex++) {
     const input = nodes[inputIndex]!;
-    if (input.id) {
-      const existing = await MapNode.findById(input.id).lean();
-      if (existing) {
-        const unbounded = UNBOUNDED_TIERS.has(existing.tierType);
-        let mandatoryUpdate: Record<string, unknown> | undefined;
-        if (input.mandatory !== undefined) {
-          // Partial mandatory updates merge over the stored values, then the
-          // full fixed key set is re-validated.
-          mandatoryUpdate = validateMandatory(existing.tierType, {
-            ...(existing.mandatory ?? {}),
-            ...input.mandatory,
+    const inputCreated: string[] = [];
+    try {
+      if (input.id) {
+        const existing = await MapNode.findById(input.id).lean();
+        if (existing) {
+          if (existing.worldId.toString() !== worldId || !isUpdateInScope(existing.playthroughId)) {
+            throw new AppError(`Map node "${input.name}" (id ${input.id}) is not in this world's editable scope.`, 400);
+          }
+          if (input.tierType && input.tierType !== existing.tierType) {
+            throw new AppError(`Cannot change the tier of map node "${existing.name}" from ${existing.tierType} to ${input.tierType}.`, 400);
+          }
+          const unbounded = UNBOUNDED_TIERS.has(existing.tierType);
+          let mandatoryUpdate: Record<string, unknown> | undefined;
+          if (input.mandatory !== undefined) {
+            // Partial mandatory updates merge over the stored values, then the
+            // full fixed key set is re-validated.
+            mandatoryUpdate = validateMandatory(existing.tierType, {
+              ...(existing.mandatory ?? {}),
+              ...input.mandatory,
+            });
+          }
+          // dynamicStats merge BY KEY: supplied stats replace same-key entries
+          // and append new ones; untouched stats survive (previously the whole
+          // array was replaced, wiping stats the chapter did not mention).
+          let mergedStats: DynamicStatInput[] | undefined;
+          if (input.dynamicStats) {
+            const incoming = validateDynamicStats(input.dynamicStats);
+            const byKey = new Map<string, DynamicStatInput>();
+            for (const s of existing.dynamicStats ?? []) {
+              byKey.set(s.k, { k: s.k, v: s.v, t: s.t, ...(s.maxV !== undefined ? { maxV: s.maxV } : {}) });
+            }
+            for (const s of incoming) byKey.set(s.k, { ...byKey.get(s.k), ...s });
+            mergedStats = [...byKey.values()];
+          }
+          await MapNode.findByIdAndUpdate(input.id, {
+            $set: {
+              ...(input.name ? { name: input.name } : {}),
+              ...(input.description !== undefined ? { description: input.description } : {}),
+              ...(unbounded ? {} : typeof input.area === 'number' ? { area: input.area } : {}),
+              ...(unbounded ? {} : input.areaUnit ? { areaUnit: input.areaUnit } : {}),
+              ...(input.pos ? { pos: clampPoint(input.pos) } : {}),
+              ...(input.status ? { status: input.status } : {}),
+              ...(input.portalEdgeIds ? { portalEdgeIds: input.portalEdgeIds } : {}),
+              ...(mandatoryUpdate ? { mandatory: mandatoryUpdate } : {}),
+              ...(mergedStats ? { dynamicStats: mergedStats } : {}),
+            },
           });
+          created.push(input.id);
+          createdIdByIndex.set(inputIndex, input.id);
+          // Travel edges supplied on update: wire symmetrically (add-only, so
+          // parent/child edges are never dropped by a partial update).
+          for (const otherId of input.connectedNodeIds ?? []) {
+            if (otherId === input.id) continue;
+            await MapNode.findByIdAndUpdate(input.id, { $addToSet: { connectedNodeIds: otherId } });
+            await MapNode.findByIdAndUpdate(otherId, { $addToSet: { connectedNodeIds: input.id } });
+          }
+          continue;
         }
-        await MapNode.findByIdAndUpdate(input.id, {
-          $set: {
-            ...(input.name ? { name: input.name } : {}),
-            ...(input.description !== undefined ? { description: input.description } : {}),
-            ...(unbounded ? {} : typeof input.area === 'number' ? { area: input.area } : {}),
-            ...(unbounded ? {} : input.areaUnit ? { areaUnit: input.areaUnit } : {}),
-            ...(input.pos ? { pos: clampPoint(input.pos) } : {}),
-            ...(input.status ? { status: input.status } : {}),
-            ...(input.portalEdgeIds ? { portalEdgeIds: input.portalEdgeIds } : {}),
-            ...(mandatoryUpdate ? { mandatory: mandatoryUpdate } : {}),
-            ...(input.dynamicStats ? { dynamicStats: normalizeDynamicStats(input.dynamicStats) } : {}),
-          },
-        });
-        created.push(input.id);
-        createdIdByIndex.set(inputIndex, input.id);
-        // Travel edges supplied on update: wire symmetrically (add-only, so
-        // parent/child edges are never dropped by a partial update).
-        for (const otherId of input.connectedNodeIds ?? []) {
-          if (otherId === input.id) continue;
-          await MapNode.findByIdAndUpdate(input.id, { $addToSet: { connectedNodeIds: otherId } });
-          await MapNode.findByIdAndUpdate(otherId, { $addToSet: { connectedNodeIds: input.id } });
+      }
+      // Validate parent (exists, same world) and derive its level for the barrier.
+      let parentLevel: number | null = null;
+      if (input.parentId) {
+        const parent = await MapNode.findById(input.parentId).lean();
+        if (!parent || parent.worldId.toString() !== worldId) {
+          throw new AppError('Parent node not found in this world.', 400);
         }
-        continue;
+        parentLevel = parent.level;
       }
-    }
-    // Validate parent (exists, same world) and derive its level for the barrier.
-    let parentLevel: number | null = null;
-    if (input.parentId) {
-      const parent = await MapNode.findById(input.parentId).lean();
-      if (!parent || parent.worldId.toString() !== worldId) {
-        throw new AppError('Parent node not found in this world.', 400);
+      const id = await createNodeTree(
+        worldId,
+        playthroughId,
+        chapterId,
+        input,
+        input.parentId ?? null,
+        parentLevel,
+        topTier,
+        topLevel,
+        inputCreated,
+      );
+      createdIdByIndex.set(inputIndex, id);
+      created.push(...inputCreated);
+      // Wire the parent↔child travel edge for nodes created by parentId (the
+      // children-recursion path wires its own edges inside createNodeTree).
+      // Without this a freshly discovered place stands detached from the
+      // movement graph and travelTo it is silently skipped.
+      if (input.parentId) {
+        await MapNode.findByIdAndUpdate(id, { $addToSet: { connectedNodeIds: input.parentId } });
+        await MapNode.findByIdAndUpdate(input.parentId, { $addToSet: { connectedNodeIds: id } });
       }
-      parentLevel = parent.level;
-    }
-    const id = await createNodeTree(
-      worldId,
-      playthroughId,
-      chapterId,
-      input,
-      input.parentId ?? null,
-      parentLevel,
-      topTier,
-      topLevel,
-      created,
-    );
-    createdIdByIndex.set(inputIndex, id);
-    // Wire the parent↔child travel edge for nodes created by parentId (the
-    // children-recursion path wires its own edges inside createNodeTree).
-    // Without this a freshly discovered place stands detached from the
-    // movement graph and travelTo it is silently skipped.
-    if (input.parentId) {
-      await MapNode.findByIdAndUpdate(id, { $addToSet: { connectedNodeIds: input.parentId } });
-      await MapNode.findByIdAndUpdate(input.parentId, { $addToSet: { connectedNodeIds: id } });
+    } catch (err) {
+      // Roll back nodes created by THIS input (a failing child must not leave
+      // a half-built tree behind), then either throw or collect the error.
+      if (inputCreated.length > 0) {
+        await MapNode.updateMany(
+          { connectedNodeIds: { $in: inputCreated } },
+          { $pull: { connectedNodeIds: { $in: inputCreated } } },
+        );
+        await MapNode.updateMany(
+          { neighbors: { $in: inputCreated } },
+          { $pull: { neighbors: { $in: inputCreated } } },
+        );
+        await MapNode.deleteMany({ _id: { $in: inputCreated } });
+      }
+      if (!collectErrors) throw err;
+      errors.push({
+        name: input.name ?? `#${inputIndex + 1}`,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
   // Wire symmetric same-tier neighbours (by id) — for updated nodes via
   // their input id, for newly created nodes via the id just produced.
+  // Failed inputs have no entry and are skipped.
   for (let inputIndex = 0; inputIndex < nodes.length; inputIndex++) {
     const input = nodes[inputIndex]!;
-    const nodeId = input.id ?? createdIdByIndex.get(inputIndex);
+    const nodeId = createdIdByIndex.get(inputIndex);
     if (!nodeId || !Array.isArray(input.neighborIds)) continue;
     for (const otherId of input.neighborIds) {
       if (otherId === nodeId) continue;
@@ -359,7 +460,7 @@ export async function upsertMapNodes(params: {
     }
   }
 
-  return { nodeIds: created };
+  return { nodeIds: created, errors };
 }
 
 function seedMandatory(tierType: MapTierType): Record<string, unknown> {

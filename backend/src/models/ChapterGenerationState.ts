@@ -54,6 +54,16 @@ export interface IChapterGenerationStateDocument extends Document {
   /** Deterministic snapshot built for this chapter — persisted so a resume
    *  reuses the EXACT state the context outline was derived from. */
   snapshot?: IWorldSnapshot | null;
+  /** Structured choice the player picked (text is `playerChoice`) — preferred
+   *  over exact-text re-matching against the previous chapter's choices. */
+  chosenChoiceType?: 'continue' | 'new_arc' | 'custom';
+  chosenTravelTo?: string;
+  chosenTravelMode?: string;
+  /** Why the opening travel was skipped (unreachable/invalid), surfaced to the client. */
+  travelSkippedReason?: string;
+  /** Pass 1 prose cached inside the writing operation so a retry after a
+   *  completePhase failure reuses it instead of re-streaming different prose. */
+  cachedProse?: string;
   appliedEffects?: string[];
   error?: {
     message: string;
@@ -165,6 +175,11 @@ const ChapterGenerationStateSchema = new Schema<IChapterGenerationStateDocument>
     modelSnapshot: { type: Schema.Types.Mixed, required: true },
     contextOutput: { type: Schema.Types.Mixed },
     snapshot: { type: Schema.Types.Mixed, default: undefined },
+    chosenChoiceType: { type: String, enum: ['continue', 'new_arc', 'custom'] },
+    chosenTravelTo: { type: String },
+    chosenTravelMode: { type: String },
+    travelSkippedReason: { type: String },
+    cachedProse: { type: String },
     appliedEffects: { type: [String], default: [] },
     error: { type: GenerationErrorSchema },
     completedAt: { type: Date },

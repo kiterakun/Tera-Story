@@ -137,7 +137,10 @@ export interface IWorldSnapshot {
   };
   arc: {
     currentArcId?: string;
+    /** Completed chapters across the playthrough (maturity windows only). */
     chapterCount: number;
+    /** Global 0-based index of the chapter this snapshot was built FOR. */
+    nextChapterIndex?: number;
     recentChapters: Array<{ content: string; chapterIndex: number }>;
     bridgeChapter?: { content: string; chapterIndex: number } | null;
     previousArcSummaries: Array<{ title: string; summary?: string; arcIndex: number }>;

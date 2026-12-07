@@ -95,6 +95,18 @@ describe('edgeAllowed (portal gating)', () => {
     expect(edgeAllowed(a, b, foot)).toBe(false);
   });
 
+  it('gives portal edges near-zero weight so finite-range teleporters can cross planets', () => {
+    const p1 = node({ id: 'p1', tierType: 'planet', level: 2, area: 1e9, areaUnit: 'tỷ km²', connectedNodeIds: ['p2'], edgeMeta: { p2: { portal: true } } });
+    const p2 = node({ id: 'p2', tierType: 'planet', level: 2, area: 1e9, areaUnit: 'tỷ km²', connectedNodeIds: ['p1'], edgeMeta: { p1: { portal: true } } });
+    expect(weightKm(p1, p2)).toBeLessThan(1);
+
+    const graph: MovementGraph = new Map([['p1', p1], ['p2', p2]]);
+    const teleporter: IMovement = { mode: 'teleport', range: 5, unit: 'km' };
+    expect(reachableWithin('p1', teleporter, graph).has('p2')).toBe(true);
+    // Foot mode still cannot use the portal at all.
+    expect(reachableWithin('p1', foot, graph).has('p2')).toBe(false);
+  });
+
   it('allows portal edges for teleport mode', () => {
     const tp: IMovement = { mode: 'teleport', range: 0, unit: 'km' };
     expect(edgeAllowed(a, b, tp)).toBe(true);

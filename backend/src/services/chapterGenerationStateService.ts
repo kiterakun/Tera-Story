@@ -17,6 +17,10 @@ export interface CreateGenerationStateParams {
   arcId: string;
   userId: string;
   playerChoice: string;
+  /** Structured form of the picked choice (preferred over text re-matching). */
+  chosenChoiceType?: 'continue' | 'new_arc' | 'custom';
+  chosenTravelTo?: string;
+  chosenTravelMode?: string;
   modelSnapshot: IAISettings;
 }
 
@@ -29,6 +33,9 @@ export async function createGenerationState(
     arcId: params.arcId,
     userId: params.userId,
     playerChoice: params.playerChoice,
+    ...(params.chosenChoiceType ? { chosenChoiceType: params.chosenChoiceType } : {}),
+    ...(params.chosenTravelTo ? { chosenTravelTo: params.chosenTravelTo } : {}),
+    ...(params.chosenTravelMode ? { chosenTravelMode: params.chosenTravelMode } : {}),
     status: 'running',
     currentPhase: 'context',
     phases: PHASE_ORDER.map((phase) => ({
@@ -46,8 +53,10 @@ export async function createGenerationState(
 export async function getLatestGenerationState(
   playthroughId: string
 ): Promise<IChapterGenerationStateDocument | null> {
+  // Latest = most recently CREATED state. Sorting by updatedAt lets late
+  // bookkeeping writes on an old state resurrect it as "latest".
   return ChapterGenerationState.findOne({ playthroughId })
-    .sort({ updatedAt: -1 })
+    .sort({ createdAt: -1, updatedAt: -1 })
     .lean();
 }
 

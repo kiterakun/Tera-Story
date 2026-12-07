@@ -194,7 +194,7 @@ export function buildMapGeographyBlock(
     if (list.length > 0) {
       lines.push(
         `Reachable by movement: ${list
-          .map((r) => `${r.name} (${r.tierType}, ${r.costKm}km ${r.direction}) [id:${r.id}]`)
+          .map((r) => `${r.name} (${r.tierType}, ${r.costKm}km${r.direction ? ` ${r.direction}` : ''}) [id:${r.id}]`)
           .join(', ')}`,
       );
     } else {

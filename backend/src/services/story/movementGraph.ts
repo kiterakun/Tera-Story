@@ -1,5 +1,5 @@
 import type { IMovement } from '../../types/character.types';
-import { distanceBetween, type Point } from './mapGeometry';
+import { clampPoint, distanceBetween, type Point } from './mapGeometry';
 
 /**
  * Weighted movement graph for the multiverse map (any tier).
@@ -112,6 +112,13 @@ const CENTER: Point = { x: 0.5, y: 0.5 };
 export function weightKm(a: MovementNode, b: MovementNode): number {
   const override = edgeMeta(a, b.id)?.weightKm ?? edgeMeta(b, a.id)?.weightKm;
   if (typeof override === 'number' && override >= 0) return override;
+
+  // Portal edges are intentional shortcuts (gates between worlds/branches):
+  // crossing one costs ~nothing once the mode gate in edgeAllowed passes.
+  // Without this they fell through to the SPACE_KM branch below and even a
+  // finite-range teleporter could never use them.
+  const meta = edgeMeta(a, b.id) ?? edgeMeta(b, a.id);
+  if (meta?.portal) return 0.001;
 
   // Parent → child (or child → parent): moving WITHIN the parent, so the cost is
   // the child's offset in the parent frame scaled by the parent's radius.
@@ -278,4 +285,49 @@ export function reconstructPath(
     guard += 1;
   }
   return path.reverse();
+}
+
+// ── Graph construction from MapNode documents ──────────────────────────────
+
+/** Structural minimum of a MapNode document needed to build the graph. */
+export interface MovementNodeDocLike {
+  _id: { toString(): string };
+  parentId?: { toString(): string } | null;
+  level: number;
+  tierType: string;
+  name?: string;
+  pos?: Point;
+  area?: number;
+  areaUnit?: string;
+  connectedNodeIds?: Array<{ toString(): string }>;
+  portalEdgeIds?: Array<{ toString(): string }>;
+}
+
+/** Convert one MapNode document into a movement node (portal edges flagged). */
+export function toMovementNode(n: MovementNodeDocLike): MovementNode {
+  const portalSet = new Set((n.portalEdgeIds ?? []).map((id) => id.toString()));
+  const edgeMeta: Record<string, { portal?: boolean }> = {};
+  for (const id of n.connectedNodeIds ?? []) {
+    const key = id.toString();
+    if (portalSet.has(key)) edgeMeta[key] = { portal: true };
+  }
+  return {
+    id: n._id.toString(),
+    name: n.name,
+    tierType: n.tierType,
+    level: n.level,
+    parentId: n.parentId ? n.parentId.toString() : null,
+    pos: clampPoint(n.pos),
+    area: n.area,
+    areaUnit: n.areaUnit,
+    connectedNodeIds: (n.connectedNodeIds ?? []).map((id) => id.toString()),
+    edgeMeta,
+  };
+}
+
+/** Build the full movement graph from MapNode documents (already scope-filtered). */
+export function buildMovementGraph(docs: MovementNodeDocLike[]): MovementGraph {
+  const graph: MovementGraph = new Map();
+  for (const n of docs) graph.set(n._id.toString(), toMovementNode(n));
+  return graph;
 }

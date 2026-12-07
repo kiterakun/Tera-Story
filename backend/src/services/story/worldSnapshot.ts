@@ -42,6 +42,10 @@ export interface BuildSnapshotParams {
   language: string;
   /** Cap recent chapters for tests; undefined = read the WHOLE current arc. */
   recentChapterLimit?: number;
+  /** Arc this snapshot is for (the generation's own arc). Defaults to the active arc. */
+  arcId?: string;
+  /** Global index of the chapter being generated (opening-phase directives). */
+  chapterIndex?: number;
 }
 
 type MapNodeDoc = {
@@ -170,7 +174,9 @@ async function buildMapNodeContext(
           tierType: target.tierType,
           level: target.level,
           costKm: Math.round(entry.costKm * 100) / 100,
-          direction: directionBetween(cur.pos, target.pos),
+          // Positions are normalised per-parent-frame — a compass direction is
+          // only meaningful between same-parent nodes; blank otherwise.
+          direction: target.parentId === cur.parentId ? directionBetween(cur.pos, target.pos) : '',
           path,
         };
       })
@@ -222,14 +228,19 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     SpecialItemTemplate.find({ worldId: playthrough.worldId }).lean(),
     Relationship.find({ playthroughId }).lean(),
     ConsequenceSeed.find({ playthroughId, activated: false }).lean(),
-    CombatEncounter.findOne({ playthroughId, status: 'active' }).lean(),
+    CombatEncounter.findOne({ playthroughId, status: 'active' }).sort({ createdAt: -1 }).lean(),
     Organization.find({ playthroughId, archivedAt: null }).lean(),
   ]);
 
   // ── Chapters / arcs ────────────────────────────────────────────────────
   let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
-  const activeArc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 }).select('_id').lean();
-  const currentArcId: string | undefined = activeArc?._id.toString();
+  // Honour THIS generation's arc when given — re-deriving "the active arc"
+  // can silently switch arcs mid-generation (e.g. summarizeArc just opened a
+  // new one) and erase the current arc's recent chapters from the prompt.
+  const arcDoc = params.arcId
+    ? await Arc.findOne({ _id: params.arcId, playthroughId }).select('_id arcIndex').lean()
+    : await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 }).select('_id arcIndex').lean();
+  const currentArcId: string | undefined = arcDoc?._id.toString();
   // Only COMPLETED chapters are story context. The current chapter's empty
   // placeholder (created before the snapshot) and any failed placeholders
   // must not leak in — they would suppress the bridge chapter at arc starts
@@ -252,10 +263,14 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
 
   let bridgeChapter: { content: string; chapterIndex: number } | null = null;
   if (recentChapters.length === 0) {
-    const prevArc = await Arc.findOne({ playthroughId, status: 'completed' })
-      .sort({ arcIndex: -1 })
-      .select('_id')
-      .lean();
+    // Bridge from the arc immediately BEFORE this one (not merely the latest
+    // completed arc, which could be this arc itself in odd states).
+    const prevArcQuery = Arc.findOne({
+      playthroughId,
+      status: 'completed',
+      ...(arcDoc ? { arcIndex: { $lt: arcDoc.arcIndex } } : {}),
+    }).sort({ arcIndex: -1 });
+    const prevArc = await prevArcQuery.select('_id').lean();
     if (prevArc) {
       const bridge = await Chapter.findOne({ arcId: prevArc._id, status: 'completed' })
         .sort({ chapterIndex: -1 })
@@ -420,6 +435,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     arc: {
       currentArcId,
       chapterCount,
+      nextChapterIndex: params.chapterIndex ?? chapterCount,
       recentChapters,
       bridgeChapter,
       previousArcSummaries: previousArcs.map((a) => ({ title: a.title, summary: a.summary, arcIndex: a.arcIndex })),

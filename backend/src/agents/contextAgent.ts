@@ -8,6 +8,7 @@ import { renderPrompt } from './prompts/renderPrompt';
 import type { IContextOutput } from '../types/agent.types';
 import type { IWorldSnapshot } from '../types/agent.types';
 import { buildWorldSnapshot } from '../services/story/worldSnapshot';
+import { formatMovement } from '../utils/movement';
 import { getOpeningPhase, buildOpeningContextInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndContextInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleContextInstruction } from '../services/story/narrativeStyle';
@@ -52,6 +53,7 @@ export async function runContextAgent(
       playerChoice,
       language,
       recentChapterLimit: params.recentChapterLimit,
+      arcId: params.currentArcId,
     }));
 
   const { world, characters, items, specialItems, organizations, relationships, matureConsequences, activeCombat, arc } = snapshot;
@@ -88,7 +90,8 @@ export async function runContextAgent(
       if (c.goals) profile.push(`Goals: ${c.goals}`);
       if (c.appearance) profile.push(`Appearance: ${c.appearance}`);
       const profileStr = profile.length > 0 ? ` (${profile.join('; ')})` : '';
-      return `- ${c.name} (${c.role}${statusTag}): ${c.description}${stats ? ` [${stats}]` : ''}${profileStr}`;
+      const movementStr = c.movement ? ` [Movement: ${formatMovement(c.movement)}]` : '';
+      return `- ${c.name} (${c.role}${statusTag}${movementStr}): ${c.description}${stats ? ` [${stats}]` : ''}${profileStr}`;
     })
     .join('\n');
 
@@ -131,7 +134,7 @@ export async function runContextAgent(
       : 'No pending echoes.';
 
   const combatInfo = activeCombat
-    ? `ACTIVE COMBAT: ${activeCombat.context}\nCombatants: ${activeCombat.combatants.map((c) => `${c.name} (${c.side}) HP:${c.currentHp}/${c.maxHp}`).join(', ')}\nRounds played: ${activeCombat.roundCount}`
+    ? `ACTIVE COMBAT: ${activeCombat.context}\nCombatants: ${activeCombat.combatants.map((c) => `${c.name} (${c.side}) HP:${c.currentHp}/${c.maxHp}${c.defeated ? ' [DEFEATED]' : ''}`).join(', ')}\nRounds played: ${activeCombat.roundCount}\nAvailable actions: ${activeCombat.availableActions.join(', ')}`
     : '';
 
   const geographyInfo = buildGeographyInfo(snapshot);
@@ -154,7 +157,10 @@ export async function runContextAgent(
   const directorInfo = `\n=== DIRECTOR MODE ===\nTone: ${director.tone}\nPacing: ${director.pacing}\nNarrative Style: ${narrativeStyle}\nLean into these when crafting the outline and scene.`;
   const directorInstruction = `\n=== DIRECTOR INSTRUCTIONS ===\nTone: ${director.tone === 'whimsical' ? 'Be playful, witty, and slightly absurd; favor humor and irony.' : director.tone === 'serious' ? 'Lean into gravitas, moral stakes, and consequences. Avoid irony or breaking the fourth wall.' : 'Balance gravitas with warmth and humor.'}\nPacing: ${director.pacing === 'fast' ? 'Move the plot forward each chapter with new developments.' : director.pacing === 'slow' ? 'Savor the moment; linger on atmosphere and inner thought.' : 'Balance momentum with breathing room.'}\n${buildNarrativeStyleContextInstruction(narrativeStyle)}`;
 
-  const currentChapterIndex = Math.max(0, chapterCount - 1);
+  // The snapshot knows which chapter is being generated (nextChapterIndex).
+  // Deriving it as chapterCount-1 here made context plan the PREVIOUS
+  // opening job while the writer (real chapter index) executed the next one.
+  const currentChapterIndex = arc.nextChapterIndex ?? Math.max(0, chapterCount - 1);
   const openingPhase = getOpeningPhase(currentChapterIndex);
   const openingContextInstruction = buildOpeningContextInstruction(openingPhase, currentChapterIndex);
   const arcPhase = getArcPhase(arcChapterCount);
@@ -236,17 +242,23 @@ Based on the player's choice and the FULL story state above, produce the JSON co
 
   const parsed = extractJson(text);
 
+  // Tolerant per-field parsing: one malformed field (e.g. relevantPlotPoints
+  // as a bare string) must not fail the whole context phase after retries —
+  // the retry loop re-runs the identical prompt with no repair feedback.
   const contextOutputSchema = z.object({
-    outline: z.string(),
-    filteredContext: z.string(),
-    activeCharacters: z.array(z.string()),
+    outline: z.string().catch(''),
+    filteredContext: z.string().catch(''),
+    activeCharacters: z.array(z.string()).catch([]),
     activeCharacterNotes: z
-      .array(z.object({ name: z.string(), motivation: z.string(), attitude: z.string() }))
-      .optional(),
-    currentScene: z.string(),
-    sceneBeats: z.array(z.string()).optional(),
-    endingHook: z.string().optional(),
-    relevantPlotPoints: z.array(z.string()),
+      .array(z.object({ name: z.string().catch(''), motivation: z.string().catch(''), attitude: z.string().catch('') }))
+      .catch([]),
+    currentScene: z.string().catch(''),
+    sceneBeats: z.array(z.string()).catch([]),
+    endingHook: z.string().catch(''),
+    relevantPlotPoints: z
+      .union([z.array(z.string()), z.string()])
+      .transform((v) => (Array.isArray(v) ? v : v ? [v] : []))
+      .catch([]),
   });
 
   const validated = contextOutputSchema.parse(parsed);

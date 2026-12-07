@@ -373,6 +373,95 @@ describe('mapAgent tier barrier', () => {
   });
 });
 
+describe('upsertMapNodes update-by-id + collectErrors', () => {
+  it('updates an existing node by id and merges dynamicStats by key', async () => {
+    const world = await World.create({
+      name: 'UpdWorld',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    const { nodeIds } = await upsertMapNodes({
+      worldId: world._id.toString(),
+      nodes: [
+        {
+          parentId: null,
+          tierType: 'planet',
+          name: 'Terra',
+          mandatory: planetMandatory,
+          dynamicStats: [
+            { k: 'Mana', v: 10, t: 'number' },
+            { k: 'Tech', v: 5, t: 'number' },
+          ],
+        },
+      ],
+    });
+    const id = nodeIds[0]!;
+
+    const res = await upsertMapNodes({
+      worldId: world._id.toString(),
+      nodes: [
+        {
+          id,
+          tierType: 'planet',
+          name: 'Terra Prime',
+          dynamicStats: [{ k: 'Mana', v: 99, t: 'number' }],
+        },
+      ],
+    });
+
+    expect(res.errors).toEqual([]);
+    const saved = await MapNode.findById(id).lean();
+    expect(saved?.name).toBe('Terra Prime');
+    // Mana replaced, Tech preserved (no wholesale array replacement).
+    expect(saved?.dynamicStats).toMatchObject([
+      { k: 'Mana', v: 99 },
+      { k: 'Tech', v: 5 },
+    ]);
+    expect(await MapNode.countDocuments({ worldId: world._id })).toBe(1);
+
+    await MapNode.deleteMany({ worldId: world._id });
+    await World.deleteMany({ _id: world._id });
+  });
+
+  it('collectErrors rolls back a failing tree but keeps sibling successes', async () => {
+    const world = await World.create({
+      name: 'CollectWorld',
+      genre: 'fantasy',
+      userId: new mongoose.Types.ObjectId(),
+      mapScale: 'planet',
+    });
+    const res = await upsertMapNodes({
+      worldId: world._id.toString(),
+      collectErrors: true,
+      nodes: [
+        {
+          parentId: null,
+          tierType: 'planet',
+          name: 'Good',
+          mandatory: planetMandatory,
+          children: [
+            { tierType: 'region', name: 'BadChild', mandatory: { terrainType: 'X' } },
+          ],
+        },
+        {
+          parentId: null,
+          tierType: 'planet',
+          name: 'BadRoot',
+          // missing mandatory entirely
+        },
+      ],
+    });
+
+    expect(res.nodeIds).toHaveLength(0);
+    expect(res.errors.map((e) => e.name)).toEqual(['Good', 'BadRoot']);
+    // The valid parent of the failing child must have been rolled back too.
+    expect(await MapNode.countDocuments({ worldId: world._id })).toBe(0);
+
+    await World.deleteMany({ _id: world._id });
+  });
+});
+
 describe('ensureWorldMapSeeded', () => {
   it('seeds a minimal skeleton stopping above location, and is idempotent', async () => {
     const world = await World.create({
