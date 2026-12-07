@@ -20,7 +20,7 @@ mapTree: {
                                   // mandatory, dynamicStats (IStatRef[])
   currentNodeId,                  // node hiện tại của lượt chơi
 }
-movement: { mode, range, unit, reachable: IReachableNode[] }   // Dijkstra từ currentNodeId
+movement: { mode, range, unit, costPerKm?, conditions?, reachable: IReachableNode[] }   // Dijkstra từ currentNodeId; nhân vật nào có movement cũng kèm trong characters[] (ICharacterRef.movement)
 travelStatus: { fromNodeId, toNodeId, mode } | null             // đang di chuyển (đến ở cuối chương)
 characters: ICharacterRef[]        // kèm status, background/personality/goals/appearance, dynamicStats có cấu trúc
 items: IEntityRef[]                // kèm status

@@ -26,6 +26,7 @@ import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
 import { extractJson } from '../utils/jsonExtractor';
 import { formatDynamicStats } from '../utils/entityStats';
+import { formatMovement } from '../utils/movement';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
 import { isNarrativeStyle, buildNarrativeStyleWriterInstruction } from '../services/story/narrativeStyle';
@@ -208,13 +209,14 @@ export async function runWriterAgent(
         const statsStr = formattedStats ? ` [Stats: ${formattedStats}]` : '';
         const statusTag = c.status && c.status !== 'active' ? ` [STATUS: ${c.status.toUpperCase()}]` : '';
         const relevantTag = c.sceneRelevant ? ' [SCENE-RELEVANT]' : '';
+        const movementTag = c.movement ? ` [Movement: ${formatMovement(c.movement)}]` : '';
         const extra: string[] = [];
         if ('background' in c && c.background) extra.push(`Background: ${c.background}`);
         if ('personality' in c && c.personality) extra.push(`Personality: ${c.personality}`);
         if ('goals' in c && c.goals) extra.push(`Goals: ${c.goals}`);
         if ('appearance' in c && c.appearance) extra.push(`Appearance: ${c.appearance}`);
         const extraStr = extra.length > 0 ? `\n  ${extra.join('; ')}` : '';
-        return `- ${c.name} (${c.role}${statusTag}${relevantTag}): ${c.description}${statsStr}${extraStr}`;
+        return `- ${c.name} (${c.role}${statusTag}${relevantTag}${movementTag}): ${c.description}${statsStr}${extraStr}`;
       }).join('\n')
     : 'No characters yet — you may create new ones.';
 
@@ -518,7 +520,7 @@ Based on the chapter above:
 2. Create any NEW items that appeared (not in EXISTING ITEMS).
 3. Create any NEW special items/abilities (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
 4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV.
-4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
+4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance, gained/lost travel capability such as flight/teleport/a mount) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
 4c. Update EXISTING items with updateItem when they are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.
 4d. Update EXISTING special items with updateSpecialItem when their power/rank changes (customFields), they change owner, or their description/name/rarity changes — do NOT recreate them.
 5. Update entity statuses for any deaths, injuries, destructions, etc. (For items/special-items, updateItem/updateSpecialItem can also set status alongside other edits.)

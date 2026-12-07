@@ -165,6 +165,65 @@ describe('Characters routes', () => {
     expect(res.body.character.name).toBe('Gimli son of Gloin');
   });
 
+  it('POST persists provided movement and defaults the rest', async () => {
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({
+        name: 'Skyrider',
+        role: 'protagonist',
+        movement: { mode: 'flight', range: 500, unit: 'dặm', costPerKm: 0.5, conditions: 'wind favourable' },
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.character.movement).toMatchObject({
+      mode: 'flight',
+      range: 500,
+      unit: 'dặm',
+      costPerKm: 0.5,
+      conditions: 'wind favourable',
+    });
+  });
+
+  it('POST rejects invalid movement with 400', async () => {
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({ name: 'BadMove', role: 'npc', movement: { mode: 'rocket', range: -1 } });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('movement.mode');
+  });
+
+  it('PUT /api/characters/:id merges a partial movement patch', async () => {
+    const create = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({
+        name: 'Walker',
+        role: 'protagonist',
+        movement: { mode: 'foot', range: 10, unit: 'km' },
+      });
+
+    const res = await agent
+      .put(`/api/characters/${create.body.character._id}`)
+      .send({ movement: { mode: 'teleport', range: 0 } });
+
+    expect(res.status).toBe(200);
+    // Untouched fields (unit) are preserved from the existing movement.
+    expect(res.body.character.movement).toMatchObject({ mode: 'teleport', range: 0, unit: 'km' });
+  });
+
+  it('PUT /api/characters/:id rejects invalid movement with 400', async () => {
+    const create = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({ name: 'WalkerTwo', role: 'protagonist' });
+
+    const res = await agent
+      .put(`/api/characters/${create.body.character._id}`)
+      .send({ movement: { costPerKm: 0 } });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('costPerKm');
+  });
+
   it('rejects unauthenticated requests with 401', async () => {
     const res = await request(app).get(`/api/playthroughs/${playthroughId}/characters`);
 

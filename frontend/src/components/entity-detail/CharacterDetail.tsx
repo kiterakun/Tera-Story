@@ -1,12 +1,16 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import type { Character } from '../../services/playthroughApi';
+import type { Character, CharacterMovement } from '../../services/playthroughApi';
 import { getImageUrl } from '../../utils/url';
 import { DynamicStatList } from '../DynamicStatDisplay';
 import { useStoryStore } from '../../stores/storyStore';
 import { EntityCard } from '../../design-system/EntityCard';
+import { Button } from '../../design-system/Button';
+import { showSuccess, showError } from '../../lib/toast';
 import { HeroImage } from './HeroImage';
+import { MovementEditor, MovementSummary } from '../character/MovementEditor';
+import { normalizeMovement } from '../character/movement';
 
 /**
  * A profile field (Background / Personality / Goals / Appearance) that shows a
@@ -52,7 +56,47 @@ function ExpandableField({ label, text }: { label: string; text: string }) {
 export function CharacterDetail({ data }: { data: Character }) {
   const t = useTranslation();
   const { world } = useStoryStore();
+  const updateCharacterMovement = useStoryStore((s) => s.updateCharacterMovement);
   const statusLabel = t.entityStatus[data.status as keyof typeof t.entityStatus] || data.status;
+
+  // The modal receives a snapshot of the character at click time, so a local
+  // override carries the just-saved movement until the modal is reopened.
+  const [savedMovement, setSavedMovement] = useState<CharacterMovement | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draftMovement, setDraftMovement] = useState<CharacterMovement>(() =>
+    normalizeMovement(data.movement),
+  );
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setSavedMovement(null);
+    setEditing(false);
+    setDraftMovement(normalizeMovement(data.movement));
+    // Only reset when a different character is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data._id]);
+
+  const effectiveMovement = savedMovement ?? data.movement;
+
+  const handleSaveMovement = async () => {
+    const next = normalizeMovement(draftMovement);
+    setIsSaving(true);
+    try {
+      const updated = await updateCharacterMovement(data._id, next);
+      setSavedMovement(normalizeMovement(updated.movement ?? next));
+      setEditing(false);
+      showSuccess(t.movement.saved);
+    } catch {
+      showError(t.movement.saveFailed);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancelMovement = () => {
+    setDraftMovement(normalizeMovement(effectiveMovement));
+    setEditing(false);
+  };
   return (
     <div className="space-y-4">
       <HeroImage
@@ -95,6 +139,39 @@ export function CharacterDetail({ data }: { data: Character }) {
           <DynamicStatList stats={data.dynamicStats} templates={world?.resourceTemplates} />
         </div>
       )}
+      <div>
+        <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-3 font-medium">{t.movement.title}</h4>
+        {editing ? (
+          <div className="space-y-3">
+            <MovementEditor value={draftMovement} onChange={setDraftMovement} />
+            <div className="flex gap-2">
+              <Button type="button" variant="primary" size="sm" onClick={() => void handleSaveMovement()} disabled={isSaving}>
+                {t.movement.save}
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={handleCancelMovement} disabled={isSaving}>
+                {t.movement.cancel}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-sm text-ink-2">
+              <MovementSummary movement={effectiveMovement} />
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setDraftMovement(normalizeMovement(effectiveMovement));
+                setEditing(true);
+              }}
+            >
+              {t.movement.edit}
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

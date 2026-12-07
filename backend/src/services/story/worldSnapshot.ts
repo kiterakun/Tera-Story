@@ -179,7 +179,14 @@ async function buildMapNodeContext(
 
   return {
     mapTree,
-    movement: { mode: move.mode, range: move.range, unit: move.unit, reachable },
+    movement: {
+      mode: move.mode,
+      range: move.range,
+      unit: move.unit,
+      ...(move.costPerKm !== undefined ? { costPerKm: move.costPerKm } : {}),
+      ...(move.conditions ? { conditions: move.conditions } : {}),
+      reachable,
+    },
   };
 }
 
@@ -272,6 +279,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     status: (c as { status?: string }).status ?? 'active',
     description: c.description,
     dynamicStats: toStatRefs(c.dynamicStats),
+    ...((c as { movement?: IMovement }).movement ? { movement: (c as { movement?: IMovement }).movement } : {}),
     background: (c as { background?: string }).background || '',
     personality: (c as { personality?: string }).personality || '',
     goals: (c as { goals?: string }).goals || '',

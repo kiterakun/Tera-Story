@@ -10,6 +10,35 @@ export type CharacterStatus = 'active' | 'dead' | 'injured' | 'missing';
 export type ItemStatus = 'active' | 'destroyed' | 'lost' | 'consumed';
 export type SpecialItemStatus = 'active' | 'sealed' | 'lost' | 'consumed';
 
+export type MovementMode = 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
+export type MovementUnit = 'm' | 'km' | 'thiên lý' | 'dặm' | 'AU' | 'năm ánh sáng' | 'vũ trụ' | 'custom';
+
+/** How a character travels between map nodes; drives movement reachability in Play. */
+export interface CharacterMovement {
+  mode: MovementMode;
+  /** Max travel cost per move; 0 = unlimited (teleport / godlike). */
+  range: number;
+  unit: MovementUnit;
+  /** Distance cost multiplier (e.g. flight 0.5). */
+  costPerKm?: number;
+  /** Special condition required for portal/teleport travel. */
+  conditions?: string;
+}
+
+export const DEFAULT_MOVEMENT: CharacterMovement = {
+  mode: 'foot',
+  range: 10,
+  unit: 'km',
+  costPerKm: 1,
+};
+
+export const MOVEMENT_MODES: readonly MovementMode[] = [
+  'foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom',
+];
+export const MOVEMENT_UNITS: readonly MovementUnit[] = [
+  'm', 'km', 'thiên lý', 'dặm', 'AU', 'năm ánh sáng', 'vũ trụ', 'custom',
+];
+
 export interface Character {
   _id: string;
   name: string;
@@ -18,6 +47,8 @@ export interface Character {
   role: 'protagonist' | 'npc';
   status: CharacterStatus;
   dynamicStats: DynamicStat[];
+  /** Travel capability (protagonist: gates reachable map nodes in Play). */
+  movement?: CharacterMovement;
   background: string;
   personality: string;
   goals: string;

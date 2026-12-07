@@ -118,6 +118,44 @@ vi.mock('../../i18n', () => ({
       characterCreateFailed: 'Failed to create character',
       aiEnrichFailed: 'AI enrichment failed',
     },
+    movement: {
+      title: 'Travel capability',
+      note: 'How far this character can travel in one move.',
+      mode: 'Mode',
+      range: 'Range',
+      rangeHint: '0 = unlimited (teleport / godlike)',
+      unit: 'Unit',
+      costPerKm: 'Cost per km',
+      costPerKmHint: 'Distance multiplier',
+      conditions: 'Conditions',
+      conditionsPlaceholder: 'e.g. only while the portal is open',
+      unlimited: 'Unlimited',
+      edit: 'Edit travel',
+      save: 'Save travel',
+      cancel: 'Cancel',
+      saved: 'Travel capability updated',
+      saveFailed: 'Could not update travel capability',
+      defaultNote: 'Default',
+      modes: {
+        foot: 'On foot',
+        mount: 'Mount / vehicle',
+        flight: 'Flight',
+        swim: 'Swim',
+        teleport: 'Teleport',
+        portal: 'Portal',
+        custom: 'Custom',
+      },
+      units: {
+        m: 'metres (m)',
+        km: 'kilometres (km)',
+        'thiên lý': 'thiên lý',
+        'dặm': 'miles (dặm)',
+        AU: 'AU',
+        'năm ánh sáng': 'light-years',
+        'vũ trụ': 'cosmic (unlimited)',
+        custom: 'custom (as km)',
+      },
+    },
   }),
 }));
 
@@ -278,6 +316,21 @@ describe('CharacterCreatePage (W3-S05)', () => {
     const preview = screen.getByRole('complementary', { name: 'Preview' });
     expect(within(preview).getByText('Starting stats')).toBeInTheDocument();
     expect(within(preview).getByText('No templates yet.')).toBeInTheDocument();
+  });
+
+  it('submits the chosen travel capability with the character', async () => {
+    renderPage();
+    fireEvent.change(nameField(), { target: { value: 'Elara Vance' } });
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'flight' } });
+    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'dặm' } });
+    fireEvent.change(screen.getByLabelText('Conditions'), { target: { value: 'calm wind' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Forge Character' }));
+
+    await vi.waitFor(() => expect(mocks.createCharacter).toHaveBeenCalled());
+    expect(mocks.createCharacter.mock.calls[0]![1]).toMatchObject({
+      movement: { mode: 'flight', range: 50, unit: 'dặm', conditions: 'calm wind' },
+    });
   });
 
   it('saves the draft with the playthrough it belongs to', () => {

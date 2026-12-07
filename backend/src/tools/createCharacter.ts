@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { Character } from '../models/Character';
 import { initializeDynamicStats } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
-import { createCharacterOutput, validateToolOutput } from './schemas';
+import { createCharacterOutput, movementPatchSchema, validateToolOutput } from './schemas';
+import { parseMovement } from '../utils/movement';
 import { validateEntityStats } from '../utils/entityStats';
 import type { IDynamicStat } from '../types/character.types';
 
@@ -62,8 +63,9 @@ export function makeCreateCharacterTool(
       personality: z.string().optional().describe('Personality traits and behavioral patterns'),
       goals: z.string().optional().describe('Motivations and objectives'),
       appearance: z.string().optional().describe('Physical description and notable features'),
+      movement: movementPatchSchema.optional().describe('How this character travels (mode/range/unit). Omit for the default foot/10km. Set flight/teleport/portal only when the story justifies it — this gates which map nodes they can reach.'),
     }),
-    execute: async ({ name, description, role, dynamicStats: aiStats, background, personality, goals, appearance }) => {
+    execute: async ({ name, description, role, dynamicStats: aiStats, background, personality, goals, appearance, movement }) => {
       const existingCharacter = await Character.findOne({
         playthroughId,
         name,
@@ -86,6 +88,15 @@ export function makeCreateCharacterTool(
       }
       validateEntityStats(defaultStats, 'character', name);
 
+      let parsedMovement: import('../types/character.types').IMovement | undefined;
+      if (movement !== undefined) {
+        const parsed = parseMovement(movement);
+        if (!parsed.ok) {
+          return validateToolOutput({ error: parsed.error }, createCharacterOutput, 'createCharacter');
+        }
+        parsedMovement = parsed.value;
+      }
+
       const character = await Character.create({
         name,
         description,
@@ -98,6 +109,7 @@ export function makeCreateCharacterTool(
         personality: personality || '',
         goals: goals || '',
         appearance: appearance || '',
+        ...(parsedMovement ? { movement: parsedMovement } : {}),
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 

@@ -2,6 +2,7 @@ import { api } from './api';
 import type {
   Arc,
   Character,
+  CharacterMovement,
   CombatActionResponse,
   CombatEncounter,
   ConsequenceSeed,
@@ -12,7 +13,7 @@ import type {
   SpecialItem,
 } from '@/types';
 
-export type { Character, Item, SpecialItem, Arc, Playthrough, Relationship, RelationType, DynamicStat, CharacterStatus, ItemStatus, SpecialItemStatus, ItemRarity, CombatEncounter, CombatCombatant, CombatRound, CombatActionResponse, ConsequenceSeed, Organization } from '@/types';
+export type { Character, CharacterMovement, Item, SpecialItem, Arc, Playthrough, Relationship, RelationType, DynamicStat, CharacterStatus, ItemStatus, SpecialItemStatus, ItemRarity, CombatEncounter, CombatCombatant, CombatRound, CombatActionResponse, ConsequenceSeed, Organization } from '@/types';
 
 // Playthrough calls
 export async function listPlaythroughs(worldId: string): Promise<Playthrough[]> {
@@ -56,7 +57,7 @@ export async function listCharacters(playthroughId: string): Promise<Character[]
 }
 
 export async function createCharacter(
-  playthroughId: string, 
+  playthroughId: string,
   characterData: {
     name: string;
     description: string;
@@ -66,9 +67,19 @@ export async function createCharacter(
     goals?: string;
     appearance?: string;
     dynamicStats?: DynamicStat[];
+    movement?: CharacterMovement;
   }
 ): Promise<Character> {
   const { data } = await api.post<{ character: Character }>(`/playthroughs/${playthroughId}/characters`, characterData);
+  return data.character;
+}
+
+/** Update a character (currently used for travel capability edits). */
+export async function updateCharacter(
+  id: string,
+  updates: { movement?: CharacterMovement }
+): Promise<Character> {
+  const { data } = await api.put<{ character: Character }>(`/characters/${id}`, updates);
   return data.character;
 }
 

@@ -2,8 +2,9 @@
  *
  * Contracts kept intact (must-not-do of the brief):
  * - The create payload sends name/description/role + optional
- *   background/personality/goals/appearance and `dynamicStats` (editable
- *   starting stats seeded from the world templates, validated server-side).
+ *   background/personality/goals/appearance, `dynamicStats` (editable
+ *   starting stats seeded from the world templates, validated server-side)
+ *   and `movement` (travel capability from the MovementEditor section).
  *   When omitted, the backend initialises them from `world.resourceTemplates`
  *   (backend/src/routes/characters.ts → buildDynamicStatsFromInput).
  * - The role defaults to 'protagonist' (same behaviour as before).
@@ -31,11 +32,13 @@ import { DraftResumeBanner } from '../components/DraftResumeBanner';
 import {
   CharacterStatsEditor,
 } from '../components/character/CharacterStatsEditor';
+import { MovementEditor, MovementSummary } from '../components/character/MovementEditor';
 import {
   buildDefaultStats,
   mergeSuggestedStats,
 } from '../components/character/characterStats';
-import type { DynamicStat } from '../types/entities';
+import type { CharacterMovement, DynamicStat } from '../types/entities';
+import { DEFAULT_MOVEMENT } from '../types/entities';
 import {
   Badge,
   Button,
@@ -81,6 +84,8 @@ export default function CharacterCreatePage() {
   const [aiPrompt, setAiPrompt] = useState('');
   // Editable starting stats, seeded from the world's resourceTemplates.
   const [statValues, setStatValues] = useState<DynamicStat[]>([]);
+  // Travel capability (gates map reachability during Play).
+  const [movement, setMovement] = useState<CharacterMovement>({ ...DEFAULT_MOVEMENT });
   const resourceTemplates = world?.resourceTemplates ?? [];
 
   // Draft persistence — useCharacterDraft reads/writes the useDraftStore
@@ -103,6 +108,7 @@ export default function CharacterCreatePage() {
     setPersonality(restored.personality);
     setGoals(restored.goals);
     setAppearance(restored.appearance);
+    setMovement(restored.movement);
   };
 
   const handleDiscard = () => {
@@ -113,7 +119,7 @@ export default function CharacterCreatePage() {
   // so `/drafts` can route restore back to this reader.
   const handleSaveDraft = () => {
     const saved = characterDraft.saveDraft(
-      { name, description, archetype: role, background, personality, goals, appearance },
+      { name, description, archetype: role, background, personality, goals, appearance, movement },
       { playthroughId, worldId: realWorldId },
     );
     if (saved) showSuccess(t.characterCreate.draftSaved);
@@ -170,6 +176,7 @@ export default function CharacterCreatePage() {
         ...(goals ? { goals } : {}),
         ...(appearance ? { appearance } : {}),
         ...(statValues.length > 0 ? { dynamicStats: statValues } : {}),
+        movement,
       });
       showSuccess(t.toast.characterCreated);
       navigate(`/worlds/${realWorldId}/playthroughs/${playthroughId}`);
@@ -261,6 +268,15 @@ export default function CharacterCreatePage() {
             {description}
           </p>
         )}
+
+        <div className="space-y-1.5">
+          <p className="text-[10px] uppercase tracking-[0.18em] text-ink-2">
+            {t.movement.title}
+          </p>
+          <p className="text-sm text-ink">
+            <MovementSummary movement={movement} />
+          </p>
+        </div>
 
         <div className="space-y-2.5">
           <p className="text-[10px] uppercase tracking-[0.18em] text-ink-2">
@@ -561,6 +577,17 @@ export default function CharacterCreatePage() {
                   stats={statValues}
                   onChange={setStatValues}
                 />
+              </CardBody>
+            </Card>
+
+            <Card variant="panel">
+              <CardHeader className="border-b border-line px-5 py-4">
+                <h2 className="text-sm font-display font-semibold text-ink">
+                  {t.movement.title}
+                </h2>
+              </CardHeader>
+              <CardBody className="p-5">
+                <MovementEditor value={movement} onChange={setMovement} />
               </CardBody>
             </Card>
 

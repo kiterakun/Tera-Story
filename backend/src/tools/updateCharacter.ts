@@ -2,7 +2,8 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { Character } from '../models/Character';
 import { queueImageGeneration } from '../services/imageService';
-import { updateCharacterOutput, validateToolOutput } from './schemas';
+import { movementPatchSchema, updateCharacterOutput, validateToolOutput } from './schemas';
+import { parseMovement } from '../utils/movement';
 
 /**
  * Comprehensive character profile update for the writer agent (Pass 2).
@@ -21,7 +22,7 @@ export function makeUpdateCharacterTool(
 ) {
   return tool({
     description:
-      'Update a character profile (protagonist or NPC) as the story develops. Use this for narrative changes — description, background, personality, goals, appearance, role, or status — and to refresh the portrait when their look changes (level-up, new demeanor, a hidden identity revealed). Keep all values CONCISE and factual (a short phrase or one sentence each), not storytelling prose. For numeric stats (HP/MP/Strength...) use updateStats instead. Only provided fields are changed.',
+      'Update a character profile (protagonist or NPC) as the story develops. Use this for narrative changes — description, background, personality, goals, appearance, role, status, or movement capability (e.g. gains flight, a mount, or teleportation) — and to refresh the portrait when their look changes (level-up, new demeanor, a hidden identity revealed). Keep all values CONCISE and factual (a short phrase or one sentence each), not storytelling prose. For numeric stats (HP/MP/Strength...) use updateStats instead. Only provided fields are changed.',
     inputSchema: z.object({
       characterName: z.string().describe('Current name of the character to update'),
       newName: z.string().optional().describe('Optional new name (e.g. a true identity revealed). Must be unique within the story.'),
@@ -35,6 +36,9 @@ export function makeUpdateCharacterTool(
         .enum(['active', 'dead', 'injured', 'missing'])
         .optional()
         .describe('Updated status (active|dead|injured|missing)'),
+      movement: movementPatchSchema
+        .optional()
+        .describe('Updated travel capability — use when the character gains/loses a mount, flight, teleportation or portal access. Missing fields keep their current values; range 0 = unlimited.'),
       regenerateImage: z
         .boolean()
         .optional()
@@ -51,6 +55,7 @@ export function makeUpdateCharacterTool(
       appearance,
       role,
       status,
+      movement,
       regenerateImage,
     }) => {
       const character = await Character.findOne({
@@ -124,6 +129,18 @@ export function makeUpdateCharacterTool(
         updatedFields.push('role');
       }
       if (status !== undefined) { update.status = status; updatedFields.push('status'); }
+      if (movement !== undefined) {
+        const parsed = parseMovement(movement, character.movement);
+        if (!parsed.ok) {
+          return validateToolOutput(
+            { updated: false, error: parsed.error },
+            updateCharacterOutput,
+            'updateCharacter',
+          );
+        }
+        update.movement = parsed.value;
+        updatedFields.push('movement');
+      }
 
       if (updatedFields.length === 0) {
         return validateToolOutput(

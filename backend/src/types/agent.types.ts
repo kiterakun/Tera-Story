@@ -1,4 +1,5 @@
 import type { IResourceTemplate } from './world.types';
+import type { IMovement } from './character.types';
 
 /** One dynamic stat as handed to agents — keeps type/max/children so pools
  *  render as current/maximum and object stats stay nested. */
@@ -26,6 +27,8 @@ export interface ICharacterRef {
   sceneRelevant?: boolean;
   description: string;
   dynamicStats: IStatRef[];
+  /** How this character travels (protagonist drives reachability; NPC values inform prose). */
+  movement?: IMovement;
   background?: string;
   personality?: string;
   goals?: string;
@@ -112,6 +115,8 @@ export interface IWorldSnapshot {
     mode: string;
     range: number;
     unit: string;
+    costPerKm?: number;
+    conditions?: string;
     reachable: IReachableNode[];
   };
   /** Pending travel declared by the previous chapter's choice (arrives at this chapter's end). */

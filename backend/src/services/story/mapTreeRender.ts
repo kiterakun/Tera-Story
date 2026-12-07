@@ -186,7 +186,10 @@ export function buildMapGeographyBlock(
   if (chain.length > 1) lines.push(`Location in the world: ${chain.join(' → ')}`);
 
   if (movement) {
-    lines.push(`Travel capability: mode=${movement.mode}, range=${movement.range} ${movement.unit}`);
+    const rangeLabel = movement.range === 0 ? 'unlimited' : `${movement.range} ${movement.unit}`;
+    const costLabel = movement.costPerKm !== undefined && movement.costPerKm !== 1 ? `, costPerKm=${movement.costPerKm}` : '';
+    const conditionsLabel = movement.conditions ? `, conditions: ${movement.conditions}` : '';
+    lines.push(`Travel capability: mode=${movement.mode}, range=${rangeLabel}${costLabel}${conditionsLabel}`);
     const list = reachableLimit > 0 ? movement.reachable.slice(0, reachableLimit) : movement.reachable;
     if (list.length > 0) {
       lines.push(

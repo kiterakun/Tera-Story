@@ -4,6 +4,7 @@ import type { Character } from '../../../services/playthroughApi';
 import { useTranslation } from '../../../i18n';
 import { getImageUrl } from '../../../utils/url';
 import { EntityCard } from '../../../design-system/EntityCard';
+import { MovementSummary } from '../../character/MovementEditor';
 
 interface CharacterTabProps {
   protagonist: Character | null;
@@ -35,6 +36,10 @@ export function CharacterTab({ protagonist, setDetailEntity, t }: CharacterTabPr
         statusLabel={statusLabel}
         onClick={() => setDetailEntity({ type: 'character', data: protagonist })}
       />
+      <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
+        <span className="font-medium text-ink">{t.movement.title}: </span>
+        <MovementSummary movement={protagonist.movement} />
+      </div>
       <p className="text-xs text-ink-2/50 text-center">
         {t.characterPanel.viewDetailsHint}
       </p>

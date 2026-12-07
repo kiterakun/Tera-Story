@@ -1,11 +1,21 @@
 export type CharacterStatus = 'active' | 'dead' | 'injured' | 'missing';
 
+export type MovementMode = 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
+export type MovementUnit = 'm' | 'km' | 'thiên lý' | 'dặm' | 'AU' | 'năm ánh sáng' | 'vũ trụ' | 'custom';
+
+export const MOVEMENT_MODES: readonly MovementMode[] = [
+  'foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom',
+];
+export const MOVEMENT_UNITS: readonly MovementUnit[] = [
+  'm', 'km', 'thiên lý', 'dặm', 'AU', 'năm ánh sáng', 'vũ trụ', 'custom',
+];
+
 /** How a character gets around. `range: 0` = unlimited (within context). */
 export interface IMovement {
-  mode: 'foot' | 'mount' | 'flight' | 'swim' | 'teleport' | 'portal' | 'custom';
+  mode: MovementMode;
   /** Max travel cost per move; 0 = unlimited (teleport / godlike). */
   range: number;
-  unit: 'm' | 'km' | 'thiên lý' | 'dặm' | 'AU' | 'năm ánh sáng' | 'vũ trụ' | 'custom';
+  unit: MovementUnit;
   /** Multiplier on distance (e.g. flight 0.5). Defaults to 1. */
   costPerKm?: number;
   /** Special condition required for portal/teleport edges (e.g. "portal mở"). */

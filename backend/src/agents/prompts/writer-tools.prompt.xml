@@ -66,7 +66,8 @@
 
     <rule number="4b" tool="updateCharacter">updateCharacter — For narrative/profile changes to ANY character (protagonist included) as the story develops:</rule>
     <detail>Use when a character levels up and their bearing changes, a mysterious figure's true identity/history is revealed, their personality or goals shift, or their look/demeanor changes.</detail>
-    <detail>Fields: description, background, personality, goals, appearance, role, status, newName. Only provided fields are changed — pass just what actually changed.</detail>
+    <detail>Fields: description, background, personality, goals, appearance, role, status, newName, movement. Only provided fields are changed — pass just what actually changed.</detail>
+    <detail>Movement: when a character gains or loses a travel capability in-story (finds a mount/flying artifact, learns teleportation, a portal opens/closes), update `movement` (mode/range/unit/costPerKm/conditions; range 0 = unlimited). Without this the protagonist's reachable destinations never change.</detail>
     <detail>KEEP IT CONCISE — short, factual values (a phrase or one sentence each), not storytelling prose.</detail>
     <detail>Portrait: a new image is generated automatically when appearance or description changes; pass regenerateImage=false to keep the current portrait, or true to force one.</detail>
     <detail>For numeric stats (HP/MP/Strength/level numbers) use updateStats, NOT this tool. Use updateEntityStatus for pure status changes if you do not need other edits.</detail>

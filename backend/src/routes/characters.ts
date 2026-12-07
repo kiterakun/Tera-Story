@@ -4,6 +4,8 @@ import { AuthRequest } from '../middleware/auth';
 import { Character } from '../models/Character';
 import { buildDynamicStatsFromInput } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
+import { parseMovement } from '../utils/movement';
+import type { IMovement } from '../types/character.types';
 
 const router = Router();
 
@@ -62,7 +64,7 @@ router.post(
     try {
       const userId = req.user!.id;
       const { playthroughId } = req.params;
-      const { name, role, description, background, personality, goals, appearance, dynamicStats } = req.body;
+      const { name, role, description, background, personality, goals, appearance, dynamicStats, movement } = req.body;
 
       // Validate required fields
       if (!name || typeof name !== 'string' || !name.trim()) {
@@ -111,6 +113,18 @@ router.post(
         return;
       }
 
+      // Movement capability (optional): governs travel reachability on the
+      // multi-tier map. Omitted → snapshot falls back to DEFAULT_MOVEMENT.
+      let parsedMovement: IMovement | undefined;
+      if (movement !== undefined) {
+        const parsed = parseMovement(movement);
+        if (!parsed.ok) {
+          res.status(400).json({ error: parsed.error });
+          return;
+        }
+        parsedMovement = parsed.value;
+      }
+
       const character = await Character.create({
         name: name.trim(),
         description: description || '',
@@ -123,6 +137,7 @@ router.post(
         personality: personality || '',
         goals: goals || '',
         appearance: appearance || '',
+        ...(parsedMovement ? { movement: parsedMovement } : {}),
       });
 
       // Fire-and-forget image generation
@@ -178,7 +193,7 @@ router.put(
     try {
       const userId = req.user!.id;
       const { id } = req.params;
-      const { name, description, imageUrl, status, role, background, personality, goals, appearance } = req.body;
+      const { name, description, imageUrl, status, role, background, personality, goals, appearance, movement } = req.body;
 
       const character = await Character.findById(id).lean();
 
@@ -202,6 +217,14 @@ router.put(
       if (personality !== undefined) update.personality = personality;
       if (goals !== undefined) update.goals = goals;
       if (appearance !== undefined) update.appearance = appearance;
+      if (movement !== undefined) {
+        const parsed = parseMovement(movement, character.movement);
+        if (!parsed.ok) {
+          res.status(400).json({ error: parsed.error });
+          return;
+        }
+        update.movement = parsed.value;
+      }
 
       const updated = await Character.findByIdAndUpdate(
         id,

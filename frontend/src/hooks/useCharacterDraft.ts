@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useDraftStore, type CharacterDraft } from '../stores/draftStore';
+import { DEFAULT_MOVEMENT, type CharacterMovement } from '../types/entities';
+import { normalizeMovement } from '../components/character/movement';
 
 export interface CharacterDraftState {
   name: string;
@@ -9,6 +11,7 @@ export interface CharacterDraftState {
   personality: string;
   goals: string;
   appearance: string;
+  movement: CharacterMovement;
 }
 
 export const INITIAL_CHARACTER_DRAFT: CharacterDraftState = {
@@ -19,6 +22,7 @@ export const INITIAL_CHARACTER_DRAFT: CharacterDraftState = {
   personality: '',
   goals: '',
   appearance: '',
+  movement: { ...DEFAULT_MOVEMENT },
 };
 
 /**
@@ -43,6 +47,7 @@ function draftEntryToState(entry: ReturnType<typeof useDraftStore.getState>['cha
     personality: d.personality ?? '',
     goals: d.goals ?? '',
     appearance: d.appearance ?? '',
+    movement: normalizeMovement(d.movement),
   };
 }
 
@@ -78,6 +83,7 @@ const saveDraft = useCallback(
       personality: fields.personality ?? '',
       goals: fields.goals ?? '',
       appearance: fields.appearance ?? '',
+      ...(fields.movement ? { movement: fields.movement } : {}),
       ...(context?.playthroughId ? { playthroughId: context.playthroughId } : {}),
       ...(context?.worldId ? { worldId: context.worldId } : {}),
     } as CharacterDraft);

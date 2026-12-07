@@ -22,10 +22,22 @@ export function validateToolOutput<T>(
 
 // ── Character ──
 
-export const createCharacterOutput = z.object({
-  characterId: z.string(),
-  name: z.string(),
+/** Partial movement capability patch (missing fields keep current/default values). */
+export const movementPatchSchema = z.object({
+  mode: z.enum(['foot', 'mount', 'flight', 'swim', 'teleport', 'portal', 'custom']).optional(),
+  range: z.number().min(0).optional().describe('Max travel cost per move in `unit`; 0 = unlimited (teleport/godlike)'),
+  unit: z.enum(['m', 'km', 'thiên lý', 'dặm', 'AU', 'năm ánh sáng', 'vũ trụ', 'custom']).optional(),
+  costPerKm: z.number().positive().optional().describe('Distance cost multiplier (e.g. flight 0.5); defaults to 1'),
+  conditions: z.string().optional().describe('Special condition required for portal/teleport travel (e.g. "portal is open")'),
 });
+
+export const createCharacterOutput = z.union([
+  z.object({
+    characterId: z.string(),
+    name: z.string(),
+  }),
+  z.object({ error: z.string() }),
+]);
 
 // ── Item ──
 
