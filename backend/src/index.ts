@@ -48,6 +48,10 @@ import * as Sentry from '@sentry/node';
 
 export const app: Express = express();
 
+// Behind Render's proxy (1 hop): trust X-Forwarded-For so express-rate-limit
+// keys on the real client IP instead of the proxy IP (ERR_ERL_UNEXPECTED_X_FORWARDED_FOR).
+app.set('trust proxy', 1);
+
 // Security
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }

@@ -54,7 +54,7 @@ backend/src/
 
 ## NOTES
 - `uploads/images/` gitignored.
-- Rate limit: auth 15/15min, api 100/15min.
+- Rate limit: auth 15/15min, api 100/15min; `app.set('trust proxy', 1)` key theo IP thật sau proxy Render.
 - ts-node-dev `--respawn --transpile-only`.
 - **Image**: `imageAgent.generateImage` branch theo provider (openai/custom → `/images/generations`; nvidia → `POST {baseUrl}/{model}`). Queue dedupe (entityType+entityId, 2 phút). `buildImagePrompt` NO_TEXT_LEAD + GAME_ART_STYLE; degrade rich→minimal→generic khi safety filter.
 - **Masked API keys**: `PUT /api/settings/ai` giữ key đã lưu khi mask.
