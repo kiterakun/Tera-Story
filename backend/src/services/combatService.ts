@@ -108,10 +108,13 @@ RULES:
     if (!combatant) continue;
 
     const oldHp = combatant.currentHp;
+    // Clamp: a negative "damage" must not overheal past max, and a negative
+    // "heal" must not act as lethal damage.
+    const amount = Math.max(0, dmg.amount);
     if (dmg.type === 'damage') {
-      combatant.currentHp = Math.max(0, combatant.currentHp - dmg.amount);
+      combatant.currentHp = Math.max(0, combatant.currentHp - amount);
     } else if (dmg.type === 'heal') {
-      combatant.currentHp = Math.min(combatant.maxHp, combatant.currentHp + dmg.amount);
+      combatant.currentHp = Math.min(combatant.maxHp, combatant.currentHp + amount);
     }
 
     if (combatant.currentHp <= 0) {
@@ -126,8 +129,29 @@ RULES:
     });
   }
 
+  // Derive the end state from actual HP — the LLM's combatEnded flag alone
+  // can soft-lock the encounter (claims victory while enemies stand, or
+  // keeps fighting after a side is wiped). HP wins; only `fled` (unverifiable
+  // from HP) is taken from the LLM as-is.
+  const playerSide = encounter.combatants.filter((c) => c.side === 'player');
+  const enemySide = encounter.combatants.filter((c) => c.side !== 'player');
+  const playerDown = playerSide.length > 0 && playerSide.every((c) => c.currentHp <= 0);
+  const enemiesDown = enemySide.length > 0 && enemySide.every((c) => c.currentHp <= 0);
+  let combatEnded = parsed.combatEnded;
+  let endReason = parsed.endReason;
+  if (playerDown) {
+    combatEnded = true;
+    endReason = 'defeat';
+  } else if (enemiesDown) {
+    combatEnded = true;
+    endReason = 'victory';
+  } else if (parsed.combatEnded && parsed.endReason !== 'fled') {
+    combatEnded = false;
+    endReason = null;
+  }
+
   // Update actions if combat continues
-  if (!parsed.combatEnded && parsed.newAvailableActions && parsed.newAvailableActions.length > 0) {
+  if (!combatEnded && parsed.newAvailableActions && parsed.newAvailableActions.length > 0) {
     encounter.availableActions = parsed.newAvailableActions;
   }
 
@@ -140,10 +164,10 @@ RULES:
   });
 
   // Check combat end — status is set but NOT synced to characters yet
-  if (parsed.combatEnded) {
-    encounter.status = parsed.endReason === 'victory' ? 'victory'
-      : parsed.endReason === 'defeat' ? 'defeat'
-      : parsed.endReason === 'fled' ? 'fled'
+  if (combatEnded) {
+    encounter.status = endReason === 'victory' ? 'victory'
+      : endReason === 'defeat' ? 'defeat'
+      : endReason === 'fled' ? 'fled'
       : 'resolved';
   }
 
@@ -161,7 +185,10 @@ RULES:
   // from concurrent combat actions (double-submit / retry).
   const expectedRounds = encounter.rounds.length - 1; // we just pushed one
   const updated = await CombatEncounter.findOneAndUpdate(
-    { _id: combatId, status: 'active', 'rounds.length': expectedRounds },
+    // NOTE: array-length matching needs $size — a 'rounds.length' dot-path
+    // filter silently never matches, which made EVERY combat action fail
+    // here with "modified by another action".
+    { _id: combatId, status: 'active', rounds: { $size: expectedRounds } },
     {
       $set: {
         combatants: encounter.combatants,
@@ -181,7 +208,7 @@ RULES:
   }
 
   // Sync HP changes to character stats (after successful save)
-  if (parsed.combatEnded) {
+  if (combatEnded) {
     // Combat is over — drop any cached snapshot for this encounter so memory is
     // freed and a fresh snapshot is built if the chapter is ever resolved again.
     invalidateSnapshot(encounter.playthroughId.toString(), encounter.chapterId.toString());
@@ -221,31 +248,39 @@ RULES:
     }
   }
 
-  // Append narrative to the latest chapter — atomic $concat to avoid race with generation
+  // Append narrative to the chapter that CONTAINS this combat — not whatever
+  // chapter happens to be latest (a new chapter may have been generated while
+  // combat was active). Atomic $concat avoids races with generation.
   try {
     const { Chapter } = await import('../models/Chapter');
-    const latestChapter = await Chapter.findOne({ playthroughId: encounter.playthroughId })
-      .sort({ chapterIndex: -1 })
+    const targetChapter = await Chapter.findById(encounter.chapterId)
       .select('_id')
       .lean();
-    
-    if (latestChapter) {
+
+    if (targetChapter) {
       const appendedText = `\n\n> **${playerAction}**\n\n${parsed.narrative}`;
       // Merge the narrative append and (if combat ended) the next-chapter
-      // choices into a SINGLE atomic update. The previous code mutated a
-      // `.lean()` POJO and called `.save()` on it, which throws (lean docs
-      // have no save method) — the error was swallowed, so choices were never
-      // persisted and the reader got stuck after combat.
+      // choices into a SINGLE atomic update. Choices are only written when
+      // the chapter has none yet — never overwrite choices the tools phase
+      // already generated for this chapter.
       const addChoices =
-        parsed.combatEnded &&
+        combatEnded &&
         parsed.choicesForNextChapter &&
         parsed.choicesForNextChapter.length > 0;
-      await Chapter.findByIdAndUpdate(latestChapter._id, [
+      await Chapter.findByIdAndUpdate(targetChapter._id, [
         {
           $set: {
             content: { $concat: ['$content', appendedText] },
             ...(addChoices
-              ? { choices: parsed.choicesForNextChapter as ChapterChoice[] }
+              ? {
+                  choices: {
+                    $cond: [
+                      { $eq: [{ $size: { $ifNull: ['$choices', []] } }, 0] },
+                      parsed.choicesForNextChapter as ChapterChoice[],
+                      '$choices',
+                    ],
+                  },
+                }
               : {}),
           },
         },
@@ -261,7 +296,7 @@ RULES:
     playthroughId,
     combatId: encounter._id.toString(),
     result: encounter.status,
-    combatEnded: parsed.combatEnded,
+    combatEnded,
     stateChanges,
   });
 

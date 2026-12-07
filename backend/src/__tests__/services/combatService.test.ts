@@ -1,4 +1,10 @@
 import mongoose from 'mongoose';
+import { vi } from 'vitest';
+
+vi.mock('ai', () => ({ streamText: vi.fn() }));
+import { streamText } from 'ai';
+const mockStreamText = vi.mocked(streamText);
+
 import { CombatEncounter } from '../../models/CombatEncounter';
 import { User } from '../../models/User';
 import { World } from '../../models/World';
@@ -170,5 +176,49 @@ describe('resolveCombatAction — validation & early returns', () => {
         'en',
       ),
     ).rejects.toThrow('Combat has already ended');
+  });
+
+  function mockCombatLlm(payload: Record<string, unknown>) {
+    mockStreamText.mockReturnValue({
+      text: Promise.resolve(JSON.stringify(payload)),
+    } as never);
+  }
+
+  type ModelArg = Parameters<typeof import('../../services/combatService').resolveCombatAction>[3];
+
+  it('ignores a premature LLM victory claim while enemies still stand (HP wins)', async () => {
+    mockCombatLlm({
+      narrative: 'The goblin staggers but stands.',
+      damages: [{ target: 'Goblin', amount: 5, type: 'damage' }],
+      newAvailableActions: ['Attack again'],
+      combatEnded: true,
+      endReason: 'victory',
+    });
+
+    const active = await CombatEncounter.findOne({ playthroughId, status: 'active' }).orFail();
+    const result = await resolveCombatAction(String(active._id), 'slash', userId, {} as ModelArg, 'en');
+
+    expect(result.encounter.status).toBe('active');
+    const goblin = result.encounter.combatants.find((c) => c.name === 'Goblin')!;
+    expect(goblin.currentHp).toBe(25);
+    expect(goblin.defeated).toBeFalsy();
+  });
+
+  it('ends combat by HP even when the LLM forgets to say so', async () => {
+    mockCombatLlm({
+      narrative: 'The goblin falls.',
+      damages: [{ target: 'Goblin', amount: 999, type: 'damage' }],
+      newAvailableActions: ['Attack again'],
+      combatEnded: false,
+      endReason: null,
+    });
+
+    const active = await CombatEncounter.findOne({ playthroughId, status: 'active' }).orFail();
+    const result = await resolveCombatAction(String(active._id), 'finishing blow', userId, {} as ModelArg, 'en');
+
+    expect(result.encounter.status).toBe('victory');
+    const goblin = result.encounter.combatants.find((c) => c.name === 'Goblin')!;
+    expect(goblin.currentHp).toBe(0);
+    expect(goblin.defeated).toBe(true);
   });
 });

@@ -261,5 +261,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
 
 /** Compact geography block for the context prompt (full multi-tier MapNode tree). */
 function buildGeographyInfo(snapshot: IWorldSnapshot): string {
-  return buildMapGeographyBlock(snapshot.mapTree, snapshot.movement);
+  return buildMapGeographyBlock(snapshot.mapTree, snapshot.movement, {
+    travelStatus: snapshot.travelStatus,
+  });
 }

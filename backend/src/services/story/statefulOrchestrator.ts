@@ -128,6 +128,10 @@ async function runContextPhase(
         language: settings.language,
         snapshot,
       });
+      // Cache INSIDE the retried operation: completePhase runs only after the
+      // operation returns, so a crash after completing the phase but before
+      // caching would leave a completed phase with no context output.
+      await stateService.cacheContextOutput(state._id.toString(), output);
       return output;
     },
     {
@@ -147,7 +151,6 @@ async function runContextPhase(
       'metadata.contextTokens': result.usage.inputTokens,
     });
   }
-  await stateService.cacheContextOutput(state._id.toString(), result);
   await log(
     state.playthroughId.toString(),
     state.userId.toString(),
@@ -193,6 +196,10 @@ async function runWritingPhase(
         model: writerHandle.model,
         providerOptions: writerHandle.providerOptions,
         language: settings.language,
+        // Prose only — Pass 2 runs exclusively in the tools phase. Running it
+        // here too doubled the LLM call and made tools failures look like
+        // writing failures (resume then rewrote already-saved prose).
+        proseOnly: true,
         onToken: callbacks.onToken,
       });
       return output;
@@ -393,9 +400,16 @@ async function runTravelPhase(
           });
         }
 
-        // 2) Depart toward the chosen destination (travel happens during the NEXT chapter).
-        const freshChapter = await Chapter.findById(chapter._id).lean();
-        const selectedChoice = freshChapter?.choices?.find(
+        // 2) Depart toward the chosen destination. The player's choice was
+        // made at the END of the PREVIOUS chapter (its text opens this
+        // chapter), so look the travelTo up there — searching this chapter's
+        // fresh choices (written for the NEXT decision) almost never matches.
+        const prevChapter = chapter.chapterIndex > 0
+          ? await Chapter.findOne({ playthroughId: state.playthroughId, chapterIndex: chapter.chapterIndex - 1 })
+              .select('choices')
+              .lean()
+          : null;
+        const selectedChoice = prevChapter?.choices?.find(
           (c: { text: string; travelTo?: string }) => c.text === state.playerChoice
         );
         const travelTo = (selectedChoice as { travelTo?: string } | undefined)?.travelTo;
@@ -552,7 +566,11 @@ async function runGenerationFromState(
   }
 
   while (phase) {
-    if (stateService.isPhaseCompleted(state, phase) && phase !== 'complete') {
+    // A completed context phase without cached output (crash between
+    // completePhase and cacheContextOutput) must re-run, not skip ahead and
+    // die on the missing-context guard below.
+    const contextCacheMissing = phase === 'context' && !state.contextOutput;
+    if (stateService.isPhaseCompleted(state, phase) && phase !== 'complete' && !contextCacheMissing) {
       if (phase === 'context' && state.contextOutput) contextOutput = state.contextOutput;
       phase = getNextPhase(phase) ?? 'complete';
       continue;
@@ -691,7 +709,15 @@ export async function resumeChapter(
 
   const state = await stateService.getLatestGenerationState(playthroughId);
   if (!state) throw new Error('No generation state found to resume');
-  if (state.status === 'running') throw new Error('Generation is already in progress');
+  if (state.status === 'running' && !stateService.isGenerationStale(state)) {
+    throw new Error('Generation is already in progress');
+  }
+  if (state.status === 'running') {
+    // Stale `running` = abandoned mid-phase (restart/crash) — safe to resume.
+    console.warn(
+      `[Resume] Generation state ${state._id} stuck in 'running' since ${state.updatedAt?.toISOString()}; treating as abandoned and resuming`,
+    );
+  }
   if (state.status === 'completed') throw new Error('Generation already completed');
 
   const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete };
@@ -725,6 +751,18 @@ async function handleGenerationError(
     await Chapter.findByIdAndUpdate(chapter._id, { status: 'failed' });
   } else if (chapter.toolsStatus !== 'completed') {
     await Chapter.findByIdAndUpdate(chapter._id, { toolsStatus: 'failed' });
+  }
+
+  // Errors that escape per-phase retry handling (snapshot build, missing
+  // context/content guards, DB/log failures) must not leave the generation
+  // state in `running` — resume refuses those states forever.
+  try {
+    await stateService.markGenerationAwaitingUser(
+      state._id.toString(),
+      `Generation stopped during phase '${state.currentPhase}'`,
+    );
+  } catch (err) {
+    console.error('[StatefulOrchestrator] Failed to mark generation awaiting_user:', err);
   }
 }
 

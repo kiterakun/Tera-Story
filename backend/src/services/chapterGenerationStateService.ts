@@ -267,3 +267,46 @@ export async function resetPhaseForRetry(
     }
   );
 }
+
+/**
+ * A `running` state whose current phase has not started for this long is
+ * almost certainly abandoned (process restart/crash mid-phase — completePhase
+ * and other bookkeeping never ran). Resume treats it as resumable instead of
+ * blocking forever; a genuinely in-flight generation refreshes lastStartedAt
+ * only at phase boundaries, so the threshold stays generous.
+ */
+export const STALE_GENERATION_MS = 20 * 60 * 1000;
+
+export function isGenerationStale(
+  state: Pick<IChapterGenerationStateDocument, 'currentPhase' | 'phases' | 'updatedAt'>,
+  now: Date = new Date(),
+): boolean {
+  const phase = state.phases.find((p) => p.phase === state.currentPhase);
+  const reference = phase?.lastStartedAt ?? state.updatedAt;
+  if (!reference) return true;
+  return now.getTime() - new Date(reference).getTime() > STALE_GENERATION_MS;
+}
+
+/**
+ * Move a generation state out of `running` into `awaiting_user` after an
+ * error that escaped the per-phase retry handling, so the user can resume it
+ * (resume refuses states still marked `running`). Phase statuses are left
+ * untouched — resume re-runs from `currentPhase`.
+ */
+export async function markGenerationAwaitingUser(
+  stateId: string,
+  message: string,
+): Promise<void> {
+  const state = await ChapterGenerationState.findById(stateId).select('currentPhase error').lean();
+  if (!state) return;
+  await ChapterGenerationState.findByIdAndUpdate(stateId, {
+    $set: {
+      status: 'awaiting_user',
+      // Preserve the original failure detail when failPhase already recorded it.
+      error: {
+        message: state.error?.message || message,
+        failedPhase: state.error?.failedPhase ?? state.currentPhase,
+      },
+    },
+  });
+}

@@ -102,6 +102,8 @@ export interface IWorldSnapshot {
     unit: string;
     reachable: IReachableNode[];
   };
+  /** Pending travel declared by the previous chapter's choice (arrives at this chapter's end). */
+  travelStatus?: { fromNodeId: string; toNodeId: string; mode: string } | null;
   characters: ICharacterRef[];
   items: IEntityRef[];
   specialItems: IEntityRef[];

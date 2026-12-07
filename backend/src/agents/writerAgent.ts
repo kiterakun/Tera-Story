@@ -46,6 +46,8 @@ export interface WriterAgentParams {
   maxSteps?: number;
   /** If true, skip Pass 1 (prose) and only run Pass 2 (tools). Content must already exist in DB. */
   skipPass1?: boolean;
+  /** If true, run Pass 1 (prose) only and return before Pass 2 (tools phase runs it separately). */
+  proseOnly?: boolean;
   /** Optional callback for each text token during Pass 1 streaming */
   onToken?: (token: string) => void;
   /** Called when Pass 2 (tools) starts */
@@ -88,10 +90,12 @@ function getToolsSystemPrompt(language: string): string {
 function buildLocationGraphBlock(
   mapTree?: IWorldSnapshot['mapTree'],
   movement?: IWorldSnapshot['movement'],
+  travelStatus?: IWorldSnapshot['travelStatus'],
 ): string {
   return buildMapGeographyBlock(mapTree, movement, {
     heading: '=== LOCATION GRAPH (use these node IDs for travelTo / connectedTo / upsertMapNodes) ===',
     reachableLimit: 0,
+    travelStatus,
     footer: `valid node ids: ${(mapTree?.nodes ?? []).map((n) => `${n.id} "${n.name}" (${n.tierType})`).join(', ')}`,
   });
 }
@@ -100,9 +104,11 @@ function buildLocationGraphBlock(
 function buildMapTreeBlock(
   mapTree: IWorldSnapshot['mapTree'] | undefined,
   movement: IWorldSnapshot['movement'] | undefined,
+  travelStatus?: IWorldSnapshot['travelStatus'],
 ): string {
   return buildMapGeographyBlock(mapTree, movement, {
     reachableLimit: 12,
+    travelStatus,
     footer: 'Respect scale and logic: a mortal acts within a small area; a godlike being may cross planets/worlds only via special means.',
   });
 }
@@ -167,6 +173,7 @@ export async function runWriterAgent(
     language,
     maxSteps = 1,
     skipPass1 = false,
+    proseOnly = false,
     onToken,
     onToolsStart,
     onToolsComplete,
@@ -273,9 +280,9 @@ export async function runWriterAgent(
     : '';
 
   // --- Geography (multi-tier map) + location graph (node IDs for travel) ---
-  const mapTreeBlock = buildMapTreeBlock(snapshot?.mapTree, snapshot?.movement);
+  const mapTreeBlock = buildMapTreeBlock(snapshot?.mapTree, snapshot?.movement, snapshot?.travelStatus);
   const geographyBlock = mapTreeBlock;
-  const locationGraphBlock = buildLocationGraphBlock(snapshot?.mapTree, snapshot?.movement);
+  const locationGraphBlock = buildLocationGraphBlock(snapshot?.mapTree, snapshot?.movement, snapshot?.travelStatus);
 
   // --- Scene beats / ending hook / per-character notes (from the context agent) ---
   const sceneBeatsBlock =
@@ -397,6 +404,22 @@ ${cleanProseInstruction}`.trim();
     });
 
     console.log(`[Writer] Pass 1 complete — ${chapterContent.length} chars written, saved to DB`);
+
+    if (proseOnly) {
+      // Writing phase ends here — Pass 2 belongs to the tools phase. Running
+      // it now as well doubled the tool LLM call and turned tools failures
+      // into writing failures (resume rewrote already-saved prose).
+      const promptTokens = pass1Usage?.promptTokens || pass1Usage?.inputTokens || 0;
+      const completionTokens = pass1Usage?.completionTokens || pass1Usage?.outputTokens || 0;
+      return {
+        text: chapterContent,
+        usage: {
+          totalTokens: promptTokens + completionTokens,
+          promptTokens,
+          completionTokens,
+        },
+      };
+    }
   }
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // PASS 2 — TOOLS: Analyze chapter, update game state, generate choices
@@ -540,16 +563,23 @@ Call all applicable tools NOW in ONE step. Do NOT output any text — ONLY tool 
   const pass2Usage = await toolStream.usage;
 
   // Detect whether combat is active so we know if choices are expected.
+  // Only a SUCCESSFUL initiateCombat counts — a failed initiation (enemy not
+  // found by name, too few combatants) must not suppress choices generation,
+  // or the chapter ends with no choices at all.
   const initiatedCombat = toolSteps.some(step =>
     'toolResults' in step &&
     Array.isArray(step.toolResults) &&
-    step.toolResults.some(
-      (tr) =>
-        tr &&
-        typeof tr === 'object' &&
-        'toolName' in tr &&
-        tr.toolName === 'initiateCombat'
-    )
+    step.toolResults.some((tr) => {
+      if (!tr || typeof tr !== 'object' || !('toolName' in tr) || tr.toolName !== 'initiateCombat') {
+        return false;
+      }
+      const result = 'result' in tr ? (tr as { result?: unknown }).result : undefined;
+      return (
+        typeof result === 'object' &&
+        result !== null &&
+        (result as { initiated?: unknown }).initiated === true
+      );
+    })
   );
   const hasActiveCombat = !!contextOutput.activeCombat || initiatedCombat;
 

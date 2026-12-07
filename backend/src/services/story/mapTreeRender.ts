@@ -20,6 +20,8 @@ export interface MapTreeRenderOptions {
   heading?: string;
   /** Extra line(s) appended after the tree (e.g. scale-respect note). */
   footer?: string;
+  /** Pending travel (declared last chapter, arrives at this chapter's end). */
+  travelStatus?: { fromNodeId: string; toNodeId: string; mode: string } | null;
 }
 
 type Node = IMapNodeRef;
@@ -138,6 +140,14 @@ export function buildMapGeographyBlock(
   if (current) {
     const where = current.parentId ? ` — in ${byId.get(current.parentId)?.name ?? 'parent'}` : ' (top tier)';
     lines.push(`Current: ${current.name} (${current.tierType}${areaLabel(current)}) [id:${current.id}]${where}`);
+  }
+
+  if (options.travelStatus) {
+    const from = byId.get(options.travelStatus.fromNodeId);
+    const to = byId.get(options.travelStatus.toNodeId);
+    lines.push(
+      `Traveling: en route from ${from?.name ?? options.travelStatus.fromNodeId} to ${to?.name ?? options.travelStatus.toNodeId} (mode: ${options.travelStatus.mode}). The journey unfolds during THIS chapter; arrival completes at its end — write the protagonist as traveling, not as already arrived.`,
+    );
   }
 
   const related = mapTree.nodes.filter(

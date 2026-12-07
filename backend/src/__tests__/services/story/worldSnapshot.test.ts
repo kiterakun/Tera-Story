@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { describe, it, expect } from 'vitest';
 import { buildWorldSnapshot } from '../../../services/story/worldSnapshot';
+import { Arc } from '../../../models/Arc';
+import { Chapter } from '../../../models/Chapter';
 import { MapNode } from '../../../models/MapNode';
 import { Playthrough } from '../../../models/Playthrough';
 import { World } from '../../../models/World';
@@ -80,5 +82,79 @@ describe('buildWorldSnapshot map scope', () => {
     const idsB = snapB.mapTree.nodes.map((n) => n.id);
     expect(idsB).toContain(locB._id.toString());
     expect(idsB).not.toContain(locA._id.toString());
+  });
+
+  it('excludes placeholder/failed chapters from arc context and bridges from the previous arc', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const world = await World.create({
+      name: 'Bridge World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+    const pt = await Playthrough.create({ name: 'Bridge Run', worldId: world._id, userId });
+
+    const prevArc = await Arc.create({
+      title: 'Old Arc',
+      playthroughId: pt._id,
+      arcIndex: 0,
+      status: 'completed',
+    });
+    const currArc = await Arc.create({
+      title: 'New Arc',
+      playthroughId: pt._id,
+      arcIndex: 1,
+      status: 'active',
+    });
+
+    await Chapter.create({
+      content: 'Old ending.',
+      arcId: prevArc._id,
+      playthroughId: pt._id,
+      chapterIndex: 0,
+      status: 'completed',
+      toolsStatus: 'completed',
+    });
+    await Chapter.create({
+      content: '',
+      arcId: prevArc._id,
+      playthroughId: pt._id,
+      chapterIndex: 1,
+      status: 'failed',
+      toolsStatus: 'failed',
+    });
+    // The current chapter's placeholder, created by prepare before snapshot.
+    await Chapter.create({
+      content: '',
+      arcId: currArc._id,
+      playthroughId: pt._id,
+      chapterIndex: 2,
+      status: 'generating',
+      toolsStatus: 'pending',
+    });
+
+    const fromId = new mongoose.Types.ObjectId();
+    const toId = new mongoose.Types.ObjectId();
+    await Playthrough.findByIdAndUpdate(pt._id, {
+      $set: { travelStatus: { fromNodeId: fromId, toNodeId: toId, mode: 'foot' } },
+    });
+
+    const snapshot = await buildWorldSnapshot({
+      playthroughId: pt._id.toString(),
+      playerChoice: 'continue west',
+      language: 'en',
+    });
+
+    // No completed chapters in the new arc yet — and no placeholder leakage.
+    expect(snapshot.arc.recentChapters).toEqual([]);
+    // Bridge = last COMPLETED chapter of the previous arc (failed one skipped).
+    expect(snapshot.arc.bridgeChapter?.content).toBe('Old ending.');
+    // Chapter count counts completed chapters only (maturity delays).
+    expect(snapshot.arc.chapterCount).toBe(1);
+    expect(snapshot.travelStatus).toEqual({
+      fromNodeId: fromId.toString(),
+      toNodeId: toId.toString(),
+      mode: 'foot',
+    });
   });
 });

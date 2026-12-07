@@ -205,16 +205,20 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
   const activeArc = await Arc.findOne({ playthroughId, status: 'active' }).sort({ arcIndex: -1 }).select('_id').lean();
   const currentArcId: string | undefined = activeArc?._id.toString();
+  // Only COMPLETED chapters are story context. The current chapter's empty
+  // placeholder (created before the snapshot) and any failed placeholders
+  // must not leak in — they would suppress the bridge chapter at arc starts
+  // and pollute every later prompt.
   if (currentArcId) {
     if (recentChapterLimit) {
-      recentChapters = await Chapter.find({ arcId: currentArcId })
+      recentChapters = await Chapter.find({ arcId: currentArcId, status: 'completed' })
         .sort({ chapterIndex: -1 })
         .limit(recentChapterLimit)
         .select('content chapterIndex')
         .lean();
       recentChapters.reverse();
     } else {
-      recentChapters = await Chapter.find({ arcId: currentArcId })
+      recentChapters = await Chapter.find({ arcId: currentArcId, status: 'completed' })
         .sort({ chapterIndex: 1 })
         .select('content chapterIndex')
         .lean();
@@ -228,12 +232,12 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       .select('_id')
       .lean();
     if (prevArc) {
-      const lastCh = await Chapter.findOne({ arcId: prevArc._id })
+      const bridge = await Chapter.findOne({ arcId: prevArc._id, status: 'completed' })
         .sort({ chapterIndex: -1 })
         .select('content chapterIndex')
         .lean();
-      if (lastCh) {
-        bridgeChapter = { content: lastCh.content ?? '', chapterIndex: lastCh.chapterIndex };
+      if (bridge) {
+        bridgeChapter = { content: bridge.content ?? '', chapterIndex: bridge.chapterIndex };
       }
     }
   }
@@ -275,7 +279,9 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     return { characterA: a?.name || 'Unknown', characterB: b?.name || 'Unknown', type: r.type, intensity: r.intensity };
   });
 
-  const chapterCount = await Chapter.countDocuments({ playthroughId });
+  // Completed chapters only: the current chapter's placeholder (and any
+  // failed ones) must not count toward consequence maturity delays.
+  const chapterCount = await Chapter.countDocuments({ playthroughId, status: 'completed' });
   const matureSeeds = allConsequences.filter((s) => chapterCount >= s.triggerChapterIndex + s.minChapterDelay);
   const consequenceRefs: IConsequenceSeedRef[] = matureSeeds.map((s) => ({
     description: s.description,
@@ -328,6 +334,13 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     world: { name: world.name, genre: world.genre, description: world.description, totalArea, areaUnit, mapScale: world.mapScale },
     mapTree: mapNodeContext.mapTree,
     movement: mapNodeContext.movement,
+    travelStatus: playthrough.travelStatus
+      ? {
+          fromNodeId: playthrough.travelStatus.fromNodeId.toString(),
+          toNodeId: playthrough.travelStatus.toNodeId.toString(),
+          mode: playthrough.travelStatus.mode,
+        }
+      : null,
     characters: characterRefs,
     items: itemRefs,
     specialItems: specialItemRefs,
