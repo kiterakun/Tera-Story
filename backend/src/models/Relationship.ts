@@ -7,6 +7,8 @@ export interface IRelationshipDocument extends Document {
   characterB: mongoose.Types.ObjectId;
   type: RelationType;
   intensity: number; // -100 (hostile) to +100 (devoted)
+  /** Latest narrative reason for the current state (set by updateRelationship). */
+  lastReason?: string;
   playthroughId: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -36,6 +38,7 @@ const RelationshipSchema = new Schema<IRelationshipDocument>(
       min: -100,
       max: 100,
     },
+    lastReason: { type: String },
     playthroughId: {
       type: Schema.Types.ObjectId,
       ref: 'Playthrough',

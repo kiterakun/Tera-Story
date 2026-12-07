@@ -128,7 +128,17 @@ export function makeUpdateCharacterTool(
         update.role = role;
         updatedFields.push('role');
       }
-      if (status !== undefined) { update.status = status; updatedFields.push('status'); }
+      if (status !== undefined) {
+        // Same protagonist invariant as the role guard: never kill the POV anchor.
+        if (character.role === 'protagonist' && status === 'dead') {
+          return validateToolOutput(
+            { updated: false, error: 'The protagonist cannot be marked dead — the story is told from their perspective. Use injured/missing instead.' },
+            updateCharacterOutput,
+            'updateCharacter',
+          );
+        }
+        update.status = status; updatedFields.push('status');
+      }
       if (movement !== undefined) {
         const parsed = parseMovement(movement, character.movement);
         if (!parsed.ok) {

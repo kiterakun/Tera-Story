@@ -1,48 +1,13 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { Character } from '../models/Character';
+import { World } from '../models/World';
 import { initializeDynamicStats } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
 import { createCharacterOutput, movementPatchSchema, validateToolOutput } from './schemas';
 import { parseMovement } from '../utils/movement';
+import { mergeAiStatsWithTemplates } from '../utils/statMerge';
 import { validateEntityStats } from '../utils/entityStats';
-import type { IDynamicStat } from '../types/character.types';
-
-/**
- * Recursively merge AI-provided values into dynamicStats, including object children.
- */
-function mergeAiStats(stats: IDynamicStat[], aiStats: Record<string, string | number>): void {
-  for (const stat of stats) {
-    if (stat.t === 'object' && stat.children) {
-      // Recursively merge children
-      mergeAiStats(stat.children, aiStats);
-      continue;
-    }
-
-    if (aiStats[stat.k] !== undefined) {
-      const aiValue = aiStats[stat.k];
-
-      if (stat.t === 'number' || stat.t === 'progress') {
-        const numVal = typeof aiValue === 'string' ? Number(aiValue) : aiValue;
-        if (typeof numVal === 'number' && !isNaN(numVal)) {
-          stat.v = numVal;
-        }
-      } else if (stat.t === 'pool') {
-        const numVal = typeof aiValue === 'string' ? Number(aiValue) : aiValue;
-        if (typeof numVal === 'number' && !isNaN(numVal)) {
-          stat.v = numVal;
-          if (stat.maxV !== undefined && stat.v > stat.maxV) {
-            stat.v = stat.maxV;
-          }
-        }
-      } else if (stat.t === 'text' || stat.t === 'enum') {
-        stat.v = String(aiValue);
-      } else {
-        stat.v = aiValue as string | number;
-      }
-    }
-  }
-}
 
 export function makeCreateCharacterTool(
   playthroughId: string,
@@ -66,25 +31,34 @@ export function makeCreateCharacterTool(
       movement: movementPatchSchema.optional().describe('How this character travels (mode/range/unit). Omit for the default foot/10km. Set flight/teleport/portal only when the story justifies it — this gates which map nodes they can reach.'),
     }),
     execute: async ({ name, description, role, dynamicStats: aiStats, background, personality, goals, appearance, movement }) => {
+      // Existing character in ANY status counts (injured/dead/missing too) —
+      // recreating one used to fall through to create and throw on the
+      // partial-unique index instead of returning the record.
       const existingCharacter = await Character.findOne({
         playthroughId,
         name,
-        status: 'active',
-        archivedAt: null,
       }).lean();
       if (existingCharacter) {
         return validateToolOutput({
           characterId: existingCharacter._id.toString(),
           name,
+          status: existingCharacter.status,
         }, createCharacterOutput, 'createCharacter');
       }
 
       // Get default stats from world templates
       const defaultStats = await initializeDynamicStats(worldId);
 
-      // Merge AI-provided values with defaults (handles object type recursively)
+      // Merge AI-provided values with defaults (dot-notation object children,
+      // template-clamped ranges; unknown keys reported back as warnings).
+      let warnings: string[] = [];
       if (aiStats && Object.keys(aiStats).length > 0) {
-        mergeAiStats(defaultStats, aiStats);
+        const world = await World.findById(worldId).select('resourceTemplates').lean();
+        warnings = mergeAiStatsWithTemplates(
+          defaultStats,
+          (world?.resourceTemplates ?? []) as Array<{ key: string; type: string }>,
+          aiStats,
+        ).warnings;
       }
       validateEntityStats(defaultStats, 'character', name);
 
@@ -121,7 +95,11 @@ export function makeCreateCharacterTool(
         worldId,
         userId
       );
-      return validateToolOutput({ characterId: character._id.toString(), name }, createCharacterOutput, 'createCharacter');
+      return validateToolOutput(
+        { characterId: character._id.toString(), name, ...(warnings.length > 0 ? { warnings } : {}) },
+        createCharacterOutput,
+        'createCharacter',
+      );
     },
   });
 }

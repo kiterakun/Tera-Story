@@ -16,6 +16,10 @@ export interface IEntityRef {
   rarity: string;
   status?: string;
   category?: string;
+  description?: string;
+  /** Item properties / special-item custom fields (so Pass 2 merges with eyes open). */
+  properties?: Record<string, unknown>;
+  customFields?: Record<string, unknown>;
 }
 
 export interface ICharacterRef {
@@ -40,6 +44,8 @@ export interface IRelationshipRef {
   characterB: string;
   type: string;
   intensity: number;
+  /** Latest narrative reason for the current state (from updateRelationship). */
+  reason?: string;
 }
 
 export interface IConsequenceSeedRef {
@@ -68,6 +74,8 @@ export interface IOrganizationRef {
   structure: string;
   dynamicStats: IStatRef[];
   memberCount: number;
+  /** Member names (memberships are otherwise write-only for the agents). */
+  memberNames?: string[];
 }
 
 /** A node in the multiverse map (any tier). */

@@ -25,6 +25,7 @@ export function makeCreateItemTool(playthroughId: string, worldId: string, userI
         return validateToolOutput({
           itemId: existingItem._id.toString(),
           name,
+          status: existingItem.status,
         }, createItemOutput, 'createItem');
       }
 

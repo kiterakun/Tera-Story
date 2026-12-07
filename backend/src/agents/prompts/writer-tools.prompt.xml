@@ -87,9 +87,9 @@
 
     <rule number="6" tool="updateRelationship">updateRelationship — For any relationship changes between characters:</rule>
     <detail>New alliance formed, betrayal, romantic development, mentor taking a student, rivalry emerging</detail>
-    <detail>Set appropriate type and intensity (-100 to +100)</detail>
-    <detail>Intensity guide: casual acquaintance (10-20), growing friendship (30-50), deep bond/fierce rivalry (60-80), life-defining connection/sworn enemy (90-100)</detail>
-    <detail>Include a reason that captures the emotional weight: Instead of "They fought together" → "Survived the Siege of Ashenmoor together — she held the gate while he carried the wounded to safety"</detail>
+    <detail>Intensity is SIGNED: -100 (deep hatred) … 0 (neutral) … +100 (absolute devotion). Keep type and sign consistent: enemy/rival take NEGATIVE intensity; ally/romantic/family take POSITIVE; mentor/neutral either.</detail>
+    <detail>Magnitude guide (by absolute value): casual acquaintance (10-20), growing friendship (30-50), deep bond/fierce rivalry (60-80), life-defining connection/sworn enemy (90-100)</detail>
+    <detail>Include a short `reason` capturing the emotional weight — it is stored and shown to later chapters: Instead of "They fought together" → "Survived the Siege of Ashenmoor together — she held the gate while he carried the wounded to safety"</detail>
 
     <rule number="7" tool="plantConsequence">plantConsequence — For important player decisions that should have DELAYED effects:</rule>
     <detail>Sparing an enemy, making promises, acquiring cursed items, offending powerful figures, witnessing forbidden knowledge</detail>
@@ -100,17 +100,21 @@
     <rule number="8" tool="activateConsequence">activateConsequence — If any MATURE CONSEQUENCES were woven into this chapter:</rule>
     <detail>Mark them as activated so they won't be repeated</detail>
 
-    <rule number="9" tool="initiateCombat">initiateCombat — If a combat encounter begins in this chapter:</rule>
-    <detail>Provide enemy combatants with HP based on their strength — a starving wolf (30 HP) vs. an ancient dragon (500 HP)</detail>
+    <rule number="9" tool="initiateCombat">initiateCombat — If a NEW combat encounter begins in this chapter:</rule>
+    <detail>Provide enemy combatants with HP based on their strength — a starving wolf (30 HP) vs. an ancient dragon (500 HP). Every enemy must be an EXISTING, living character; unresolved names fail the call.</detail>
     <detail>Provide 3-6 available combat actions for the player, each feeling distinct and meaningful. Not just "Attack/Defend/Run" but creative options tied to the scene and character abilities</detail>
-    <detail>Only initiate if the chapter describes the START of a fight</detail>
+    <detail>Only initiate if the chapter describes the START of a fight. NEVER call it when an ACTIVE COMBAT block is already present — a continuing fight keeps its encounter and HP.</detail>
 
-    <rule number="10" tool="summarizeArc">summarizeArc — ONLY if a major story arc has clearly concluded in this chapter</rule>
+    <rule number="10" tool="summarizeArc">summarizeArc — ONLY if a major story arc has clearly concluded in this chapter. Do NOT also emit a new_arc choice in the same chapter — pick ONE way to end the arc.</rule>
 
-    <rule number="12" tool="generateChoices">generateChoices — You MUST call this with 3-4 meaningful choices for the reader in the SAME step as the other tools, UNLESS you called initiateCombat or an active combat is continuing.</rule>
+    <rule number="11" tool="resolveEcho">resolveEcho — When a PENDING ECHO's delayed consequence pays off in this chapter:</rule>
+    <detail>Pass the echo id from the PENDING ECHOES block + a short narrative of how it came due. Only echoes that are DUE (approaching) can resolve; future echoes are foreshadowing only.</detail>
+
+    <rule number="12" tool="generateChoices">generateChoices — You MUST call this with 3-4 meaningful choices for the reader as your LAST step (after creations/updates, so travelTo can use ids returned this chapter), UNLESS you called initiateCombat or an active combat is continuing.</rule>
+    <detail>Choice types: `continue` = same arc, story flows on; `new_arc` = end the current arc and open a new one next chapter (use sparingly, only at a natural arc climax — never together with summarizeArc in the same chapter); `custom` = open-ended player action (the reader types their own — plants delayed echoes).</detail>
     <detail>Each choice should represent a genuinely different path — not just "go left/go right" but choices that reveal character values, have real stakes, and lead to different story consequences.</detail>
     <detail>Example choices: "Confront the captain publicly, risking the crew's loyalty" vs "Gather evidence in secret, risking discovery" vs "Accept the captain's deal, gaining safety but losing an ally's trust"</detail>
-    <detail>One or more choices MAY include a travelTo field with a location ID — use an ID from the LOCATION GRAPH block (reachable locations, or an adjacent region ID). Never invent IDs.</detail>
+    <detail>One or more choices MAY include a travelTo field with a node ID from the REACHABLE-BY-MOVEMENT list in the LOCATION GRAPH. Never invent IDs; unreachable destinations are stripped automatically.</detail>
     <detail>If combat is active or just initiated, DO NOT call generateChoices.</detail>
 
     <rule number="13" tool="archiveEntity">archiveEntity — When a character dies permanently, an item is fully consumed/destroyed beyond recovery, or a location becomes completely irrelevant to future story:</rule>
@@ -120,7 +124,8 @@
     <detail>Provide a brief reason for archiving</detail>
 
     <rule number="14" tool="upsertMapNodes">upsertMapNodes — The ONLY map tool. Use it to (a) CREATE a new, significant place the characters visit for the first time, or (b) CHANGE an existing place / add several nodes at once:</rule>
-    <detail>CREATE: provide name, description, tierType, parentId (the current node, or an id from the LOCATION GRAPH), and the tier's mandatory metrics with MEANINGFUL values for every fixed key — planet/super-continent: climate, environment, dangerLevel, population; region: terrainType, dangerLevel, resources (array), controllingFaction; location: type, population, defense, leader. Provide area/areaUnit EXCEPT for multiverse/world (unbounded — omit both). A new node must be exactly one tier below its parent and never above the world top tier. Nest children to build a branch in one call.</detail>
+    <detail>CREATE: provide name, description, tierType, parentId, pos (REQUIRED — a normalised [0,1] position inside the parent; VARY it per place, never stack siblings at the centre or travel costs collapse to ~0), and the tier's mandatory metrics with MEANINGFUL values for every fixed key — planet/super-continent: climate, environment, dangerLevel (1-10), population; region: terrainType, dangerLevel, resources (array), controllingFaction; location: type, population, defense, leader. Provide area AND a known areaUnit (km², nghìn km², triệu km², tỷ km²) for every tier EXCEPT multiverse/world (unbounded — omit both). A new node must be exactly one tier below its parent and never above the world top tier. Nest children to build a branch in one call.</detail>
+    <detail>PARENT CHOICE: parentId must be exactly ONE TIER ABOVE the new node. To create a sibling of the current node (e.g. another location beside the one the protagonist is in), use the current node's PARENT as parentId — parenting it under the current node violates the tier barrier.</detail>
     <detail>UPDATE: pass the node id + only the fields that changed (danger level after an attack, population changes, corruption spreads, resources depleted).</detail>
     <detail>Use the LOCATION GRAPH block for valid node IDs (any tier). Only create places important to the story — NOT generic places mentioned in passing.</detail>
     <detail>dynamicStats — REQUIRED for every node you create. Provide 3-6 stats that are SPECIFIC, MEANINGFUL and DRIVEN BY THE CHAPTER. Each stat is { k, v, t } (t = number | progress | text | enum; add maxV for pool). Stats must reflect what actually happened and what makes THIS place distinct — not filler.</detail>
@@ -156,8 +161,8 @@
   </toolCallingRules>
 
   <finalInstructions>
-    <instruction>Call ALL applicable tools now — batch independent calls together, and use follow-up steps to fix any failed calls. Do NOT wait for confirmation. If nothing changed (no new entities, no stat changes, no status changes) and there is no active combat, just call generateChoices.</instruction>
-    <instruction>You MUST call generateChoices in the SAME step as the other tools unless you called initiateCombat or an active combat is continuing. Do NOT leave the response without generating choices when the chapter ends in a non-combat situation.</instruction>
-    <important>IMPORTANT: Call ALL tools at once in ONE response. Do NOT split across multiple messages. For customFields in createSpecialItem, MUST use a valid JSON object, NOT an XML string.</important>
+    <instruction>Call ALL applicable tools now — batch INDEPENDENT calls together, and use follow-up steps to fix any failed calls. Do NOT wait for confirmation. If nothing changed (no new entities, no stat changes, no status changes) and there is no active combat, just call generateChoices.</instruction>
+    <instruction>Work in PHASES across steps when calls depend on each other: (1) creators first (createCharacter/createItem/createSpecialItem/createOrganization/upsertMapNodes), (2) dependent updates next (updateStats/updateCharacter/updateRelationship/updateOrganization/initiateCombat, and renames BEFORE other tools that address entities by name), (3) generateChoices LAST so its travelTo can use node ids returned by this chapter's creations. Do NOT leave the response without generating choices when the chapter ends in a non-combat situation.</instruction>
+    <important>IMPORTANT: Do NOT output any text — ONLY tool calls. For customFields in createSpecialItem, MUST use a valid JSON object, NOT an XML string.</important>
   </finalInstructions>
 </prompt>

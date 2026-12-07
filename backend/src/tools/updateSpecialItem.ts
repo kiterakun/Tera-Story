@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { SpecialItem } from '../models/SpecialItem';
+import { SpecialItemTemplate } from '../models/SpecialItemTemplate';
 import { queueImageGeneration } from '../services/imageService';
 import { updateSpecialItemOutput, validateToolOutput } from './schemas';
 
@@ -111,7 +112,35 @@ export function makeUpdateSpecialItemTool(
       if (status !== undefined) { update.status = status; updatedFields.push('status'); }
 
       // Merge customFields (shallow) rather than replace, so partial updates work.
+      // When the item has a template, merged fields are validated against it —
+      // unknown keys and enum-invalid values used to persist invisibly.
       if (customFields !== undefined) {
+        const template = specialItem.templateId
+          ? await SpecialItemTemplate.findById(specialItem.templateId).lean()
+          : await SpecialItemTemplate.findOne({ worldId, category: specialItem.category }).lean();
+        if (template && template.fields && template.fields.length > 0) {
+          const problems: string[] = [];
+          const fieldByName = new Map(template.fields.map((f) => [f.name, f]));
+          for (const [key, val] of Object.entries(customFields)) {
+            const def = fieldByName.get(key);
+            if (!def) {
+              problems.push(`field "${key}" is not defined by the "${specialItem.category}" template`);
+              continue;
+            }
+            if (def.type === 'number' && Number.isNaN(Number(val))) {
+              problems.push(`field "${key}" must be a number`);
+            } else if (def.type === 'enum' && def.options && def.options.length > 0 && !def.options.includes(String(val))) {
+              problems.push(`field "${key}" must be one of: ${def.options.join(', ')}`);
+            }
+          }
+          if (problems.length > 0) {
+            return validateToolOutput(
+              { updated: false, error: `Invalid customFields — ${problems.join('; ')}` },
+              updateSpecialItemOutput,
+              'updateSpecialItem',
+            );
+          }
+        }
         update.customFields = { ...(specialItem.customFields || {}), ...customFields };
         updatedFields.push('customFields');
       }

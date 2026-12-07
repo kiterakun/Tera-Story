@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { Arc } from '../models/Arc';
+import { Chapter } from '../models/Chapter';
 import { summarizeArcOutput, validateToolOutput } from './schemas';
 
 /**
@@ -20,6 +21,18 @@ export function makeSummarizeArcTool(params: { playthroughId: string; arcId: str
         .describe('A concise summary of what happened in this arc'),
     }),
     execute: async ({ summary }) => {
+      // Refuse to close an arc with no chapters (e.g. a retry after attempt 1
+      // already summarized and opened a fresh arc): closing the empty new arc
+      // would strand the current chapter in yet another arc.
+      const chapterCount = await Chapter.countDocuments({ arcId: params.arcId });
+      if (chapterCount === 0) {
+        return validateToolOutput(
+          { summarized: false, error: 'Current arc has no chapters yet — it was just opened (already summarized this chapter?).' },
+          summarizeArcOutput,
+          'summarizeArc',
+        );
+      }
+
       const completed = await Arc.findOneAndUpdate(
         { _id: params.arcId, playthroughId: params.playthroughId, status: 'active' },
         { $set: { summary, status: 'completed' } },

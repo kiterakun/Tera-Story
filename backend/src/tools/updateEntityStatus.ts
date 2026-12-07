@@ -40,6 +40,19 @@ export function makeUpdateEntityStatusTool(playthroughId: string) {
       }
 
       if (entityType === 'character') {
+        // The protagonist anchors the POV — killing them via a status flip
+        // breaks every later chapter (writer must not show them alive, yet
+        // they narrate everything). Refuse; defeat belongs to combat HP.
+        if (newStatus === 'dead') {
+          const protagonist = await Character.findOne({ playthroughId, name: entityName, role: 'protagonist' }).lean();
+          if (protagonist) {
+            return validateToolOutput(
+              { updated: false, error: 'The protagonist cannot be marked dead — the story is told from their perspective. Use injured/missing instead.' },
+              updateEntityStatusOutput,
+              'updateEntityStatus',
+            );
+          }
+        }
         const result = await Character.findOneAndUpdate(
           { playthroughId, name: entityName },
           { status: newStatus },

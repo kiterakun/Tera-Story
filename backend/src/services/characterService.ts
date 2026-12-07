@@ -262,6 +262,21 @@ function resolveNestedStat(
   return undefined;
 }
 
+/** Resolve the resource template at a dot-notation path (object children). */
+function resolveTemplateByPath(
+  templates: IResourceTemplateDocument[] | undefined,
+  keyPath: string
+): IResourceTemplateDocument | undefined {
+  let current: IResourceTemplateDocument[] | undefined = templates;
+  let found: IResourceTemplateDocument | undefined;
+  for (const part of keyPath.split('.')) {
+    found = current?.find((t) => t.key === part);
+    if (!found) return undefined;
+    current = found.children;
+  }
+  return found;
+}
+
 /**
  * Update a single dynamic stat for a character.
  * Validates values against the world's resourceTemplates before saving.
@@ -307,45 +322,66 @@ export async function updateStat(
   const isNested = key.includes('.');
   if (isNested) {
     const nested = resolveNestedStat(character.dynamicStats, key);
-    if (nested) {
-      // Directly mutate the nested stat and save. Nested children have no
-      // resourceTemplate, so the only validation available is the pool clamp:
-      // if maxV is lowered below the current v, clamp v (mirrors the top-level
-      // branch) so a pool never reports v > maxV.
-      const nextValue = value as string | number | boolean;
-      if (
-        nested.stat.t === 'pool' &&
-        maxV !== undefined &&
-        typeof nextValue === 'number' &&
-        nextValue > maxV
-      ) {
-        nested.stat.v = maxV;
-      } else {
-        nested.stat.v = nextValue;
-      }
-      if (maxV !== undefined && nested.stat.t === 'pool') {
-        nested.stat.maxV = maxV;
-      }
-      character.markModified('dynamicStats');
-      await character.save();
-      return;
+    if (!nested) {
+      // Previously this fell through to the top-level branch and overwrote
+      // the OBJECT stat's own value with the leaf value — silent corruption.
+      throw new Error(
+        `Stat path "${key}" was not found on this character. Available top-level stats: ${character.dynamicStats.map((s) => s.k).join(', ') || '(none)'}.`,
+      );
     }
-    // If nested path not found, fall through to top-level logic
+    // Validate against the child template when one exists (range/options/
+    // pool bounds) — nested stats previously accepted anything.
+    const childTemplate = resolveTemplateByPath(world.resourceTemplates, key);
+    let nextValue = value as string | number | boolean;
+    if (
+      nested.stat.t === 'pool' &&
+      typeof nextValue === 'number' &&
+      Number.isFinite(nextValue)
+    ) {
+      const effectiveMax = maxV ?? nested.stat.maxV;
+      if (effectiveMax !== undefined && nextValue > effectiveMax) nextValue = effectiveMax;
+      if (nextValue < 0) nextValue = 0;
+    }
+    if (childTemplate) {
+      validateStatValue(childTemplate, key, nextValue, maxV);
+    }
+    nested.stat.v = nextValue;
+    if (maxV !== undefined && nested.stat.t === 'pool') {
+      nested.stat.maxV = maxV;
+    }
+    character.markModified('dynamicStats');
+    await character.save();
+    return;
   }
 
-  const topLevelKey = isNested ? key.split('.')[0] : key;
+  const topLevelKey = key;
+  const existingStat = character.dynamicStats.find((s) => s.k === topLevelKey);
+  if (!existingStat) {
+    // Unknown key (typo, or a stat this legacy character never received):
+    // previously the array-filter update matched nothing and still reported
+    // success. Surface it instead.
+    throw new Error(
+      `Stat "${key}" does not exist on this character. Available stats: ${character.dynamicStats.map((s) => s.k).join(', ') || '(none)'}.`,
+    );
+  }
   const template = world.resourceTemplates?.find((t) => t.key === topLevelKey);
 
-  if (template) {
-    validateStatValue(template, key, value, maxV);
+  // Pool clamp against the CURRENT cap (maxV param wins, else the stat's own
+  // maxV) before validation — value must never exceed the character's maxV.
+  let effectiveValue = value;
+  if (existingStat.t === 'pool' && typeof effectiveValue === 'number' && Number.isFinite(effectiveValue)) {
+    const numValue: number = effectiveValue;
+    const effectiveMax = maxV ?? existingStat.maxV;
+    let clamped = numValue;
+    if (effectiveMax !== undefined && clamped > effectiveMax) clamped = effectiveMax;
+    if (clamped < 0) clamped = 0;
+    effectiveValue = clamped;
   }
 
-  // For pool type: auto-clamp v if v > maxV
-  if (template?.type === 'pool' && maxV !== undefined && typeof value === 'number') {
-    if (value > maxV) {
-      value = maxV;
-    }
+  if (template) {
+    validateStatValue(template, key, effectiveValue, maxV);
   }
+  value = effectiveValue;
 
   // Build update: always set v, optionally set maxV for pool type
   const $set: Record<string, unknown> = { 'dynamicStats.$[elem].v': value };

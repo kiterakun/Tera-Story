@@ -37,7 +37,8 @@ System prompt yêu cầu: bám context (địa lý/tính cách/ability), không 
 
 - Trạng thái kết thúc được **suy ra từ HP thực tế** sau khi áp damage/heal (mọi địch ≤0 → victory; mọi phe player ≤0 → defeat; chỉ `fled` lấy từ lời khai của LLM). Khai kết thúc sớm khi địch còn đứng sẽ bị bỏ và trận tiếp tục. Damage/heal âm bị kẹp về 0.
 - Mỗi hiệp: narrative append vào **chương chứa combat** (`encounter.chapterId`, `$concat` atomic) — không append vào chương mới nhất.
-- Khi kết thúc: `choicesForNextChapter` chỉ được ghi nếu chương đó chưa có choices (không ghi đè choices của tools phase); HP player sync vào `dynamicStats`; victory → XP (1 lần) + daily quest `win_combat` + check achievements; emit SSE `combat:resolved`.
+- Khi kết thúc: `choicesForNextChapter` chỉ được ghi nếu chương đó chưa có choices (không ghi đè choices của tools phase) — nếu trận kết thúc do HP suy diễn mà LLM không kèm choices, service tự sinh choices hậu-trận tất định theo kết quả (không bao giờ để chương trống lựa chọn); HP của **mọi** combatant sync vào `dynamicStats` (lỗi sync được log, không nuốt im lặng), địch bại tử (HP ≤ 0) đồng thời sync `status:'dead'` trên sheet (protagonist không bao giờ bị sync thành dead); victory → XP (1 lần) + daily quest `win_combat` + check achievements; emit SSE `combat:resolved`.
+- Chống desync: `defeated` luôn theo HP hiện tại (heal lên >0 là hồi sinh — hết soft-lock); target damage trong narrative không khớp combatant nào → cả hiệp bị từ chối (chưa lưu gì) thay vì âm thầm bỏ qua; damage/heal mỗi lần bị chặn ở maxHp của mục tiêu; `newAvailableActions` chỉ thay thế khi có đúng 3–4 action sạch. `initiateCombat` chỉ tạo một encounter active cho toàn lượt và validate enemy (tồn tại, còn sống, không trùng, không phải protagonist).
 - Chương kế build WorldSnapshot mới → Context Agent thấy state đã cập nhật → truyện tiếp nối dựa trên kết quả combat.
 
 ## An toàn

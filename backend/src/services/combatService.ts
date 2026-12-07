@@ -40,6 +40,11 @@ export async function resolveCombatAction(
   const enemyCombatants = encounter.combatants.filter((c) => c.side === 'enemy' && !c.defeated);
 
   if (playerCombatants.length === 0 || enemyCombatants.length === 0) {
+    // Self-heal legacy soft-locked encounters (e.g. defeated flag desync):
+    // persist the HP-derived result so the snapshot stops surfacing it.
+    const foes = encounter.combatants.some((c) => c.side === 'enemy');
+    const derived = !foes || enemyCombatants.length === 0 ? 'victory' : 'defeat';
+    await CombatEncounter.findByIdAndUpdate(encounter._id, { $set: { status: derived } });
     throw new Error('Combat has already ended');
   }
 
@@ -105,23 +110,29 @@ RULES:
 
   // Apply damages
   const stateChanges: Array<{ characterName: string; stat: string; oldValue: number; newValue: number }> = [];
+  const unmatchedTargets: string[] = [];
   for (const dmg of parsed.damages || []) {
     const combatant = encounter.combatants.find((c) => c.name === dmg.target);
-    if (!combatant) continue;
+    if (!combatant) {
+      unmatchedTargets.push(dmg.target);
+      continue;
+    }
 
     const oldHp = combatant.currentHp;
     // Clamp: a negative "damage" must not overheal past max, and a negative
-    // "heal" must not act as lethal damage.
-    const amount = Math.max(0, dmg.amount);
+    // "heal" must not act as lethal damage. A single application also cannot
+    // exceed the target's own maxHp (no 999999-damage one-shots from typos).
+    const amount = Math.min(Math.max(0, dmg.amount), combatant.maxHp);
     if (dmg.type === 'damage') {
       combatant.currentHp = Math.max(0, combatant.currentHp - amount);
     } else if (dmg.type === 'heal') {
       combatant.currentHp = Math.min(combatant.maxHp, combatant.currentHp + amount);
     }
 
-    if (combatant.currentHp <= 0) {
-      combatant.defeated = true;
-    }
+    // defeated tracks HP both ways: healing a downed combatant back above 0
+    // revives them (previously defeated stayed true forever while HP
+    // derivation said the fight was still on — a permanent soft-lock).
+    combatant.defeated = combatant.currentHp <= 0;
 
     stateChanges.push({
       characterName: dmg.target,
@@ -129,6 +140,15 @@ RULES:
       oldValue: oldHp,
       newValue: combatant.currentHp,
     });
+  }
+
+  if (unmatchedTargets.length > 0) {
+    // The narrative claims hits/heals on people who are not in this encounter.
+    // Fail the round (nothing is persisted yet) instead of silently dropping
+    // them while the prose says they landed.
+    throw new Error(
+      `Combat narration referenced unknown combatant(s): ${[...new Set(unmatchedTargets)].join(', ')}. Known combatants: ${encounter.combatants.map((c) => c.name).join(', ')}.`,
+    );
   }
 
   // Derive the end state from actual HP — the LLM's combatEnded flag alone
@@ -152,9 +172,16 @@ RULES:
     endReason = null;
   }
 
-  // Update actions if combat continues
-  if (!combatEnded && parsed.newAvailableActions && parsed.newAvailableActions.length > 0) {
-    encounter.availableActions = parsed.newAvailableActions;
+  // Update actions if combat continues — only a well-formed 3-4 action list
+  // replaces the current one; anything else keeps the previous actions
+  // instead of leaving the player with 0-1 (possibly stale) options.
+  if (!combatEnded && parsed.newAvailableActions) {
+    const cleaned = parsed.newAvailableActions.map((a) => a.trim()).filter(Boolean);
+    if (cleaned.length >= 3 && cleaned.length <= 4) {
+      encounter.availableActions = cleaned;
+    } else if (cleaned.length > 0) {
+      console.warn(`[Combat] Ignoring malformed newAvailableActions (${cleaned.length} entries); keeping previous actions.`);
+    }
   }
 
   // Add round
@@ -209,21 +236,31 @@ RULES:
     throw new Error('Combat was modified by another action. Please try again.');
   }
 
-  // Sync HP changes to character stats (after successful save)
+  // Sync HP changes to character sheets (after successful save) — ALL
+  // combatants, not just the player: defeated enemies previously kept full
+  // sheet HP and came back to life in the next chapter's structured state.
   if (combatEnded) {
     // Combat is over — drop any cached snapshot for this encounter so memory is
     // freed and a fresh snapshot is built if the chapter is ever resolved again.
     invalidateSnapshot(encounter.playthroughId.toString(), encounter.chapterId.toString());
     for (const combatant of encounter.combatants) {
-      if (combatant.side === 'player') {
-        const char = await Character.findById(combatant.characterId).lean();
-        if (char) {
-          const hpStat = findHealthStat(char.dynamicStats);
-          if (hpStat) {
-            try {
-              await updateStat(char._id.toString(), hpStat.k, combatant.currentHp, userId);
-            } catch { /* non-fatal */ }
-          }
+      const char = await Character.findById(combatant.characterId).lean();
+      if (!char) continue;
+      const hpStat = findHealthStat(char.dynamicStats);
+      if (hpStat) {
+        try {
+          await updateStat(char._id.toString(), hpStat.k, combatant.currentHp, userId);
+        } catch (syncErr) {
+          console.error(`[Combat] HP sync failed for "${combatant.name}":`, syncErr);
+        }
+      }
+      // Defeated ENEMIES are dead on their sheets too (the protagonist is
+      // never status-synced to dead — a defeat must not brick the POV anchor).
+      if (combatant.side === 'enemy' && combatant.currentHp <= 0 && char.status === 'active') {
+        try {
+          await Character.findByIdAndUpdate(combatant.characterId, { $set: { status: 'dead' } });
+        } catch (statusErr) {
+          console.error(`[Combat] Status sync failed for "${combatant.name}":`, statusErr);
         }
       }
     }
@@ -263,19 +300,66 @@ RULES:
   try {
     const { Chapter } = await import('../models/Chapter');
     const targetChapter = await Chapter.findById(encounter.chapterId)
-      .select('_id')
+      .select('_id choices')
       .lean();
 
     if (targetChapter) {
       const appendedText = `\n\n> **${playerAction}**\n\n${parsed.narrative}`;
+      // A DERIVED ending (HP wipe) can happen on a round where the LLM said
+      // combatEnded=false and supplied no choices — the chapter must never be
+      // left choiceless. Fall back to deterministic aftermath choices.
+      let effectiveChoices = parsed.choicesForNextChapter;
+      if (
+        combatEnded &&
+        (!effectiveChoices || effectiveChoices.length === 0) &&
+        (!targetChapter.choices || targetChapter.choices.length === 0)
+      ) {
+        const vi = language === 'vi';
+        effectiveChoices =
+          encounter.status === 'defeat'
+            ? vi
+              ? [
+                  { text: 'Hồi phục sau thất bại', type: 'continue' as const },
+                  { text: 'Rút lui đến nơi an toàn', type: 'custom' as const },
+                  { text: 'Tìm người giúp đỡ', type: 'custom' as const },
+                ]
+              : [
+                  { text: 'Recover after the defeat', type: 'continue' as const },
+                  { text: 'Retreat to safety', type: 'custom' as const },
+                  { text: 'Seek help from allies', type: 'custom' as const },
+                ]
+            : encounter.status === 'fled'
+              ? vi
+                ? [
+                    { text: 'Tiếp tục chạy trốn', type: 'continue' as const },
+                    { text: 'Ẩn nấp và lấy lại sức', type: 'custom' as const },
+                    { text: 'Tìm đường vòng khác', type: 'custom' as const },
+                  ]
+                : [
+                    { text: 'Keep running', type: 'continue' as const },
+                    { text: 'Hide and catch your breath', type: 'custom' as const },
+                    { text: 'Find another way around', type: 'custom' as const },
+                  ]
+              : vi
+                ? [
+                    { text: 'Tiếp tục sau chiến thắng', type: 'continue' as const },
+                    { text: 'Tìm kiếm trên chiến trường', type: 'custom' as const },
+                    { text: 'Kiểm tra đồng minh', type: 'custom' as const },
+                  ]
+                : [
+                    { text: 'Press on after the victory', type: 'continue' as const },
+                    { text: 'Search the battlefield', type: 'custom' as const },
+                    { text: 'Check on your allies', type: 'custom' as const },
+                  ];
+      }
       // Merge the narrative append and (if combat ended) the next-chapter
       // choices into a SINGLE atomic update. Choices are only written when
       // the chapter has none yet — never overwrite choices the tools phase
       // already generated for this chapter.
       const addChoices =
         combatEnded &&
-        parsed.choicesForNextChapter &&
-        parsed.choicesForNextChapter.length > 0;
+        effectiveChoices &&
+        effectiveChoices.length > 0;
       await Chapter.findByIdAndUpdate(targetChapter._id, [
         {
           $set: {
@@ -285,7 +369,7 @@ RULES:
                   choices: {
                     $cond: [
                       { $eq: [{ $size: { $ifNull: ['$choices', []] } }, 0] },
-                      parsed.choicesForNextChapter as ChapterChoice[],
+                      effectiveChoices as ChapterChoice[],
                       '$choices',
                     ],
                   },

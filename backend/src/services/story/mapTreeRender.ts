@@ -61,8 +61,12 @@ function portalLabel(n: Node): string {
   return n.portalEdgeIds && n.portalEdgeIds.length > 0 ? ' [portal]' : '';
 }
 
-/** Ids of the current node, all its ancestors, and every node of the same level. */
-function focusIds(nodes: Node[], currentId: string | null | undefined): Set<string> {
+/** Ids of the current node, its ancestors, its siblings + children, and reachable destinations. */
+function focusIds(
+  nodes: Node[],
+  currentId: string | null | undefined,
+  reachableIds?: ReadonlySet<string>,
+): Set<string> {
   const focus = new Set<string>();
   if (!currentId) return focus;
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -77,17 +81,29 @@ function focusIds(nodes: Node[], currentId: string | null | undefined): Set<stri
     cur = byId.get(cur.parentId);
     guard += 1;
   }
-  for (const n of nodes) if (n.level === current.level) focus.add(n.id);
+  // Siblings (same parent) and children — the places the story can plausibly
+  // touch next. Previously EVERY same-level node across the multiverse got
+  // full stats, bloating prompts on large maps.
+  for (const n of nodes) {
+    if (n.parentId === current.parentId || n.parentId === current.id) focus.add(n.id);
+  }
+  if (reachableIds) {
+    for (const id of reachableIds) if (byId.has(id)) focus.add(id);
+  }
   return focus;
 }
 
 /**
  * Render the FULL map tree (every branch, every tier). The current node is
- * marked with `*`, focus nodes (current / ancestors / same level) carry their
- * dynamicStats + mandatory inline.
+ * marked with `*`, focus nodes (current / ancestors / siblings / children /
+ * reachable destinations) carry their dynamicStats + mandatory inline.
+ * Undiscovered nodes never carry description/stats (their details are not
+ * player-known yet). Orphan subtrees (parent missing from the set) render
+ * from their own roots, and a visited guard makes cycles harmless.
  */
 export function renderFullMapTree(
   mapTree: IWorldSnapshot['mapTree'],
+  reachableIds?: ReadonlySet<string>,
 ): string {
   const { nodes, currentNodeId } = mapTree;
   if (!nodes || nodes.length === 0) return '';
@@ -100,11 +116,15 @@ export function renderFullMapTree(
     arr.push(n);
     childrenOf.set(key, arr);
   }
-  const focus = focusIds(nodes, currentNodeId);
-  const showStats = (n: Node) => (focus.has(n.id) ? statsLabel(n) : '');
+  const focus = focusIds(nodes, currentNodeId, reachableIds);
+  const showStats = (n: Node) =>
+    focus.has(n.id) && n.status !== 'undiscovered' ? statsLabel(n) : '';
 
   const lines: string[] = [];
+  const visited = new Set<string>();
   const renderNode = (n: Node, depth: number): void => {
+    if (visited.has(n.id)) return; // cycle guard
+    visited.add(n.id);
     const indent = '  '.repeat(depth);
     const marker = n.id === currentNodeId ? '* ' : '';
     const stats = showStats(n);
@@ -112,21 +132,18 @@ export function renderFullMapTree(
     for (const c of childrenOf.get(n.id) ?? []) renderNode(c, depth + 1);
   };
 
-  const roots = childrenOf.get('__root__') ?? [];
-  // Fallback: if every node has a parent (shouldn't happen), render from min level.
+  // Roots: no parent, or parent missing from this node set (orphan subtrees
+  // render recursively from the orphan root instead of vanishing).
+  const roots = nodes.filter((n) => !n.parentId || !byId.has(n.parentId));
   const start = roots.length > 0 ? roots : [nodes.reduce((a, b) => (a.level <= b.level ? a : b))];
   for (const r of start) renderNode(r, 0);
 
-  // Any node not reached (orphan / cycle) — render flat so nothing is hidden.
-  const rendered = new Set<string>();
-  const collect = (n: Node): void => {
-    rendered.add(n.id);
-    for (const c of childrenOf.get(n.id) ?? []) collect(c);
-  };
-  for (const r of start) collect(r);
-  const orphans = nodes.filter((n) => !rendered.has(n.id) && !byId.has(n.parentId ?? ''));
-  for (const o of orphans) {
-    lines.push(`${o.name} (${o.tierType}${areaLabel(o)}) [id:${o.id}]${statusLabel(o)}${portalLabel(o)}${showStats(o)}`);
+  // Anything still unvisited (cycle members) renders flat so nothing hides.
+  for (const n of nodes) {
+    if (!visited.has(n.id)) {
+      visited.add(n.id);
+      lines.push(`${n.name} (${n.tierType}${areaLabel(n)}) [id:${n.id}]${statusLabel(n)}${portalLabel(n)}${showStats(n)}`);
+    }
   }
 
   return lines.join('\n');
@@ -203,7 +220,12 @@ export function buildMapGeographyBlock(
   }
 
   lines.push('── FULL MAP TREE ──');
-  lines.push(renderFullMapTree(mapTree));
+  lines.push(
+    renderFullMapTree(
+      mapTree,
+      movement ? new Set(movement.reachable.map((r) => r.id)) : undefined,
+    ),
+  );
   if (footer) lines.push(footer);
   return lines.join('\n');
 }

@@ -382,7 +382,9 @@ describe('makeActivateConsequenceTool', () => {
 
   describe('execute', () => {
     beforeEach(async () => {
-      // Plant a seed that can be activated
+      // Plant a seed that can be activated. Activation enforces the maturity
+      // window (trigger 5 + delay 3 → due at 8 completed chapters), so seed
+      // completed chapters up to the due point.
       await ConsequenceSeed.create({
         playthroughId: playthroughId2,
         triggerChapterId: chapterId2,
@@ -392,6 +394,11 @@ describe('makeActivateConsequenceTool', () => {
         impact: 'major',
         tags: ['assassin', 'revenge'],
       });
+      const setupArcId = new mongoose.Types.ObjectId();
+      const existingCount = await Chapter.countDocuments({ playthroughId: playthroughId2, status: 'completed' });
+      for (let i = existingCount; i < 8; i++) {
+        await Chapter.create({ playthroughId: playthroughId2, arcId: setupArcId, chapterIndex: i, status: 'completed' });
+      }
     });
 
     it('finds and activates a matching ConsequenceSeed by partial description', async () => {
@@ -552,6 +559,11 @@ describe('plant + activate lifecycle', () => {
     }, {} as any) as any;
     expect(plantResult.planted).toBe(true);
 
+    // Activation requires maturity (trigger 1 + delay 5 → 6 completed chapters).
+    for (let i = 2; i <= 5; i++) {
+      await Chapter.create({ playthroughId: playthroughId3, arcId, chapterIndex: i, status: 'completed' });
+    }
+
     // 2. Activate
     const activateTool = makeActivateConsequenceTool(playthroughId3, activateChapterId);
     const activateResult = await activateTool.execute!({
@@ -604,6 +616,11 @@ describe('plant + activate lifecycle', () => {
       description: 'A shared description seed', minChapterDelay: 3, impact: 'minor',
       tags: [],
     }, {} as any) as any;
+
+    // Activation requires maturity (trigger 1 + delay 3 → 4 completed chapters in pt1).
+    for (let i = 2; i <= 4; i++) {
+      await Chapter.create({ playthroughId: pt1, arcId, chapterIndex: i, status: 'completed' });
+    }
 
     // Activate in pt1 only
     const activateTool = makeActivateConsequenceTool(pt1, String(ch1._id));

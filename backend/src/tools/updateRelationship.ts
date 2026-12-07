@@ -8,7 +8,7 @@ import { updateRelationshipOutput, validateToolOutput } from './schemas';
 export function makeUpdateRelationshipTool(playthroughId: string, userId?: string) {
   return tool({
     description:
-      'Create or update a relationship between two characters. Use when story events change how characters relate to each other (forming alliances, betrayals, romantic developments, etc.)',
+      'Create or update a relationship between two characters. Intensity is SIGNED: -100 (deep hatred) … 0 (neutral) … +100 (absolute devotion). Keep type and sign consistent (enemy/rival negative; ally/romantic/family positive). Include a short reason capturing the emotional shift — it is stored and shown to later chapters.',
     inputSchema: z.object({
       characterAName: z.string().describe('Name of the first character'),
       characterBName: z.string().describe('Name of the second character'),
@@ -19,9 +19,13 @@ export function makeUpdateRelationshipTool(playthroughId: string, userId?: strin
         .number()
         .min(-100)
         .max(100)
-        .describe('Intensity from -100 (deep hatred) to +100 (absolute devotion). 0 = neutral.'),
+        .describe('Signed intensity from -100 (deep hatred) to +100 (absolute devotion). 0 = neutral.'),
+      reason: z
+        .string()
+        .optional()
+        .describe('Brief narrative reason for this state (e.g. "saved her life at the bridge") — persisted for later context'),
     }),
-    execute: async ({ characterAName, characterBName, type, intensity }) => {
+    execute: async ({ characterAName, characterBName, type, intensity, reason }) => {
       // Resolve character IDs
       const [charA, charB] = await Promise.all([
         Character.findOne({ playthroughId, name: characterAName }).lean(),
@@ -48,9 +52,32 @@ export function makeUpdateRelationshipTool(playthroughId: string, userId?: strin
         .select('intensity')
         .lean();
 
+      // Type × sign consistency: contradictory pairs ("ally at -80") read as
+      // nonsense to every later prompt. Small magnitudes are tolerated (a
+      // rival at +10 grudging respect), clear contradictions are rejected.
+      const clamped = Math.max(-100, Math.min(100, intensity));
+      if ((type === 'enemy' || type === 'rival') && clamped > 20) {
+        return validateToolOutput(
+          { updated: false, error: `Type "${type}" with intensity ${clamped} is contradictory — use a negative intensity for hostile relationships.` },
+          updateRelationshipOutput,
+          'updateRelationship',
+        );
+      }
+      if ((type === 'ally' || type === 'romantic' || type === 'family') && clamped < -20) {
+        return validateToolOutput(
+          { updated: false, error: `Type "${type}" with intensity ${clamped} is contradictory — use a positive intensity, or type enemy/rival for hostility.` },
+          updateRelationshipOutput,
+          'updateRelationship',
+        );
+      }
+
       await Relationship.findOneAndUpdate(
         { playthroughId, characterA: idA, characterB: idB },
-        { type, intensity: Math.max(-100, Math.min(100, intensity)) },
+        {
+          type,
+          intensity: clamped,
+          ...(reason?.trim() ? { lastReason: reason.trim().slice(0, 300) } : {}),
+        },
         { upsert: true, returnDocument: 'after' }
       );
 

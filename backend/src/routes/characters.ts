@@ -77,6 +77,20 @@ router.post(
         return;
       }
 
+      // Exactly one protagonist per playthrough (active, non-archived). A
+      // duplicate makes every findOne({role:'protagonist'}) arbitrary.
+      if (role === 'protagonist') {
+        const existingProtagonist = await Character.findOne({
+          playthroughId,
+          role: 'protagonist',
+          archivedAt: null,
+        }).lean();
+        if (existingProtagonist) {
+          res.status(409).json({ error: 'This playthrough already has a protagonist' });
+          return;
+        }
+      }
+
       // Get worldId from Playthrough
       const Playthrough = getPlaythroughModel();
       const playthrough = await Playthrough.findById(playthroughId).lean();

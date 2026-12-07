@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export type EchoType = 'mercy' | 'betrayal' | 'discovery' | 'consequence';
-export type EchoStatus = 'planted' | 'approaching' | 'active' | 'resolved';
+export type EchoStatus = 'planted' | 'approaching' | 'active' | 'resolved' | 'expired';
 
 export interface IEchoDocument extends Document {
   playthroughId: mongoose.Types.ObjectId;
@@ -58,7 +58,7 @@ const EchoSchema = new Schema<IEchoDocument>(
     },
     status: {
       type: String,
-      enum: ['planted', 'approaching', 'active', 'resolved'],
+      enum: ['planted', 'approaching', 'active', 'resolved', 'expired'],
       default: 'planted',
     },
     minChapterDelay: {

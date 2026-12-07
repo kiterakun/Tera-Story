@@ -25,6 +25,9 @@ export function makeUpdateStatsTool(playthroughId: string, userId: string) {
         .describe('Array of stat updates to apply'),
     }),
     execute: async ({ characterName, updates }) => {
+      if (!updates || updates.length === 0) {
+        return validateToolOutput({ updated: false, error: 'No stat updates provided' }, updateStatsOutput, 'updateStats');
+      }
       const character = await Character.findOne({
         playthroughId,
         name: characterName,

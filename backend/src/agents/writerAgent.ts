@@ -223,14 +223,22 @@ export async function runWriterAgent(
   const existingItemsBlock = contextOutput.existingItems.length > 0
     ? contextOutput.existingItems.map(i => {
         const statusTag = i.status && i.status !== 'active' ? ` [STATUS: ${i.status.toUpperCase()}]` : '';
-        return `- ${i.name} (${i.rarity})${statusTag}`;
+        const desc = i.description ? `: ${i.description}` : '';
+        const props = i.properties && Object.keys(i.properties).length > 0
+          ? ` [${Object.entries(i.properties).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(', ')}]`
+          : '';
+        return `- ${i.name} (${i.rarity})${statusTag}${desc}${props}`;
       }).join('\n')
     : 'No items yet.';
 
   const existingSpecialItemsBlock = contextOutput.existingSpecialItems.length > 0
     ? contextOutput.existingSpecialItems.map(si => {
         const statusTag = si.status && si.status !== 'active' ? ` [STATUS: ${si.status.toUpperCase()}]` : '';
-        return `- ${si.name} [${si.category}] (${si.rarity})${statusTag}`;
+        const desc = si.description ? `: ${si.description}` : '';
+        const fields = si.customFields && Object.keys(si.customFields).length > 0
+          ? ` [${Object.entries(si.customFields).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(', ')}]`
+          : '';
+        return `- ${si.name} [${si.category}] (${si.rarity})${statusTag}${desc}${fields}`;
       }).join('\n')
     : 'No special items yet.';
 
@@ -267,7 +275,7 @@ export async function runWriterAgent(
 
   // --- Relationship context ---
   const relationshipsBlock = contextOutput.relationships.length > 0
-    ? contextOutput.relationships.map(r => `- ${r.characterA} ↔ ${r.characterB}: ${r.type} (intensity: ${r.intensity})`).join('\n')
+    ? contextOutput.relationships.map(r => `- ${r.characterA} ↔ ${r.characterB}: ${r.type} (intensity: ${r.intensity})${r.reason ? ` — ${r.reason}` : ''}`).join('\n')
     : 'No established relationships.';
 
   // --- Mature consequences ---
@@ -283,14 +291,14 @@ export async function runWriterAgent(
 
   // --- Active combat ---
   const combatBlock = contextOutput.activeCombat
-    ? `ACTIVE COMBAT: ${contextOutput.activeCombat.context}\nCombatants: ${contextOutput.activeCombat.combatants.map(c => `${c.name}(${c.side}) HP:${c.currentHp}/${c.maxHp}`).join(', ')}`
+    ? `ACTIVE COMBAT: ${contextOutput.activeCombat.context}\nCombatants: ${contextOutput.activeCombat.combatants.map(c => `${c.name}(${c.side}) HP:${c.currentHp}/${c.maxHp}${c.defeated ? ' [DEFEATED]' : ''}`).join(', ')}\nRounds played: ${contextOutput.activeCombat.roundCount}\nAvailable actions: ${contextOutput.activeCombat.availableActions.join(', ')}`
     : '';
 
   // --- Organizations ---
   const organizationsBlock = contextOutput.organizations && contextOutput.organizations.length > 0
     ? contextOutput.organizations.map(o => {
         const statusTag = o.status !== 'active' ? ` [${o.status.toUpperCase()}]` : '';
-        return `- ${o.name} (${o.type}${statusTag}): ${o.description}${o.goals ? ` Goals: ${o.goals}` : ''}${o.structure ? ` Structure: ${o.structure}` : ''} [${o.memberCount} members]`;
+        return `- ${o.name} (${o.type}${statusTag}): ${o.description}${o.goals ? ` Goals: ${o.goals}` : ''}${o.structure ? ` Structure: ${o.structure}` : ''}${o.memberNames && o.memberNames.length > 0 ? ` [members: ${o.memberNames.join(', ')}]` : ` [${o.memberCount} members]`}`;
       }).join('\n')
     : '';
 
@@ -384,7 +392,7 @@ ${existingSpecialItemsBlock}
 ${organizationsBlock ? `=== ORGANIZATIONS (use [[org:Name]] markup) ===\n${organizationsBlock}\n\n` : ''}${geographyBlock ? `${geographyBlock}\n\n` : ''}=== MATURE CONSEQUENCES (Butterfly Effect — weave these in when it fits naturally) ===
 ${consequencesBlock}
 
-${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${endingHookBlock}${openingReminder}
+${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${pendingEchoes.length > 0 ? `=== PENDING ECHOES (delayed consequences of earlier choices — pay off the ones that come due in THIS chapter; only foreshadow ones due later) ===\n${pendingEchoesBlock}\n\n` : ''}${endingHookBlock}${openingReminder}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
 ${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}
 ${cleanProseInstruction}`.trim();
@@ -472,7 +480,7 @@ ${cleanProseInstruction}`.trim();
     plantConsequence: makePlantConsequenceTool(playthroughId, chapterId),
     activateConsequence: makeActivateConsequenceTool(playthroughId, chapterId),
     initiateCombat: makeInitiateCombatTool(playthroughId, chapterId),
-    resolveEcho: makeResolveEchoTool(playthroughId, userId),
+    resolveEcho: makeResolveEchoTool(playthroughId, userId, currentChapterIndex),
     summarizeArc: makeSummarizeArcTool({ playthroughId, arcId }),
     generateChoices: choicesTool,
     upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId, language, userId }),

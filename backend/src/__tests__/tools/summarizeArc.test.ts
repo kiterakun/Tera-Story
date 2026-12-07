@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { describe, it, expect } from 'vitest';
 import { makeSummarizeArcTool } from '../../tools/summarizeArc';
 import { Arc } from '../../models/Arc';
+import { Chapter } from '../../models/Chapter';
 import { Playthrough } from '../../models/Playthrough';
 import { World } from '../../models/World';
 
@@ -11,6 +12,8 @@ describe('makeSummarizeArcTool', () => {
     const world = await World.create({ name: 'Arc Tool World', genre: 'fantasy', userId, mapScale: 'world' });
     const pt = await Playthrough.create({ name: 'Arc Run', worldId: world._id, userId });
     const arc = await Arc.create({ title: 'Arc 1', playthroughId: pt._id, arcIndex: 0, status: 'active' });
+    // The tool refuses to close an arc with no chapters (double-close guard).
+    await Chapter.create({ arcId: arc._id, playthroughId: pt._id, chapterIndex: 0, status: 'completed', content: 'The hero set out.' });
 
     const tool = makeSummarizeArcTool({ playthroughId: pt._id.toString(), arcId: arc._id.toString() });
     const execute = tool.execute as unknown as (args: { summary: string }) => Promise<Record<string, unknown>>;

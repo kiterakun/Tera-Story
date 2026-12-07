@@ -37,6 +37,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
           name,
           category: existingItem.category,
           templateMatched: !!existingItem.templateId,
+          status: existingItem.status,
         }, createSpecialItemOutput, 'createSpecialItem');
       }
 
@@ -53,11 +54,15 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       }).lean();
 
       let templateId: string | undefined;
+      const warnings: string[] = [];
       if (template) {
         templateId = template._id.toString();
+      } else {
+        // Creation still proceeds (the story needs the entity), but the
+        // unmatched category is reported so the model can correct it instead
+        // of the orphan going unnoticed.
+        warnings.push(`No special-item template matches category "${category}" — copy the category EXACTLY from AVAILABLE SPECIAL ITEM CATEGORIES.`);
       }
-      // If no template found, still allow creation but without templateId
-      // (AI may use slightly different naming — we don't hard-fail)
 
       // 3. Build validated customFields from template definition
       let finalCustomFields: Record<string, unknown> = {};
@@ -67,10 +72,16 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
           if (val !== undefined) {
             // Type coercion based on field type
             if (fieldDef.type === 'number') {
-              finalCustomFields[fieldDef.name] = Number(val) || 0;
+              const num = Number(val);
+              if (Number.isNaN(num)) warnings.push(`Field "${fieldDef.name}" needs a number — set to 0.`);
+              finalCustomFields[fieldDef.name] = Number.isNaN(num) ? 0 : num;
             } else if (fieldDef.type === 'enum' && fieldDef.options && fieldDef.options.length > 0) {
-              // Use provided value if it matches an option, otherwise use first option
-              finalCustomFields[fieldDef.name] = fieldDef.options.includes(String(val)) ? String(val) : fieldDef.options[0];
+              if (fieldDef.options.includes(String(val))) {
+                finalCustomFields[fieldDef.name] = String(val);
+              } else {
+                warnings.push(`Field "${fieldDef.name}" value "${String(val)}" is not one of: ${fieldDef.options.join(', ')} — set to "${fieldDef.options[0]}".`);
+                finalCustomFields[fieldDef.name] = fieldDef.options[0];
+              }
             } else {
               finalCustomFields[fieldDef.name] = String(val);
             }
@@ -81,10 +92,13 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
             else finalCustomFields[fieldDef.name] = '';
           }
         }
-        // Also include any extra customFields AI provided that aren't in template
+        // Keys the template does not define are DROPPED (previously copied in
+        // unchecked, persisting invisible junk fields).
         if (customFields) {
-          for (const [k, v] of Object.entries(customFields)) {
-            if (!(k in finalCustomFields)) finalCustomFields[k] = v;
+          for (const k of Object.keys(customFields)) {
+            if (!(k in finalCustomFields)) {
+              warnings.push(`Field "${k}" is not defined by the "${category}" template — dropped.`);
+            }
           }
         }
       } else {
@@ -124,6 +138,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         name,
         category,
         templateMatched: !!template,
+        ...(warnings.length > 0 ? { warnings } : {}),
       }, createSpecialItemOutput, 'createSpecialItem');
     },
   });

@@ -305,20 +305,49 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     name: i.name,
     rarity: i.rarity ?? 'common',
     status: (i as { status?: string }).status ?? 'active',
-    category: undefined,
+    description: (i as { description?: string }).description || undefined,
+    properties: (i as { properties?: Record<string, unknown> }).properties || undefined,
   }));
   const specialItemRefs: IEntityRef[] = specialItems.map((si) => ({
     name: si.name,
     rarity: si.rarity ?? 'common',
     status: (si as { status?: string }).status ?? 'active',
     category: si.category,
+    description: (si as { description?: string }).description || undefined,
+    customFields: (si as { customFields?: Record<string, unknown> }).customFields || undefined,
   }));
 
-  const relationshipRefs: IRelationshipRef[] = relationships.map((r) => {
-    const a = characters.find((c) => c._id.toString() === r.characterA.toString());
-    const b = characters.find((c) => c._id.toString() === r.characterB.toString());
-    return { characterA: a?.name || 'Unknown', characterB: b?.name || 'Unknown', type: r.type, intensity: r.intensity };
-  });
+  // Name lookup including archived/deleted characters — relationships and
+  // memberships pointing at them previously rendered as "Unknown".
+  const referencedIds = new Set<string>();
+  for (const r of relationships) {
+    referencedIds.add(r.characterA.toString());
+    referencedIds.add(r.characterB.toString());
+  }
+  for (const o of organizations) {
+    for (const m of (o.memberIds as Array<{ toString(): string }> | undefined) ?? []) {
+      referencedIds.add(m.toString());
+    }
+  }
+  const nameById = new Map<string, string>(characters.map((c) => [c._id.toString(), c.name]));
+  const missingIds = [...referencedIds].filter((id) => !nameById.has(id));
+  if (missingIds.length > 0) {
+    const archivedChars = await Character.find({
+      _id: { $in: missingIds },
+      archivedAt: { $ne: null },
+    })
+      .select('name')
+      .lean();
+    for (const c of archivedChars) nameById.set(c._id.toString(), c.name);
+  }
+
+  const relationshipRefs: IRelationshipRef[] = relationships.map((r) => ({
+    characterA: nameById.get(r.characterA.toString()) || 'Unknown',
+    characterB: nameById.get(r.characterB.toString()) || 'Unknown',
+    type: r.type,
+    intensity: r.intensity,
+    ...((r as { lastReason?: string }).lastReason ? { reason: (r as { lastReason?: string }).lastReason } : {}),
+  }));
 
   // Completed chapters only: the current chapter's placeholder (and any
   // failed ones) must not count toward consequence maturity delays.
@@ -331,6 +360,11 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   await Echo.updateMany(
     { playthroughId, status: 'planted', targetChapterIndex: { $lte: chapterCount } },
     { $set: { status: 'approaching' } },
+  );
+  // Expire long-overdue echoes so they stop occupying prompt slots forever.
+  await Echo.updateMany(
+    { playthroughId, status: { $in: ['planted', 'approaching'] }, targetChapterIndex: { $lt: chapterCount - 15 } },
+    { $set: { status: 'expired' } },
   );
   const pendingEchoDocs = await Echo.find({ playthroughId, status: { $in: ['planted', 'approaching'] } })
     .sort({ targetChapterIndex: 1 })
@@ -385,6 +419,9 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     structure: (o as { structure?: string }).structure || '',
     dynamicStats: toStatRefs(o.dynamicStats || []),
     memberCount: Array.isArray(o.memberIds) ? o.memberIds.length : 0,
+    memberNames: ((o.memberIds as Array<{ toString(): string }> | undefined) ?? [])
+      .map((id) => nameById.get(id.toString()))
+      .filter((n): n is string => Boolean(n)),
   }));
 
   const director = playthrough.directorSettings ?? { tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' };

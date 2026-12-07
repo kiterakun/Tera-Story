@@ -2,24 +2,44 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { Organization } from '../models/Organization';
 import { Character } from '../models/Character';
+import { World } from '../models/World';
 import { updateOrganizationOutput, validateToolOutput } from './schemas';
+import { mergeAiStatsWithTemplates } from '../utils/statMerge';
+import { DEFAULT_ORGANIZATION_STATS } from '../utils/entityStats';
+import type { IDynamicStat } from '../types/character.types';
+
+function resolveStatByPath(stats: IDynamicStat[], keyPath: string): IDynamicStat | undefined {
+  let current: IDynamicStat[] | undefined = stats;
+  let found: IDynamicStat | undefined;
+  for (const part of keyPath.split('.')) {
+    found = current?.find((s) => s.k === part);
+    if (!found) return undefined;
+    current = found.children;
+  }
+  return found;
+}
 
 export function makeUpdateOrganizationTool(playthroughId: string) {
   return tool({
-    description: 'Update an organization\'s stats, status, or membership. Use when story events change an organization (gains/loses members, power shifts, disbanding, etc.).',
+    description:
+      'Update an organization: its narrative profile (description/goals/structure/type), template stats, status, or membership. Unknown stat keys are rejected (never invented); unresolved member names are reported as errors.',
     inputSchema: z.object({
       organizationName: z.string().describe('Name of the organization to update'),
+      description: z.string().optional().describe('Updated short description'),
+      goals: z.string().optional().describe('Updated goals/motivations'),
+      structure: z.string().optional().describe('Updated structure (hierarchy, leadership, ranks)'),
+      type: z.string().optional().describe('Updated organization type'),
       updates: z
         .array(
           z.object({
-            key: z.string().describe('The stat key to update'),
+            key: z.string().describe('The stat key to update (dot notation for object children)'),
             value: z
               .union([z.string(), z.number()])
               .describe('The new value'),
             maxV: z
               .number()
               .optional()
-              .describe('New max value (only for pool type stats)'),
+              .describe('New current maximum/cap (only for pool type stats); value is clamped to it'),
           })
         )
         .optional()
@@ -28,7 +48,7 @@ export function makeUpdateOrganizationTool(playthroughId: string) {
       addMember: z.string().optional().describe('Name of character to add as member'),
       removeMember: z.string().optional().describe('Name of character to remove from members'),
     }),
-    execute: async ({ organizationName, updates, status, addMember, removeMember }) => {
+    execute: async ({ organizationName, description, goals, structure, type, updates, status, addMember, removeMember }) => {
       const organization = await Organization.findOne({
         playthroughId,
         name: organizationName,
@@ -43,79 +63,128 @@ export function makeUpdateOrganizationTool(playthroughId: string) {
         );
       }
 
-      // Update stats
+      const hasAnyChange =
+        description !== undefined || goals !== undefined || structure !== undefined || type !== undefined ||
+        (updates !== undefined && updates.length > 0) ||
+        status !== undefined || addMember !== undefined || removeMember !== undefined;
+      if (!hasAnyChange) {
+        return validateToolOutput(
+          { updated: false, error: 'No fields provided to update' },
+          updateOrganizationOutput,
+          'updateOrganization'
+        );
+      }
+
+      const errors: string[] = [];
+      let applied = false;
+
+      if (description !== undefined) { organization.description = description; applied = true; }
+      if (goals !== undefined) { organization.goals = goals; applied = true; }
+      if (structure !== undefined) { organization.structure = structure; applied = true; }
+      if (type !== undefined) { organization.type = type; applied = true; }
+      if (status !== undefined) { organization.status = status; applied = true; }
+
+      // Stats: merge through the template-aware helper (dot paths, clamps,
+      // enum checks). Unknown keys are ERRORS now — previously they invented
+      // permanent junk stats (typos and dot-keys became top-level stats).
       if (updates && updates.length > 0) {
-        for (const update of updates) {
-          const statIndex = organization.dynamicStats.findIndex(
-            (s) => s.k === update.key
-          );
-          if (statIndex >= 0) {
-            const stat = organization.dynamicStats[statIndex];
-            if (stat) {
-              stat.v = update.value;
-              if (update.maxV !== undefined && stat.t === 'pool') {
-                stat.maxV = update.maxV;
-                if (typeof stat.v === 'number' && stat.maxV !== undefined && stat.v > stat.maxV) {
-                  stat.v = stat.maxV;
-                }
-              }
-            }
-          } else {
-            // Add new stat if not exists
-            organization.dynamicStats.push({
-              k: update.key,
-              v: update.value,
-              t: update.maxV !== undefined
-                ? 'pool'
-                : typeof update.value === 'number'
-                  ? 'number'
-                  : 'text',
-              maxV: update.maxV,
-            });
-          }
+        const world = await World.findById(organization.worldId)
+          .select('organizationTemplates')
+          .lean();
+        const orgTemplates = world?.organizationTemplates ?? [];
+        const matched = orgTemplates.find((t) => t.type === organization.type) ?? orgTemplates[0];
+        const templates = (matched?.defaultStats ?? DEFAULT_ORGANIZATION_STATS) as Array<{ key: string; type: string }>;
+
+        const flat: Record<string, string | number> = {};
+        const maxVByKey = new Map<string, number>();
+        for (const u of updates) {
+          flat[u.key] = u.value;
+          if (u.maxV !== undefined) maxVByKey.set(u.key, u.maxV);
         }
+        const { warnings } = mergeAiStatsWithTemplates(
+          organization.dynamicStats as IDynamicStat[],
+          templates,
+          flat,
+        );
+        errors.push(...warnings);
+
+        for (const [key, maxV] of maxVByKey) {
+          const stat = resolveStatByPath(organization.dynamicStats as IDynamicStat[], key);
+          if (!stat) continue; // already reported as unknown by the merge
+          if (stat.t !== 'pool') {
+            errors.push(`Stat "${key}" is not a pool — maxV ignored.`);
+            continue;
+          }
+          if (!Number.isFinite(maxV) || maxV < 0) {
+            errors.push(`maxV for "${key}" must be a finite number >= 0.`);
+            continue;
+          }
+          stat.maxV = maxV;
+          if (typeof stat.v === 'number' && stat.v > maxV) stat.v = maxV;
+        }
+        if (updates.length > warnings.length) applied = true;
       }
 
-      // Update status
-      if (status) {
-        organization.status = status;
-      }
-
-      // Add member
+      // Membership: unresolved or dead/missing characters are errors, not
+      // silent no-ops dressed as success.
       if (addMember) {
         const character = await Character.findOne({
           playthroughId,
           name: addMember,
           archivedAt: null,
         }).lean();
-        if (character) {
+        if (!character) {
+          errors.push(`Cannot add member "${addMember}": character not found.`);
+        } else if (character.status === 'dead' || character.status === 'missing') {
+          errors.push(`Cannot add "${addMember}" as a member: they are ${character.status}.`);
+        } else {
           const charId = character._id.toString();
-          const isAlreadyMember = organization.memberIds.some(
-            (id) => id.toString() === charId
-          );
+          const isAlreadyMember = organization.memberIds.some((id) => id.toString() === charId);
           if (!isAlreadyMember) {
             organization.memberIds.push(character._id);
+            applied = true;
+          } else {
+            errors.push(`"${addMember}" is already a member.`);
           }
         }
       }
 
-      // Remove member
       if (removeMember) {
         const character = await Character.findOne({
           playthroughId,
           name: removeMember,
           archivedAt: null,
         }).lean();
-        if (character) {
+        if (!character) {
+          errors.push(`Cannot remove member "${removeMember}": character not found.`);
+        } else if (!organization.memberIds.some((id) => id.toString() === character._id.toString())) {
+          errors.push(`"${removeMember}" is not a member of "${organizationName}".`);
+        } else {
           organization.memberIds = organization.memberIds.filter(
             (id) => id.toString() !== character._id.toString()
           );
+          applied = true;
         }
+      }
+
+      if (!applied) {
+        return validateToolOutput(
+          { updated: false, error: errors.join('; ') || 'No changes could be applied' },
+          updateOrganizationOutput,
+          'updateOrganization'
+        );
       }
 
       organization.markModified('dynamicStats');
       await organization.save();
 
+      if (errors.length > 0) {
+        return validateToolOutput(
+          { updated: true, organizationName, errors },
+          updateOrganizationOutput,
+          'updateOrganization'
+        );
+      }
       return validateToolOutput(
         { updated: true, organizationName },
         updateOrganizationOutput,

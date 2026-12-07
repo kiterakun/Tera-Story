@@ -12,7 +12,7 @@ import { resolveEchoOutput, validateToolOutput } from './schemas';
  * PENDING ECHOES block) and how it played out. Scoped to the playthrough
  * and guarded against double-resolution (counters only bump once).
  */
-export function makeResolveEchoTool(playthroughId: string, userId: string) {
+export function makeResolveEchoTool(playthroughId: string, userId: string, chapterIndex?: number) {
   return tool({
     description:
       'Mark a pending echo as resolved because THIS chapter paid it off. Pass the echo id from the PENDING ECHOES block and a short narrative of how it came due in the story.',
@@ -29,6 +29,28 @@ export function makeResolveEchoTool(playthroughId: string, userId: string) {
         );
       }
 
+      const existing = await Echo.findOne({ _id: echoId, playthroughId }).lean();
+      if (existing && existing.status !== 'resolved') {
+        // Due-date gate: an echo targeted at a future chapter cannot be paid
+        // off early on a coincidental mention.
+        if (chapterIndex !== undefined && existing.targetChapterIndex > chapterIndex) {
+          return validateToolOutput(
+            {
+              resolved: false,
+              error: `Echo is not due yet (due around chapter ${existing.targetChapterIndex + 1}); current chapter is ${chapterIndex + 1}. Weave it only as approaching foreshadowing.`,
+            },
+            resolveEchoOutput,
+            'resolveEcho',
+          );
+        }
+        if (existing.status === 'expired') {
+          return validateToolOutput(
+            { resolved: false, error: 'Echo has expired (its window passed without payoff).' },
+            resolveEchoOutput,
+            'resolveEcho',
+          );
+        }
+      }
       const echo = await Echo.findOneAndUpdate(
         { _id: echoId, playthroughId, status: { $ne: 'resolved' } },
         { $set: { status: 'resolved', narrative, resolvedAt: new Date() } },

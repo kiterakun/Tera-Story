@@ -117,7 +117,7 @@ export async function runContextAgent(
 
   const relationshipInfo =
     relationships.length > 0
-      ? relationships.map((r) => `- ${r.characterA} ↔ ${r.characterB}: ${r.type} (intensity: ${r.intensity})`).join('\n')
+      ? relationships.map((r) => `- ${r.characterA} ↔ ${r.characterB}: ${r.type} (intensity: ${r.intensity})${r.reason ? ` — ${r.reason}` : ''}`).join('\n')
       : 'No established relationships yet.';
 
   const consequencesInfo =
@@ -146,7 +146,8 @@ export async function runContextAgent(
           const statusTag = o.status !== 'active' ? ` [STATUS: ${o.status.toUpperCase()}]` : '';
           const goalsStr = o.goals ? ` Goals: ${o.goals}.` : '';
           const structureStr = o.structure ? ` Structure: ${o.structure}.` : '';
-          return `- ${o.name} (${o.type}${statusTag}): ${o.description}${goalsStr}${structureStr}${stats ? ` [${stats}]` : ''} [${o.memberCount} members]`;
+          const membersStr = o.memberNames && o.memberNames.length > 0 ? ` [members: ${o.memberNames.join(', ')}]` : ` [${o.memberCount} members]`;
+          return `- ${o.name} (${o.type}${statusTag}): ${o.description}${goalsStr}${structureStr}${stats ? ` [${stats}]` : ''}${membersStr}`;
         }).join('\n')
       : 'No organizations established yet.';
 
