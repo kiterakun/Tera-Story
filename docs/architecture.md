@@ -23,8 +23,7 @@ World  (totalArea, areaUnit)
 
 ```
 prepareChapterGeneration
-  → ensureMapExists (đồng bộ)
-  → buildWorldSnapshot (tất định, LOD L0–L3, có ID)
+  → buildWorldSnapshot (tất định, persist vào generation state để resume dùng lại đúng bản này)
   → context phase   (Context agent: diễn giải → outline/scene/activeChars)
   → writing phase   (Writer Pass 1: prose, có GEOGRAPHY + status)
   → tools phase     (Writer Pass 2: game state + generateChoices, có LOCATION GRAPH)

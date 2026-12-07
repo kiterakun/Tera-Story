@@ -25,6 +25,37 @@ export async function generateChapter(playthroughId: string, choice: string): Pr
   return res.data;
 }
 
+/** Raw-fetch POST for SSE streams with one transparent token refresh on 401
+ *  (mirrors the axios interceptor in api.ts). Cookie auth still flows via
+ *  credentials; the Bearer header is refreshed for the retry. */
+async function fetchStreamWithRefresh(url: string, body: unknown, signal: AbortSignal): Promise<Response> {
+  const doFetch = () => {
+    const bearerToken = useAuthStore.getState().token;
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+      },
+      credentials: 'include',
+      body: JSON.stringify(body),
+      signal,
+    });
+  };
+
+  let response = await doFetch();
+  if (response.status === 401) {
+    try {
+      const refreshed = await api.post<{ token: string }>('/auth/refresh');
+      useAuthStore.setState({ token: refreshed.data.token, isAuthenticated: true });
+      response = await doFetch();
+    } catch {
+      // Refresh failed — surface the original 401 response to the caller.
+    }
+  }
+  return response;
+}
+
 /**
  * SSE streaming chapter generation.
  * Returns an object with a cancel function and emits callbacks:
@@ -53,19 +84,8 @@ export function generateChapterStream(
   // NOTE: raw `fetch` is required here (not the shared axios client) because
   // this endpoint streams Server-Sent Events and we read `response.body`
   // incrementally. The browser axios adapter (XHR) buffers the whole body and
-  // cannot stream, so SSE must use fetch.
-  const bearerToken = useAuthStore.getState().token;
-
-  fetch(`${baseUrl}/story/generate-stream`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
-    },
-    credentials: 'include',
-    body: JSON.stringify({ playthroughId, choice }),
-    signal: controller.signal,
-  })
+  // cannot stream, so SSE must use fetch (with one 401 refresh retry).
+  fetchStreamWithRefresh(`${baseUrl}/story/generate-stream`, { playthroughId, choice }, controller.signal)
     .then(async (response) => {
       if (!response.ok) {
         const err = await response.json().catch(() => ({ error: 'Stream failed' }));
@@ -219,20 +239,10 @@ export function resumeChapterStream(
 ): { cancel: () => void } {
   const controller = new AbortController();
   const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-  const bearerToken = useAuthStore.getState().token;
 
   // NOTE: raw `fetch` (not axios) — SSE streaming needs `response.body`
   // incremental reads; the browser axios/XHR adapter cannot stream.
-  fetch(`${baseUrl}/story/resume`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
-    },
-    credentials: 'include',
-    body: JSON.stringify({ playthroughId }),
-    signal: controller.signal,
-  })
+  fetchStreamWithRefresh(`${baseUrl}/story/resume`, { playthroughId }, controller.signal)
     .then(async (response) => {
       if (!response.ok) {
         const err = await response.json().catch(() => ({ error: 'Resume failed' }));

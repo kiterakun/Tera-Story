@@ -32,7 +32,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **879 test / 110 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **862 test / 108 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

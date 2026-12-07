@@ -25,10 +25,6 @@ vi.mock('../../components/ChapterNav', () => ({
   default: () => <div data-testid="chapter-nav" />,
 }));
 
-vi.mock('../../components/RPGPanel', () => ({
-  default: () => <div data-testid="rpg-panel" />,
-}));
-
 vi.mock('../../stores/storyStore', () => ({
   useStoryStore: () => ({ world: null }),
 }));
@@ -41,8 +37,6 @@ vi.mock('react-router-dom', async () => {
 const baseProps = {
   navOpen: false,
   setNavOpen: vi.fn(),
-  rpgOpen: false,
-  setRpgOpen: vi.fn(),
   chapters: [],
   goToChapter: vi.fn(),
   isOnLatest: false,
@@ -57,18 +51,6 @@ const baseProps = {
   isLatestToolsFailed: false,
   isNewGame: false,
   handleBeginStory: vi.fn(),
-  rpgTab: 'stats' as const,
-  setRpgTab: vi.fn(),
-  tabLabels: { stats: 'Stats', inventory: 'Items', relations: 'Relations' },
-  protagonist: null,
-  sortedNpcs: [],
-  sortedItems: [],
-  sortedSpecialItems: [],
-  characters: [],
-  relationships: [],
-  setDetailEntity: vi.fn(),
-  setIsRelationshipModalOpen: vi.fn(),
-  isRelationshipModalOpen: false,
 };
 
 describe('ReaderMobileNav drawers (W2-S06)', () => {
@@ -89,12 +71,6 @@ it('renders no bottom bar — the shell owns the context action bar', () => {
     render(<ReaderMobileNav {...baseProps} navOpen={true} />);
     expect(screen.getByRole('dialog', { name: /Điều hướng chương/i })).toBeInTheDocument();
     expect(screen.getByTestId('chapter-nav')).toBeInTheDocument();
-  });
-
-  it('opens the RPG drawer when rpgOpen is true', () => {
-    render(<ReaderMobileNav {...baseProps} rpgOpen={true} />);
-    expect(screen.getByRole('dialog', { name: /Bảng RPG/i })).toBeInTheDocument();
-    expect(screen.getByTestId('rpg-panel')).toBeInTheDocument();
   });
 
   it('closes a drawer through onClose', () => {

@@ -220,7 +220,9 @@ async function createNodeTree(
     neighbors: [],
     connectedNodeIds: input.connectedNodeIds ?? [],
     portalEdgeIds: input.portalEdgeIds ?? [],
-    status: input.status ?? 'known',
+    // World-level geography starts undiscovered (the player finds it in play);
+    // playthrough-scoped nodes are created because the story reached them.
+    status: input.status ?? (playthroughId ? 'known' : 'undiscovered'),
     mandatory,
     dynamicStats: normalizeDynamicStats(input.dynamicStats),
     createdInChapterId: chapterId,

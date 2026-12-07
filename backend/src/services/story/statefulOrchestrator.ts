@@ -525,12 +525,22 @@ async function runGenerationFromState(
   const language = settings.language;
 
   // Build the deterministic snapshot once for this chapter (shared by context +
-  // both writer passes).
-  const snapshot = await buildWorldSnapshot({
-    playthroughId: state.playthroughId.toString(),
-    playerChoice: state.playerChoice,
-    language,
-  });
+  // both writer passes). On resume, REUSE the persisted snapshot: the cached
+  // context output was derived from it, and rebuilding would mix in mutations
+  // from a partially-run tools phase.
+  let snapshot = state.snapshot ?? undefined;
+  if (!snapshot) {
+    snapshot = await buildWorldSnapshot({
+      playthroughId: state.playthroughId.toString(),
+      playerChoice: state.playerChoice,
+      language,
+    });
+    try {
+      await stateService.persistSnapshot(state._id.toString(), snapshot);
+    } catch (persistErr) {
+      console.error('[StatefulOrchestrator] Failed to persist snapshot (continuing in-memory):', persistErr);
+    }
+  }
 
   // Update running state snapshot for manual retries
   if (reloadSettings) {

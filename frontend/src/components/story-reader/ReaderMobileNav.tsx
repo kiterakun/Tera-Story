@@ -1,20 +1,11 @@
-import type { Dispatch, SetStateAction } from 'react';
 import { MobileDrawer } from '../MobileDrawer';
 import ChapterNav from '../ChapterNav';
-import RPGDrawer from '../RPGDrawer';
 import type { Chapter } from '../../types/story';
 import { useTranslation } from '../../i18n';
-import { useStoryStore } from '../../stores/storyStore';
-import type { EntityData } from '../EntityDetailModal';
-import type { Relationship, Character, Item, SpecialItem } from '../../types';
-
-type RpgTab = 'stats' | 'inventory' | 'relations';
 
 interface ReaderMobileNavProps {
   navOpen: boolean;
   setNavOpen: (open: boolean) => void;
-  rpgOpen: boolean;
-  setRpgOpen: (open: boolean) => void;
   chapters: Chapter[];
   goToChapter: (idx: number) => void;
   isOnLatest: boolean;
@@ -30,26 +21,16 @@ interface ReaderMobileNavProps {
   isLatestToolsFailed: boolean;
   isNewGame: boolean;
   handleBeginStory: () => void;
-  // RPG Panel props
-  rpgTab: RpgTab;
-  setRpgTab: Dispatch<SetStateAction<RpgTab>>;
-  tabLabels: Record<string, string>;
-  protagonist: Character | null;
-  sortedNpcs: Character[];
-  sortedItems: Item[];
-  sortedSpecialItems: SpecialItem[];
-  characters: Character[];
-  relationships: Relationship[];
-  setDetailEntity: Dispatch<SetStateAction<EntityData | null>>;
-  setIsRelationshipModalOpen: Dispatch<SetStateAction<boolean>>;
-  isRelationshipModalOpen: boolean;
 }
 
+/**
+ * Mobile chapter-navigation drawer for the reader. (The former RPG drawer
+ * was unreachable — nothing ever set it open; game state lives in the
+ * GamePanel opened from the shell context bar.)
+ */
 export function ReaderMobileNav({
   navOpen,
   setNavOpen,
-  rpgOpen,
-  setRpgOpen,
   chapters,
   goToChapter,
   isOnLatest,
@@ -65,43 +46,11 @@ export function ReaderMobileNav({
   isLatestToolsFailed,
   isNewGame,
   handleBeginStory,
-  rpgTab,
-  setRpgTab,
-  tabLabels,
-  protagonist,
-  sortedNpcs,
-  sortedItems,
-  sortedSpecialItems,
-  characters,
-  relationships,
-  setDetailEntity,
-  setIsRelationshipModalOpen,
-  isRelationshipModalOpen
 }: ReaderMobileNavProps) {
   const t = useTranslation();
-  const world = useStoryStore((state) => state.world);
 
   return (
     <>
-      {/* Mobile RPG drawer (Phase 5 RPGDrawer, uses Drawer primitive) */}
-      <RPGDrawer
-        open={rpgOpen}
-        onClose={() => setRpgOpen(false)}
-        rpgTab={rpgTab}
-        setRpgTab={setRpgTab}
-        tabLabels={tabLabels}
-        protagonist={protagonist}
-        sortedNpcs={sortedNpcs}
-        sortedItems={sortedItems}
-        sortedSpecialItems={sortedSpecialItems}
-        characters={characters}
-        relationships={relationships}
-        setDetailEntity={setDetailEntity}
-        setIsRelationshipModalOpen={setIsRelationshipModalOpen}
-        isRelationshipModalOpen={isRelationshipModalOpen}
-        resourceTemplates={world?.resourceTemplates}
-      />
-
       {/* Mobile chapter navigation drawer (slides from left) */}
       <MobileDrawer
         isOpen={navOpen}
@@ -132,9 +81,7 @@ export function ReaderMobileNav({
       {/* No bottom bar here: `Layout` renders `MobileContextNav` (the
           shell-level playthrough context action bar from W1-S03), which
           already owns the bottom slot on <md. A second reader-owned bar
-          used to sit at the same fixed position until lg and covered it.
-          The chapter / RPG drawers above are still reachable from that
-          bar's "Read" and "Tools" entries. */}
+          used to sit at the same fixed position until lg and covered it. */}
     </>
   );
 }

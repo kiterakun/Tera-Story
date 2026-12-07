@@ -10,8 +10,8 @@ context → writing → tools → post_effects → travel → complete
 `prepareChapterGeneration` (chapterPreparation.ts): verify ownership + active, yêu cầu protagonist, load/create UserSettings, xác định arc hiện tại, tạo placeholder chapter (`status:'generating'`).
 
 ## Trước vòng lặp phase
-- `ensureMapExists(playthrough, registry)` — **await** (đồng bộ). Nếu chưa có continent → `generateWorldMap`.
-- `buildWorldSnapshot(...)` — build 1 lần, dùng cho mọi phase.
+- (Bản đồ tối thiểu của world đã được seed lúc tạo lượt chơi — `ensureWorldMapSeeded` ở spawn; pipeline chương không còn bước ensure riêng.)
+- `buildWorldSnapshot(...)` — build 1 lần, persist vào `ChapterGenerationState.snapshot` và dùng lại khi resume; dùng cho mọi phase.
 - Pre-flight context window: nếu token arc gần nhất ≥ 0.7 × contextWindow → `awaiting_user` (`arc_context_full`).
 
 ## Các phase

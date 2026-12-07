@@ -173,7 +173,7 @@ export async function getDailyStatus(
   const weekStart = getWeekStartDateString(today);
   const monthStart = `${today.slice(0, 7)}-01`;
 
-  const [todayLogin, lastLogin, longestAgg, weekLogins, freeze, quests, monthLogins] =
+  const [todayLogin, lastLogin, longestAgg, weekLogins, freeze, quests, monthLogins, userDoc] =
     await Promise.all([
       DailyLogin.findOne({ userId, date: today }).lean(),
       DailyLogin.findOne({ userId }).sort({ date: -1 }).lean(),
@@ -202,6 +202,7 @@ export async function getDailyStatus(
       })
         .select('date')
         .lean(),
+      User.findById(userId).select('longestStreak').lean(),
     ]);
 
   const todayClaimed = !!todayLogin;
@@ -226,8 +227,12 @@ export async function getDailyStatus(
       if (!bridged) currentStreak = 0;
     }
   }
-  const longestStreak =
-    longestAgg.length > 0 ? (longestAgg[0]?.maxStreak ?? 0) : 0;
+  // Persisted longestStreak wins so the 30-day login purge cannot shrink
+  // history; the aggregate remains as a fallback for pre-field users.
+  const longestStreak = Math.max(
+    userDoc?.longestStreak ?? 0,
+    longestAgg.length > 0 ? (longestAgg[0]?.maxStreak ?? 0) : 0,
+  );
 
   // Week progress: Monday-Sunday boolean array
   const weekDates = new Set(weekLogins.map((l) => l.date));
@@ -354,11 +359,30 @@ export async function claimDaily(
     throw err;
   }
 
-  // Mirror the current login streak onto the user (drives streak achievements).
+  // Mirror the current login streak onto the user (drives streak achievements),
+  // and persist longestStreak so history survives the 30-day login purge.
   try {
-    await User.findByIdAndUpdate(userId, { $set: { loginStreak: streak } });
+    await User.findByIdAndUpdate(userId, {
+      $set: { loginStreak: streak },
+      $max: { longestStreak: streak },
+    });
   } catch (uErr) {
     console.error('Failed to set loginStreak:', uErr);
+  }
+
+  // Completing a full week (streak multiple of 7) grants a streak freeze for
+  // the current week — this is the only source of freezes.
+  if (streak % 7 === 0) {
+    try {
+      const weekStart = getWeekStartDateString(today);
+      await StreakFreeze.findOneAndUpdate(
+        { userId, weekStart },
+        { $inc: { available: 1 }, $setOnInsert: { userId, weekStart, usedDates: [] } },
+        { upsert: true },
+      );
+    } catch (fErr) {
+      console.error('Failed to grant streak freeze:', fErr);
+    }
   }
 
   // Award base XP
@@ -370,7 +394,27 @@ export async function claimDaily(
     milestoneXpResult = await addXp(userId, milestoneBonus, 'daily_login');
   }
 
-  const totalXpEarned = reward.xp + (milestoneBonus ?? 0);
+  // Apply the day's bonus for real: rare_card_chance pays bonus XP, the
+  // title/badge bonuses are worn on the profile (User.title/badge).
+  let bonusXp = 0;
+  if (reward.bonus === 'rare_card_chance') {
+    bonusXp = 25;
+    await addXp(userId, bonusXp, 'daily_login');
+  }
+  const profileUpdates: Record<string, string> = {};
+  if (reward.bonus === 'title_devoted') profileUpdates.title = 'title_devoted';
+  if (reward.bonus === 'badge_week_warrior') profileUpdates.badge = 'badge_week_warrior';
+  if (milestoneBadge) profileUpdates.badge = milestoneBadge;
+  if (milestoneTitle) profileUpdates.title = milestoneTitle;
+  if (Object.keys(profileUpdates).length > 0) {
+    try {
+      await User.findByIdAndUpdate(userId, { $set: profileUpdates });
+    } catch (uErr) {
+      console.error('Failed to apply daily title/badge:', uErr);
+    }
+  }
+
+  const totalXpEarned = reward.xp + (milestoneBonus ?? 0) + bonusXp;
   const leveledUp = baseXpResult.leveledUp || (milestoneXpResult?.leveledUp ?? false);
   const finalLevel = milestoneXpResult?.newLevel ?? baseXpResult.newLevel;
 

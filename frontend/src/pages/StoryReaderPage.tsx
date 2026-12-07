@@ -127,8 +127,6 @@ export default function StoryReaderPage() {
   const [backendGenerating, setBackendGenerating] = useState(false);
   const [isNewGame, setIsNewGame] = useState(false);
   const [currentChapterIdx, setCurrentChapterIdx] = useState(-1); // -1 = latest
-  const [rpgTab, setRpgTab] = useState<'stats' | 'inventory' | 'relations'>('stats');
-  const [rpgOpen, setRpgOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [detailEntity, setDetailEntity] = useState<EntityData | null>(null);
   const [contextTokens, setContextTokens] = useState<number | null>(null);
@@ -190,12 +188,6 @@ export default function StoryReaderPage() {
   const sortedNpcs = [...npcs].sort((a, b) => ((a.status || 'active') === 'active' ? 0 : 1) - ((b.status || 'active') === 'active' ? 0 : 1));
   const sortedItems = [...items].sort((a, b) => ((a.status || 'active') === 'active' ? 0 : 1) - ((b.status || 'active') === 'active' ? 0 : 1));
   const sortedSpecialItems = [...specialItems].sort((a, b) => ((a.status || 'active') === 'active' ? 0 : 1) - ((b.status || 'active') === 'active' ? 0 : 1));
-
-  const tabLabels = {
-    stats: t.storyReader.statsTab,
-    inventory: t.storyReader.inventoryTab,
-    relations: t.storyReader.relationshipsTab,
-  };
 
   // The owning world id for links. `useParams` only carries a
   // `playthroughId` on `/play/:id`, so the world segment is resolved
@@ -853,8 +845,6 @@ export default function StoryReaderPage() {
       <ReaderMobileNav
         navOpen={navOpen}
         setNavOpen={setNavOpen}
-        rpgOpen={rpgOpen}
-        setRpgOpen={setRpgOpen}
         chapters={chapters}
         goToChapter={goToChapter}
         isOnLatest={isOnLatest}
@@ -870,18 +860,6 @@ export default function StoryReaderPage() {
         isLatestToolsFailed={isLatestToolsFailed}
         isNewGame={isNewGame}
         handleBeginStory={handleBeginStory}
-        rpgTab={rpgTab}
-        setRpgTab={setRpgTab}
-        tabLabels={tabLabels}
-        protagonist={protagonist}
-        sortedNpcs={sortedNpcs}
-        sortedItems={sortedItems}
-        sortedSpecialItems={sortedSpecialItems}
-        characters={characters}
-        relationships={relationships}
-        setDetailEntity={setDetailEntity}
-        setIsRelationshipModalOpen={setIsRelationshipModalOpen}
-        isRelationshipModalOpen={isRelationshipModalOpen}
       />
 
       {/* Panels + modals. The playthrough map / event log / game panel are

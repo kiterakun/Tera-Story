@@ -27,7 +27,7 @@ Tera-Story/
 
 ## CORE SYSTEMS (tóm tắt — chi tiết ở docs/features/story-system/)
 - **WorldSnapshot**: nguồn sự thật tất định, build 1 lần/chương, LOD L0–L3, dùng chung Context + Writer P1/P2.
-- **Luồng**: prepare → ensureMapExists(await) → buildSnapshot → context → writing → tools → post_effects → travel → complete.
+- **Luồng**: prepare → buildSnapshot (persist để resume dùng lại) → context → writing → tools → post_effects → travel → complete.
 - **Map**: cây MapNode đa tầng (multiverse/world/planet/super-continent/region/location); `area` ước lượng theo `areaUnit` (region triệu km² → super-continent/planet tỷ km²; world/multiverse unbounded), pos [0,1] lồng, neighbor đối xứng; undiscovered = tồn tại nhưng player chưa biết; di chuyển Dijkstra tier-aware (cha→con rẻ, high-tier/cross-branch = không gian vũ trụ `SPACE_KM`, chỉ range 0/teleport vượt) + portal edge; **rào cản tạo node**: không vượt trần world, đúng 1 bậc dưới cha, cha cùng world.
 - **Context/Writer**: Context diễn giải; Writer P1 viết prose (có GEOGRAPHY + status); Writer P2 tools + choices (có LOCATION GRAPH ID). Cả 3 dùng chung `mapTreeRender.buildMapGeographyBlock()` → in **toàn bộ cây map** + dynamicStats/mandatory của node hiện tại, tổ tiên và node cùng bậc.
 - **Dynamic stats**: number/text/progress/enum/pool/object; init từ resourceTemplates/locationResourceTemplates/organizationTemplates.
@@ -75,7 +75,7 @@ cd frontend && npm run dev | build | lint | test
 
 ## NOTES
 - CI: GitHub Actions (lint+test+build, Node 22).
-- Backend tests: MongoDB Memory Server. **Backend 755 test / 67 files; Frontend 879 test / 110 files.**
+- Backend tests: MongoDB Memory Server. **Backend 755 test / 67 files; Frontend 862 test / 108 files.**
 - Per-user provider keys từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`).
 - i18n EN/VI custom hook. **MỌI chuỗi hiển thị cho người dùng PHẢI qua `t.*` (i18n), KHÔNG hardcode chuỗi (kể cả tiếng Việt) trong component.** Thêm key ở `i18n/en/*` (nguồn chuẩn) + `i18n/vi/*` (khớp shape). Placeholder như `{name}` dùng `.replace('{name}', …)`.
 - **Khi đổi code: cập nhật docs/ + AGENTS.md; docs và codebase luôn khớp.**

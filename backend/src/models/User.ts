@@ -41,6 +41,9 @@ export interface IUserDocument extends Document {
   totalEchoesResolved?: number;
   totalSpecialItems?: number;
   loginStreak?: number;
+  longestStreak?: number;
+  title?: string;
+  badge?: string;
   xpHistory?: IXpHistoryEntry[];
   // Social profile (Phase 3)
   displayName?: string;
@@ -115,6 +118,9 @@ const UserSchema = new Schema<IUserDocument>(
     totalEchoesResolved: { type: Number, default: 0, min: 0 },
     totalSpecialItems: { type: Number, default: 0, min: 0 },
     loginStreak: { type: Number, default: 0, min: 0 },
+    longestStreak: { type: Number, default: 0, min: 0 },
+    title: { type: String, default: '' },
+    badge: { type: String, default: '' },
     xpHistory: [
       {
         _id: false,

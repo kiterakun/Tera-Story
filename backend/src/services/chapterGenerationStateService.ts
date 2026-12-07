@@ -196,6 +196,18 @@ export async function cacheContextOutput(
   });
 }
 
+/** Persist the deterministic snapshot for a chapter generation so resumes
+ *  reuse the same world state the cached context output was derived from
+ *  (rebuilding on resume could mix post-tool mutations into a pre-tool outline). */
+export async function persistSnapshot(
+  stateId: string,
+  snapshot: import('../types/agent.types').IWorldSnapshot
+): Promise<void> {
+  await ChapterGenerationState.findByIdAndUpdate(stateId, {
+    $set: { snapshot },
+  });
+}
+
 export function getNextPhase(phase: GenerationPhase): GenerationPhase | null {
   const idx = PHASE_ORDER.indexOf(phase);
   return idx >= 0 && idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1]! : null;

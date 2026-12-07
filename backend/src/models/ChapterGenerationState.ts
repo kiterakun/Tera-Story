@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
-import type { IContextOutput } from '../types/agent.types';
+import type { IContextOutput, IWorldSnapshot } from '../types/agent.types';
 import type { IAISettings } from '../types/user.types';
 
 export type GenerationPhase =
@@ -51,6 +51,9 @@ export interface IChapterGenerationStateDocument extends Document {
   userRetryCount: number;
   modelSnapshot: IAISettings;
   contextOutput?: IContextOutput;
+  /** Deterministic snapshot built for this chapter — persisted so a resume
+   *  reuses the EXACT state the context outline was derived from. */
+  snapshot?: IWorldSnapshot | null;
   appliedEffects?: string[];
   error?: {
     message: string;
@@ -161,6 +164,7 @@ const ChapterGenerationStateSchema = new Schema<IChapterGenerationStateDocument>
     userRetryCount: { type: Number, default: 0 },
     modelSnapshot: { type: Schema.Types.Mixed, required: true },
     contextOutput: { type: Schema.Types.Mixed },
+    snapshot: { type: Schema.Types.Mixed, default: undefined },
     appliedEffects: { type: [String], default: [] },
     error: { type: GenerationErrorSchema },
     completedAt: { type: Date },

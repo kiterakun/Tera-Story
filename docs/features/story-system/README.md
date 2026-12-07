@@ -6,7 +6,7 @@
 
 | Thành phần | File | Vai trò |
 |---|---|---|
-| Orchestrator | `backend/src/services/story/statefulOrchestrator.ts` | State machine: context→writing→tools→post_effects→travel→complete; retry/resume; ensureMapExists; buildWorldSnapshot |
+| Orchestrator | `backend/src/services/story/statefulOrchestrator.ts` | State machine: context→writing→tools→post_effects→travel→complete; retry/resume; buildWorldSnapshot (persist khi resume) |
 | Chuẩn bị chương | `backend/src/services/story/chapterPreparation.ts` | Validate ownership, protagonist, settings, arc, tạo placeholder chapter |
 | WorldSnapshot | `backend/src/services/story/worldSnapshot.ts` | Lắp ráp dữ liệu tất định (LOD L0–L3) từ DB |
 | Map geometry | `backend/src/services/story/mapGeometry.ts` | direction, adjacency matrix, invariants (area là ước lượng) |

@@ -101,6 +101,7 @@ describe('mapAgent multiverse', () => {
       const regionNode = all.find((n) => n.tierType === 'region')!;
 
       expect(worldNode.level).toBe(1); // absolute tier index: world = 1
+      expect(worldNode.status).toBe('undiscovered'); // world geography starts undiscovered
       expect(worldNode.parentId).toBeNull();
       expect(worldNode.area).toBeUndefined(); // unbounded top tier carries no area
       expect(planetNode.parentId?.toString()).toBe(worldNode._id.toString());

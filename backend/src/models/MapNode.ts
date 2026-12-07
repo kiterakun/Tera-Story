@@ -138,7 +138,9 @@ const MapNodeSchema = new Schema<IMapNodeDocument>(
     status: {
       type: String,
       enum: ['undiscovered', 'known', 'visited', 'cleared', 'traveling'],
-      default: 'known',
+      // World geography starts undiscovered; playthrough-scoped creation
+      // (spawn / in-story) explicitly defaults to 'known' in mapAgent.
+      default: 'undiscovered',
     },
     mandatory: {
       type: Schema.Types.Mixed,
