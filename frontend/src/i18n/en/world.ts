@@ -81,6 +81,8 @@ export default {
     creating: 'Creating...',
     cancelCreate: 'Cancel',
     createPlaythrough: 'Create',
+    spawnRegionLabel: 'Starting area',
+    spawnRegionGeneratedHint: 'No starting areas yet — one will be generated under the world root when you create the playthrough.',
     failedToCreatePlaythrough: 'Failed to create playthrough',
     noPlaythroughsYet: 'No playthroughs in this world yet.',
     startJourneyHint: 'Start a journey to begin your adventure.',

@@ -213,9 +213,50 @@ describe('Playthrough creation (seed + spawn)', () => {
     expect(tree.body.data.locked).toBe(false);
   });
 
-  it('rolls back the playthrough when spawning fails (no orphan left behind)', async () => {
+  it('POST /api/worlds/:worldId/playthroughs spawns under the safest region of the chosen branch', async () => {
+    const w = await agent.post('/api/worlds').send({ name: 'Branch Spawn World', genre: 'fantasy', mapScale: 'planet' });
+    const wid = w.body.world._id as string;
+    const planet = await MapNode.create({
+      worldId: wid, parentId: null, playthroughId: null, level: 2, tierType: 'planet',
+      name: 'Prime', description: '', pos: { x: 0.5, y: 0.5 }, area: 510, areaUnit: 'triệu km²', status: 'known',
+      mandatory: { climate: 'Temperate', environment: 'Forests', dangerLevel: 2, population: 1000000 },
+    });
+    const regionMandatory = (dangerLevel: number) => ({
+      terrainType: 'Hills', dangerLevel, resources: ['Timber'], controllingFaction: 'Local authorities',
+    });
+    await MapNode.create({
+      worldId: wid, parentId: planet._id, playthroughId: null, level: 3, tierType: 'region',
+      name: 'Ashlands', description: '', pos: { x: 0.3, y: 0.3 }, area: 9, areaUnit: 'triệu km²', status: 'known',
+      mandatory: regionMandatory(9),
+    });
+    const safe = await MapNode.create({
+      worldId: wid, parentId: planet._id, playthroughId: null, level: 3, tierType: 'region',
+      name: 'Safeharbor', description: '', pos: { x: 0.7, y: 0.7 }, area: 4, areaUnit: 'triệu km²', status: 'known',
+      mandatory: regionMandatory(2),
+    });
+
+    // Anchor = the planet (a node under the world root): system picks the safe region.
+    const res = await agent.post(`/api/worlds/${wid}/playthroughs`).send({ name: 'Branch Run', spawnNodeId: planet._id.toString() });
+    expect(res.status).toBe(201);
+    const spawn = await MapNode.findById(res.body.playthrough.currentNodeId).lean();
+    expect(spawn?.tierType).toBe('location');
+    expect(spawn?.parentId?.toString()).toBe(safe._id.toString());
+  });
+
+  it('POST /api/worlds/:worldId/playthroughs rejects an invalid spawnNodeId without creating a playthrough', async () => {
+    const w = await agent.post('/api/worlds').send({ name: 'Invalid Spawn World', genre: 'fantasy', mapScale: 'planet' });
+    const wid = w.body.world._id as string;
+    const res = await agent
+      .post(`/api/worlds/${wid}/playthroughs`)
+      .send({ name: 'Nowhere Run', spawnNodeId: new mongoose.Types.ObjectId().toString() });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/does not exist/);
+    expect(await Playthrough.countDocuments({ worldId: wid })).toBe(0);
+  });
+
+  it('spawns under a region when the picked anchor is the planet above it', async () => {
     const world = await World.create({
-      name: 'Bad Spawn World',
+      name: 'Anchor Spawn World',
       genre: 'fantasy',
       userId,
       mapScale: 'planet',
@@ -228,10 +269,14 @@ describe('Playthrough creation (seed + spawn)', () => {
     const before = await Playthrough.countDocuments({ worldId: world._id });
     const res = await agent
       .post(`/api/worlds/${world._id}/playthroughs`)
-      .send({ name: 'Doomed Run', spawnNodeId: String(planet._id) });
+      .send({ name: 'Anchored Run', spawnNodeId: String(planet._id) });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    const spawn = await MapNode.findById(res.body.playthrough.currentNodeId).lean();
+    expect(spawn?.tierType).toBe('location');
+    const parent = await MapNode.findById(spawn?.parentId).lean();
+    expect(parent?.tierType).toBe('region');
     const after = await Playthrough.countDocuments({ worldId: world._id });
-    expect(after).toBe(before);
+    expect(after).toBe(before + 1);
   });
 });

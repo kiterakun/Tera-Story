@@ -7,10 +7,9 @@ import { World } from '../models/World';
 import { generateChronicleCache } from '../services/chronicleService';
 import { checkAchievements } from '../services/achievementService';
 import { addXp, XP_REWARDS } from '../services/progressionService';
-import { upsertMapNodes, ensureWorldMapSeeded, generateSpawnLocation } from '../agents/mapAgent';
+import { upsertMapNodes, ensureWorldMapSeeded, generateSpawnLocation, resolveSpawnParent } from '../agents/mapAgent';
 import { UserSettings } from '../models/UserSettings';
 import { createUserProviderRegistry } from '../providers/registry';
-import { MapNode } from '../models/MapNode';
 import { Chapter } from '../models/Chapter';
 import { CombatEncounter } from '../models/CombatEncounter';
 import { AppError } from '../utils/AppError';
@@ -113,6 +112,19 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
     }
     await ensureWorldMapSeeded(String(worldId), seedOpts);
 
+    // Resolve the spawn REGION before creating anything: the user's picked
+    // node (e.g. a planet under the world root) anchors the search — the
+    // safest region at/below it wins, and missing tiers are generated down
+    // to a region. Invalid explicit picks throw 400 here, before any
+    // playthrough document exists.
+    const spawnParent = await resolveSpawnParent(
+      String(worldId),
+      typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined,
+      seedOpts?.model
+        ? { ...seedOpts, signal: AbortSignal.timeout(20_000) }
+        : { language: seedSettings?.language ?? 'en' },
+    );
+
     const created = await Playthrough.create({
       name: req.body.name,
       worldId,
@@ -121,14 +133,9 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
     });
     createdPlaythroughId = created._id.toString();
 
-    // Spawn: create the starting `location` node under the deepest world-level
-    // node (exactly one tier below it) and point currentNodeId at it.
-    const deepest = await MapNode.find({ worldId, playthroughId: null }).sort({ level: -1 }).limit(1).lean();
-    const parentId =
-      (typeof req.body.spawnNodeId === 'string' ? req.body.spawnNodeId : undefined) ?? deepest[0]?._id.toString();
-    if (!parentId) {
-      throw new AppError('World map is empty — cannot determine a spawn point.', 400);
-    }
+    // Spawn: create the starting `location` node under the resolved region
+    // (exactly one tier below it) and point currentNodeId at it.
+    const parentId = spawnParent._id.toString();
     // Generate a grounded starting place from world + parent context (real
     // name/mandatory metrics) instead of hardcoded placeholders; any failure
     // falls back to the generic spec so spawning never blocks on the LLM.
@@ -138,7 +145,7 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
       mandatory: { type: 'Starting point', population: 0, defense: 0, leader: '' },
     };
     try {
-      const parent = await MapNode.findById(parentId).select('name tierType description mandatory').lean();
+      const parent = spawnParent;
       const settings = seedSettings;
       if (parent && settings?.aiSettings) {
         const registry = createUserProviderRegistry(settings.aiSettings);

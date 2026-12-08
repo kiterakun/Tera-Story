@@ -8,12 +8,14 @@ vi.mock('../../lib/toast', () => ({
   showError: vi.fn(),
 }));
 
-const { listPlaythroughsMock, listCharactersMock, listOrganizationsMock, updateWorldMock, useWorldStore } = vi.hoisted(() => ({
+const { listPlaythroughsMock, listCharactersMock, listOrganizationsMock, updateWorldMock, useWorldStore, getMapTreeMock, createPlaythroughMock } = vi.hoisted(() => ({
   listPlaythroughsMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
   listCharactersMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
   listOrganizationsMock: vi.fn(async (...args: unknown[]) => { void args; return [] as Array<Record<string, unknown>>; }),
   updateWorldMock: vi.fn(async (...args: unknown[]) => { void args; return {} as Record<string, unknown>; }),
   useWorldStore: vi.fn(),
+  getMapTreeMock: vi.fn(async (...args: unknown[]) => { void args; return { scale: 'world', nodes: [] } as Record<string, unknown>; }),
+  createPlaythroughMock: vi.fn(async (...args: unknown[]) => { void args; return { _id: 'pt-new' } as Record<string, unknown>; }),
 }));
 
 vi.mock('../../services/worldApi', () => ({
@@ -26,9 +28,13 @@ vi.mock('../../stores/worldStore', () => ({
 
 vi.mock('../../services/playthroughApi', () => ({
   listPlaythroughs: (...args: unknown[]) => listPlaythroughsMock(...args),
-  createPlaythrough: vi.fn(),
+  createPlaythrough: (...args: unknown[]) => createPlaythroughMock(...args),
   deletePlaythrough: vi.fn(),
   listCharacters: (...args: unknown[]) => listCharactersMock(...args),
+}));
+
+vi.mock('../../services/mapApi', () => ({
+  getMapTree: (...args: unknown[]) => getMapTreeMock(...args),
 }));
 
 vi.mock('../../services/organizationApi', () => ({
@@ -98,6 +104,8 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     listPlaythroughsMock.mockResolvedValue([]);
     listCharactersMock.mockResolvedValue([]);
     listOrganizationsMock.mockResolvedValue([]);
+    getMapTreeMock.mockResolvedValue({ scale: 'world', nodes: [] });
+    createPlaythroughMock.mockResolvedValue({ _id: 'pt-new' });
     setWorld(true);
   });
 
@@ -171,9 +179,20 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     });
   });
 
-  it('opens the create-playthrough modal with labelled fields', async () => {
+  it('opens the create-playthrough modal with labelled fields and defaults the spawn picker to the safest branch', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup();
+    const regionMandatory = (dangerLevel: number) => ({ terrainType: 'Hills', dangerLevel, resources: [], controllingFaction: '' });
+    getMapTreeMock.mockResolvedValue({
+      scale: 'world',
+      nodes: [
+        { _id: 'root', parentId: null, tierType: 'world', name: 'Aether', mandatory: {} },
+        { _id: 'ember', parentId: 'root', tierType: 'planet', name: 'Ember Prime', mandatory: {} },
+        { _id: 'verdant', parentId: 'root', tierType: 'planet', name: 'Verdant Prime', mandatory: {} },
+        { _id: 'ashlands', parentId: 'ember', tierType: 'region', name: 'Ashlands', mandatory: regionMandatory(9) },
+        { _id: 'meadowlands', parentId: 'verdant', tierType: 'region', name: 'Meadowlands', mandatory: regionMandatory(2) },
+      ],
+    });
 
     renderWorldDetail();
     await user.click(screen.getByRole('tab', { name: 'Playthroughs' }));
@@ -182,6 +201,18 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toBeInTheDocument();
     expect(screen.getByLabelText(/Playthrough Name/)).toBeInTheDocument();
+
+    // Picker lists direct children of the root; default = branch holding the safest region.
+    const spawnSelect = await screen.findByLabelText(/Starting area/);
+    await waitFor(() => {
+      expect(spawnSelect).toHaveValue('verdant');
+    });
+
+    await user.type(screen.getByLabelText(/Playthrough Name/), 'Branch Run');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(createPlaythroughMock).toHaveBeenCalledWith('world-1', 'Branch Run', undefined, 'verdant');
+    });
   });
 
   it('opens the edit-world modal with labelled fields', async () => {

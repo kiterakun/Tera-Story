@@ -500,6 +500,21 @@ export async function upsertMapNodes(params: {
   return { nodeIds: created, errors };
 }
 
+const GENERIC_TIER_NAMES: Partial<Record<MapTierType, string>> = {
+  world: 'Known World',
+  planet: 'Prime Planet',
+  'super-continent': 'Central Super-continent',
+  region: 'Central Region',
+};
+
+const GENERIC_TIER_DESCRIPTIONS: Partial<Record<MapTierType, string>> = {
+  multiverse: 'The whole multiverse — every reality known to this world.',
+  world: 'The known world, holding many lands and peoples.',
+  planet: 'A single planet with continents, oceans and varied climates.',
+  'super-continent': 'One vast super-continent of many lands.',
+  region: 'A broad region of varied terrain and settlements.',
+};
+
 function seedMandatory(tierType: MapTierType): Record<string, unknown> {
   switch (tierType) {
     case 'planet':
@@ -622,19 +637,8 @@ export async function ensureWorldMapSeeded(
   }
 
   const tiers = (MAP_SCALE_TIERS[scale] as MapTierType[]).filter((t) => t !== 'location');
-  const genericName: Partial<Record<MapTierType, string>> = {
-    world: 'Known World',
-    planet: 'Prime Planet',
-    'super-continent': 'Central Super-continent',
-    region: 'Central Region',
-  };
-  const genericDescription: Partial<Record<MapTierType, string>> = {
-    multiverse: 'The whole multiverse — every reality known to this world.',
-    world: 'The known world, holding many lands and peoples.',
-    planet: 'A single planet with continents, oceans and varied climates.',
-    'super-continent': 'One vast super-continent of many lands.',
-    region: 'A broad region of varied terrain and settlements.',
-  };
+  const genericName = GENERIC_TIER_NAMES;
+  const genericDescription = GENERIC_TIER_DESCRIPTIONS;
 
   let child: UpsertNodeInput | undefined;
   for (let i = tiers.length - 1; i >= 0; i--) {
@@ -704,4 +708,279 @@ Respond with ONLY a JSON object: {"name": string, "description": string (1-2 sen
     throw new Error('Spawn location generation returned an incomplete spec');
   }
   return { name, description, mandatory: validateMandatory('location', parsed.mandatory) };
+}
+
+export interface IntermediateNodeSpec {
+  name: string;
+  description: string;
+  mandatory: Record<string, unknown>;
+  area?: number;
+  areaUnit?: string;
+  pos: { x: number; y: number };
+}
+
+type SpawnParentNode = {
+  _id: { toString(): string };
+  worldId?: { toString(): string };
+  parentId?: { toString(): string } | null;
+  playthroughId?: { toString(): string } | null;
+  tierType: MapTierType;
+  level: number;
+  name: string;
+  description?: string;
+  mandatory?: Record<string, unknown>;
+  area?: number;
+  areaUnit?: string;
+  archivedAt?: Date | null;
+  createdAt?: Date;
+};
+
+/** Format an area magnitude in km² into a tier-appropriate unit + value. */
+function areaFromKm2(km2: number): { area: number; areaUnit: string } {
+  if (km2 >= 1e9) return { area: Math.round((km2 / 1e9) * 100) / 100, areaUnit: 'tỷ km²' };
+  if (km2 >= 1e6) return { area: Math.round((km2 / 1e6) * 100) / 100, areaUnit: 'triệu km²' };
+  if (km2 >= 1e3) return { area: Math.round((km2 / 1e3) * 10) / 10, areaUnit: 'nghìn km²' };
+  return { area: Math.round(km2), areaUnit: 'km²' };
+}
+
+function fallbackIntermediateSpec(parent: SpawnParentNode, childTier: MapTierType, siblingCount: number): IntermediateNodeSpec {
+  const parentKm2 =
+    typeof parent.area === 'number' && parent.area > 0 ? areaUnitToKm2(parent.area, parent.areaUnit) : null;
+  const seeded = seedArea(childTier);
+  const areaPart = parentKm2 !== null ? areaFromKm2(parentKm2 / 20) : seeded;
+  return {
+    name: GENERIC_TIER_NAMES[childTier] ?? childTier,
+    description: GENERIC_TIER_DESCRIPTIONS[childTier] ?? '',
+    mandatory: seedMandatory(childTier),
+    ...(areaPart ?? {}),
+    pos: clampPoint({ x: 0.3 + siblingCount * 0.12, y: 0.55 }),
+  };
+}
+
+/**
+ * Generate one missing intermediate-tier node (e.g. a region under a planet
+ * that has none) from world + parent context. LLM-first with validateMandatory
+ * + area presence checks; deterministic fallback spec on any failure so the
+ * caller can always persist a valid node.
+ */
+export async function generateIntermediateNode(params: {
+  world: { name: string; genre: string; description: string };
+  parent: SpawnParentNode;
+  childTier: MapTierType;
+  siblingCount: number;
+  model?: LanguageModel;
+  providerOptions?: AgentProviderOptions;
+  language: string;
+  signal?: AbortSignal;
+}): Promise<IntermediateNodeSpec> {
+  const fallback = () => fallbackIntermediateSpec(params.parent, params.childTier, params.siblingCount);
+  if (!params.model) return fallback();
+  try {
+    const mandatoryKeys = MANDATORY_KEYS[params.childTier];
+    const prompt = `Invent ONE child place of tier "${params.childTier}" inside the parent below. It must be a plausible subdivision of the parent: its territory is materially smaller than the parent's (roughly between 1/10 and 1/10000 of the parent area), never the whole parent.
+
+World: ${params.world.name} (${params.world.genre})
+World description: ${params.world.description}
+Parent place: ${params.parent.name} (${params.parent.tierType})${params.parent.description ? ` — ${params.parent.description}` : ''}
+Parent metrics: ${JSON.stringify(params.parent.mandatory ?? {})}
+Parent area: ${params.parent.area !== undefined ? `${params.parent.area} ${params.parent.areaUnit ?? ''}` : 'unbounded'}
+
+Respond with ONLY a JSON object: {"name": string, "description": string (1-2 sentences), "mandatory": {${mandatoryKeys.map((k) => `"${k}": value`).join(', ')}}, "area": number (this child's own territory magnitude), "areaUnit": string (one of km², nghìn km², triệu km², tỷ km²), "pos": {"x": number 0..1, "y": number 0..1}}. Mandatory keys are FIXED for this tier: ${mandatoryKeys.join(', ')} (dangerLevel is 1-10, resources is an array of strings, numeric keys are numbers). Write all strings in language code "${params.language}". Ground every value in this specific world and parent; no generic filler.`;
+    const result = streamText({
+      model: params.model,
+      providerOptions: params.providerOptions,
+      abortSignal: params.signal,
+      system: 'You invent grounded subdivisions for interactive-story maps. Respond with the JSON object only, no fences, no explanation.',
+      prompt,
+      temperature: 0.6,
+    });
+    const parsed = extractJson(await result.text) as
+      | { name?: unknown; description?: unknown; mandatory?: Record<string, unknown>; area?: unknown; areaUnit?: unknown; pos?: { x?: unknown; y?: unknown } }
+      | null;
+    const name = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
+    const description = typeof parsed?.description === 'string' ? parsed.description.trim() : '';
+    if (!name || !description || !parsed?.mandatory) {
+      throw new Error('Intermediate node generation returned an incomplete spec');
+    }
+    const mandatory = validateMandatory(params.childTier, parsed.mandatory);
+    const unbounded = UNBOUNDED_TIERS.has(params.childTier);
+    const area = typeof parsed.area === 'number' && parsed.area > 0 ? parsed.area : undefined;
+    if (!unbounded && area === undefined) {
+      throw new Error('Intermediate node generation returned no valid area');
+    }
+    const areaUnit =
+      typeof parsed.areaUnit === 'string' && parsed.areaUnit.trim() ? parsed.areaUnit.trim() : defaultAreaUnit(params.childTier);
+    const pos =
+      parsed.pos && typeof parsed.pos.x === 'number' && typeof parsed.pos.y === 'number'
+        ? clampPoint({ x: parsed.pos.x, y: parsed.pos.y })
+        : fallback().pos;
+    return {
+      name,
+      description,
+      mandatory,
+      ...(unbounded ? {} : { area, areaUnit }),
+      pos,
+    };
+  } catch (err) {
+    console.warn('[MapSeed] intermediate node generation failed — using deterministic spec:', err);
+    return fallback();
+  }
+}
+
+/** Next tier down from `current` within a scale chain (by absolute level). */
+function nextTierDown(scale: WorldMapScale, current: MapTierType): MapTierType | undefined {
+  const chain = MAP_SCALE_TIERS[scale] as MapTierType[];
+  const levels: Record<string, number> = { multiverse: 0, world: 1, planet: 2, 'super-continent': 2, region: 3, location: 4 };
+  const targetLevel = (levels[current] ?? 0) + 1;
+  return chain.find((t) => t !== 'location' && levels[t] === targetLevel);
+}
+
+/** Safest-region ranking: lowest dangerLevel, then earliest created, then name. */
+function pickSafestRegion(regions: SpawnParentNode[]): SpawnParentNode {
+  const dangerOf = (n: SpawnParentNode): number => {
+    const d = (n.mandatory as { dangerLevel?: unknown } | undefined)?.dangerLevel;
+    return typeof d === 'number' && Number.isFinite(d) ? d : 999;
+  };
+  return [...regions].sort((a, b) => {
+    const byDanger = dangerOf(a) - dangerOf(b);
+    if (byDanger !== 0) return byDanger;
+    const byCreated = (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0);
+    if (byCreated !== 0) return byCreated;
+    return a.name.localeCompare(b.name);
+  })[0]!;
+}
+
+/**
+ * Resolve the region that will parent a new playthrough's spawn location.
+ *
+ * `requestedId` is the node the user picked in the create-playthrough modal
+ * (e.g. a planet under the world root): the spawn region is the safest
+ * region AT or BELOW it. Without a request, the safest region in the whole
+ * world wins. When the chosen branch (or the whole map) has no region yet,
+ * the missing tiers are generated down from the deepest existing node
+ * (LLM-first via `generateIntermediateNode`, deterministic fallback) so a
+ * spawn parent always exists. Invalid explicit requests (other world,
+ * playthrough-scoped, archived, location tier, unknown id) throw AppError
+ * 400 BEFORE any playthrough is created.
+ */
+export async function resolveSpawnParent(
+  worldId: string,
+  requestedId?: string,
+  opts?: { model?: LanguageModel; providerOptions?: AgentProviderOptions; language?: string; signal?: AbortSignal },
+): Promise<SpawnParentNode> {
+  const world = await World.findById(worldId).select('mapScale name genre description').lean();
+  if (!world) {
+    throw new AppError('World not found.', 404);
+  }
+  const scale = world.mapScale as WorldMapScale;
+  const nodes = (await MapNode.find({ worldId, playthroughId: null })
+    .sort({ createdAt: 1 })
+    .lean()) as unknown as SpawnParentNode[];
+  const live = nodes.filter((n) => !n.archivedAt);
+  const byId = new Map(live.map((n) => [n._id.toString(), n]));
+  const childrenOf = new Map<string, SpawnParentNode[]>();
+  for (const n of live) {
+    const pid = n.parentId?.toString();
+    if (pid && byId.has(pid)) {
+      const arr = childrenOf.get(pid) ?? [];
+      arr.push(n);
+      childrenOf.set(pid, arr);
+    }
+  }
+  const descendantRegions = (anchorId: string): SpawnParentNode[] => {
+    const out: SpawnParentNode[] = [];
+    const stack = [...(childrenOf.get(anchorId) ?? [])];
+    const seen = new Set<string>([anchorId]);
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (seen.has(cur._id.toString())) continue;
+      seen.add(cur._id.toString());
+      if (cur.tierType === 'region') out.push(cur);
+      stack.push(...(childrenOf.get(cur._id.toString()) ?? []));
+    }
+    return out;
+  };
+
+  let anchor: SpawnParentNode | null = null;
+  if (requestedId) {
+    const raw = (await MapNode.findById(requestedId).lean()) as unknown as SpawnParentNode | null;
+    if (!raw) {
+      throw new AppError(`Spawn node "${requestedId}" does not exist. Pick a region or a place above it in this world.`, 400);
+    }
+    if (raw.worldId?.toString() !== worldId.toString()) {
+      throw new AppError('Spawn node belongs to a different world.', 400);
+    }
+    if (raw.playthroughId) {
+      throw new AppError('Spawn node must be a world-level place, not a node from another playthrough.', 400);
+    }
+    if (raw.archivedAt) {
+      throw new AppError('Spawn node is archived — pick an active place.', 400);
+    }
+    if (raw.tierType === 'location') {
+      throw new AppError('Spawn node must be a region or a place above it — the starting location is generated under a region.', 400);
+    }
+    anchor = byId.get(raw._id.toString()) ?? raw;
+  }
+
+  if (anchor?.tierType === 'region') return anchor;
+  const candidates = anchor ? descendantRegions(anchor._id.toString()) : live.filter((n) => n.tierType === 'region');
+  if (candidates.length > 0) return pickSafestRegion(candidates);
+
+  // No region in the chosen branch (or anywhere): generate the missing
+  // tiers down from the anchor (or the earliest root) until a region exists.
+  let current: SpawnParentNode | null =
+    anchor ?? live.find((n) => !n.parentId || !byId.has(n.parentId?.toString() ?? '')) ?? live[0] ?? null;
+  if (!current) {
+    throw new AppError('World map is empty — cannot determine a spawn point.', 400);
+  }
+  for (let i = 0; i < 6 && current.tierType !== 'region'; i++) {
+    const nextTier = nextTierDown(scale, current.tierType);
+    if (!nextTier) break;
+    const siblings = childrenOf.get(current._id.toString()) ?? [];
+    const spec = await generateIntermediateNode({
+      world: { name: world.name, genre: world.genre, description: world.description ?? '' },
+      parent: current,
+      childTier: nextTier,
+      siblingCount: siblings.length,
+      model: opts?.model,
+      providerOptions: opts?.providerOptions,
+      language: opts?.language ?? 'en',
+      signal: opts?.signal,
+    });
+    const persist = async (s: IntermediateNodeSpec) =>
+      upsertMapNodes({
+        worldId,
+        playthroughId: null,
+        nodes: [
+          {
+            parentId: current!._id.toString(),
+            tierType: nextTier,
+            name: s.name,
+            description: s.description,
+            ...(s.area !== undefined ? { area: s.area } : {}),
+            ...(s.areaUnit ? { areaUnit: s.areaUnit } : {}),
+            pos: s.pos,
+            mandatory: s.mandatory,
+            status: 'known',
+          },
+        ],
+      });
+    let result = await persist(spec).catch(() => null);
+    if (!result || result.nodeIds.length === 0) {
+      // LLM spec rejected by a barrier (e.g. area scale) — deterministic retry.
+      result = await persist(fallbackIntermediateSpec(current, nextTier, siblings.length));
+    }
+    const newId = result?.nodeIds[0];
+    if (!newId) {
+      throw new AppError('Failed to prepare a spawn region for this world.', 400);
+    }
+    const created = (await MapNode.findById(newId).lean()) as unknown as SpawnParentNode;
+    childrenOf.set(current._id.toString(), [...siblings, created]);
+    byId.set(created._id.toString(), created);
+    current = created;
+  }
+  if (current.tierType !== 'region') {
+    throw new AppError('Could not prepare a spawn region for this world.', 400);
+  }
+  return current;
 }

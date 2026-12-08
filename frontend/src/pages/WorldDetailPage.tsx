@@ -21,6 +21,7 @@ import {
   type WorldShareInfo,
 } from '../services/shareApi';
 import { isShareToken, shareUrlFor } from '../components/share/share.contract';
+import { getMapTree, type MapNode } from '../services/mapApi';
 import { RetryImageButton } from '../components/RetryImageButton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ResourceTemplateSummary } from '../components/ResourceTemplateSummary';
@@ -55,6 +56,90 @@ export default function WorldDetailPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [playthroughsError, setPlaythroughsError] = useState(false);
   const [premise, setPremise] = useState('');
+  // Spawn branch picker: direct children of the world root(s); null = not
+  // loaded yet, [] = no candidates (backend generates the spawn region).
+  const [spawnOptions, setSpawnOptions] = useState<Array<{ id: string; label: string }> | null>(null);
+  const [spawnNodeId, setSpawnNodeId] = useState('');
+
+  useEffect(() => {
+    if (!showCreateModal || !id) return;
+    let cancelled = false;
+    getMapTree(id)
+      .then((tree) => {
+        if (cancelled) return;
+        const nodes = (tree.nodes ?? []).filter((n) => !n.archivedAt);
+        const byId = new Map(nodes.map((n) => [n._id, n]));
+        const isRoot = (n: MapNode) => !n.parentId || !byId.has(n.parentId);
+        const roots = nodes.filter(isRoot);
+        const rootIds = new Set(roots.map((r) => r._id));
+        const childrenOf = new Map<string, MapNode[]>();
+        for (const n of nodes) {
+          if (n.parentId && byId.has(n.parentId)) {
+            const arr = childrenOf.get(n.parentId) ?? [];
+            arr.push(n);
+            childrenOf.set(n.parentId, arr);
+          }
+        }
+        const branchOf = (node: MapNode): string | null => {
+          let cur: MapNode = node;
+          const seen = new Set<string>();
+          while (!rootIds.has(cur._id)) {
+            if (seen.has(cur._id)) return null;
+            seen.add(cur._id);
+            const pid = cur.parentId;
+            if (!pid || !byId.has(pid)) return cur._id;
+            const parent = byId.get(pid)!;
+            if (rootIds.has(parent._id)) return cur._id;
+            cur = parent;
+          }
+          return cur._id;
+        };
+        const rootNameOf = (node: MapNode): string => {
+          let cur = node;
+          const seen = new Set<string>();
+          while (!isRoot(cur) && cur.parentId && byId.has(cur.parentId) && !seen.has(cur._id)) {
+            seen.add(cur._id);
+            cur = byId.get(cur.parentId)!;
+          }
+          return cur.name;
+        };
+        const dangerOf = (n: MapNode): number => {
+          const d = (n.mandatory as { dangerLevel?: unknown } | undefined)?.dangerLevel;
+          return typeof d === 'number' && Number.isFinite(d) ? d : 999;
+        };
+        const regions = nodes
+          .filter((n) => n.tierType === 'region')
+          .sort((a, b) => dangerOf(a) - dangerOf(b) || a.name.localeCompare(b.name));
+        const safestBranch = regions.length > 0 ? branchOf(regions[0]!) : null;
+
+        const candidateIds = new Set<string>();
+        for (const r of roots) for (const c of childrenOf.get(r._id) ?? []) candidateIds.add(c._id);
+        if (safestBranch) candidateIds.add(safestBranch);
+        const options = nodes
+          .filter((n) => candidateIds.has(n._id))
+          .map((n) => ({
+            id: n._id,
+            label: rootIds.has(n._id) ? n.name : `${rootNameOf(n)} › ${n.name}`,
+          }));
+        setSpawnOptions(options);
+        setSpawnNodeId((prev) =>
+          options.some((o) => o.id === prev)
+            ? prev
+            : safestBranch && options.some((o) => o.id === safestBranch)
+              ? safestBranch
+              : (options[0]?.id ?? ''),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSpawnOptions([]);
+          setSpawnNodeId('');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showCreateModal, id]);
   // Date formatting follows the active UI language (same locale pattern as
   // GalleryPage / AchievementsPage), not the browser's default locale.
   const language = useSettingsStore((s) => s.settings?.language);
@@ -197,11 +282,14 @@ export default function WorldDetailPage() {
       const created = await playthroughApi.createPlaythrough(
         id,
         newName.trim(),
-        premise.trim() || undefined
+        premise.trim() || undefined,
+        spawnNodeId || undefined
       );
       setShowCreateModal(false);
       setNewName('');
       setPremise('');
+      setSpawnNodeId('');
+      setSpawnOptions(null);
       showSuccess(t.toast.playthroughCreated);
       navigate(`/worlds/${id}/playthroughs/${created._id}`);
     } catch (error) {
@@ -647,6 +735,30 @@ export default function WorldDetailPage() {
               value={premise}
               onChange={(e) => setPremise(e.target.value)}
             />
+
+            {spawnOptions !== null &&
+              (spawnOptions.length > 0 ? (
+                <div className="space-y-1.5">
+                  <label htmlFor="spawn-region" className="block text-sm font-medium text-ink">
+                    {t.worldDetail.spawnRegionLabel}
+                  </label>
+                  <select
+                    id="spawn-region"
+                    name="spawnNodeId"
+                    value={spawnNodeId}
+                    onChange={(e) => setSpawnNodeId(e.target.value)}
+                    className="min-h-[44px] w-full rounded-lg border border-line bg-bg px-3 py-2 text-base text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    {spawnOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <p className="text-xs text-ink-2">{t.worldDetail.spawnRegionGeneratedHint}</p>
+              ))}
 
             <div className="flex gap-3 justify-end pt-2 border-t border-line">
               <Button

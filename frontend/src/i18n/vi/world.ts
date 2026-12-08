@@ -81,6 +81,8 @@ export default {
     creating: 'Đang tạo...',
     cancelCreate: 'Hủy',
     createPlaythrough: 'Tạo',
+    spawnRegionLabel: 'Khu vực bắt đầu',
+    spawnRegionGeneratedHint: 'Chưa có khu vực bắt đầu — hệ thống sẽ sinh một khu vực dưới node gốc khi bạn tạo lượt chơi.',
     failedToCreatePlaythrough: 'Tạo lượt chơi thất bại',
     noPlaythroughsYet: 'Chưa có lượt chơi nào trong thế giới này.',
     startJourneyHint: 'Bắt đầu hành trình để khám phá cuộc phiêu lưu.',
