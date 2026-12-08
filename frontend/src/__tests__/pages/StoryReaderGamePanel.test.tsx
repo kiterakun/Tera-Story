@@ -144,7 +144,7 @@ vi.mock('../../i18n', () => ({
       relationshipsTab: 'Relationships',
     },
     map: { title: 'Map' },
-    context: { playthroughTools: 'Reader tools', game: 'Game board' },
+    context: { playthroughTools: 'Reader tools' },
     eventLog: { title: 'Event log' },
     echoes: { indicatorTitle: 'Echoes' },
     whispers: { title: 'Whispers' },
@@ -163,21 +163,19 @@ describe('StoryReaderPage — Game menu button', () => {
     window.location.hash = '';
   });
 
-  it('opens the game panel when the router location carries #section-game (header Game tab contract)', async () => {
+  it('opens the game panel from the dock Game button and writes #section-game to the router location', async () => {
     const user = userEvent.setup();
     renderWithRouter(
       <>
         <LocationProbe />
-        <TabButtons />
         <StoryReaderPage />
       </>,
       { initialEntries: ['/play/test-playthrough-id'] },
     );
 
-    // The dock no longer carries a Game button — the header Game tab owns
-    // that entry point; it navigates to #section-game, which the reader
-    // observes (same contract as the tab switch test below).
-    await user.click(screen.getByRole('button', { name: 'tab-game' }));
+    // The dock's Game button owns the entry point (the header segment has
+    // no Game tab); it writes #section-game through the router.
+    await user.click(await screen.findByRole('button', { name: 'Game menu' }));
 
     expect(await screen.findByTestId('game-panel')).toBeInTheDocument();
     // Router pushState writes the hash without any anchor scroll (the old
@@ -185,10 +183,10 @@ describe('StoryReaderPage — Game menu button', () => {
     expect(screen.getByTestId('loc-hash')).toHaveTextContent('#section-game');
   });
 
-  it('segment tabs switch the panel: Game opens it, Reader closes it', async () => {
+  it('hash navigation switches the panel: #section-game opens it, bare route closes it', async () => {
     // Regression: the panel synced from a window `hashchange` listener, but
-    // React Router tab links navigate via pushState (no hashchange ever
-    // fires) — Reader and Game tabs both left the plain reader page up.
+    // React Router navigation goes via pushState (no hashchange ever fires)
+    // — the hash change alone left the plain reader page up.
     const user = userEvent.setup();
     renderWithRouter(
       <>

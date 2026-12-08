@@ -2,8 +2,9 @@
  * MobileContextNav — the mobile replacement for the global bottom nav.
  *
  * DESIGN.md §3.3: on small screens the playthrough tools live in a bottom
- * action bar (Story / Game board / Map / Fate Threads / Chronicle / Back to
- * playthrough) because playthrough tools need `playthroughId` from the URL.
+ * action bar (Story / Map / Fate Threads / Chronicle / Back to playthrough)
+ * because playthrough tools need `playthroughId` from the URL. The Game
+ * panel opens from the reader page's floating dock button, not this bar.
  *
  * Navigation model: the reader page owns the "back to world" exit — the
  * bottom bar's Exit returns to the PLAYTHROUGH (it lives on the playthrough
@@ -14,7 +15,7 @@
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { BookOpen, Layers, Map, GitBranch, ScrollText, LogOut } from 'lucide-react';
+import { BookOpen, Map, GitBranch, ScrollText, LogOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
@@ -46,7 +47,6 @@ export function MobileContextNav({ worldId = null, playthroughId: playthroughIdP
 
   const actions: Action[] = [
     { to: `/play/${playthroughId}`, labelKey: 'reader', icon: BookOpen },
-    { to: `/play/${playthroughId}#section-game`, labelKey: 'game', icon: Layers },
     { to: `/playthroughs/${playthroughId}/map`, labelKey: 'playthroughMap', icon: Map },
     { to: `/play/${playthroughId}/threads`, labelKey: 'fateThreads', icon: GitBranch },
     { to: `/chronicle/${playthroughId}`, labelKey: 'chronicle', icon: ScrollText },
@@ -62,9 +62,10 @@ export function MobileContextNav({ worldId = null, playthroughId: playthroughIdP
       <ul className="flex items-stretch">
         {actions.map(({ to, labelKey, icon: Icon }) => {
           const [toPath = '', toHash] = to.split('#');
-          // Reader and Game are two states of the same /play/:id page, split
-          // only by the #section-game hash — highlight exactly one of them
-          // (matching AppHeader) instead of lighting both on pathname alone.
+          // Reader and the dock's Game button are two states of the same
+          // /play/:id page, split only by the #section-game hash — the Reader
+          // action stays lit only while the panel is closed, matching the
+          // header segment's active state.
           const isActive =
             toHash
               ? location.pathname === toPath && location.hash === `#${toHash}`

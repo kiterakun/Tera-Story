@@ -12,7 +12,7 @@
  */
 
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Globe, Layers, Map, GitBranch, ScrollText } from 'lucide-react';
+import { BookOpen, Globe, Map, GitBranch, ScrollText } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
 import { scrollToSection } from '../../utils/scrollToSection';
@@ -45,7 +45,8 @@ function ContextSegment({ context }: { context: ShellContext }) {
         ]
       : [
           { to: `/play/${context.id}`, labelKey: 'reader', icon: <BookOpen className="w-4 h-4" aria-hidden="true" /> },
-          { to: `/play/${context.id}#section-game`, labelKey: 'game', icon: <Layers className="w-4 h-4" aria-hidden="true" /> },
+          // No "Game" tab: the Game panel opens from the reader page's
+          // floating dock button (same #section-game hash contract).
           { to: `/playthroughs/${context.id}/map`, labelKey: 'playthroughMap', icon: <Map className="w-4 h-4" aria-hidden="true" /> },
           { to: `/play/${context.id}/threads`, labelKey: 'fateThreads', icon: <GitBranch className="w-4 h-4" aria-hidden="true" /> },
           { to: `/chronicle/${context.id}`, labelKey: 'chronicle', icon: <ScrollText className="w-4 h-4" aria-hidden="true" /> },

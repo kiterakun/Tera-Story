@@ -10,7 +10,7 @@ import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
-import { ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
+import { Swords, ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
@@ -234,22 +234,22 @@ export default function StoryReaderPage() {
     isGeneratingRef.current = isGeneratingEffective;
   }, [isGeneratingEffective]);
 
-  // Single source of truth for the game panel: the ROUTER hash. The header
-  // "Game" tab links to `#section-game`, the "Reader" tab to the bare play
-  // route, and the floating dock button writes the same hash — one effect
-  // keyed on location.hash drives every entry point (tabs, dock, deep link,
-  // back/forward) and stays in agreement with AppHeader's router-based
-  // active-tab state.
+  // Single source of truth for the game panel: the ROUTER hash. The floating
+  // dock's Game button writes `#section-game`, the header "Reader" tab links
+  // to the bare play route, and closing clears the hash — one effect keyed
+  // on location.hash drives every entry point (dock, deep link, back/forward).
   // NOTE: all writes go through the router (`navigate`), never
   // window.history pushState + a `hashchange` listener: React Router links
   // navigate via pushState, which does NOT fire `hashchange`, so the old
-  // listener left both segment tabs dead (Game/Reader stayed on the plain
-  // reader page). Router pushState also never scrolls, so `#section-game`
-  // remains a marker the browser never jumps to — the reader keeps its
-  // reading position.
-  // The Game panel's only entry point now is the header Game tab (and the
-  // hash contract it shares with deep links / back-forward); the old floating
-  // dock button duplicated it and was removed.
+  // listener left the dock Game button dead. Router pushState also never
+  // scrolls, so `#section-game` remains a marker the browser never jumps to
+  // — the reader keeps its reading position.
+  const openGamePanel = () => {
+    setGamePanelOpen(true);
+    if (location.hash !== '#section-game') {
+      navigate(`${location.pathname}${location.search}#section-game`);
+    }
+  };
   const closeGamePanel = () => {
     setGamePanelOpen(false);
     if (location.hash === '#section-game') {
@@ -943,13 +943,24 @@ export default function StoryReaderPage() {
       {/* Compact floating action dock — the reader tools stay reachable
           by accessible name, but occupy one small token-based cluster instead
           of four wide stacked bars (21st Dock structure, no new deps).
-          The Game panel needs no dock button: the header segment tab owns
-          that entry point. */}
+          The dock's Game button is the Game panel's entry point (the header
+          segment carries no Game tab). */}
       <div
         className="fixed bottom-20 right-3 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm sm:bottom-4 sm:right-4"
         role="toolbar"
         aria-label={t.context.playthroughTools}
       >
+        <button
+          type="button"
+          onClick={openGamePanel}
+          aria-haspopup="dialog"
+          aria-label={t.storyReader.rpgPanel}
+          title={t.storyReader.rpgPanel}
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Swords size={18} aria-hidden="true" />
+        </button>
+
         <button
           type="button"
           onClick={() => setEventLogOpen(true)}

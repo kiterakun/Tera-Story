@@ -136,10 +136,12 @@ describe('AppHeader — playthrough context segment', () => {
     ));
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/play/pt-1');
-    expect(hrefs).toContain('/play/pt-1#section-game');
     expect(hrefs).toContain('/play/pt-1/threads');
     expect(hrefs).toContain('/chronicle/pt-1');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
+    // No Game tab in the segment: the Game panel opens from the reader
+    // page's floating dock button.
+    expect(hrefs).not.toContain('/play/pt-1#section-game');
   });
 
   it('breadcrumb roots the playthrough context in its world section', () => {
@@ -178,28 +180,27 @@ describe('MobileContextNav', () => {
     expect(screen.queryByTestId('mobile-context-nav')).not.toBeInTheDocument();
   });
 
-  it('highlights exactly one of Reader/Game, split by the #section-game hash', () => {
-    // Both actions target /play/:id; pathname alone lit both at once.
+  it('dims Reader while the Game panel hash is set (dock Game button contract)', () => {
+    // Reader and the dock's Game button split /play/:id by #section-game.
     renderAt('/play/pt-1#section-game', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
-    expect(screen.getByRole('link', { name: /^bảng trò chơi$/i })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /^đọc truyện$/i })).not.toHaveAttribute('aria-current');
   });
 
-  it('highlights Reader (not Game) on the bare play route', () => {
+  it('highlights Reader on the bare play route', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
     expect(screen.getByRole('link', { name: /^đọc truyện$/i })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /^bảng trò chơi$/i })).not.toHaveAttribute('aria-current');
   });
 
   it('every action points at a real playthrough route', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/play/pt-1');
-    expect(hrefs).toContain('/play/pt-1#section-game');
     expect(hrefs).toContain('/play/pt-1/threads');
     expect(hrefs).toContain('/chronicle/pt-1');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
     expect(hrefs).toContain('/worlds/world-1');
+    // Game is NOT in the bottom bar — the reader dock owns that entry.
+    expect(hrefs).not.toContain('/play/pt-1#section-game');
   });
 });
 
