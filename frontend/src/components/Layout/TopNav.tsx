@@ -26,10 +26,16 @@ import logo from '../../assets/logo.png';
  * or the playthroughs list) and the current entity name. Keeps the global
  * row informative when a context is active, without a second nav row.
  */
-function ContextCrumb({ context }: { context: ShellContext }) {
+function ContextCrumb({ context, worldId }: { context: ShellContext; worldId: string | null }) {
   const t = useTranslation();
+  // Playthrough breadcrumb roots at the WORLD (verified id from the store),
+  // never at the playthrough id — /worlds/:playthroughId is a 404.
   const rootTo =
-    context.kind === 'world' ? '/worlds' : `/worlds/${context.id}#section-playthroughs`;
+    context.kind === 'world'
+      ? '/worlds'
+      : worldId
+        ? `/worlds/${worldId}#section-playthroughs`
+        : '/worlds';
   const rootLabel = context.kind === 'world' ? t.layout.worlds : t.context.playthroughsCrumb;
 
   return (
@@ -61,9 +67,13 @@ export interface TopNavRowProps {
 
 export function TopNavRow({ leading, context }: TopNavRowProps) {
   const t = useTranslation();
-  // Breadcrumb needs the store name when the shell resolves a playthrough
-  // context without an explicit title (Layout has no route params).
+  // Breadcrumb needs store data when the shell resolves a playthrough
+  // context without explicit props (Layout has no route params): the
+  // playthrough name comes from currentPlaythrough, and the WORLD id — the
+  // breadcrumb's root link — comes from the world loaded alongside it. Using
+  // the playthrough id here produced /worlds/<playthroughId> 404s.
   const storePlaythrough = useStoryStore((s) => s.currentPlaythrough);
+  const storeWorld = useStoryStore((s) => s.world);
   const resolvedContext: ShellContext | null =
     context?.kind === 'playthrough' && !context.title
       ? {
@@ -72,10 +82,14 @@ export function TopNavRow({ leading, context }: TopNavRowProps) {
             typeof storePlaythrough?.name === 'string' ? storePlaythrough.name : context.title ?? null,
         }
       : (context ?? null);
+  const resolvedWorldId: string | null =
+    resolvedContext?.kind === 'playthrough'
+      ? (typeof storeWorld?._id === 'string' ? storeWorld._id : null)
+      : null;
 
   return (
     <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg h-16 flex items-center justify-between gap-2">
-      {leading ?? (resolvedContext ? <ContextCrumb context={resolvedContext} /> : (
+      {leading ?? (resolvedContext ? <ContextCrumb context={resolvedContext} worldId={resolvedWorldId} /> : (
         <Link
           to="/worlds"
           className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"

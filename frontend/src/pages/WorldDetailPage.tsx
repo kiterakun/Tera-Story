@@ -23,6 +23,7 @@ import {
 import { isShareToken, shareUrlFor } from '../components/share/share.contract';
 import { getMapTree, type MapNode } from '../services/mapApi';
 import { RetryImageButton } from '../components/RetryImageButton';
+import { CollapsedList } from '../components/CollapsedList';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ResourceTemplateSummary } from '../components/ResourceTemplateSummary';
 import { getImageUrl } from '../utils/url';
@@ -173,6 +174,8 @@ export default function WorldDetailPage() {
   // Sections are stacked on one scroll page; the AppHeader segment links
   // (#section-overview / #section-playthroughs) scroll via the hash effect
   // below. No in-page tab state.
+  // The world name shown under the header breadcrumb resolves from the
+  // store, keyed off the verified URL id — never the playthrough id.
 
   useEffect(() => {
     if (id) {
@@ -625,13 +628,20 @@ export default function WorldDetailPage() {
           {!currentWorld.resourceTemplates?.length ? (
             <p className="text-sm text-ink-2">{t.worldDetail.noResourcesDefined}</p>
           ) : (
-            <ul className="space-y-3">
-              {currentWorld.resourceTemplates?.map((res, i) => (
-                <li key={i} className="bg-surface-2 p-3 rounded-xl border border-line text-sm">
-                  <ResourceTemplateSummary template={res} />
-                </li>
-              ))}
-            </ul>
+            <CollapsedList
+              collapsedLabel={t.worldDetail.resourceTemplates
+                .replace('{count}', String(currentWorld.resourceTemplates.length))}
+            >
+              {() => (
+                <ul className="space-y-3">
+                  {currentWorld.resourceTemplates?.map((res, i) => (
+                    <li key={i} className="bg-surface-2 p-3 rounded-xl border border-line text-sm">
+                      <ResourceTemplateSummary template={res} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CollapsedList>
           )}
         </Card>
 
@@ -640,31 +650,45 @@ export default function WorldDetailPage() {
           {currentWorldTemplates.length === 0 ? (
             <p className="text-sm text-ink-2">{t.worldDetail.noSpecialItems}</p>
           ) : (
-            <ul className="space-y-3">
-              {currentWorldTemplates.map((tmpl, i) => (
-                <li key={tmpl._id || i} className="bg-surface-2 p-3 rounded-xl border border-line text-sm">
-                  <div className="font-semibold text-ink">{tmpl.category}</div>
-                  {tmpl.description && (
-                    <p className="text-xs text-ink-2 mt-1">{tmpl.description}</p>
-                  )}
-                  {tmpl.fields && tmpl.fields.length > 0 && (
-                    <div className="mt-2">
-                      <span className="text-xs text-ink-2">{t.worldDetail.fieldsLabel}</span>
-                      <div className="flex flex-wrap gap-1.5 mt-1">
-                        {tmpl.fields.map((f, fi) => (
-                          <span key={fi} className="text-[10px] bg-surface text-ink-2 px-2 py-0.5 rounded flex flex-col">
-                            <span>{f.name} ({f.type})</span>
-                            {f.type === 'enum' && f.options && f.options.length > 0 && (
-                              <span className="text-ink-2 mt-0.5">[{f.options.join(', ')}]</span>
+            <CollapsedList
+              collapsedLabel={t.worldDetail.specialItemTemplates
+                .replace('{count}', String(currentWorldTemplates.length))}
+            >
+              {(expanded) => (
+                <ul className="space-y-3">
+                  {currentWorldTemplates.map((tmpl, i) => (
+                    <li key={tmpl._id || i} className="bg-surface-2 p-3 rounded-xl border border-line text-sm">
+                      <div className="font-semibold text-ink truncate">{tmpl.category}</div>
+                      {tmpl.description && (
+                        <p className={cn('text-xs text-ink-2 mt-1', expanded ? 'whitespace-pre-wrap' : 'line-clamp-1')}>
+                          {tmpl.description}
+                        </p>
+                      )}
+                      {tmpl.fields && tmpl.fields.length > 0 && (
+                        <div className="mt-2">
+                          <span className="text-xs text-ink-2">{t.worldDetail.fieldsLabel}</span>
+                          <div className="flex flex-wrap gap-1.5 mt-1">
+                            {tmpl.fields.slice(0, expanded ? tmpl.fields.length : 2).map((f, fi) => (
+                              <span key={fi} className="text-[10px] bg-surface text-ink-2 px-2 py-0.5 rounded flex flex-col">
+                                <span>{f.name} ({f.type})</span>
+                                {f.type === 'enum' && f.options && f.options.length > 0 && (
+                                  <span className="text-ink-2 mt-0.5">[{f.options.join(', ')}]</span>
+                                )}
+                              </span>
+                            ))}
+                            {!expanded && tmpl.fields.length > 2 && (
+                              <span className="text-[10px] text-ink-2 px-1 py-0.5">
+                                +{tmpl.fields.length - 2}
+                              </span>
                             )}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CollapsedList>
           )}
         </Card>
       </div>

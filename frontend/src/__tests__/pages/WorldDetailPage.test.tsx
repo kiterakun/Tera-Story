@@ -177,7 +177,7 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
 
     // Overview may show resource templates + regions; it must never surface
     // playthrough-only tools (inventory / echoes / combat / archive).
-    expect(screen.getByText('Resource Templates')).toBeInTheDocument();
+    expect(screen.getAllByText(/Resource Templates/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/inventory/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/echo/i)).not.toBeInTheDocument();
   });

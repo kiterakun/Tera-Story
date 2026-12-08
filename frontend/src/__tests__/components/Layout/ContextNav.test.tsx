@@ -24,9 +24,13 @@ vi.mock('../../../stores/authStore', () => ({
 }));
 vi.mock('../../../stores/storyStore', () => ({
   useStoryStore: vi.fn(
-    (selector?: (s: { currentPlaythrough: { _id: string; worldId: string; name: string } | null }) => unknown) => {
+    (selector?: (s: {
+      currentPlaythrough: { _id: string; worldId: string; name: string } | null;
+      world: { _id: string; name: string } | null;
+    }) => unknown) => {
       const state = {
         currentPlaythrough: { _id: 'pt-store', worldId: 'world-store', name: 'Lượt từ store' },
+        world: { _id: 'world-store', name: 'Thế giới cửa hàng' },
       };
       return typeof selector === 'function' ? selector(state) : state;
     },
@@ -149,7 +153,10 @@ describe('AppHeader — playthrough context segment', () => {
       <AppHeader context={{ kind: 'playthrough', id: 'pt-1', title: 'Lượt của Lan' }} />
     ));
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
-    expect(hrefs).toContain('/worlds/pt-1#section-playthroughs');
+    // The root link is the WORLD's section (from the store), never
+    // /worlds/<playthroughId> — that id 404s on the world API.
+    expect(hrefs).toContain('/worlds/world-store#section-playthroughs');
+    expect(hrefs).not.toContain('/worlds/pt-1');
     expect(screen.getByText('Lượt của Lan')).toBeInTheDocument();
   });
 
@@ -180,6 +187,11 @@ describe('MobileContextNav', () => {
     expect(screen.queryByTestId('mobile-context-nav')).not.toBeInTheDocument();
   });
 
+  it('carries no Exit action (the header breadcrumb owns the world exit)', () => {
+    renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
+    expect(screen.queryByRole('link', { name: /về lượt chơi|back to playthrough|exit/i })).not.toBeInTheDocument();
+  });
+
   it('dims Reader while the Game panel hash is set (dock Game button contract)', () => {
     // Reader and the dock's Game button split /play/:id by #section-game.
     renderAt('/play/pt-1#section-game', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
@@ -198,7 +210,8 @@ describe('MobileContextNav', () => {
     expect(hrefs).toContain('/play/pt-1/threads');
     expect(hrefs).toContain('/chronicle/pt-1');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
-    expect(hrefs).toContain('/worlds/world-1');
+    // No world-exit in the bottom bar — the header breadcrumb owns it.
+    expect(hrefs).not.toContain('/worlds/world-1');
     // Game is NOT in the bottom bar — the reader dock owns that entry.
     expect(hrefs).not.toContain('/play/pt-1#section-game');
   });

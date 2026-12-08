@@ -15,8 +15,11 @@ vi.mock('../../../stores/authStore', () => ({
 vi.mock('../../../stores/storyStore', () => ({
   useStoryStore: vi.fn((selector?: (s: unknown) => unknown) =>
     typeof selector === 'function'
-      ? selector({ currentPlaythrough: { _id: 'pt-1', worldId: 'w-1', name: 'PT' } })
-      : { currentPlaythrough: null },
+      ? selector({
+          currentPlaythrough: { _id: 'pt-1', worldId: 'w-1', name: 'PT' },
+          world: { _id: 'w-1', name: 'W' },
+        })
+      : { currentPlaythrough: null, world: null },
   ),
 }));
 vi.mock('../../../stores/storyStore', () => ({

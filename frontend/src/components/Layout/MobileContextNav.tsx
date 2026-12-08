@@ -15,7 +15,7 @@
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { BookOpen, Map, GitBranch, ScrollText, LogOut } from 'lucide-react';
+import { BookOpen, Map, GitBranch, ScrollText } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
@@ -27,7 +27,8 @@ interface Action {
 }
 
 export interface MobileContextNavProps {
-  /** Owning world id so the Exit action returns to the world workspace. */
+  /** Owning world id — kept for call-site compatibility; the breadcrumb
+   *  above already owns the world exit, so the bar carries no Exit action. */
   worldId?: string | null;
   /** URL-verified playthrough id from the shell (Layout sits OUTSIDE
    *  <Routes>, so useParams is empty there — the shell passes its
@@ -35,7 +36,7 @@ export interface MobileContextNavProps {
   playthroughId?: string | null;
 }
 
-export function MobileContextNav({ worldId = null, playthroughId: playthroughIdProp = null }: MobileContextNavProps) {
+export function MobileContextNav({ playthroughId: playthroughIdProp = null }: MobileContextNavProps) {
   const { playthroughId: ptParam, id } = useParams<{ playthroughId?: string; id?: string }>();
   const playthroughId = playthroughIdProp ?? ptParam ?? id;
   const t = useTranslation();
@@ -43,14 +44,13 @@ export function MobileContextNav({ worldId = null, playthroughId: playthroughIdP
 
   if (!playthroughId) return null;
 
-  const exitTarget = worldId ? `/worlds/${worldId}` : '/worlds';
-
+  // No Exit action: leaving the playthrough is the breadcrumb's job (header
+  // root link), and an extra bottom-bar exit duplicated it.
   const actions: Action[] = [
     { to: `/play/${playthroughId}`, labelKey: 'reader', icon: BookOpen },
     { to: `/playthroughs/${playthroughId}/map`, labelKey: 'playthroughMap', icon: Map },
     { to: `/play/${playthroughId}/threads`, labelKey: 'fateThreads', icon: GitBranch },
     { to: `/chronicle/${playthroughId}`, labelKey: 'chronicle', icon: ScrollText },
-    { to: exitTarget, labelKey: 'exit', icon: LogOut },
   ];
 
   return (
