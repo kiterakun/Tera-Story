@@ -1,18 +1,41 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { useLocation, useNavigate } from 'react-router-dom';
 import StoryReaderPage from '../../pages/StoryReaderPage';
-import { renderWithRouter, screen } from '../test-utils';
+import { renderWithRouter, screen, waitFor } from '../test-utils';
 
 // The reader boots into the LoadingSkeleton state (getStoryState resolves with
 // empty chapters). GamePanel is mocked to a marker so we can assert it opens.
+// useNavigate/useLocation stay REAL: the panel now syncs from the router hash,
+// so the tests drive actual MemoryRouter navigation like the segment tabs do.
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual('react-router-dom');
   return {
     ...(actual as object),
     useParams: () => ({ playthroughId: 'test-playthrough-id' }),
-    useNavigate: () => vi.fn(),
   };
 });
+
+/** Shows the router hash so tests can assert where navigation landed. */
+function LocationProbe() {
+  const loc = useLocation();
+  return <div data-testid="loc-hash">{loc.hash}</div>;
+}
+
+/** Stand-ins for the AppHeader Reader/Game segment tabs (same hrefs). */
+function TabButtons() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => navigate('/play/test-playthrough-id#section-game')}>
+        tab-game
+      </button>
+      <button type="button" onClick={() => navigate('/play/test-playthrough-id')}>
+        tab-reader
+      </button>
+    </>
+  );
+}
 
 vi.mock('../../lib/toast', () => ({ showSuccess: vi.fn(), showError: vi.fn() }));
 vi.mock('../../hooks/useChapterGeneration', () => ({
@@ -140,19 +163,51 @@ describe('StoryReaderPage — Game menu button', () => {
     window.location.hash = '';
   });
 
-  it('opens the game panel via history.pushState (no anchor scroll)', async () => {
+  it('opens the game panel from the dock button and writes #section-game to the router location', async () => {
     const user = userEvent.setup();
-    // pushState writes the hash without the browser scrolling to the
-    // #section-game anchor (the old `location.hash = ...` jumped to the top).
-    const pushSpy = vi.spyOn(window.history, 'pushState');
-    renderWithRouter(<StoryReaderPage />, {
-      initialEntries: ['/play/test-playthrough-id'],
-    });
+    renderWithRouter(
+      <>
+        <LocationProbe />
+        <StoryReaderPage />
+      </>,
+      { initialEntries: ['/play/test-playthrough-id'] },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Game menu' }));
 
     expect(await screen.findByTestId('game-panel')).toBeInTheDocument();
-    expect(pushSpy).toHaveBeenCalledWith(null, '', expect.stringContaining('#section-game'));
-    pushSpy.mockRestore();
+    // Router pushState writes the hash without any anchor scroll (the old
+    // `location.hash = ...` jumped to the top of the reader).
+    expect(screen.getByTestId('loc-hash')).toHaveTextContent('#section-game');
+  });
+
+  it('segment tabs switch the panel: Game opens it, Reader closes it', async () => {
+    // Regression: the panel synced from a window `hashchange` listener, but
+    // React Router tab links navigate via pushState (no hashchange ever
+    // fires) — Reader and Game tabs both left the plain reader page up.
+    const user = userEvent.setup();
+    renderWithRouter(
+      <>
+        <TabButtons />
+        <StoryReaderPage />
+      </>,
+      { initialEntries: ['/play/test-playthrough-id'] },
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'tab-game' }));
+    expect(await screen.findByTestId('game-panel')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'tab-reader' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('game-panel')).not.toBeInTheDocument();
+    });
+  });
+
+  it('opens the game panel on deep-link arrival with #section-game', async () => {
+    renderWithRouter(<StoryReaderPage />, {
+      initialEntries: ['/play/test-playthrough-id#section-game'],
+    });
+
+    expect(await screen.findByTestId('game-panel')).toBeInTheDocument();
   });
 });

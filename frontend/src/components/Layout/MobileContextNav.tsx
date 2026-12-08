@@ -55,7 +55,15 @@ export function MobileContextNav({ worldId = null, playthroughId: playthroughIdP
     >
       <ul className="flex items-stretch">
         {actions.map(({ to, labelKey, icon: Icon }) => {
-          const isActive = location.pathname === to.split('#')[0] || location.pathname.startsWith(`${to.split('#')[0]}/`);
+          const [toPath = '', toHash] = to.split('#');
+          // Reader and Game are two states of the same /play/:id page, split
+          // only by the #section-game hash — highlight exactly one of them
+          // (matching AppHeader) instead of lighting both on pathname alone.
+          const isActive =
+            toHash
+              ? location.pathname === toPath && location.hash === `#${toHash}`
+              : (location.pathname === toPath || location.pathname.startsWith(`${toPath}/`)) &&
+                (!toPath.startsWith('/play/') || location.hash !== '#section-game');
           return (
             <li key={labelKey} className="flex-1">
               <Link

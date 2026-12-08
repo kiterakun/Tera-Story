@@ -168,6 +168,19 @@ describe('MobileContextNav', () => {
     expect(screen.queryByTestId('mobile-context-nav')).not.toBeInTheDocument();
   });
 
+  it('highlights exactly one of Reader/Game, split by the #section-game hash', () => {
+    // Both actions target /play/:id; pathname alone lit both at once.
+    renderAt('/play/pt-1#section-game', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
+    expect(screen.getByRole('link', { name: /^game$/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^đọc$/i })).not.toHaveAttribute('aria-current');
+  });
+
+  it('highlights Reader (not Game) on the bare play route', () => {
+    renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
+    expect(screen.getByRole('link', { name: /^đọc$/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^game$/i })).not.toHaveAttribute('aria-current');
+  });
+
   it('every action points at a real playthrough route', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');

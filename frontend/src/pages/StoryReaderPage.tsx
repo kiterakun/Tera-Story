@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useChapterGeneration } from '../hooks/useChapterGeneration';
 import { useSSE } from '../hooks/useSSE';
 import { Spinner } from '../design-system/Spinner';
@@ -125,6 +125,7 @@ export default function StoryReaderPage() {
   const t = useTranslation();
   const { worldId, playthroughId } = useParams<{ worldId: string; playthroughId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [choices, setChoices] = useState<Choice[]>([]);
@@ -233,34 +234,31 @@ export default function StoryReaderPage() {
     isGeneratingRef.current = isGeneratingEffective;
   }, [isGeneratingEffective]);
 
-  // Single source of truth for the game panel: the URL hash. The ContextBar
-  // "Game" tab links to `#section-game`, the floating button writes the hash,
-  // and closing clears it — so every entry point and `hashchange` agree.
-  // NOTE: use history.pushState (not `location.hash = ...`) so the browser does
-  // NOT scroll to the `#section-game` anchor — that anchor sits at the top of
-  // the reader and jumped the user out of their reading position. pushState
-  // updates the hash silently; we open the panel directly (no hashchange fires).
+  // Single source of truth for the game panel: the ROUTER hash. The header
+  // "Game" tab links to `#section-game`, the "Reader" tab to the bare play
+  // route, and the floating dock button writes the same hash — one effect
+  // keyed on location.hash drives every entry point (tabs, dock, deep link,
+  // back/forward) and stays in agreement with AppHeader's router-based
+  // active-tab state.
+  // NOTE: all writes go through the router (`navigate`), never
+  // window.history pushState + a `hashchange` listener: React Router links
+  // navigate via pushState, which does NOT fire `hashchange`, so the old
+  // listener left both segment tabs dead (Game/Reader stayed on the plain
+  // reader page). Router pushState also never scrolls, so `#section-game`
+  // remains a marker the browser never jumps to — the reader keeps its
+  // reading position.
   const openGamePanel = () => {
-    if (window.location.hash !== '#section-game') {
-      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#section-game`);
-    }
     setGamePanelOpen(true);
+    if (location.hash !== '#section-game') {
+      navigate(`${location.pathname}${location.search}#section-game`);
+    }
   };
   const closeGamePanel = () => {
     setGamePanelOpen(false);
-    if (window.location.hash === '#section-game') {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (location.hash === '#section-game') {
+      navigate(`${location.pathname}${location.search}`, { replace: true });
     }
   };
-
-  useEffect(() => {
-    const syncGamePanelFromHash = () => {
-      setGamePanelOpen(window.location.hash === '#section-game');
-    };
-    syncGamePanelFromHash();
-    window.addEventListener('hashchange', syncGamePanelFromHash);
-    return () => window.removeEventListener('hashchange', syncGamePanelFromHash);
-  }, []);
 
   const totalChapters = chapters.length;
   const isOnLatest = currentChapterIdx === -1 || currentChapterIdx >= totalChapters - 1;
@@ -346,6 +344,13 @@ export default function StoryReaderPage() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playthroughId]);
+
+  // Declared AFTER the playthrough-switch effect above (which resets the
+  // panel closed): on mount/deep-link the hash must win that reset, while
+  // later hash-only changes re-run just this effect.
+  useEffect(() => {
+    setGamePanelOpen(location.hash === '#section-game');
+  }, [location.hash]);
 
   // Load organizations once the owning world id is known, so clicking an
   // [[org:Name]] highlight in the prose can open its detail modal.
@@ -881,9 +886,9 @@ export default function StoryReaderPage() {
           </div>
         )}
         
-        {/* Hash anchor for the ContextBar's in-page "Game" tab. The panel is a
+        {/* Hash anchor for the header's in-page "Game" tab. The panel is a
             reader drawer on mobile and a dock entry on desktop; opening it
-            writes `#section-game` via history.pushState (no scroll), so this
+            navigates to `#section-game` via the router (no scroll), so this
             element is only a shareable/bookmarkable target, never scrolled to. */}
         <div id="section-game" className="scroll-mt-24" aria-hidden="true" />
         
