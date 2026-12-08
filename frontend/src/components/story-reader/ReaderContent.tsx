@@ -242,6 +242,12 @@ export function ReaderContent({
           </div>
         )}
 
+        {/* Reserve the choices area while generating so the column does not
+            jump when the real ChoiceCards mount at completion. */}
+        {!showChoices && isGenerating && choices.length > 0 && (
+          <div aria-hidden="true" className="mt-16 min-h-[200px] md:mt-24" />
+        )}
+
         <div ref={bottomRef} className="h-24 lg:h-16" />
       </article>
     </div>

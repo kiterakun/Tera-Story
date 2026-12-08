@@ -67,16 +67,16 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <TopNav />
 
-      {showWorldBar && !showPlaythroughBar && <WorldContextBar key={`world-${worldId}`} worldName={worldName} />}
+      {showWorldBar && !showPlaythroughBar && <WorldContextBar key={`world-${worldId}`} worldId={worldId} worldName={worldName} />}
       {showPlaythroughBar && (
-        <PlaythroughContextBar key={`pt-${resolvedPlaythroughId}`} worldId={worldId} />
+        <PlaythroughContextBar key={`pt-${resolvedPlaythroughId}`} playthroughId={resolvedPlaythroughId} worldId={worldId} />
       )}
 
       <main id="main-content" className={showMobileContext ? 'min-h-[calc(100vh-4rem)] pb-16' : 'min-h-[calc(100vh-4rem)]'}>
         {children}
       </main>
 
-      {showMobileContext && <MobileContextNav worldId={worldId} />}
+      {showMobileContext && <MobileContextNav playthroughId={resolvedPlaythroughId} worldId={worldId} />}
     </div>
   );
 }

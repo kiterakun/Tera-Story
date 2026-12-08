@@ -17,7 +17,7 @@ const IMAGE_RARITIES = new Set(['rare', 'epic', 'legendary']);
 export function makeCreateSpecialItemTool(playthroughId: string, worldId: string, userId: string, chapterId?: string, chapterText?: string) {
   return tool({
     description:
-      'Create a new special item (skill, technique, spiritual root, etc.) that the PROTAGONIST owns/learns. Special items are always the protagonist\'s — only create one when the protagonist actually acquires or learns it. GATES: the prose MUST contain a [[special:Name:rarity]] markup token (rarity must match), you MUST justify whyItMatters, common-tier creations are refused, and at most 2 new special items per chapter. The category MUST match one of the world\'s special item template categories. You MUST provide customFields with values for each field defined in the template (see AVAILABLE SPECIAL ITEM CATEGORIES in the prompt for field definitions).',
+      'Create a new special item (skill, technique, spiritual root, etc.) that the PROTAGONIST owns/learns. Special items are always the protagonist\'s — only create one when the protagonist actually acquires or learns it. GATES: the prose MUST contain a [[special:Name:rarity]] markup token (rarity must match), you MUST justify whyItMatters, and at most 2 new special items per chapter (common tier allowed when it clears the significance bar). The category MUST match one of the world\'s special item template categories. You MUST provide customFields with values for each field defined in the template (see AVAILABLE SPECIAL ITEM CATEGORIES in the prompt for field definitions).',
     inputSchema: z.object({
       name: z.string().describe('The special item name'),
       description: z.string().describe('A brief description of the special item'),
@@ -74,14 +74,6 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         }
       }
 
-      // Gate 4 — trivial techniques stay prose-only.
-      if (rarity === 'common') {
-        return validateToolOutput(
-          { error: 'Rejected: common-tier special items are not registered. Register only notable abilities that change what the protagonist can do.' },
-          createSpecialItemOutput,
-          'createSpecialItem',
-        );
-      }
 
       // 1. Resolve worldId from playthrough
       const playthrough = await Playthrough.findById(playthroughId).lean();

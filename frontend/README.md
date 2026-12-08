@@ -16,7 +16,7 @@ npm run dev      # Vite dev server (proxies /api → http://localhost:3001)
 npm run build    # Production build
 npm run preview  # Preview the build
 npm run lint     # ESLint
-npm test         # Vitest (876 tests)
+npm test         # Vitest (877 tests)
 ```
 
 ## Project layout

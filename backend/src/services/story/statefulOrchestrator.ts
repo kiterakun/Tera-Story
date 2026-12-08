@@ -34,6 +34,10 @@ export interface GenerationCallbacks {
   onToken?: (token: string) => void;
   onToolsStart?: () => void;
   onToolsComplete?: () => void;
+  /** Fired at the start of every executed pipeline phase (context/writing/
+   *  tools/post_effects/travel) so stream clients track the authoritative
+   *  phase instead of inferring it from sparse route-level events. */
+  onPhase?: (phase: GenerationPhase) => void;
   /** Client disconnect/cancel — aborts in-flight LLM streams. */
   signal?: AbortSignal;
 }
@@ -789,6 +793,7 @@ async function runGenerationFromState(
       continue;
     }
 
+    callbacks.onPhase?.(phase);
     if (phase === 'context') {
       contextOutput = await runContextPhase(state, chapter, registry, { language }, snapshot, callbacks.signal);
     } else if (phase === 'writing') {
@@ -891,7 +896,8 @@ export async function generateChapterStream(
   onToolsStart?: () => void,
   onToolsComplete?: () => void,
   signal?: AbortSignal,
-  structuredChoice?: { type?: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string }
+  structuredChoice?: { type?: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string },
+  onPhase?: (phase: GenerationPhase) => void
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const prep = await prepareChapterGeneration(playthroughId, playerChoice, userId, structuredChoice);
 
@@ -907,7 +913,7 @@ export async function generateChapterStream(
     modelSnapshot: prep.settings.aiSettings,
   });
 
-  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete, signal };
+  const callbacks: GenerationCallbacks = { onToken, onToolsStart, onToolsComplete, onPhase, signal };
 
   await log(playthroughId, userId, 'chapter_generation_started', 'info', 'Chapter generation started (stream)', {
     chapterId: prep.chapter._id.toString(),
@@ -975,11 +981,12 @@ export async function resumeChapter(
   onToken?: (token: string) => void,
   onToolsStart?: () => void,
   onToolsComplete?: () => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onPhase?: (phase: GenerationPhase) => void
 ): Promise<{ chapter: IChapterDocument; content: string }> {
   const state = await stateService.getLatestGenerationState(playthroughId);
   if (!state) throw new Error('No generation state found to resume');
-  return resumeGenerationState(state, playthroughId, userId, { onToken, onToolsStart, onToolsComplete, signal });
+  return resumeGenerationState(state, playthroughId, userId, { onToken, onToolsStart, onToolsComplete, onPhase, signal });
 }
 
 async function handleGenerationError(

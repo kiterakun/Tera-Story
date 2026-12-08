@@ -24,11 +24,15 @@ interface Action {
 export interface MobileContextNavProps {
   /** Owning world id so the Exit action returns to the world workspace. */
   worldId?: string | null;
+  /** URL-verified playthrough id from the shell (Layout sits OUTSIDE
+   *  <Routes>, so useParams is empty there — the shell passes its
+   *  regex-resolved id; without it this bar never rendered in the real app). */
+  playthroughId?: string | null;
 }
 
-export function MobileContextNav({ worldId = null }: MobileContextNavProps) {
+export function MobileContextNav({ worldId = null, playthroughId: playthroughIdProp = null }: MobileContextNavProps) {
   const { playthroughId: ptParam, id } = useParams<{ playthroughId?: string; id?: string }>();
-  const playthroughId = ptParam ?? id;
+  const playthroughId = playthroughIdProp ?? ptParam ?? id;
   const t = useTranslation();
   const location = useLocation();
 

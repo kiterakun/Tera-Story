@@ -175,7 +175,8 @@ router.post(
         () => sendSSE('phase', { phase: 'tools', message: 'Updating game state...' }),
         () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' }),
         abortController.signal,
-        parsedChoice.structured
+        parsedChoice.structured,
+        (phase: string) => sendSSE('phase', { phase })
       );
 
       // Reload chapter to include choices and tool results
@@ -247,7 +248,8 @@ router.post(
         (token: string) => sendSSE('token', { token }),
         () => sendSSE('phase', { phase: 'tools', message: 'Updating game state...' }),
         () => sendSSE('phase', { phase: 'tools_complete', message: 'Game state updated' }),
-        abortController.signal
+        abortController.signal,
+        (phase: string) => sendSSE('phase', { phase })
       );
 
       const updatedChapter = await Chapter.findById(result.chapter?._id).lean();

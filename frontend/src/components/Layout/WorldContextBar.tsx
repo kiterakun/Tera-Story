@@ -25,10 +25,14 @@ interface ContextTab {
 export interface WorldContextBarProps {
   /** World name — resolved by the page, not by the shell. */
   worldName?: string | null;
+  /** URL-verified world id from the shell (Layout sits OUTSIDE <Routes>, so
+   *  useParams is empty there — the shell passes its regex-resolved id). */
+  worldId?: string | null;
 }
 
-export function WorldContextBar({ worldName = null }: WorldContextBarProps) {
-  const { worldId } = useParams<{ worldId: string }>();
+export function WorldContextBar({ worldName = null, worldId: worldIdProp = null }: WorldContextBarProps) {
+  const params = useParams<{ worldId: string }>();
+  const worldId = worldIdProp ?? params.worldId;
   const t = useTranslation();
   const location = useLocation();
 

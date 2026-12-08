@@ -204,6 +204,25 @@ describe('Layout — context gating', () => {
     expect(screen.getByTestId('mobile-context-nav')).toBeInTheDocument();
   });
 
+  it('renders the bars in the real App composition (Layout OUTSIDE <Routes>)', () => {
+    // Regression: Layout sits outside <Routes> in App.tsx, so useParams is
+    // empty inside the bars — the shell must pass its URL-resolved ids as
+    // props or the mobile nav (and its Map button) never renders.
+    render(
+      <MemoryRouter initialEntries={['/play/pt-1']}>
+        <Layout>
+          <Routes>
+            <Route path="/play/:playthroughId" element={<div>content</div>} />
+          </Routes>
+        </Layout>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('mobile-context-nav')).toBeInTheDocument();
+    expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs).toContain('/playthroughs/pt-1/map');
+  });
+
   it('renders the playthrough bar on /chronicle/:playthroughId', () => {
     renderShellAt('/chronicle/pt-1', '/chronicle/:playthroughId');
     expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();

@@ -32,7 +32,18 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
   const [streamPhase, setStreamPhase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<{ phase?: string; details?: string } | null>(null);
-  const [generationState, setGenerationState] = useState<GenerationState | null>(null);
+  const [generationState, setGenerationStateInternal] = useState<GenerationState | null>(null);
+  // Sync wrapper: the polled generation state is authoritative for the phase
+  // — mirror its currentPhase into streamPhase so the overlay/steps never lag
+  // behind (or get stuck on) a stale SSE phase like "context" during writing.
+  const setGenerationState = useCallback((state: GenerationState | null) => {
+    setGenerationStateInternal(state);
+    if (state?.currentPhase) {
+      setStreamPhase(state.currentPhase);
+    } else if (!state) {
+      setStreamPhase('');
+    }
+  }, []);
   const cancelRef = useRef<(() => void) | null>(null);
   const isGeneratingRef = useRef(false);
   // Resolver of the in-flight stream promise. Aborting a stream (cancel or a
@@ -116,6 +127,9 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
       pendingResolveRef.current = resolve;
       const { cancel } = storyApi.generateChapterStream(playthroughId, choice, {
         onToken: (token) => {
+          // Tokens only flow during Pass 1 — self-heal the phase even if a
+          // phase SSE was missed/reordered.
+          setStreamPhase('writing');
           setStreamingText((prev) => prev + token);
         },
         onPhase: (phase) => {
@@ -141,7 +155,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
 
       cancelRef.current = cancel;
     });
-  }, [settlePending, localizeStreamError]);
+  }, [settlePending, localizeStreamError, setGenerationState]);
 
   const resumeChapter = useCallback((playthroughId: string): Promise<GenerateChapterResponse | null> => {
     // Busy guard (refuse, never supersede — see generateChapterStream).
@@ -157,6 +171,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
       pendingResolveRef.current = resolve;
       const { cancel } = storyApi.resumeChapterStream(playthroughId, {
         onToken: (token) => {
+          setStreamPhase('writing');
           setStreamingText((prev) => prev + token);
         },
         onPhase: (phase) => {
@@ -183,7 +198,7 @@ export function useChapterGeneration(): UseChapterGenerationReturn {
 
       cancelRef.current = cancel;
     });
-  }, [settlePending, localizeStreamError]);
+  }, [settlePending, localizeStreamError, setGenerationState]);
 
   const cancelStream = useCallback(() => {
     settlePending(null);

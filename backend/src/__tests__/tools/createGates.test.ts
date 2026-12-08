@@ -85,13 +85,15 @@ describe('creator tool gates (markup evidence, budgets, rarity floor, image thre
     expect(await Character.countDocuments({ playthroughId })).toBe(1);
   });
 
-  it('refuses common-rarity items even with markup', async () => {
+  it('creates a common-rarity item (no rarity floor) without a portrait', async () => {
     const tool = makeCreateItemTool(playthroughId, worldId, userId, chapterId, 'He took the [[item:Old Rope:common]].');
     const result = await tool.execute!({
-      name: 'Old Rope', description: 'A rope', rarity: 'common', whyItMatters: WHY,
-    }, {} as never) as { error?: string };
-    expect(result.error).toMatch(/common/);
-    expect(await Item.countDocuments({ playthroughId })).toBe(0);
+      name: 'Old Rope', description: 'A sturdy rope', rarity: 'common', whyItMatters: WHY,
+    }, {} as never) as { itemId?: string; error?: string };
+    expect(result.error).toBeUndefined();
+    expect(result.itemId).toBeDefined();
+    expect(queueImageGeneration).not.toHaveBeenCalled();
+    expect(await Item.countDocuments({ playthroughId })).toBe(1);
   });
 
   it('creates an uncommon item without a portrait, and a rare item with one', async () => {

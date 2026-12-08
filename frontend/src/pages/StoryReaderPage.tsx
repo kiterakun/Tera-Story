@@ -264,8 +264,15 @@ export default function StoryReaderPage() {
 
   const totalChapters = chapters.length;
   const isOnLatest = currentChapterIdx === -1 || currentChapterIdx >= totalChapters - 1;
-  const activeChapter = isOnLatest ? chapters[totalChapters - 1] : chapters[currentChapterIdx];
-  const latestChapter = chapters.length > 0 ? chapters[totalChapters - 1] : null;
+  const latestChapterRaw = chapters.length > 0 ? chapters[totalChapters - 1]! : null;
+  // While the next chapter is generating, its empty placeholder must not
+  // become the readable chapter: keep showing the last chapter that has
+  // content (streaming overlay appends after it) instead of collapsing the
+  // reading column and jumping the layout.
+  const readableLatest = [...chapters].reverse().find((ch) => ch.content?.trim()) ?? null;
+  const latestChapter: Chapter | undefined =
+    isGeneratingEffective && readableLatest && !latestChapterRaw?.content?.trim() ? readableLatest : latestChapterRaw ?? undefined;
+  const activeChapter = isOnLatest ? latestChapter : chapters[currentChapterIdx];
   const isLatestFailed = latestChapter?.status === 'failed';
   // Tools-failed chapters now keep status 'generating' (demoted on error), so
   // key off toolsStatus alone rather than requiring status 'completed'.
@@ -943,7 +950,7 @@ export default function StoryReaderPage() {
           by accessible name, but occupy one small token-based cluster instead
           of four wide stacked bars (21st Dock structure, no new deps). */}
       <div
-        className="fixed bottom-4 right-4 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm"
+        className="fixed bottom-20 right-3 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm sm:bottom-4 sm:right-4"
         role="toolbar"
         aria-label={t.context.playthroughTools}
       >

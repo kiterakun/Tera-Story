@@ -33,12 +33,17 @@ export interface PlaythroughContextBarProps {
   playthroughName?: string | null;
   worldId?: string | null;
   worldName?: string | null;
+  /** URL-verified playthrough id from the shell (Layout sits OUTSIDE
+   *  <Routes>, so useParams is empty there — the shell passes its
+   *  regex-resolved id). */
+  playthroughId?: string | null;
 }
 
 export function PlaythroughContextBar({
   playthroughName = null,
   worldId = null,
   worldName = null,
+  playthroughId: playthroughIdProp = null,
 }: PlaythroughContextBarProps) {
   const params = useParams<{ playthroughId?: string; id?: string }>();
   const t = useTranslation();
@@ -55,7 +60,7 @@ export function PlaythroughContextBar({
 
   // `/play/:playthroughId`, `/playthroughs/:playthroughId/...` use
   // `playthroughId`; `/worlds/:worldId/playthroughs/:id` names it `id`.
-  const playthroughId = params.playthroughId ?? params.id;
+  const playthroughId = playthroughIdProp ?? params.playthroughId ?? params.id;
   if (!playthroughId) return null;
 
   const tabs = [
@@ -112,8 +117,9 @@ export function PlaythroughContextBar({
                 key={tab.labelKey}
                 to={tab.to}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={t.context?.[tab.labelKey as keyof typeof t.context] ?? tab.labelKey}
                 className={
-                  'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg text-sm font-medium whitespace-nowrap ' +
+                  'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] min-w-[44px] justify-center rounded-lg text-sm font-medium whitespace-nowrap ' +
                   'transition-colors duration-fast ease-standard ' +
                   (isActive
                     ? 'bg-accent/10 text-accent'
@@ -121,7 +127,7 @@ export function PlaythroughContextBar({
                 }
               >
                 {tab.icon}
-                <span>{t.context?.[tab.labelKey as keyof typeof t.context] ?? tab.labelKey}</span>
+                <span className="hidden sm:inline">{t.context?.[tab.labelKey as keyof typeof t.context] ?? tab.labelKey}</span>
               </Link>
             );
           })}
