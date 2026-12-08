@@ -183,6 +183,8 @@ describe('Playthrough creation (seed + spawn)', () => {
     expect(defaultIds).not.toContain(spawnA);
     expect(defaultIds).not.toContain(spawnB);
     expect((tree.body.data.nodes as Array<{ tierType: string }>).map((n) => n.tierType)).toEqual(['planet', 'region']);
+    // The world already has playthroughs → map edits are locked server-side.
+    expect(tree.body.data.locked).toBe(true);
 
     // With ?playthroughId: that playthrough's spawn appears, the other's does not.
     const treeA = await agent.get(`/api/map/${world._id}/tree?playthroughId=${ptAId}`);
@@ -196,6 +198,19 @@ describe('Playthrough creation (seed + spawn)', () => {
       `/api/map/${world._id}/tree?playthroughId=${new mongoose.Types.ObjectId().toString()}`,
     );
     expect(bogus.status).toBe(404);
+  });
+
+  it('GET /api/map/:worldId/tree reports locked=false before any playthrough exists', async () => {
+    const world = await World.create({
+      name: 'Unlocked Tree World',
+      genre: 'fantasy',
+      userId,
+      mapScale: 'planet',
+    });
+
+    const tree = await agent.get(`/api/map/${world._id}/tree`);
+    expect(tree.status).toBe(200);
+    expect(tree.body.data.locked).toBe(false);
   });
 
   it('rolls back the playthrough when spawning fails (no orphan left behind)', async () => {

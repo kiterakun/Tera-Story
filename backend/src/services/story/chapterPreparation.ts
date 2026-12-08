@@ -12,6 +12,7 @@ import type { IUserSettingsDocument } from '../../models/UserSettings';
 import { ChapterGenerationState } from '../../models/ChapterGenerationState';
 import { isGenerationStale } from '../chapterGenerationStateService';
 import { buildArcExcerpt } from './arcSummary';
+import { summarizeArcWithLLM } from './arcLLMSummary';
 
 export interface StructuredChoice {
   type?: 'continue' | 'new_arc' | 'custom';
@@ -116,12 +117,29 @@ export async function prepareChapterGeneration(
         .select('content chapterIndex choices')
         .lean();
       if (arcChapters.length > 0) {
+        // LLM summary (same quality bar as the manual summarize action); on
+        // any provider failure fall back to the bounded excerpt so chapter
+        // generation is never blocked by the summarizer.
+        let summary: string;
+        try {
+          const handle = registry.getContextModel();
+          summary = await summarizeArcWithLLM({
+            model: handle.model,
+            providerOptions: handle.providerOptions,
+            language: settings.language,
+            chapters: arcChapters,
+            closingChoiceText: chosenChoice.text,
+          });
+        } catch (err) {
+          console.warn('[Story] LLM arc summary failed for new_arc close — falling back to excerpt:', err);
+          summary = buildArcExcerpt(arcChapters, 20_000, 6000);
+        }
         await Arc.findOneAndUpdate(
           { _id: activeArc._id, status: 'active' },
           {
             $set: {
               status: 'completed',
-              summary: buildArcExcerpt(arcChapters, 20_000, 6000),
+              summary,
             },
           },
         );

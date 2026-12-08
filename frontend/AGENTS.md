@@ -47,6 +47,7 @@ frontend/src/
 
 ## APPROVED ADDITIONS (2026)
 `@fontsource/fraunces|newsreader|dm-sans|lora` — weight-level CSS import từ `src/main.tsx` (không `index.css`). Dependency khác cần approval + ghi vào mục APPROVED ADDITIONS trong file này.
+- `@xyflow/react` (React Flow v12) — tổng quan bản đồ dạng cây trong lượt chơi (`PlayMapPage`, lazy chunk của trang map); đã duyệt khi nâng cấp UI/UX bản đồ (pan/zoom/fitView + custom node cards).
 
 ## ANTI-PATTERNS
 - KHÔNG inline styles; KHÔNG hardcode Tailwind color.
@@ -63,5 +64,5 @@ frontend/src/
 - Reading font custom (Settings → Typography): `uiStore.readingFont` → `--font-read`.
 - Game panel mở qua `#section-game`, floating action bar, hoặc `setGamePanelOpen(true)`.
 - **Map**: cây đa tầng MapNode — `MultiverseMapEditor` + `MapCustomizePage` (sửa cấp world, mặc định chỉ node world-level) và `PlayMapPage` (journal read-only trong lúc chơi, scope world + lượt hiện tại, node `undiscovered` hiện "Unknown"); text-based, hiển thị tier/diện tích/hướng/lân cận; di chuyển Dijkstra (`movementGraph`) + portal edge (giữa các world, cần teleport/sự kiện).
-- **Tests: 864 / 108 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
+- **Tests: 873 / 110 files.** tsc (tsconfig.app.json) + ESLint + build sạch.
 - **Khi đổi code: cập nhật docs/frontend (và docs/features/story-system nếu ảnh hưởng hiển thị story/map).**

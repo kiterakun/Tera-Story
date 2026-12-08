@@ -120,7 +120,10 @@ router.get('/:worldId/tree', authMiddleware, async (req: AuthRequest, res: Respo
   }
 
   const nodes = await MapNode.find(visibleMapNodeFilter(worldId, playthroughId)).sort({ level: 1 }).lean();
-  res.json({ status: 'success', data: { scale: world.mapScale, nodes } });
+  // `locked`: the world already has a playthrough, so world-level map edits
+  // are rejected (409) — the customiser uses this to switch to read-only.
+  const locked = await worldHasPlaythrough(worldId);
+  res.json({ status: 'success', data: { scale: world.mapScale, nodes, locked } });
 });
 
 const nodeAreaUnitSchema = z.string().min(1);

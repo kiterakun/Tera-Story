@@ -17,7 +17,7 @@ import { resolveContextWindow } from '../modelCheckService';
 import { runContextAgent } from '../../agents/contextAgent';
 import { buildWorldSnapshot } from './worldSnapshot';
 import { buildMovementGraph, reachableWithin } from './movementGraph';
-import { buildArcExcerpt } from './arcSummary';
+import { summarizeArcWithLLM } from './arcLLMSummary';
 import { DEFAULT_MOVEMENT, type IMovement } from '../../types/character.types';
 import { runWriterAgent } from '../../agents/writerAgent';
 import { emit } from '../sseManager';
@@ -1064,23 +1064,13 @@ export async function summarizeCurrentArc(
   const settings = await loadUserSettings(userId);
   const registry = createUserProviderRegistry(settings.aiSettings);
 
-  const { streamText } = await import('ai');
-  // Cap the prompt: newest-first allocation (buildArcExcerpt) so a long arc's
-  // ending/climax is never the part dropped by the budget.
-  const chapterTexts = [buildArcExcerpt(chapters as Array<{ content?: string; chapterIndex: number; choices?: Array<{ text: string; type?: string }> }>)];
-
-  const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. Each chapter may list the choices presented at its end — preserve the FINAL chapter's decision point and where it leaves the protagonist, since the next arc continues from there. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts.join('\n---\n')}`;
-
   const contextHandle = registry.getContextModel();
-  const result = streamText({
+  const summary = await summarizeArcWithLLM({
     model: contextHandle.model,
     providerOptions: contextHandle.providerOptions,
-    system: 'You are a story analyst. Create concise but comprehensive arc summaries that preserve all important plot information. Respond with the summary text only, no JSON or formatting.',
-    prompt: summaryPrompt,
-    temperature: 0.3,
+    language: settings.language,
+    chapters: chapters as Array<{ content?: string; chapterIndex: number; choices?: Array<{ text: string; type?: string }> }>,
   });
-
-  const summary = await result.text;
 
   // Atomic close: only the caller that flips active→completed proceeds to
   // open the next arc (double-click safe).

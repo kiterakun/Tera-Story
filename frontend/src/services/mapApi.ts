@@ -73,8 +73,8 @@ export interface MapDraft {
 export async function getMapTree(
   worldId: string,
   playthroughId?: string,
-): Promise<{ scale: WorldMapScale; nodes: MapNode[] }> {
-  const res = await api.get<{ status: string; data: { scale: WorldMapScale; nodes: MapNode[] } }>(
+): Promise<{ scale: WorldMapScale; nodes: MapNode[]; locked?: boolean }> {
+  const res = await api.get<{ status: string; data: { scale: WorldMapScale; nodes: MapNode[]; locked?: boolean } }>(
     `/map/${worldId}/tree`,
     playthroughId ? { params: { playthroughId } } : undefined,
   );

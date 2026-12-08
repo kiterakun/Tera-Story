@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Background,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Edge,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import './map-canvas.css';
+import {
+  ChevronsUpDown,
+  ChevronsDownUp,
+  LocateFixed,
+  Maximize,
+  Minus,
+  Plus,
+  Search,
+} from 'lucide-react';
+import { useTranslation } from '../../i18n';
+import type { MapNode } from '../../services/mapApi';
+import { MapNodeCard, type MapFlowNode } from './MapNodeCard';
+import {
+  MAP_CARD_HEIGHT,
+  MAP_CARD_WIDTH,
+  ancestorsOf,
+  buildMapTreeModel,
+  defaultCollapsedIds,
+  layoutMapTree,
+} from './mapTreeLayout';
+
+export interface MapLocateRequest {
+  id: string;
+  seq: number;
+}
+
+interface MapTreeCanvasProps {
+  nodes: MapNode[];
+  currentNodeId: string | null;
+  travelToId: string | null;
+  selectedNodeId: string | null;
+  locateRequest: MapLocateRequest | null;
+  onSelectNode: (id: string | null) => void;
+}
+
+const nodeTypes = { mapNode: MapNodeCard };
+
+const toolbarBtnClass =
+  'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface-2/80 text-ink-2 transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent';
+
+/**
+ * Read-only tree overview canvas for the playthrough map. Pan/zoom via
+ * React Flow; nodes are fixed-position cards (no dragging). First view fits
+ * the visible tree; by default only the path to the current node is expanded.
+ */
+export function MapTreeCanvas(props: MapTreeCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <MapTreeCanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, locateRequest, onSelectNode }: MapTreeCanvasProps) {
+  const t = useTranslation();
+  const rf = useReactFlow();
+  const model = useMemo(() => buildMapTreeModel(nodes), [nodes]);
+  const [collapsedRaw, setCollapsedRaw] = useState<ReadonlySet<string>>(() => defaultCollapsedIds(model, currentNodeId));
+  const [query, setQuery] = useState('');
+
+  // Effective collapsed set: prune ids that vanished after a data refresh.
+  const collapsed = useMemo(
+    () => new Set([...collapsedRaw].filter((id) => model.parentOf.has(id))),
+    [collapsedRaw, model],
+  );
+
+  const toggleCollapse = useCallback((id: string) => {
+    setCollapsedRaw((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const openAncestors = useCallback(
+    (base: ReadonlySet<string>, id: string): Set<string> => {
+      const next = new Set(base);
+      for (const anc of ancestorsOf(model, id)) next.delete(anc);
+      return next;
+    },
+    [model],
+  );
+
+  // Selecting a node (card click / search / modal chip) reveals its path.
+  // Adjust state during render (prop-change pattern) instead of an effect.
+  const [prevSelectedId, setPrevSelectedId] = useState<string | null>(selectedNodeId);
+  if (selectedNodeId !== prevSelectedId) {
+    setPrevSelectedId(selectedNodeId);
+    if (selectedNodeId) {
+      setCollapsedRaw((prev) => openAncestors(prev, selectedNodeId));
+    }
+  }
+
+  // External locate requests (detail modal "Locate on map"): expand during
+  // render, center in an effect (external system) guarded by seq.
+  const [prevLocateSeq, setPrevLocateSeq] = useState(0);
+  if (locateRequest && locateRequest.seq !== prevLocateSeq) {
+    setPrevLocateSeq(locateRequest.seq);
+    setCollapsedRaw((prev) => openAncestors(prev, locateRequest.id));
+  }
+  const centeredSeq = useRef(0);
+  useEffect(() => {
+    if (!locateRequest || locateRequest.seq === centeredSeq.current) return;
+    centeredSeq.current = locateRequest.seq;
+    const target = layoutMapTree(nodes, openAncestors(collapsed, locateRequest.id)).positions.get(locateRequest.id);
+    if (target) {
+      void rf.setCenter(target.x + MAP_CARD_WIDTH / 2, target.y + MAP_CARD_HEIGHT / 2, {
+        zoom: Math.max(rf.getZoom(), 0.9),
+        duration: 400,
+      });
+    }
+  }, [locateRequest, nodes, collapsed, openAncestors, rf]);
+
+  const expandAll = useCallback(() => setCollapsedRaw(new Set()), []);
+  const collapseAll = useCallback(() => {
+    setCollapsedRaw(new Set([...model.childrenOf.entries()].filter(([, kids]) => kids.length > 0).map(([id]) => id)));
+  }, [model]);
+
+  const layout = useMemo(() => layoutMapTree(nodes, collapsed), [nodes, collapsed]);
+
+  const focusNode = useCallback(
+    (id: string, openDetail: boolean) => {
+      const next = openAncestors(collapsed, id);
+      setCollapsedRaw(next);
+      const target = layoutMapTree(nodes, next).positions.get(id);
+      if (target) {
+        void rf.setCenter(target.x + MAP_CARD_WIDTH / 2, target.y + MAP_CARD_HEIGHT / 2, {
+          zoom: Math.max(rf.getZoom(), 0.9),
+          duration: 400,
+        });
+      }
+      onSelectNode(openDetail ? id : null);
+    },
+    [collapsed, nodes, openAncestors, onSelectNode, rf],
+  );
+
+  const fitAll = useCallback(() => {
+    void rf.fitView({ padding: 0.08, maxZoom: 1, duration: 300 });
+  }, [rf]);
+
+  const flowNodes = useMemo<MapFlowNode[]>(
+    () =>
+      layout.visible.map(({ node }) => ({
+        id: node._id,
+        type: 'mapNode',
+        position: layout.positions.get(node._id) ?? { x: 0, y: 0 },
+        selected: node._id === selectedNodeId,
+        data: {
+          node,
+          isCurrent: node._id === currentNodeId,
+          isTravelDest: node._id === travelToId,
+          isCollapsed: collapsed.has(node._id),
+          hasChildren: (model.childrenOf.get(node._id) ?? []).length > 0,
+          hiddenDescendantCount: layout.hiddenDescendantCount.get(node._id) ?? 0,
+          onToggleCollapse: toggleCollapse,
+        },
+      })),
+    [layout, selectedNodeId, currentNodeId, travelToId, collapsed, model, toggleCollapse],
+  );
+
+  const flowEdges = useMemo<Edge[]>(
+    () =>
+      layout.links.map((l) => ({
+        id: `${l.source}->${l.target}`,
+        source: l.source,
+        target: l.target,
+        type: 'smoothstep',
+      })),
+    [layout],
+  );
+
+  const searchResults = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return nodes
+      .filter((n) => model.parentOf.has(n._id) && n.status !== 'undiscovered' && n.name.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [query, nodes, model]);
+
+  return (
+    <div className="relative h-full w-full">
+      <ReactFlow
+        nodes={flowNodes}
+        edges={flowEdges}
+        nodeTypes={nodeTypes}
+        fitView
+        fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
+        minZoom={0.05}
+        maxZoom={2}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable
+        panOnDrag
+        zoomOnScroll
+        zoomOnPinch
+        zoomOnDoubleClick={false}
+        onlyRenderVisibleElements
+        onNodeClick={(_, node) => onSelectNode(node.id)}
+        onPaneClick={() => onSelectNode(null)}
+      >
+        <Background gap={24} size={1.5} color="var(--line)" />
+      </ReactFlow>
+
+      <div className="absolute left-3 top-3 z-10 flex w-60 max-w-[72vw] flex-col gap-2">
+        <div className="relative">
+          <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-2/60" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchResults.length > 0) {
+                const first = searchResults[0]!;
+                setQuery('');
+                focusNode(first._id, true);
+              }
+            }}
+            placeholder={t.map.tree.searchPlaceholder}
+            aria-label={t.map.tree.searchPlaceholder}
+            className="min-h-[40px] w-full rounded-xl border border-line bg-surface/90 py-2 pl-9 pr-3 text-sm text-ink shadow-sm backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          />
+          {query.trim().length >= 2 && (
+            <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+              {searchResults.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-ink-2">{t.map.tree.searchNoResults}</p>
+              ) : (
+                searchResults.map((n) => (
+                  <button
+                    key={n._id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setQuery('');
+                      focusNode(n._id, true);
+                    }}
+                    className="block w-full truncate px-3 py-2 text-left text-sm text-ink hover:bg-surface-2"
+                  >
+                    {n.name}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-surface/90 p-1.5 shadow-sm backdrop-blur" role="toolbar" aria-label={t.map.tree.fitView}>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.fitView} title={t.map.tree.fitView} onClick={fitAll}>
+            <Maximize size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomIn} title={t.map.tree.zoomIn} onClick={() => void rf.zoomIn({ duration: 200 })}>
+            <Plus size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomOut} title={t.map.tree.zoomOut} onClick={() => void rf.zoomOut({ duration: 200 })}>
+            <Minus size={17} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={toolbarBtnClass}
+            aria-label={t.map.tree.locateCurrent}
+            title={t.map.tree.locateCurrent}
+            disabled={!currentNodeId || !model.parentOf.has(currentNodeId)}
+            onClick={() => currentNodeId && focusNode(currentNodeId, false)}
+          >
+            <LocateFixed size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.expandAll} title={t.map.tree.expandAll} onClick={expandAll}>
+            <ChevronsUpDown size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.collapseAll} title={t.map.tree.collapseAll} onClick={collapseAll}>
+            <ChevronsDownUp size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
