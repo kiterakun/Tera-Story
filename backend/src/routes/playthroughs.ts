@@ -92,8 +92,26 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
     // Seed a minimal world-level skeleton when the world has no map yet, so
     // spawn always has a valid parent (deepest node is never `location` —
     // world-level nodes stop above it). Runs before playthrough creation so a
-    // seeding failure cannot leave an orphan playthrough behind.
-    await ensureWorldMapSeeded(String(worldId));
+    // seeding failure cannot leave an orphan playthrough behind. The shared
+    // LLM generation flow is preferred (same core as the customiser draft);
+    // ensureWorldMapSeeded falls back deterministically on any failure.
+    const seedSettings = await UserSettings.findOne({ userId }).lean();
+    let seedOpts: Parameters<typeof ensureWorldMapSeeded>[1];
+    try {
+      if (seedSettings?.aiSettings) {
+        const registry = createUserProviderRegistry(seedSettings.aiSettings);
+        const handle = registry.getSupportModel();
+        seedOpts = {
+          model: handle.model,
+          providerOptions: handle.providerOptions,
+          language: seedSettings.language ?? 'en',
+          signal: AbortSignal.timeout(20_000),
+        };
+      }
+    } catch (err) {
+      console.warn('[Playthroughs] could not build map-seed model opts — deterministic seed only:', err);
+    }
+    await ensureWorldMapSeeded(String(worldId), seedOpts);
 
     const created = await Playthrough.create({
       name: req.body.name,
@@ -121,7 +139,7 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
     };
     try {
       const parent = await MapNode.findById(parentId).select('name tierType description mandatory').lean();
-      const settings = await UserSettings.findOne({ userId }).lean();
+      const settings = seedSettings;
       if (parent && settings?.aiSettings) {
         const registry = createUserProviderRegistry(settings.aiSettings);
         const handle = registry.getSupportModel();

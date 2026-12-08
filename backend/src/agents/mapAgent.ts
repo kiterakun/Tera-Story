@@ -7,6 +7,7 @@ import { streamText } from 'ai';
 import type { LanguageModel } from 'ai';
 import type { AgentProviderOptions } from '../providers/registry';
 import { extractJson } from '../utils/jsonExtractor';
+import type { MapDraft, MapDraftNode } from './mapDraftAgent';
 
 // ── Multiverse map (MapNode) ────────────────────────────────────────────────
 
@@ -534,15 +535,53 @@ function seedArea(tierType: MapTierType): { area: number; areaUnit: string } | u
   }
 }
 
+/** Wire drafted sibling neighbour names to created node ids (unique names
+ *  only — ambiguous duplicates are skipped rather than guessed). */
+async function wireDraftNeighbors(createdIds: string[], draft: MapDraft): Promise<void> {
+  const pairs: Array<{ name: string; neighbors: string[] }> = [];
+  const walk = (nodes: MapDraftNode[]) => {
+    for (const n of nodes) {
+      pairs.push({ name: n.name, neighbors: n.neighborNames ?? [] });
+      walk(n.children ?? []);
+    }
+  };
+  walk(draft.nodes);
+  const created = await MapNode.find({ _id: { $in: createdIds } }).select('name').lean();
+  const byName = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  for (const c of created) {
+    if (byName.has(c.name)) ambiguous.add(c.name);
+    byName.set(c.name, c._id.toString());
+  }
+  for (const { name, neighbors } of pairs) {
+    if (ambiguous.has(name)) continue;
+    const ownId = byName.get(name);
+    if (!ownId) continue;
+    for (const neighborName of neighbors) {
+      if (ambiguous.has(neighborName)) continue;
+      const otherId = byName.get(neighborName);
+      if (!otherId || otherId === ownId) continue;
+      await MapNode.findByIdAndUpdate(ownId, { $addToSet: { neighbors: otherId } });
+      await MapNode.findByIdAndUpdate(otherId, { $addToSet: { neighbors: ownId } });
+    }
+  }
+}
+
 /**
- * Ensure the world has a minimal world-level map skeleton. When the world has
- * no world-level nodes yet, seed one chain from the top tier down to (but not
- * including) `location`, e.g. scale `planet` → planet → region. Idempotent:
- * does nothing once any world-level node exists. Playthrough spawning then
- * attaches its starting `location` under the deepest seeded/custom node.
+ * Ensure the world has a world-level map skeleton. When the world has no
+ * world-level nodes yet, first try the shared LLM generation flow
+ * (`generateWorldMapSkeleton` — same core as the customiser AI draft) and
+ * persist its validated draft; on any failure fall back to the deterministic
+ * generic chain below so spawning never blocks on the LLM. The skeleton
+ * stops above `location`. Idempotent: does nothing once any world-level
+ * node exists. Playthrough spawning then attaches its starting `location`
+ * under the deepest seeded/custom node.
  */
-export async function ensureWorldMapSeeded(worldId: string): Promise<void> {
-  const world = await World.findOne({ _id: worldId }).select('mapScale name').lean();
+export async function ensureWorldMapSeeded(
+  worldId: string,
+  opts?: { model?: LanguageModel; providerOptions?: AgentProviderOptions; language?: string; signal?: AbortSignal },
+): Promise<void> {
+  const world = await World.findOne({ _id: worldId }).select('mapScale name genre description').lean();
   if (!world) {
     throw new AppError('World not found.', 404);
   }
@@ -552,6 +591,35 @@ export async function ensureWorldMapSeeded(worldId: string): Promise<void> {
   }
   const existing = await MapNode.countDocuments({ worldId, playthroughId: null });
   if (existing > 0) return;
+
+  // Preferred path: one shared LLM generation flow (same validated draft the
+  // customiser produces). Dynamic import avoids a module cycle
+  // (mapDraftAgent imports constants from this file).
+  if (opts?.model) {
+    try {
+      const { generateWorldMapSkeleton, draftToUpsertInputs } = await import('./mapDraftAgent');
+      const draft = await generateWorldMapSkeleton({
+        worldName: world.name,
+        worldDescription: world.description ?? '',
+        genre: world.genre,
+        scale,
+        model: opts.model,
+        providerOptions: opts.providerOptions,
+        language: opts.language ?? 'en',
+        signal: opts.signal,
+      });
+      const existingAgain = await MapNode.countDocuments({ worldId, playthroughId: null });
+      if (existingAgain > 0) return;
+      const result = await upsertMapNodes({ worldId, playthroughId: null, nodes: draftToUpsertInputs(draft) });
+      if (result.nodeIds.length > 0) {
+        await wireDraftNeighbors(result.nodeIds, draft);
+        return;
+      }
+      console.warn('[MapSeed] LLM skeleton persisted nothing — falling back to deterministic seed:', result.errors);
+    } catch (err) {
+      console.warn('[MapSeed] LLM skeleton generation failed — falling back to deterministic seed:', err);
+    }
+  }
 
   const tiers = (MAP_SCALE_TIERS[scale] as MapTierType[]).filter((t) => t !== 'location');
   const genericName: Partial<Record<MapTierType, string>> = {
