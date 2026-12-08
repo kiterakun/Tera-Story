@@ -26,7 +26,7 @@ Start at the TOP tier for this scale and nest downward. Do NOT add a tier above 
   - `super-continent`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`)
   - `planet`: default `tỷ km²` (allowed: `triệu km²`, `tỷ km²`, `AU`)
   - `world` and `multiverse` are **unbounded**: **omit `area` and `areaUnit` entirely** — never assign a size to a world or multiverse node.
-- A child's area should be **≤ its parent's area** (convert units sensibly). The unbounded top tiers have no total — do not worry about a sum.
+- A child's area must be **materially smaller than its parent's** (convert units sensibly): as a rule of thumb keep each child between roughly **1/10 and 1/10000 of the parent area** — e.g. under a 12 million km² region, child territories of thousands to tens of thousands of km² are plausible; a cave, village or inn of a few km² inside such a region is NOT a node — mention it in the parent's description instead. Never create a child as large as (or larger than) its parent, and never force the full tier chain when a place is smaller than the scale its tier implies. The unbounded top tiers have no total — do not worry about a sum.
 - `pos` is a normalised `{ "x": 0..1, "y": 0..1 }` within the PARENT frame (x grows East, y grows South).
 - List `neighborNames` (names of same-tier siblings that share a border) — they must be symmetric.
 

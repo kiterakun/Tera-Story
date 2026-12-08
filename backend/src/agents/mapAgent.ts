@@ -2,6 +2,11 @@ import { MapNode, tierLevel, type MapTierType } from '../models/MapNode';
 import { World, MAP_SCALE_TIERS, type WorldMapScale } from '../models/World';
 import { AppError } from '../utils/AppError';
 import { clampPoint } from '../services/story/mapGeometry';
+import { areaUnitToKm2 } from '../services/story/movementGraph';
+import { streamText } from 'ai';
+import type { LanguageModel } from 'ai';
+import type { AgentProviderOptions } from '../providers/registry';
+import { extractJson } from '../utils/jsonExtractor';
 
 // ── Multiverse map (MapNode) ────────────────────────────────────────────────
 
@@ -225,6 +230,7 @@ async function createNodeTree(
   topTier: MapTierType,
   topLevel: number,
   created: string[],
+  parentAreaKm2: number | null = null,
 ): Promise<string> {
   const level = levelForTier(input.tierType);
   // World-level maps stop above `location` — locations are playthrough-scoped
@@ -251,6 +257,18 @@ async function createNodeTree(
   }
   const mandatory = validateMandatory(input.tierType, input.mandatory);
   const unbounded = UNBOUNDED_TIERS.has(input.tierType);
+  const nodeAreaKm2 =
+    !unbounded && typeof input.area === 'number' && input.area > 0
+      ? areaUnitToKm2(input.area, input.areaUnit || defaultAreaUnit(input.tierType))
+      : null;
+  // Scale discipline (hard invariant): a child territory can never be as
+  // large as its parent when both areas are known.
+  if (parentAreaKm2 !== null && nodeAreaKm2 !== null && nodeAreaKm2 >= parentAreaKm2) {
+    throw new AppError(
+      `Node "${input.name}" (${input.tierType}) has an area at least as large as its parent — a child place must be strictly smaller than its parent. Shrink its area estimate to its own territory scale.`,
+      400,
+    );
+  }
   const node = await MapNode.create({
     worldId,
     parentId,
@@ -286,6 +304,7 @@ async function createNodeTree(
       topTier,
       topLevel,
       created,
+      nodeAreaKm2,
     );
     await MapNode.findByIdAndUpdate(node._id, { $addToSet: { connectedNodeIds: childId } });
     await MapNode.findByIdAndUpdate(childId, { $addToSet: { connectedNodeIds: node._id } });
@@ -347,6 +366,17 @@ export async function upsertMapNodes(params: {
             throw new AppError(`Cannot change the tier of map node "${existing.name}" from ${existing.tierType} to ${input.tierType}.`, 400);
           }
           const unbounded = UNBOUNDED_TIERS.has(existing.tierType);
+          // Scale invariant on update too: a node's new area may not reach its parent's.
+          if (!unbounded && typeof input.area === 'number' && existing.parentId) {
+            const parent = await MapNode.findById(existing.parentId).select('area areaUnit').lean();
+            if (parent && typeof parent.area === 'number' && parent.area > 0) {
+              const parentKm2 = areaUnitToKm2(parent.area, parent.areaUnit);
+              const nextKm2 = areaUnitToKm2(input.area, input.areaUnit || existing.areaUnit);
+              if (nextKm2 >= parentKm2) {
+                throw new AppError(`Map node "${existing.name}" cannot have an area as large as its parent — shrink it to its own territory scale.`, 400);
+              }
+            }
+          }
           let mandatoryUpdate: Record<string, unknown> | undefined;
           if (input.mandatory !== undefined) {
             // Partial mandatory updates merge over the stored values, then the
@@ -396,12 +426,17 @@ export async function upsertMapNodes(params: {
       }
       // Validate parent (exists, same world) and derive its level for the barrier.
       let parentLevel: number | null = null;
+      let parentAreaKm2: number | null = null;
       if (input.parentId) {
         const parent = await MapNode.findById(input.parentId).lean();
         if (!parent || parent.worldId.toString() !== worldId) {
           throw new AppError('Parent node not found in this world.', 400);
         }
         parentLevel = parent.level;
+        parentAreaKm2 =
+          typeof parent.area === 'number' && parent.area > 0
+            ? areaUnitToKm2(parent.area, parent.areaUnit)
+            : null;
       }
       const id = await createNodeTree(
         worldId,
@@ -413,6 +448,7 @@ export async function upsertMapNodes(params: {
         topTier,
         topLevel,
         inputCreated,
+        parentAreaKm2,
       );
       createdIdByIndex.set(inputIndex, id);
       created.push(...inputCreated);
@@ -550,4 +586,54 @@ export async function ensureWorldMapSeeded(worldId: string): Promise<void> {
   if (child) {
     await upsertMapNodes({ worldId, playthroughId: null, nodes: [child] });
   }
+}
+
+export interface SpawnLocationSpec {
+  name: string;
+  description: string;
+  mandatory: Record<string, unknown>;
+}
+
+/**
+ * Generate the playthrough's starting location from world + parent context.
+ * The spawn node previously carried hardcoded placeholder mandatory metrics
+ * (type "Starting point", population 0, defense 0) that passed validation
+ * but described nowhere. This asks the support model for a real place —
+ * name, description and location-tier mandatory metrics grounded in the
+ * parent — validated by the same `validateMandatory` gate as every node.
+ * Throws on empty/invalid output so the route can fall back.
+ */
+export async function generateSpawnLocation(params: {
+  world: { name: string; genre: string; description: string };
+  parent: { name: string; tierType: string; description?: string; mandatory?: Record<string, unknown> };
+  model: LanguageModel;
+  providerOptions?: AgentProviderOptions;
+  language: string;
+  signal?: AbortSignal;
+}): Promise<SpawnLocationSpec> {
+  const prompt = `Invent the starting location where a story begins inside this world. It is a specific inhabited place (a town, village, outpost, harbor, enclave...) nested inside the parent place below — a settlement where ordinary daily life happens, sized as ONE location within its parent (its territory is a small fraction of the parent's, never the whole parent).
+
+World: ${params.world.name} (${params.world.genre})
+World description: ${params.world.description}
+Parent place: ${params.parent.name} (${params.parent.tierType})${params.parent.description ? ` — ${params.parent.description}` : ''}
+Parent metrics: ${JSON.stringify(params.parent.mandatory ?? {})}
+
+Respond with ONLY a JSON object: {"name": string, "description": string (1-2 sentences), "mandatory": {"type": string (kind of settlement), "population": number (inhabitants, > 0 for a settlement), "defense": number (0-10 defensive strength), "leader": string (who leads it, may be "" only if truly leaderless)}}. Write all strings in language code "${params.language}". Ground every value in this specific world and parent; no generic filler.`;
+  const result = streamText({
+    model: params.model,
+    providerOptions: params.providerOptions,
+    abortSignal: params.signal,
+    system: 'You invent grounded starting settlements for interactive stories. Respond with the JSON object only, no fences, no explanation.',
+    prompt,
+    temperature: 0.5,
+  });
+  const parsed = extractJson(await result.text) as
+    | { name?: unknown; description?: unknown; mandatory?: Record<string, unknown> }
+    | null;
+  const name = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
+  const description = typeof parsed?.description === 'string' ? parsed.description.trim() : '';
+  if (!name || !description || !parsed?.mandatory) {
+    throw new Error('Spawn location generation returned an incomplete spec');
+  }
+  return { name, description, mandatory: validateMandatory('location', parsed.mandatory) };
 }

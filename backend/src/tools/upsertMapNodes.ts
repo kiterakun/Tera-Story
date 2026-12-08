@@ -5,6 +5,14 @@ import { MapNode } from '../models/MapNode';
 import { User } from '../models/User';
 import { checkAchievements } from '../services/achievementService';
 import { validateToolOutput } from './schemas';
+import { areaUnitToKm2 } from '../services/story/movementGraph';
+
+function formatKm2(km2: number): string {
+  if (km2 >= 1e9) return `${(km2 / 1e9).toFixed(2)} tỷ km²`;
+  if (km2 >= 1e6) return `${(km2 / 1e6).toFixed(2)} triệu km²`;
+  if (km2 >= 1e3) return `${(km2 / 1e3).toFixed(1)} nghìn km²`;
+  return `${Math.round(km2)} km²`;
+}
 
 const tierTypeSchema = z.enum(['multiverse', 'world', 'planet', 'super-continent', 'region', 'location']);
 
@@ -35,7 +43,7 @@ function buildNodeInputSchema(languageLabel: string): z.ZodType<NodeInput> {
   tierType: tierTypeSchema.describe('Tier of this node'),
   name: z.string().describe('Node name'),
   description: z.string().optional().describe('Short description'),
-  area: z.number().positive().optional().describe('Estimated area (magnitude). Omit for multiverse/world — those tiers are unbounded and never carry an area'),
+  area: z.number().positive().optional().describe('Estimated area (magnitude) of THIS place\'s own territory. SCALE RULE: a child node must be materially smaller than its parent — as a rule of thumb at most ~1/10 of the parent area and at least ~1/10000 of it; places smaller than that (a village, cave or inn inside a vast region) belong in prose or the parent\'s description, not as separate nodes. Omit for multiverse/world — those tiers are unbounded and never carry an area'),
   areaUnit: z.string().optional().describe('Unit of area (km², nghìn km², triệu km², tỷ km², AU) — omit together with area for multiverse/world'),
   pos: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional().describe('Normalised position in the parent frame'),
   parentId: z.string().optional().nullable().describe('Parent node id (null for the top tier)'),
@@ -78,7 +86,7 @@ const AREA_REQUIRED_TIERS = new Set(['planet', 'super-continent', 'region', 'loc
  * area or unit silently corrupts travel costs, so reject here with a
  * fixable per-node error instead of persisting nonsense.
  */
-function validateCreateNode(node: NodeInput): string | null {
+function validateCreateNode(node: NodeInput, parentAreaKm2: number | null = null): string | null {
   if (node.id) return null;
   if (!node.pos) {
     return `Node "${node.name}" needs a pos (normalised [0,1] position in its parent) — omit it only for the top tier. Vary positions so places are not stacked at the centre.`;
@@ -90,9 +98,24 @@ function validateCreateNode(node: NodeInput): string | null {
     if (!node.areaUnit || !KNOWN_AREA_UNITS.has(node.areaUnit)) {
       return `Node "${node.name}" has a missing/unknown areaUnit "${node.areaUnit ?? ''}" — use one of: ${[...KNOWN_AREA_UNITS].join(', ')}.`;
     }
+    // Scale discipline vs parent: a child territory must be materially
+    // smaller than its parent (and not so tiny it only deserves prose).
+    if (parentAreaKm2 !== null) {
+      const ownKm2 = areaUnitToKm2(node.area, node.areaUnit);
+      if (ownKm2 >= parentAreaKm2) {
+        return `Node "${node.name}" (${formatKm2(ownKm2)}) is at least as large as its parent (${formatKm2(parentAreaKm2)}) — a child place must be strictly smaller. Shrink its area to its own territory scale.`;
+      }
+      if (ownKm2 < parentAreaKm2 / 10000) {
+        return `Node "${node.name}" (${formatKm2(ownKm2)}) is far too small under its parent (${formatKm2(parentAreaKm2)}) to register as a separate place — mention it in the prose or the parent's description instead, or estimate the territory it actually governs.`;
+      }
+    }
   }
+  const ownAreaKm2 =
+    typeof node.area === 'number' && node.area > 0 && node.areaUnit
+      ? areaUnitToKm2(node.area, node.areaUnit)
+      : null;
   for (const child of node.children ?? []) {
-    const childError = validateCreateNode(child);
+    const childError = validateCreateNode(child, ownAreaKm2);
     if (childError) return childError;
   }
   return null;
@@ -117,7 +140,7 @@ export interface MapNodeToolParams {
 export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
   return tool({
     description:
-      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. Provide the tier mandatory metrics (meaningful values for every fixed key) AND custom dynamicStats (never duplicate mandatory). multiverse/world are unbounded — omit area/areaUnit for them. Use parentId to nest under an existing node.',
+      'Create or update map node(s) at ANY tier (multiverse/world/planet/region/location), optionally with descendants in one call. Do NOT force depth. SCALE DISCIPLINE: only create a child node when its territory is a plausible fraction of its parent (rule of thumb ≤1/10 and ≥1/10000 of the parent area) — a vast region of millions of km² gets child places of thousands-to-tens-of-thousands of km²; anything smaller is mentioned in prose or the parent description, never registered as its own node. Oversized or microscopic children are rejected. Provide the tier mandatory metrics (meaningful values for every fixed key) AND custom dynamicStats (never duplicate mandatory). multiverse/world are unbounded — omit area/areaUnit for them. Use parentId to nest under an existing node.',
     inputSchema: z.object({
       nodes: z.array(buildNodeInputSchema(params.language ? `"${params.language}"` : 'the story language')).describe('One or more nodes to create/update'),
     }),
@@ -129,8 +152,19 @@ export function makeUpsertMapNodesTool(params: MapNodeToolParams) {
 
       const errors: Array<{ name: string; error: string }> = [];
       const validNodes: NodeInput[] = [];
+      // Parent areas (km²) for scale-discipline validation of top-level inputs.
+      const parentIds = [...new Set(nodes.map((n) => n.parentId).filter((id): id is string => Boolean(id)))];
+      const parentAreaById = new Map<string, number>();
+      if (parentIds.length > 0) {
+        const parents = await MapNode.find({ _id: { $in: parentIds } }).select('area areaUnit').lean();
+        for (const p of parents) {
+          if (typeof p.area === 'number' && p.area > 0) {
+            parentAreaById.set(p._id.toString(), areaUnitToKm2(p.area, p.areaUnit));
+          }
+        }
+      }
       for (const node of nodes) {
-        const problem = validateCreateNode(node);
+        const problem = validateCreateNode(node, node.parentId ? (parentAreaById.get(node.parentId) ?? null) : null);
         if (problem) errors.push({ name: node.name, error: problem });
         else validNodes.push(node);
       }

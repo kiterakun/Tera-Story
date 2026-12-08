@@ -72,7 +72,7 @@ export function MapNodeDetailModal({
       key={target._id}
       type="button"
       onClick={() => onSelectNode(target._id)}
-      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs text-ink-2 transition-colors hover:border-accent hover:text-accent min-h-[36px]"
+      className="inline-flex max-w-full items-center gap-1 break-words rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs text-ink-2 transition-colors hover:border-accent hover:text-accent min-h-[36px]"
     >
       {target._id === currentNodeId && <MapPin size={12} aria-hidden="true" className="text-accent" />}
       {displayName(target)}
@@ -91,7 +91,7 @@ export function MapNodeDetailModal({
 
   return (
     <Modal open onClose={onClose} title={masked ? t.map.status.undiscovered : node.name} size="lg">
-      <div className="space-y-5 px-6 py-5">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
         {masked ? (
           <p className="text-sm text-ink-2">{t.map.tree.undiscoveredHint}</p>
         ) : (
@@ -162,8 +162,8 @@ export function MapNodeDetailModal({
                 <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {mandatoryEntries.map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs">
-                      <dt className="text-ink-2">{k}</dt>
-                      <dd className="font-medium text-ink">{formatRawValue(v)}</dd>
+                      <dt className="min-w-0 break-words text-ink-2">{k}</dt>
+                      <dd className="min-w-0 break-all text-right font-medium text-ink">{formatRawValue(v)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -179,8 +179,8 @@ export function MapNodeDetailModal({
                       key={`${row.key}-${i}`}
                       className={`flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs ${row.depth === 1 ? 'ml-3' : ''} ${row.depth >= 2 ? 'ml-6' : ''}`}
                     >
-                      <dt className="text-ink-2">{row.key}</dt>
-                      <dd className="font-medium text-ink">{row.value}</dd>
+                      <dt className="min-w-0 break-words text-ink-2">{row.key}</dt>
+                      <dd className="min-w-0 break-all text-right font-medium text-ink">{row.value}</dd>
                     </div>
                   ))}
                 </dl>

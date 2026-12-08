@@ -70,7 +70,7 @@ export function MapNodeEditModal({ node, canAddChild, childTierLabel, onClose, o
 
   return (
     <Modal open onClose={onClose} title={t.map.tree.editNode} description={node.name} size="lg">
-      <div className="space-y-4 px-6 py-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
         <div className="space-y-1.5">
           <label htmlFor="map-node-name" className="text-sm font-medium text-ink">
             {t.map.fieldName}

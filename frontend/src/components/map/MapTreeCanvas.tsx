@@ -156,6 +156,49 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
     void rf.fitView({ padding: 0.08, maxZoom: 1, duration: 300 });
   }, [rf]);
 
+  // Zoom anchored on the selected (or current) node: that node stays pinned
+  // at its screen position instead of the whole view drifting toward the
+  // viewport center. Falls back to viewport-center zoom without an anchor.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const zoomAnchored = useCallback(
+    (factor: number) => {
+      const vp = rf.getViewport();
+      const targetZoom = Math.min(2, Math.max(0.05, vp.zoom * factor));
+      if (targetZoom === vp.zoom) return;
+      const anchorId =
+        selectedNodeId && layout.positions.has(selectedNodeId)
+          ? selectedNodeId
+          : currentNodeId && layout.positions.has(currentNodeId)
+            ? currentNodeId
+            : null;
+      const anchorPos = anchorId ? layout.positions.get(anchorId) : undefined;
+      if (anchorPos) {
+        const flow = { x: anchorPos.x + MAP_CARD_WIDTH / 2, y: anchorPos.y + MAP_CARD_HEIGHT / 2 };
+        const screenPt = { x: vp.x + flow.x * vp.zoom, y: vp.y + flow.y * vp.zoom };
+        void rf.setViewport(
+          { x: screenPt.x - flow.x * targetZoom, y: screenPt.y - flow.y * targetZoom, zoom: targetZoom },
+          { duration: 200 },
+        );
+        return;
+      }
+      const rect = containerRef.current?.getBoundingClientRect();
+      const centerFlow = rect
+        ? rf.screenToFlowPosition({ x: rect.width / 2, y: rect.height / 2 })
+        : { x: 0, y: 0 };
+      void rf.setViewport(
+        {
+          x: rect ? rect.width / 2 - centerFlow.x * targetZoom : vp.x,
+          y: rect ? rect.height / 2 - centerFlow.y * targetZoom : vp.y,
+          zoom: targetZoom,
+        },
+        { duration: 200 },
+      );
+    },
+    [rf, layout, selectedNodeId, currentNodeId],
+  );
+
+  const didFit = useRef(false);
+
   const flowNodes = useMemo<MapFlowNode[]>(
     () =>
       layout.visible.map(({ node }) => ({
@@ -202,13 +245,19 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
   }, [query, nodes, model, maskUndiscovered]);
 
   return (
-    <div className="relative h-full w-full">
+    <div ref={containerRef} className="relative h-full w-full touch-none">
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={nodeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
+        onInit={(instance) => {
+          // One-time fit only — never refit on later nodes/selection changes,
+          // which made zoom/pan views snap back (view drift while interacting).
+          if (!didFit.current) {
+            didFit.current = true;
+            void instance.fitView({ padding: 0.08, maxZoom: 1, duration: 250 });
+          }
+        }}
         minZoom={0.05}
         maxZoom={2}
         nodesDraggable={false}
@@ -225,7 +274,7 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
         <Background gap={24} size={1.5} color="var(--line)" />
       </ReactFlow>
 
-      <div className="absolute left-3 top-3 z-10 flex w-60 max-w-[72vw] flex-col gap-2">
+      <div className="absolute left-3 top-3 z-10 flex w-44 flex-col gap-2 sm:w-60">
         <div className="relative">
           <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-2/60" />
           <input
@@ -271,10 +320,10 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
           <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.fitView} title={t.map.tree.fitView} onClick={fitAll}>
             <Maximize size={17} aria-hidden="true" />
           </button>
-          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomIn} title={t.map.tree.zoomIn} onClick={() => void rf.zoomIn({ duration: 200 })}>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomIn} title={t.map.tree.zoomIn} onClick={() => zoomAnchored(1.25)}>
             <Plus size={17} aria-hidden="true" />
           </button>
-          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomOut} title={t.map.tree.zoomOut} onClick={() => void rf.zoomOut({ duration: 200 })}>
+          <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomOut} title={t.map.tree.zoomOut} onClick={() => zoomAnchored(0.8)}>
             <Minus size={17} aria-hidden="true" />
           </button>
           <button

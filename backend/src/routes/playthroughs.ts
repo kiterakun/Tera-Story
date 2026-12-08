@@ -7,7 +7,9 @@ import { World } from '../models/World';
 import { generateChronicleCache } from '../services/chronicleService';
 import { checkAchievements } from '../services/achievementService';
 import { addXp, XP_REWARDS } from '../services/progressionService';
-import { upsertMapNodes, ensureWorldMapSeeded } from '../agents/mapAgent';
+import { upsertMapNodes, ensureWorldMapSeeded, generateSpawnLocation } from '../agents/mapAgent';
+import { UserSettings } from '../models/UserSettings';
+import { createUserProviderRegistry } from '../providers/registry';
 import { MapNode } from '../models/MapNode';
 import { Chapter } from '../models/Chapter';
 import { CombatEncounter } from '../models/CombatEncounter';
@@ -109,6 +111,37 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
     if (!parentId) {
       throw new AppError('World map is empty — cannot determine a spawn point.', 400);
     }
+    // Generate a grounded starting place from world + parent context (real
+    // name/mandatory metrics) instead of hardcoded placeholders; any failure
+    // falls back to the generic spec so spawning never blocks on the LLM.
+    let spawnSpec: { name: string; description: string; mandatory: Record<string, unknown> } = {
+      name: 'Starting Point',
+      description: 'Where the journey begins.',
+      mandatory: { type: 'Starting point', population: 0, defense: 0, leader: '' },
+    };
+    try {
+      const parent = await MapNode.findById(parentId).select('name tierType description mandatory').lean();
+      const settings = await UserSettings.findOne({ userId }).lean();
+      if (parent && settings?.aiSettings) {
+        const registry = createUserProviderRegistry(settings.aiSettings);
+        const handle = registry.getSupportModel();
+        spawnSpec = await generateSpawnLocation({
+          world: { name: world.name, genre: world.genre, description: world.description ?? '' },
+          parent: {
+            name: parent.name,
+            tierType: parent.tierType,
+            description: parent.description,
+            mandatory: parent.mandatory,
+          },
+          model: handle.model,
+          providerOptions: handle.providerOptions,
+          language: settings.language ?? 'en',
+          signal: AbortSignal.timeout(20_000),
+        });
+      }
+    } catch (err) {
+      console.warn('[Playthroughs] spawn location generation failed — using fallback spec:', err);
+    }
     const { nodeIds } = await upsertMapNodes({
       worldId: String(worldId),
       playthroughId: created._id.toString(),
@@ -116,10 +149,10 @@ router.post('/', validate(createPlaythroughSchema), async (req: AuthRequest, res
         {
           parentId,
           tierType: 'location',
-          name: 'Starting Point',
-          description: 'Where the journey begins.',
+          name: spawnSpec.name,
+          description: spawnSpec.description,
           status: 'known',
-          mandatory: { type: 'Starting point', population: 0, defense: 0, leader: '' },
+          mandatory: spawnSpec.mandatory,
         },
       ],
     });
