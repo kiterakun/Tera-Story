@@ -30,7 +30,8 @@ describe('create tools — image prompt inputs', () => {
   it('createCharacter queues a portrait composed of description + appearance', async () => {
     const tool = makeCreateCharacterTool(playthroughId, worldId, userId);
     const result = await tool.execute!({
-      name: 'Mira', description: 'A masked stranger', role: 'npc',
+      name: 'Mira', description: 'A masked stranger', role: 'npc', significance: 'key',
+      whyItMatters: 'Recurring informant who will guide the protagonist through the city',
       appearance: 'Hooded, face hidden by a porcelain mask',
     }, {} as never) as { characterId?: string };
 
@@ -54,6 +55,7 @@ describe('create tools — image prompt inputs', () => {
     const tool = makeCreateOrganizationTool(playthroughId, worldId, userId);
     const result = await tool.execute!({
       name: 'Azure Guild', description: 'Merchants controlling the trade routes', type: 'guild',
+      whyItMatters: 'Controls river trade and will bargain with the protagonist for passage',
     }, {} as never) as { organizationId?: string };
 
     expect(result.organizationId).toBeDefined();

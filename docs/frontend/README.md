@@ -19,7 +19,7 @@ frontend/src/
 ```
 
 ## Điểm quan trọng
-- **Map UI**: `components/map/MultiverseMapEditor.tsx` (cây MapNode đệ quy: thêm/sửa/xoá mọi tầng + AI draft), `services/mapApi.ts` (`getMapTree(worldId, playthroughId?)`, `createMapNode/updateMapNode/deleteMapNode/generateMapDraft`), `pages/MapCustomizePage.tsx` (world-level), `pages/PlayMapPage.tsx` (tổng quan cây read-only trong lúc chơi tại `/playthroughs/:playthroughId/map`: `@xyflow/react` + `components/map/MapTreeCanvas/MapNodeCard/MapNodeDetailModal/mapTreeLayout`, pan/zoom/fit, mặc định mở đường tới node hiện tại, node `undiscovered` là thẻ sương mù “Unknown” ẩn subtree, click mở modal chi tiết; không sửa node). `MultiverseMapEditor` tự chuyển read-only khi API tree báo `locked` (world đã có lượt chơi).
+- **Map UI**: `components/map/MultiverseMapEditor.tsx` (cây MapNode dạng canvas `@xyflow/react`: click mở modal sửa node/AI draft, chưa khoá mới sửa được; `locked` → read-only), `services/mapApi.ts` (`getMapTree(worldId, playthroughId?)`, `createMapNode/updateMapNode/deleteMapNode/generateMapDraft`), `pages/MapCustomizePage.tsx` (world-level), `pages/PlayMapPage.tsx` (tổng quan cây read-only trong lúc chơi tại `/playthroughs/:playthroughId/map`: `@xyflow/react` + `components/map/MapTreeCanvas/MapNodeCard/MapNodeDetailModal/mapTreeLayout`, pan/zoom/fit, mặc định mở đường tới node hiện tại, node `undiscovered` là thẻ sương mù “Unknown” ẩn subtree, click mở modal chi tiết; không sửa node). `MultiverseMapEditor` tự chuyển read-only khi API tree báo `locked` (world đã có lượt chơi).
 - **Multiverse map**: `World.mapScale` (multiverse|world|planet|super-continent, **bắt buộc** — form luôn chọn, mặc định `world`) → `MultiverseMapEditor`. World create có bước chọn quy mô; sau khi tạo world đa tầng → chuyển thẳng `/worlds/:id/map/customize`. Editor world-level dừng ở `region` (không thêm `location`), ẩn ô diện tích cho `multiverse`/`world`.
 - **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form (ẩn với multiverse/world); hiển thị ở WorldDetailPage.
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con. `ResourceTemplateEditor` (create + edit world): pool hiện default + max (không còn rơi xuống input đơn), min/max/progress có hint, và `DisplayFormatField` cho **preview trực tiếp** thay `{v}` bằng default value (không phải tự hiểu `{v}`).
@@ -33,7 +33,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **873 test / 110 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **875 test / 110 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

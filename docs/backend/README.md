@@ -35,7 +35,7 @@ backend/src/
 - **Character stats**: `POST /playthroughs/:id/characters` nhận `dynamicStats` (tùy chọn) → `characterService.buildDynamicStatsFromInput` validate theo `world.resourceTemplates` (number range, enum options, pool maxV, object con đệ quy); thiếu thì dùng default.
 
 ## Testing
-Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **785 test / 74 files**. `tsc`, `eslint`, `build` phải sạch.
+Vitest + MongoDB Memory Server. Test tập trung `__tests__/` mirror cấu trúc. Full suite hiện **793 test / 75 files**. `tsc`, `eslint`, `build` phải sạch.
 
 ## Khi thay đổi
 Cập nhật docs/features/story-system nếu đụng agent/tool/workflow/map. Giữ `AGENTS.md` (backend) đồng bộ.

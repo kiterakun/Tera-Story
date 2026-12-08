@@ -28,12 +28,20 @@ function sortChildren(children: MapNode[]): MapNode[] {
 
 /**
  * Build the visible forest for the overview canvas from the flat scoped node
- * list. Semantics mirror the old journal page, with one change: instead of
- * promoting discovered children of an undiscovered place, the undiscovered
- * node itself renders as a masked frontier card and its subtree is hidden —
- * total structure stays readable without leaking anything beyond the fog line.
+ * list. When `maskUndiscovered` is on (playthrough view), undiscovered nodes
+ * render as masked fog cards and their names/descriptions never leak — but
+ * traversal continues through them into any discovered subtree below: every
+ * ancestor of a discovered node stays in the tree (masked), so the current
+ * location (spawn is `known` under undiscovered world skeleton) is always
+ * reachable. Undiscovered branches with NO discovered descendant end at the
+ * first undiscovered node (frontier leaf). With masking off (world
+ * customiser, author view) every node shows with its real name.
  */
-export function buildMapTreeModel(nodes: MapNode[]): MapTreeModel {
+export function buildMapTreeModel(
+  nodes: MapNode[],
+  options?: { maskUndiscovered?: boolean },
+): MapTreeModel {
+  const maskUndiscovered = options?.maskUndiscovered ?? true;
   const byId = new Map(nodes.map((n) => [n._id, n]));
   const allChildren = new Map<string, MapNode[]>();
   for (const n of nodes) {
@@ -45,6 +53,21 @@ export function buildMapTreeModel(nodes: MapNode[]): MapTreeModel {
   }
   for (const [k, v] of allChildren) allChildren.set(k, sortChildren(v));
 
+  // Subtrees containing at least one discovered node (self included).
+  const discoveredSubtreeCache = new Map<string, boolean>();
+  const subtreeHasDiscovered = (id: string, seen: Set<string>): boolean => {
+    const cached = discoveredSubtreeCache.get(id);
+    if (cached !== undefined) return cached;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const node = byId.get(id);
+    const result =
+      (node !== undefined && node.status !== 'undiscovered') ||
+      (allChildren.get(id) ?? []).some((k) => subtreeHasDiscovered(k._id, seen));
+    discoveredSubtreeCache.set(id, result);
+    return result;
+  };
+
   const childrenOf = new Map<string, string[]>();
   const parentOf = new Map<string, string | null>();
   const roots: string[] = [];
@@ -54,16 +77,16 @@ export function buildMapTreeModel(nodes: MapNode[]): MapTreeModel {
     seen.add(node._id);
     parentOf.set(node._id, parentId);
     if (parentId === null) roots.push(node._id);
-    if (node.status === 'undiscovered') {
-      childrenOf.set(node._id, []);
-      return;
-    }
     const kids = allChildren.get(node._id) ?? [];
+    const visibleKids =
+      maskUndiscovered && node.status === 'undiscovered'
+        ? kids.filter((k) => subtreeHasDiscovered(k._id, new Set()))
+        : kids;
     childrenOf.set(
       node._id,
-      kids.map((k) => k._id),
+      visibleKids.map((k) => k._id),
     );
-    for (const kid of kids) visit(kid, node._id, seen);
+    for (const kid of visibleKids) visit(kid, node._id, seen);
   };
 
   const rootNodes = sortChildren(nodes.filter((n) => !n.parentId || !byId.has(n.parentId)));
@@ -75,7 +98,7 @@ export function buildMapTreeModel(nodes: MapNode[]): MapTreeModel {
     childrenOf,
     parentOf,
     roots,
-    isMasked: (id) => byId.get(id)?.status === 'undiscovered',
+    isMasked: (id) => maskUndiscovered && byId.get(id)?.status === 'undiscovered',
   };
 }
 
@@ -152,8 +175,9 @@ function toNested(model: MapTreeModel, id: string, collapsed: ReadonlySet<string
 export function layoutMapTree(
   nodes: MapNode[],
   collapsed: ReadonlySet<string>,
+  options?: { maskUndiscovered?: boolean },
 ): MapLayoutResult {
-  const model = buildMapTreeModel(nodes);
+  const model = buildMapTreeModel(nodes, options);
   const positions = new Map<string, { x: number; y: number }>();
   const visible: Array<{ node: MapNode; depth: number }> = [];
   const links: Array<{ source: string; target: string }> = [];

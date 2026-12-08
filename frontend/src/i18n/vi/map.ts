@@ -180,6 +180,10 @@ export default {
       undiscoveredHint: 'Địa điểm này chưa được khám phá. Hãy di chuyển tới đó hoặc khám phá trong câu chuyện để lộ chi tiết.',
       hiddenCount: '+{count} bị ẩn',
       locate: 'Định vị trên bản đồ',
+      editNode: 'Chỉnh sửa địa điểm',
+      saveChanges: 'Lưu thay đổi',
+      deleteConfirm: 'Xoá địa điểm này cùng mọi thứ bên trong? Hành động không thể hoàn tác.',
+      cancel: 'Huỷ',
     },
   },
 };

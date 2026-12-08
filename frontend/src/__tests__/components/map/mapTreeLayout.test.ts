@@ -40,15 +40,45 @@ describe('mapTreeLayout', () => {
     expect(model.parentOf.get('orphan')).toBeNull();
   });
 
-  it('frontier-masks undiscovered subtrees', () => {
-    const nodes = forest.map((n) => (n._id === 'region-a' ? { ...n, status: 'undiscovered' } : n));
+  it('masks undiscovered ancestors but keeps discovered descendants reachable', () => {
+    const nodes = forest.map((n) => {
+      if (n._id === 'region-a') return { ...n, status: 'undiscovered' };
+      if (n._id === 'loc-a2') return { ...n, status: 'undiscovered' };
+      return n;
+    });
     const model = buildMapTreeModel(nodes);
+    // The undiscovered region itself is a masked frontier card…
     expect(model.parentOf.has('region-a')).toBe(true);
     expect(model.isMasked('region-a')).toBe(true);
-    // Descendants of the fog frontier are pruned entirely.
-    expect(model.parentOf.has('loc-a1')).toBe(false);
+    // …but traversal continues into its discovered subtree (loc-a1 stays),
+    // while the undiscovered leaf branch (loc-a2) is pruned beyond the fog.
+    expect(model.parentOf.get('loc-a1')).toBe('region-a');
     expect(model.parentOf.has('loc-a2')).toBe(false);
-    expect(model.childrenOf.get('region-a')).toEqual([]);
+    expect(model.childrenOf.get('region-a')).toEqual(['loc-a1']);
+  });
+
+  it('keeps the spawn path visible under undiscovered world skeleton', () => {
+    const nodes: MapNode[] = [
+      node({ _id: 'planet', name: 'Planet', tierType: 'planet', level: 2, status: 'undiscovered' }),
+      node({ _id: 'region', name: 'Region', parentId: 'planet', tierType: 'region', level: 3, status: 'undiscovered' }),
+      node({ _id: 'spawn', name: 'Starting Point', parentId: 'region', tierType: 'location', level: 4, status: 'known' }),
+    ];
+    const model = buildMapTreeModel(nodes);
+    expect(model.parentOf.get('spawn')).toBe('region');
+    expect(model.parentOf.get('region')).toBe('planet');
+    expect(ancestorsOf(model, 'spawn')).toEqual(['region', 'planet']);
+    // Default first-view expansion opens the whole path to the spawn node.
+    const collapsed = defaultCollapsedIds(model, 'spawn');
+    expect(collapsed.has('planet')).toBe(false);
+    expect(collapsed.has('region')).toBe(false);
+  });
+
+  it('shows every node unmasked when masking is off (world customiser)', () => {
+    const nodes = forest.map((n) => (n._id === 'region-a' ? { ...n, status: 'undiscovered' } : n));
+    const model = buildMapTreeModel(nodes, { maskUndiscovered: false });
+    expect(model.isMasked('region-a')).toBe(false);
+    expect(model.parentOf.has('loc-a1')).toBe(true);
+    expect(model.parentOf.has('loc-a2')).toBe(true);
   });
 
   it('defaults to expanding only the path to the current node', () => {

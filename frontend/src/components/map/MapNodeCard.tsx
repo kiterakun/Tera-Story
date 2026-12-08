@@ -9,6 +9,9 @@ export interface MapNodeCardData {
   // Index signature required by @xyflow/react's Node<Data> constraint.
   [key: string]: unknown;
   node: MapNode;
+  /** Fog masking (playthrough view only): undiscovered cards render masked.
+   *  The world customiser passes false so undiscovered nodes show real names. */
+  masked?: boolean;
   isCurrent: boolean;
   isTravelDest: boolean;
   isCollapsed: boolean;
@@ -28,8 +31,9 @@ export type MapFlowNode = Node<MapNodeCardData>;
 export const MapNodeCard = memo(function MapNodeCard({ data, selected }: NodeProps<MapFlowNode>) {
   const t = useTranslation();
   const { node, isCurrent, isTravelDest, isCollapsed, hasChildren, hiddenDescendantCount, onToggleCollapse } = data;
-  const masked = node.status === 'undiscovered';
+  const masked = data.masked ?? node.status === 'undiscovered';
   const tierLabel = (t.playthrough.tiers as unknown as Record<string, string>)[node.tierType] ?? node.tierType;
+  const statusLabel = (t.map.status as unknown as Record<string, string>)[node.status] ?? node.status;
 
   return (
     <div
@@ -47,6 +51,11 @@ export const MapNodeCard = memo(function MapNodeCard({ data, selected }: NodePro
         {!masked && (
           <span className="rounded bg-surface-2 border border-line px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink-2">
             {tierLabel}
+          </span>
+        )}
+        {!masked && node.status === 'undiscovered' && (
+          <span className="rounded-full border border-dashed border-line px-1.5 py-0.5 text-[9px] text-ink-2/70">
+            {statusLabel}
           </span>
         )}
         <span className="ml-auto flex items-center gap-1">

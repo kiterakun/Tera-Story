@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   getMapTree: vi.fn(),
@@ -14,10 +14,56 @@ vi.mock('../../../services/mapApi', () => ({
   MAP_SCALE_TIERS: { planet: ['planet', 'region', 'location'] },
 }));
 
+// Stand-in for the xyflow canvas: one button per node, reporting selection
+// and exposing the mask flag it was given (customiser must NOT mask).
+vi.mock('../../../components/map/MapTreeCanvas', async () => {
+  const React = await import('react');
+  interface MockNode {
+    _id: string;
+    name: string;
+  }
+  interface MockProps {
+    nodes: MockNode[];
+    maskUndiscovered?: boolean;
+    onSelectNode: (id: string | null) => void;
+  }
+  return {
+    MapTreeCanvas: ({ nodes, maskUndiscovered, onSelectNode }: MockProps) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'map-canvas', 'data-mask': String(maskUndiscovered) },
+        nodes.map((n) =>
+          React.createElement(
+            'button',
+            { key: n._id, type: 'button', onClick: () => onSelectNode(n._id) },
+            n.name,
+          ),
+        ),
+      ),
+  };
+});
+
 vi.mock('../../../i18n', () => ({
   useTranslation: () => ({
     map: {
       loading: 'Loading...',
+      fieldName: 'Name',
+      areaLabel: 'Area',
+      status: { undiscovered: 'Unknown', known: 'Known', visited: 'Visited', cleared: 'Cleared' },
+      tree: {
+        editNode: 'Edit place',
+        saveChanges: 'Save changes',
+        deleteConfirm: 'Delete this place?',
+        cancel: 'Cancel',
+        undiscoveredHint: 'Not discovered yet.',
+        noDescription: 'No description.',
+        path: 'Path',
+        children: 'Places inside',
+        connections: 'Connections',
+        portals: 'Portals',
+        locate: 'Locate on map',
+        area: 'Area',
+      },
       multiverse: {
         title: 'Multi-tier map · scale {scale}',
         reload: 'Reload',
@@ -31,6 +77,7 @@ vi.mock('../../../i18n', () => ({
         removeStat: 'Remove',
         addChild: '+ child',
         delete: 'Delete',
+        deleteSuccess: 'Deleted',
         descriptionPlaceholder: 'Description',
         lockedNotice: 'This map is locked read-only.',
         aiDraftTitle: 'AI draft assistant',
@@ -43,10 +90,20 @@ vi.mock('../../../i18n', () => ({
         discard: 'Discard',
         empty: 'No nodes yet.',
         createRoot: '+ Create root node',
+        newName: 'New place',
+        updateFailed: 'Update failed.',
+        deleteFailed: 'Delete failed.',
+        createFailed: 'Create failed.',
+        draftFailed: 'Draft failed.',
+        applySuccess: 'Applied.',
+        applyFailed: 'Apply failed.',
       },
     },
     playthrough: {
       tiers: { planet: 'Planet', region: 'Region', location: 'Location' },
+      areaLabel: 'Area: {area} {unit}',
+      traveling: 'Traveling',
+      travelingTo: 'Traveling to {name}',
     },
   }),
 }));
@@ -67,7 +124,7 @@ function mockTree(locked: boolean) {
         name: 'Terra',
         description: 'A world.',
         pos: { x: 0.5, y: 0.5 },
-        status: 'known',
+        status: 'undiscovered',
         dynamicStats: [],
         mandatory: {},
       },
@@ -75,26 +132,35 @@ function mockTree(locked: boolean) {
   });
 }
 
-describe('MultiverseMapEditor lock state', () => {
-  it('is editable before any playthrough exists (locked=false)', async () => {
+describe('MultiverseMapEditor (tree customiser)', () => {
+  it('shows undiscovered nodes by their real name and opens the editor when unlocked', async () => {
     mockTree(false);
     render(<MultiverseMapEditor worldId="w1" scale="planet" />);
 
-    const nameInput = await screen.findByDisplayValue('Terra');
-    expect(nameInput).not.toBeDisabled();
+    const canvas = await screen.findByTestId('map-canvas');
+    // Author view: no fog masking in the customiser.
+    expect(canvas).toHaveAttribute('data-mask', 'false');
     expect(screen.getByText('AI draft assistant')).toBeInTheDocument();
     expect(screen.queryByText('This map is locked read-only.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terra' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByDisplayValue('Terra')).not.toBeDisabled();
+    expect(within(dialog).getByText('Save changes')).toBeInTheDocument();
   });
 
-  it('becomes read-only once the world has a playthrough (locked=true)', async () => {
+  it('is read-only once the world has a playthrough (locked=true): detail modal, no edit inputs', async () => {
     mockTree(true);
     render(<MultiverseMapEditor worldId="w1" scale="planet" />);
 
-    const nameInput = await screen.findByDisplayValue('Terra');
-    expect(nameInput).toBeDisabled();
+    await screen.findByTestId('map-canvas');
     expect(screen.getByText('This map is locked read-only.')).toBeInTheDocument();
-    // AI creation surface hidden entirely; mutation buttons disabled.
     expect(screen.queryByText('AI draft assistant')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terra' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('A world.')).toBeInTheDocument();
+    // Read-only: no editable name input inside the dialog.
+    expect(within(dialog).queryByDisplayValue('Terra')).not.toBeInTheDocument();
   });
 });

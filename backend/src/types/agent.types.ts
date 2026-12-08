@@ -29,6 +29,8 @@ export interface ICharacterRef {
   /** True when the context agent flagged this character as relevant to the
    *  current scene. The writer prioritizes these when weaving characters in. */
   sceneRelevant?: boolean;
+  /** Creator-tool significance tier (key entities carry portraits/priority). */
+  significance?: 'key' | 'supporting';
   description: string;
   dynamicStats: IStatRef[];
   /** How this character travels (protagonist drives reachability; NPC values inform prose). */

@@ -15,14 +15,23 @@ import {
 } from '../../services/mapApi';
 import { showSuccess, showError } from '../../lib/toast';
 import { useTranslation } from '../../i18n';
+import { MapTreeCanvas, type MapLocateRequest } from './MapTreeCanvas';
+import { MapNodeDetailModal } from './MapNodeDetailModal';
+import { MapNodeEditModal } from './MapNodeEditModal';
 
 interface MultiverseMapEditorProps {
   worldId: string;
   scale: WorldMapScale;
 }
 
-const AREA_UNIT_PRESETS = ['km²', 'ha', 'nghìn km²', 'triệu km²', 'tỷ km²', 'AU', 'năm ánh sáng'];
-
+/**
+ * World map customiser: the multi-tier MapNode tree as an interactive
+ * pan/zoom canvas. Clicking a node opens its edit modal (name/description/
+ * area/dynamicStats, add-child, delete) while the world has no playthrough;
+ * once any playthrough exists the server locks the map (409 on mutations)
+ * and this editor switches to the read-only detail modal — undiscovered
+ * nodes always show their real names here (author view, no fog masking).
+ */
 export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps) {
   const t = useTranslation();
   const [nodes, setNodes] = useState<MapNode[]>([]);
@@ -30,8 +39,10 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
   // longer be edited (409 on every mutation) — mirror that as read-only UI.
   const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [locateRequest, setLocateRequest] = useState<MapLocateRequest | null>(null);
 
   const [prompt, setPrompt] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -60,35 +71,31 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
     void load();
   }, [load]);
 
-  const patchNode = async (nodeId: string, payload: Partial<MapNode>) => {
-    setBusyId(nodeId);
+  const patchNode = async (nodeId: string, payload: Partial<MapNode>): Promise<boolean> => {
     try {
       const updated = await updateMapNode(nodeId, payload);
       setNodes((prev) => prev.map((n) => (n._id === nodeId ? updated : n)));
+      return true;
     } catch (err) {
       console.error('Failed to update node:', err);
       showError(t.map.multiverse.updateFailed);
-    } finally {
-      setBusyId(null);
+      return false;
     }
   };
 
   const removeNode = async (nodeId: string) => {
-    setBusyId(nodeId);
     try {
       await deleteMapNode(nodeId);
       setNodes((prev) => prev.filter((n) => n._id !== nodeId && n.parentId !== nodeId));
+      setEditingId(null);
       showSuccess(t.map.multiverse.deleteSuccess);
     } catch (err) {
       console.error('Failed to delete node:', err);
       showError(t.map.multiverse.deleteFailed);
-    } finally {
-      setBusyId(null);
     }
   };
 
-  const addNode = async (parentId: string | null, tierType: MapTierType) => {
-    setBusyId(parentId ?? 'root');
+  const addNode = async (parentId: string | null, tierType: MapTierType): Promise<string | null> => {
     try {
       const { nodeIds } = await createMapNode(worldId, {
         parentId,
@@ -96,21 +103,21 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
         name: t.map.multiverse.newName,
       });
       await load();
-      if (nodeIds[0]) setBusyId(nodeIds[0]);
+      return nodeIds[0] ?? null;
     } catch (err) {
       console.error('Failed to create node:', err);
       showError(t.map.multiverse.createFailed);
-    } finally {
-      setBusyId(null);
+      return null;
     }
   };
 
   const handleGenerateDraft = async () => {
+    if (locked) return;
     setGenerating(true);
     setError(null);
     try {
-      const result = await generateMapDraft(worldId, 'support', prompt.trim() || undefined);
-      setDraft(result);
+      const treeDraft = await generateMapDraft(worldId, 'support', prompt.trim() || undefined);
+      setDraft(treeDraft);
     } catch (err) {
       console.error('Failed to generate draft:', err);
       showError(t.map.multiverse.draftFailed);
@@ -153,7 +160,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
   };
 
   const handleApplyDraft = async () => {
-    if (!draft) return;
+    if (!draft || locked) return;
     setApplying(true);
     try {
       await applyDraftNodes(draft.nodes, null);
@@ -177,195 +184,43 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
     const i = scaleTiers.indexOf(tier);
     return i >= 0 && i < scaleTiers.length - 1 ? scaleTiers[i + 1]! : null;
   };
-  const roots = nodes.filter((n) => !n.parentId);
-  const childrenOf = (id: string) => nodes.filter((n) => n.parentId === id);
 
-  const renderNode = (node: MapNode, depth: number) => {
-    const kids = childrenOf(node._id);
-    const nextTier = childTier(node.tierType);
-    return (
-      <div key={node._id} style={{ marginLeft: depth * 16 }}>
-        <div className="border border-line rounded-xl p-3 bg-surface space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent">
-              {tierLabel(node.tierType)}
-            </span>
-            <span className="text-[10px] text-ink-2">{t.map.multiverse.status.replace('{status}', node.status)}</span>
-          </div>
-          <input
-            className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-sm"
-            value={node.name}
-            disabled={busyId === node._id || locked}
-            onChange={(e) => setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, name: e.target.value } : n)))}
-            onBlur={(e) => void patchNode(node._id, { name: e.target.value })}
-          />
-          <textarea
-            className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
-            rows={2}
-            placeholder={t.map.multiverse.descriptionPlaceholder}
-            value={node.description}
-            disabled={busyId === node._id || locked}
-            onChange={(e) => setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, description: e.target.value } : n)))}
-            onBlur={(e) => void patchNode(node._id, { description: e.target.value })}
-          />
-          {/* Area — unbounded tiers (multiverse/world) carry no area at all */}
-          {node.tierType !== 'multiverse' && node.tierType !== 'world' && (
-          <div className="flex gap-2">
-            <input
-              type="number"
-              min={0}
-              className="w-28 px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
-              value={node.area ?? ''}
-              disabled={busyId === node._id || locked}
-              onChange={(e) =>
-                setNodes((prev) =>
-                  prev.map((n) => (n._id === node._id ? { ...n, area: e.target.value === '' ? undefined : Number(e.target.value) } : n)),
-                )
-              }
-              onBlur={(e) => void patchNode(node._id, { area: e.target.value === '' ? undefined : Number(e.target.value) })}
-            />
-            <select
-              className="px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
-              value={node.areaUnit ?? 'km²'}
-              disabled={busyId === node._id || locked}
-              onChange={(e) => void patchNode(node._id, { areaUnit: e.target.value })}
-            >
-              {AREA_UNIT_PRESETS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          </div>
-          )}
-
-          {/* Locked mandatory metrics (system-defined per tier — read only) */}
-          {node.mandatory && Object.keys(node.mandatory).length > 0 && (
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase tracking-wider text-ink-2">{t.map.multiverse.mandatory}</span>
-              <div className="flex flex-wrap gap-1">
-                {Object.entries(node.mandatory).map(([k, v]) => (
-                  <span
-                    key={k}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 border border-line text-ink-2"
-                  >
-                    {k}: {typeof v === 'object' ? JSON.stringify(v) : String(v)}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Custom dynamic stats (editable) */}
-          <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-ink-2">{t.map.multiverse.dynamicStats}</span>
-            {(node.dynamicStats ?? []).map((s, si) => (
-              <div key={si} className="flex gap-1 items-center">
-                <input
-                  className="w-24 px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
-                  value={s.k}
-                  disabled={busyId === node._id || locked}
-                  placeholder={t.map.multiverse.statKey}
-                  onChange={(e) => {
-                    const next = (node.dynamicStats ?? []).map((x, xi) => (xi === si ? { ...x, k: e.target.value } : x));
-                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
-                  }}
-                  onBlur={() => void patchNode(node._id, { dynamicStats: node.dynamicStats })}
-                />
-                <input
-                  className="flex-1 px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
-                  value={String(s.v)}
-                  disabled={busyId === node._id || locked}
-                  placeholder={t.map.multiverse.statValue}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    const val: string | number =
-                      s.t === 'number' && raw.trim() !== '' && !isNaN(Number(raw)) ? Number(raw) : raw;
-                    const next = (node.dynamicStats ?? []).map((x, xi) => (xi === si ? { ...x, v: val } : x));
-                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
-                  }}
-                  onBlur={() => void patchNode(node._id, { dynamicStats: node.dynamicStats })}
-                />
-                <select
-                  className="px-1 py-1 rounded-md bg-bg border border-line text-ink text-[10px]"
-                  value={s.t}
-                  disabled={busyId === node._id || locked}
-                  onChange={(e) => {
-                    const next = (node.dynamicStats ?? []).map((x, xi) => (xi === si ? { ...x, t: e.target.value } : x));
-                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
-                  }}
-                  onBlur={() => void patchNode(node._id, { dynamicStats: node.dynamicStats })}
-                >
-                  <option value="text">text</option>
-                  <option value="number">number</option>
-                  <option value="progress">progress</option>
-                  <option value="enum">enum</option>
-                </select>
-                <button
-                  type="button"
-                  disabled={busyId === node._id || locked}
-                  onClick={() => {
-                    const next = (node.dynamicStats ?? []).filter((_, xi) => xi !== si);
-                    setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
-                    void patchNode(node._id, { dynamicStats: next });
-                  }}
-                  className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-danger hover:opacity-80"
-                >
-                  {t.map.multiverse.removeStat}
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              disabled={busyId === node._id || locked}
-              onClick={() => {
-                const next: MapDynamicStat[] = [...(node.dynamicStats ?? []), { k: '', v: '', t: 'text' }];
-                setNodes((prev) => prev.map((n) => (n._id === node._id ? { ...n, dynamicStats: next } : n)));
-                void patchNode(node._id, { dynamicStats: next });
-              }}
-              className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-ink-2 hover:text-ink"
-            >
-              {t.map.multiverse.addStat}
-            </button>
-          </div>
-
-          <div className="flex gap-2 pt-1">
-            {nextTier && (
-              <button
-                type="button"
-                disabled={busyId === node._id || locked}
-                onClick={() => void addNode(node._id, nextTier)}
-                className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-ink-2 hover:text-ink"
-              >
-                {t.map.multiverse.addChild} ({tierLabel(nextTier)})
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={busyId === node._id || locked}
-              onClick={() => void removeNode(node._id)}
-              className="px-2 py-1 rounded-md text-[10px] bg-surface-2 border border-line text-danger hover:opacity-80"
-            >
-              {t.map.multiverse.delete}
-            </button>
-          </div>
-        </div>
-        {kids.map((k) => renderNode(k, depth + 1))}
-      </div>
-    );
+  const handleCanvasSelect = (id: string | null) => {
+    if (!id) {
+      setEditingId(null);
+      setDetailId(null);
+      return;
+    }
+    if (locked) setDetailId(id);
+    else setEditingId(id);
   };
+
+  const editingNode = editingId ? (nodes.find((n) => n._id === editingId) ?? null) : null;
+  const detailNode = detailId ? (nodes.find((n) => n._id === detailId) ?? null) : null;
+  const editingChildTier = editingNode ? childTier(editingNode.tierType) : null;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-display text-ink">{t.map.multiverse.title.replace('{scale}', scale)}</h2>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2 hover:text-ink"
-        >
-          {t.map.multiverse.reload}
-        </button>
+        <span className="flex gap-2">
+          {!locked && (
+            <button
+              type="button"
+              onClick={() => void addNode(null, topTier)}
+              className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2 hover:text-ink"
+            >
+              {t.map.multiverse.createRoot}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2 hover:text-ink"
+          >
+            {t.map.multiverse.reload}
+          </button>
+        </span>
       </div>
 
       {error && <p className="text-xs text-danger">{error}</p>}
@@ -377,55 +232,55 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
 
       {/* AI draft — creation is a mutation, hidden while locked */}
       {!locked && (
-      <div className="border border-line rounded-xl p-3 bg-surface space-y-2">
-        <label className="text-sm font-medium text-ink">{t.map.multiverse.aiDraftTitle}</label>
-        <textarea
-          className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
-          rows={2}
-          placeholder={t.map.multiverse.aiDraftPlaceholder}
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-        />
-        <button
-          type="button"
-          disabled={generating}
-          onClick={() => void handleGenerateDraft()}
-          className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
-        >
-          {generating ? t.map.multiverse.generating : t.map.multiverse.generate}
-        </button>
-        {draft && (
-          <div className="space-y-2 pt-2">
-            <p className="text-xs text-ink-2">{t.map.multiverse.draftPreview.replace('{count}', String(draft.nodes.length))}</p>
-            <pre className="text-[10px] text-ink-2 bg-bg border border-line rounded-md p-2 overflow-auto max-h-40">
-              {JSON.stringify(draft.nodes, null, 2)}
-            </pre>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={applying}
-                onClick={() => void handleApplyDraft()}
-                className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
-              >
-                {applying ? t.map.multiverse.applying : t.map.multiverse.apply}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDraft(null)}
-                className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2"
-              >
-                {t.map.multiverse.discard}
-              </button>
+        <div className="border border-line rounded-xl p-3 bg-surface space-y-2">
+          <label className="text-sm font-medium text-ink">{t.map.multiverse.aiDraftTitle}</label>
+          <textarea
+            className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
+            rows={2}
+            placeholder={t.map.multiverse.aiDraftPlaceholder}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => void handleGenerateDraft()}
+            className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
+          >
+            {generating ? t.map.multiverse.generating : t.map.multiverse.generate}
+          </button>
+          {draft && (
+            <div className="space-y-2 pt-2">
+              <p className="text-xs text-ink-2">{t.map.multiverse.draftPreview.replace('{count}', String(draft.nodes.length))}</p>
+              <pre className="text-[10px] text-ink-2 bg-bg border border-line rounded-md p-2 overflow-auto max-h-40">
+                {JSON.stringify(draft.nodes, null, 2)}
+              </pre>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={applying}
+                  onClick={() => void handleApplyDraft()}
+                  className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
+                >
+                  {applying ? t.map.multiverse.applying : t.map.multiverse.apply}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft(null)}
+                  className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2"
+                >
+                  {t.map.multiverse.discard}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
       )}
 
-      {/* Tree */}
+      {/* Tree canvas (author view: every node, real names incl. undiscovered) */}
       {loading ? (
         <p className="text-sm text-ink-2">{t.map.loading}</p>
-      ) : roots.length === 0 ? (
+      ) : nodes.length === 0 ? (
         <div className="border border-dashed border-line rounded-xl p-6 text-center space-y-2">
           <p className="text-sm text-ink-2">{t.map.multiverse.empty}</p>
           {!locked && (
@@ -439,7 +294,55 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
           )}
         </div>
       ) : (
-        <div className="space-y-3">{roots.map((r) => renderNode(r, 0))}</div>
+        <section
+          aria-label={t.map.multiverse.title.replace('{scale}', scale)}
+          className="h-[calc(100dvh-22rem)] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-surface-2/40"
+        >
+          <MapTreeCanvas
+            nodes={nodes}
+            currentNodeId={null}
+            travelToId={null}
+            selectedNodeId={editingId ?? detailId}
+            locateRequest={locateRequest}
+            onSelectNode={handleCanvasSelect}
+            maskUndiscovered={false}
+            defaultExpandAll
+          />
+        </section>
+      )}
+
+      {editingNode && !locked && (
+        <MapNodeEditModal
+          key={editingNode._id}
+          node={editingNode}
+          canAddChild={editingChildTier !== null}
+          childTierLabel={editingChildTier ? tierLabel(editingChildTier) : undefined}
+          onClose={() => setEditingId(null)}
+          onSave={(id, patch) => patchNode(id, patch)}
+          onAddChild={async (node) => {
+            const next = childTier(node.tierType);
+            if (next) await addNode(node._id, next);
+          }}
+          onDelete={async (node) => {
+            await removeNode(node._id);
+          }}
+        />
+      )}
+
+      {locked && detailNode && (
+        <MapNodeDetailModal
+          node={detailNode}
+          nodes={nodes}
+          currentNodeId={null}
+          travelToId={null}
+          unmasked
+          onClose={() => setDetailId(null)}
+          onSelectNode={setDetailId}
+          onLocateNode={(id) => {
+            setLocateRequest({ id, seq: Date.now() });
+            setDetailId(null);
+          }}
+        />
       )}
     </div>
   );

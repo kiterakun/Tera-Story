@@ -11,6 +11,9 @@ interface MapNodeDetailModalProps {
   nodes: MapNode[];
   currentNodeId: string | null;
   travelToId: string | null;
+  /** Author view (world customiser): show real names/details even for
+   *  undiscovered nodes instead of fog masking. */
+  unmasked?: boolean;
   onClose: () => void;
   onSelectNode: (id: string) => void;
   onLocateNode: (id: string) => void;
@@ -39,18 +42,19 @@ export function MapNodeDetailModal({
   nodes,
   currentNodeId,
   travelToId,
+  unmasked = false,
   onClose,
   onSelectNode,
   onLocateNode,
 }: MapNodeDetailModalProps) {
   const t = useTranslation();
-  const model = useMemo(() => buildMapTreeModel(nodes), [nodes]);
+  const model = useMemo(() => buildMapTreeModel(nodes, { maskUndiscovered: !unmasked }), [nodes, unmasked]);
 
   if (!node) return null;
 
-  const masked = node.status === 'undiscovered' || !model.parentOf.has(node._id);
+  const masked = !unmasked && (node.status === 'undiscovered' || !model.parentOf.has(node._id));
   const displayName = (n: MapNode) =>
-    n.status === 'undiscovered' || !model.parentOf.has(n._id) ? t.map.status.undiscovered : n.name;
+    !unmasked && (n.status === 'undiscovered' || !model.parentOf.has(n._id)) ? t.map.status.undiscovered : n.name;
   const tierLabel = (tier: string) =>
     (t.playthrough.tiers as unknown as Record<string, string>)[tier] ?? tier;
   const statusLabel = (status: string) =>

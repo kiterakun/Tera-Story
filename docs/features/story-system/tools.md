@@ -2,11 +2,13 @@
 
 Factory pattern `makeXxxTool(params)` → Vercel AI SDK `tool()` với Zod schema. Gọi trong Writer Pass 2 (`writerAgent.ts`), tối đa 3 steps để model sửa các call lỗi (tool trả `{updated:false,error}`/danh sách `errors` thay vì báo thành công giả). Thứ tự pha: creators → updates phụ thuộc → `generateChoices` cuối cùng.
 
+**Cổng đăng ký entity (chống sinh thừa):** prose nhắc entity KHÔNG đồng nghĩa đăng ký — 4 creator tool (character/item/special/organization) bắt buộc markup token trong prose (`tools/markupEvidence.ts`; item/special phải khớp rarity), `whyItMatters` biện minh, chống trùng tên chuẩn hoá bỏ dấu, và trần cứng mỗi chương (character 3 · item 3 · special 2 · organization 2 — trần không phải quota, prompt khuyến khích tiết chế nhưng vẫn dùng slot khi thật sự nâng chất lượng truyện). `common` item/special bị từ chối; ảnh tự động chỉ cho character `key` và item/special từ `rare`.
+
 | Tool | Mục đích |
 |---|---|
-| `createCharacter` | Tạo NPC quan trọng (kèm dynamicStats validate/clamp theo template, dot-notation cho object; trả `warnings` + `status` khi đã tồn tại) |
-| `createItem` | Tạo item protagonist sở hữu (trả `status` khi đã tồn tại) |
-| `createSpecialItem` | Tạo ability/skill protagonist (field lạ bị loại kèm warning; category không khớp template → warning) |
+| `createCharacter` | Tạo NPC **có markup** `[[char:tên]]` trong prose (validate/clamp dynamicStats theo template, dot-notation cho object; trả `warnings` + `status` khi đã tồn tại). Cổng: `significance`(`key`/`supporting`, persist) + `whyItMatters` bắt buộc, trùng tên chuẩn hoá bỏ dấu → trả cũ, trần **3/chương**; ảnh tự động chỉ `key` |
+| `createItem` | Tạo item protagonist sở hữu — cổng: markup `[[item:tên:rarity]]` khớp rarity + `whyItMatters`, **từ chối `common`**, trần **3/chương**, ảnh tự động từ `rare` (trả `status` khi đã tồn tại/trùng chuẩn hoá) |
+| `createSpecialItem` | Tạo ability/skill protagonist — cổng như createItem (markup `[[special:tên:rarity]]` khớp rarity, từ chối `common`, trần **2/chương**, ảnh từ `rare`); field lạ bị loại kèm warning; category không khớp template → warning |
 | `updateItem` | Cập nhật item (rarity/desc/status/properties) |
 | `updateSpecialItem` | Cập nhật special item (customFields validate theo template khi merge) |
 | `updateStats` | Cập nhật dynamicStats nhân vật (gồm pool maxV; key/path không tồn tại → lỗi rõ ràng, giá trị pool không vượt maxV hiện tại) |
@@ -21,7 +23,7 @@ Factory pattern `makeXxxTool(params)` → Vercel AI SDK `tool()` với Zod schem
 | `generateChoices` | Sinh 3–4 lựa chọn (type `continue`/`new_arc`/`custom` có ngữ nghĩa downstream rõ; `travelTo` validate reachable ngay tại tool) |
 | `upsertMapNodes` | Tạo/cập nhật node bản đồ theo `id` (merge stats theo key; lỗi theo từng node kèm rollback) |
 | `archiveEntity` | Lưu trữ entity không còn xuất hiện (guard: không archive protagonist/combatant/điểm hiện tại/đích đang đi; tên location trùng → yêu cầu `entityId`) |
-| `createOrganization` | Tạo tổ chức/faction (merge stat theo template như createCharacter) |
+| `createOrganization` | Tạo tổ chức/faction — cổng markup `[[org:tên]]` + `whyItMatters`, trần **2/chương** (merge stat theo template như createCharacter) |
 | `updateOrganization` | Cập nhật tổ chức (profile/stats validate theo template — key lạ bị từ chối/member không tồn tại báo lỗi/status) |
 
 ## Quy tắc chung

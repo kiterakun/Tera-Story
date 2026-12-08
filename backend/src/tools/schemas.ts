@@ -43,12 +43,15 @@ export const createCharacterOutput = z.union([
 
 // ── Item ──
 
-export const createItemOutput = z.object({
-  itemId: z.string(),
-  name: z.string(),
-  status: z.string().optional(),
-  warnings: z.array(z.string()).optional(),
-});
+export const createItemOutput = z.union([
+  z.object({
+    itemId: z.string(),
+    name: z.string(),
+    status: z.string().optional(),
+    warnings: z.array(z.string()).optional(),
+  }),
+  z.object({ error: z.string() }),
+]);
 
 // ── SpecialItem ──
 
@@ -224,12 +227,15 @@ export const archiveEntityOutput = z.discriminatedUnion('archived', [
 
 // ── Organization ──
 
-export const createOrganizationOutput = z.object({
-  organizationId: z.string(),
-  name: z.string(),
-  status: z.string().optional(),
-  warnings: z.array(z.string()).optional(),
-});
+export const createOrganizationOutput = z.union([
+  z.object({
+    organizationId: z.string(),
+    name: z.string(),
+    status: z.string().optional(),
+    warnings: z.array(z.string()).optional(),
+  }),
+  z.object({ error: z.string() }),
+]);
 
 export const updateOrganizationOutput = z.discriminatedUnion('updated', [
   z.object({ updated: z.literal(true), organizationName: z.string(), errors: z.array(z.string()).optional() }),

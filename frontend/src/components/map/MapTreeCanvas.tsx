@@ -41,6 +41,11 @@ interface MapTreeCanvasProps {
   selectedNodeId: string | null;
   locateRequest: MapLocateRequest | null;
   onSelectNode: (id: string | null) => void;
+  /** Playthrough view masks undiscovered nodes; the world customiser (author
+   *  view) passes false so every node shows its real name. */
+  maskUndiscovered?: boolean;
+  /** Customiser starts fully expanded; playthrough starts on the current path. */
+  defaultExpandAll?: boolean;
 }
 
 const nodeTypes = { mapNode: MapNodeCard };
@@ -61,11 +66,13 @@ export function MapTreeCanvas(props: MapTreeCanvasProps) {
   );
 }
 
-function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, locateRequest, onSelectNode }: MapTreeCanvasProps) {
+function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, locateRequest, onSelectNode, maskUndiscovered = true, defaultExpandAll = false }: MapTreeCanvasProps) {
   const t = useTranslation();
   const rf = useReactFlow();
-  const model = useMemo(() => buildMapTreeModel(nodes), [nodes]);
-  const [collapsedRaw, setCollapsedRaw] = useState<ReadonlySet<string>>(() => defaultCollapsedIds(model, currentNodeId));
+  const model = useMemo(() => buildMapTreeModel(nodes, { maskUndiscovered }), [nodes, maskUndiscovered]);
+  const [collapsedRaw, setCollapsedRaw] = useState<ReadonlySet<string>>(() =>
+    defaultExpandAll ? new Set<string>() : defaultCollapsedIds(model, currentNodeId),
+  );
   const [query, setQuery] = useState('');
 
   // Effective collapsed set: prune ids that vanished after a data refresh.
@@ -113,27 +120,27 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
   useEffect(() => {
     if (!locateRequest || locateRequest.seq === centeredSeq.current) return;
     centeredSeq.current = locateRequest.seq;
-    const target = layoutMapTree(nodes, openAncestors(collapsed, locateRequest.id)).positions.get(locateRequest.id);
+    const target = layoutMapTree(nodes, openAncestors(collapsed, locateRequest.id), { maskUndiscovered }).positions.get(locateRequest.id);
     if (target) {
       void rf.setCenter(target.x + MAP_CARD_WIDTH / 2, target.y + MAP_CARD_HEIGHT / 2, {
         zoom: Math.max(rf.getZoom(), 0.9),
         duration: 400,
       });
     }
-  }, [locateRequest, nodes, collapsed, openAncestors, rf]);
+  }, [locateRequest, nodes, collapsed, openAncestors, rf, maskUndiscovered]);
 
   const expandAll = useCallback(() => setCollapsedRaw(new Set()), []);
   const collapseAll = useCallback(() => {
     setCollapsedRaw(new Set([...model.childrenOf.entries()].filter(([, kids]) => kids.length > 0).map(([id]) => id)));
   }, [model]);
 
-  const layout = useMemo(() => layoutMapTree(nodes, collapsed), [nodes, collapsed]);
+  const layout = useMemo(() => layoutMapTree(nodes, collapsed, { maskUndiscovered }), [nodes, collapsed, maskUndiscovered]);
 
   const focusNode = useCallback(
     (id: string, openDetail: boolean) => {
       const next = openAncestors(collapsed, id);
       setCollapsedRaw(next);
-      const target = layoutMapTree(nodes, next).positions.get(id);
+      const target = layoutMapTree(nodes, next, { maskUndiscovered }).positions.get(id);
       if (target) {
         void rf.setCenter(target.x + MAP_CARD_WIDTH / 2, target.y + MAP_CARD_HEIGHT / 2, {
           zoom: Math.max(rf.getZoom(), 0.9),
@@ -142,7 +149,7 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
       }
       onSelectNode(openDetail ? id : null);
     },
-    [collapsed, nodes, openAncestors, onSelectNode, rf],
+    [collapsed, nodes, openAncestors, onSelectNode, rf, maskUndiscovered],
   );
 
   const fitAll = useCallback(() => {
@@ -158,6 +165,7 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
         selected: node._id === selectedNodeId,
         data: {
           node,
+          masked: maskUndiscovered && node.status === 'undiscovered',
           isCurrent: node._id === currentNodeId,
           isTravelDest: node._id === travelToId,
           isCollapsed: collapsed.has(node._id),
@@ -166,7 +174,7 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
           onToggleCollapse: toggleCollapse,
         },
       })),
-    [layout, selectedNodeId, currentNodeId, travelToId, collapsed, model, toggleCollapse],
+    [layout, selectedNodeId, currentNodeId, travelToId, collapsed, model, toggleCollapse, maskUndiscovered],
   );
 
   const flowEdges = useMemo<Edge[]>(
@@ -184,9 +192,14 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
     return nodes
-      .filter((n) => model.parentOf.has(n._id) && n.status !== 'undiscovered' && n.name.toLowerCase().includes(q))
+      .filter(
+        (n) =>
+          model.parentOf.has(n._id) &&
+          (!maskUndiscovered || n.status !== 'undiscovered') &&
+          n.name.toLowerCase().includes(q),
+      )
       .slice(0, 8);
-  }, [query, nodes, model]);
+  }, [query, nodes, model, maskUndiscovered]);
 
   return (
     <div className="relative h-full w-full">

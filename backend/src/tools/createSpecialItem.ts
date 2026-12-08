@@ -6,11 +6,18 @@ import { Playthrough } from '../models/Playthrough';
 import { User } from '../models/User';
 import { queueImageGeneration } from '../services/imageService';
 import { createSpecialItemOutput, validateToolOutput } from './schemas';
+import { findNormalizedDuplicate, hasMarkupEvidence } from './markupEvidence';
 
-export function makeCreateSpecialItemTool(playthroughId: string, worldId: string, userId: string, chapterId?: string) {
+/** Hard per-chapter ceiling (not a quota — most chapters learn 0–1). */
+export const MAX_NEW_SPECIAL_ITEMS_PER_CHAPTER = 2;
+
+/** Rarities whose special items earn an automatic portrait. */
+const IMAGE_RARITIES = new Set(['rare', 'epic', 'legendary']);
+
+export function makeCreateSpecialItemTool(playthroughId: string, worldId: string, userId: string, chapterId?: string, chapterText?: string) {
   return tool({
     description:
-      'Create a new special item (skill, technique, spiritual root, etc.) that the PROTAGONIST owns/learns. Special items are always the protagonist\'s — only create one when the protagonist actually acquires or learns it. The category MUST match one of the world\'s special item template categories. You MUST provide customFields with values for each field defined in the template (see AVAILABLE SPECIAL ITEM CATEGORIES in the prompt for field definitions).',
+      'Create a new special item (skill, technique, spiritual root, etc.) that the PROTAGONIST owns/learns. Special items are always the protagonist\'s — only create one when the protagonist actually acquires or learns it. GATES: the prose MUST contain a [[special:Name:rarity]] markup token (rarity must match), you MUST justify whyItMatters, common-tier creations are refused, and at most 2 new special items per chapter. The category MUST match one of the world\'s special item template categories. You MUST provide customFields with values for each field defined in the template (see AVAILABLE SPECIAL ITEM CATEGORIES in the prompt for field definitions).',
     inputSchema: z.object({
       name: z.string().describe('The special item name'),
       description: z.string().describe('A brief description of the special item'),
@@ -24,21 +31,56 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         .record(z.string(), z.union([z.string(), z.number()]))
         .optional()
         .describe('REQUIRED: Key-value pairs matching the template field definitions. Keys must match field names from the template. Values must match field types: string for text, number for number, one of the allowed options for enum fields. Example: { "Power": 85, "Element": "Fire", "Rank": "B" }'),
+      whyItMatters: z.string().min(12).describe('Short justification: how will this change what the protagonist can do in upcoming story?'),
     }),
     execute: async ({ name, description, category, rarity, customFields }) => {
-      const existingItem = await SpecialItem.findOne({
-        playthroughId,
-        name,
-        archivedAt: null,
-      }).lean();
-      if (existingItem) {
-        return validateToolOutput({
-          specialItemId: existingItem._id.toString(),
-          name,
-          category: existingItem.category,
-          templateMatched: !!existingItem.templateId,
-          status: existingItem.status,
-        }, createSpecialItemOutput, 'createSpecialItem');
+      // Gate 1 — markup evidence (name + rarity must match the prose token).
+      if (chapterText !== undefined && !hasMarkupEvidence(chapterText, 'special', name, rarity)) {
+        return validateToolOutput(
+          { error: `Rejected: no [[special:${name}:${rarity}]] markup token in the chapter prose. Only marked abilities the protagonist learns are registered.` },
+          createSpecialItemOutput,
+          'createSpecialItem',
+        );
+      }
+
+      // Gate 2 — normalized duplicate returns the existing special item.
+      const candidates = await SpecialItem.find({ playthroughId, archivedAt: null })
+        .select('name status category templateId')
+        .lean();
+      const duplicate = findNormalizedDuplicate(candidates, name);
+      if (duplicate) {
+        return validateToolOutput(
+          {
+            specialItemId: duplicate._id.toString(),
+            name: duplicate.name,
+            category: duplicate.category,
+            templateMatched: !!duplicate.templateId,
+            status: duplicate.status,
+          },
+          createSpecialItemOutput,
+          'createSpecialItem',
+        );
+      }
+
+      // Gate 3 — per-chapter budget.
+      if (chapterId) {
+        const createdThisChapter = await SpecialItem.countDocuments({ playthroughId, createdInChapterId: chapterId });
+        if (createdThisChapter >= MAX_NEW_SPECIAL_ITEMS_PER_CHAPTER) {
+          return validateToolOutput(
+            { error: `Rejected: already created ${createdThisChapter} new special items this chapter (max ${MAX_NEW_SPECIAL_ITEMS_PER_CHAPTER}).` },
+            createSpecialItemOutput,
+            'createSpecialItem',
+          );
+        }
+      }
+
+      // Gate 4 — trivial techniques stay prose-only.
+      if (rarity === 'common') {
+        return validateToolOutput(
+          { error: 'Rejected: common-tier special items are not registered. Register only notable abilities that change what the protagonist can do.' },
+          createSpecialItemOutput,
+          'createSpecialItem',
+        );
       }
 
       // 1. Resolve worldId from playthrough
@@ -117,14 +159,16 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 
-      // 5. Fire-and-forget image generation
-      queueImageGeneration(
-        { name, description, rarity, category },
-        'special-item',
-        specialItem._id.toString(),
-        worldId,
-        userId
-      );
+      // 5. Fire-and-forget image generation — rare+ only.
+      if (IMAGE_RARITIES.has(rarity)) {
+        queueImageGeneration(
+          { name, description, rarity, category },
+          'special-item',
+          specialItem._id.toString(),
+          worldId,
+          userId
+        );
+      }
 
       // Advance the lifetime special-item counter (drives artifact_hunter).
       try {

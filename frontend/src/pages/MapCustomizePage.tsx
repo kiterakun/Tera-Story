@@ -86,7 +86,7 @@ export default function MapCustomizePage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
+    <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-8 sm:py-12">
       <nav className="mb-6">
         <Link
           to={`/worlds/${worldId}`}

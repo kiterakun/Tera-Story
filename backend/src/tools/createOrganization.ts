@@ -7,15 +7,20 @@ import { queueImageGeneration } from '../services/imageService';
 import { createOrganizationOutput, validateToolOutput } from './schemas';
 import { mergeAiStatsWithTemplates } from '../utils/statMerge';
 import { DEFAULT_ORGANIZATION_STATS, validateEntityStats } from '../utils/entityStats';
+import { findNormalizedDuplicate, hasMarkupEvidence } from './markupEvidence';
+
+/** Hard per-chapter ceiling (not a quota — most chapters found 0–1 factions). */
+export const MAX_NEW_ORGANIZATIONS_PER_CHAPTER = 2;
 
 export function makeCreateOrganizationTool(
   playthroughId: string,
   worldId: string,
   userId: string,
-  chapterId?: string
+  chapterId?: string,
+  chapterText?: string
 ) {
   return tool({
-    description: 'Create a new organization (faction, guild, kingdom, cult, etc.) in the story world. Organizations can have members (characters) and dynamic stats. Use when the story introduces a new faction or group.',
+    description: 'Create a new organization (faction, guild, kingdom, cult, etc.) in the story world. Organizations can have members (characters) and dynamic stats. GATES: the prose MUST contain an [[org:Name]] markup token, you MUST justify whyItMatters, and at most 2 new organizations per chapter. Use only when the story introduces a new faction or group that will matter beyond this scene.',
     inputSchema: z.object({
       name: z.string().describe('The organization name'),
       description: z.string().describe('A brief description of the organization'),
@@ -25,19 +30,43 @@ export function makeCreateOrganizationTool(
       dynamicStats: z.record(z.string(), z.union([z.string(), z.number()])).optional().describe(
         'An object mapping stat keys to values. For object type stats, use dot notation for nested children. For pool stats, the value is the CURRENT value; its current maximum starts at the template defaultValue (the template max is a hard ceiling, not the starting cap).'
       ),
+      whyItMatters: z.string().min(12).describe('Short justification: how will this organization shape upcoming plot beyond this scene?'),
     }),
     execute: async ({ name, description, type, goals, structure, dynamicStats: aiStats }) => {
-      const existing = await Organization.findOne({
-        playthroughId,
-        name,
-        archivedAt: null,
-      }).lean();
-      if (existing) {
-        return validateToolOutput({
-          organizationId: existing._id.toString(),
-          name,
-          status: existing.status,
-        }, createOrganizationOutput, 'createOrganization');
+      // Gate 1 — markup evidence.
+      if (chapterText !== undefined && !hasMarkupEvidence(chapterText, 'org', name)) {
+        return validateToolOutput(
+          { error: `Rejected: no [[org:${name}]] markup token in the chapter prose. Only marked organizations are registered.` },
+          createOrganizationOutput,
+          'createOrganization',
+        );
+      }
+
+      // Gate 2 — normalized duplicate returns the existing organization.
+      const candidates = await Organization.find({ playthroughId, archivedAt: null }).select('name status').lean();
+      const duplicate = findNormalizedDuplicate(candidates, name);
+      if (duplicate) {
+        return validateToolOutput(
+          {
+            organizationId: duplicate._id.toString(),
+            name: duplicate.name,
+            status: duplicate.status,
+          },
+          createOrganizationOutput,
+          'createOrganization',
+        );
+      }
+
+      // Gate 3 — per-chapter budget.
+      if (chapterId) {
+        const createdThisChapter = await Organization.countDocuments({ playthroughId, createdInChapterId: chapterId });
+        if (createdThisChapter >= MAX_NEW_ORGANIZATIONS_PER_CHAPTER) {
+          return validateToolOutput(
+            { error: `Rejected: already created ${createdThisChapter} new organizations this chapter (max ${MAX_NEW_ORGANIZATIONS_PER_CHAPTER}).` },
+            createOrganizationOutput,
+            'createOrganization',
+          );
+        }
       }
 
       // Get default stats from world organization templates

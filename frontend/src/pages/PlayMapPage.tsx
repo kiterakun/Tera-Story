@@ -77,7 +77,7 @@ export default function PlayMapPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 animate-fade-in">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-3 py-4 sm:px-4 animate-fade-in">
       <Link
         to={`/play/${playthroughId}`}
         className="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink transition-colors min-h-[44px]"
@@ -86,7 +86,7 @@ export default function PlayMapPage() {
         {t.map.backToStory}
       </Link>
 
-      <header className="mt-4 mb-6">
+      <header className="mb-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-3xl font-display text-ink">{t.map.title}</h1>
@@ -139,7 +139,7 @@ export default function PlayMapPage() {
       ) : (
         <section
           aria-label={t.map.title}
-          className="h-[68dvh] min-h-[440px] overflow-hidden rounded-2xl border border-line bg-surface-2/40"
+          className="h-[calc(100dvh-12rem)] min-h-[480px] overflow-hidden rounded-2xl border border-line bg-surface-2/40"
         >
           <MapTreeCanvas
             nodes={nodes}

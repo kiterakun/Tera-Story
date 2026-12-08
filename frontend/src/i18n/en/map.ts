@@ -180,6 +180,10 @@ export default {
       undiscoveredHint: 'This place has not been discovered yet. Travel there or uncover it in the story to reveal its details.',
       hiddenCount: '+{count} hidden',
       locate: 'Locate on map',
+      editNode: 'Edit place',
+      saveChanges: 'Save changes',
+      deleteConfirm: 'Delete this place and everything inside it? This cannot be undone.',
+      cancel: 'Cancel',
     },
   },
 };

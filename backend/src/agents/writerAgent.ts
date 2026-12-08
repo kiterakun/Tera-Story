@@ -493,9 +493,9 @@ ${cleanProseInstruction}`.trim();
   const choicesTool = makeGenerateChoicesTool(chapterId, playthroughId, worldId);
 
   const tools = {
-    createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId),
-    createItem: makeCreateItemTool(playthroughId, worldId, userId, chapterId),
-    createSpecialItem: makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId),
+    createCharacter: makeCreateCharacterTool(playthroughId, worldId, userId, chapterId, chapterContent),
+    createItem: makeCreateItemTool(playthroughId, worldId, userId, chapterId, chapterContent),
+    createSpecialItem: makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId, chapterContent),
     updateItem: makeUpdateItemTool(playthroughId, worldId, userId),
     updateSpecialItem: makeUpdateSpecialItemTool(playthroughId, worldId, userId),
     updateStats: makeUpdateStatsTool(playthroughId, userId),
@@ -510,7 +510,7 @@ ${cleanProseInstruction}`.trim();
     generateChoices: choicesTool,
     upsertMapNodes: makeUpsertMapNodesTool({ worldId, playthroughId, chapterId, language, userId }),
     archiveEntity: makeArchiveEntityTool(playthroughId),
-    createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId),
+    createOrganization: makeCreateOrganizationTool(playthroughId, worldId, userId, chapterId, chapterContent),
     updateOrganization: makeUpdateOrganizationTool(playthroughId),
   };
 
@@ -565,9 +565,10 @@ ${pendingEchoesBlock}
 ${snapshot?.activeCombat ? `\n=== ACTIVE COMBAT (already running from an earlier chapter — do NOT call initiateCombat again; encounter HP is authoritative: do NOT updateStats sheet HP and do NOT mark combatants dead/alive with updateEntityStatus for this fight) ===\nContext: ${snapshot.activeCombat.context}\nCombatants: ${snapshot.activeCombat.combatants.map((c) => `${c.name} (${c.side}) HP:${c.currentHp}/${c.maxHp}${c.defeated ? ' [DEFEATED]' : ''}`).join(', ')}\nRounds played: ${snapshot.activeCombat.roundCount}\nAvailable actions: ${snapshot.activeCombat.availableActions.join(', ')}\n` : ''}
 === INSTRUCTIONS ===
 Based on the chapter above:
-1. Create NEW characters that genuinely appeared and matter (named in the prose / [[char:]] markup) and are not in EXISTING CHARACTERS — never generic background figures or unnamed extras. Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
-2. Create any NEW items that appeared (not in EXISTING ITEMS).
-3. Create any NEW special items/abilities (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
+1. Registration checklist for EVERY creator tool (createCharacter/createItem/createSpecialItem/createOrganization): register ONLY when ALL hold — (a) the entity carries its markup token in the chapter prose ([[char:Name]] / [[item:Name:rarity]] / [[special:Name:rarity]] / [[org:Name]]; item/special rarity must match the token), (b) it is not already in the EXISTING lists above (incl. name variants without diacritics — update the existing record instead), (c) you can justify whyItMatters: recurring role / protagonist gains and will use it / lasting plot impact beyond this scene. Unmarked or incidental mentions stay unregistered prose — the tools REJECT unmarked creations. Per-chapter ceilings (hard caps, NOT quotas — most chapters register 0–1 per kind; spend extra slots only when they genuinely lift the story): ≤3 characters, ≤3 items, ≤2 special items, ≤2 organizations. Common-rarity items/specials are refused; significance "key" characters and rare+ items/specials get portraits, "supporting"/uncommon creations register without image cost.
+1. Create NEW characters only with [[char:]] markup in the prose and not in EXISTING CHARACTERS — never generic background figures, passers-by, or one-scene extras (leave those unmarked in prose too). Set significance: "key" only for recurring/distinctive characters central to upcoming plot; otherwise "supporting". Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
+2. Create NEW items only with [[item:Name:rarity]] markup where the PROTAGONIST gains/possesses it and it will matter beyond this scene (not in EXISTING ITEMS; common finds stay unregistered).
+3. Create NEW special items/abilities only with [[special:Name:rarity]] markup where the protagonist learns/uses it (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
 4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV.
 4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance, gained/lost travel capability such as flight/teleport/a mount) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
 4c. Update EXISTING items with updateItem when they are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.

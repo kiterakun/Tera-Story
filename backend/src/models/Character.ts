@@ -6,6 +6,10 @@ export interface ICharacterDocument extends Document {
   description: string;
   imageUrl?: string;
   role: 'protagonist' | 'npc';
+  /** Creator-tool significance gate: key entities get portraits and roster
+   *  priority; supporting ones register without image spend. Undefined for
+   *  user-created characters and legacy rows. */
+  significance?: 'key' | 'supporting';
   status: 'active' | 'dead' | 'injured' | 'missing';
   playthroughId: mongoose.Types.ObjectId;
   worldId: mongoose.Types.ObjectId;
@@ -53,6 +57,10 @@ const CharacterSchema = new Schema<ICharacterDocument>(
       type: String,
       enum: ['protagonist', 'npc'],
       required: true,
+    },
+    significance: {
+      type: String,
+      enum: ['key', 'supporting'],
     },
     status: {
       type: String,

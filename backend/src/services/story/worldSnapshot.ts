@@ -311,6 +311,9 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   const characterRefs: ICharacterRef[] = characters.map((c) => ({
     name: c.name,
     role: c.role as 'protagonist' | 'npc',
+    ...((c as { significance?: 'key' | 'supporting' }).significance
+      ? { significance: (c as { significance?: 'key' | 'supporting' }).significance }
+      : {}),
     status: (c as { status?: string }).status ?? 'active',
     description: c.description,
     dynamicStats: toStatRefs(c.dynamicStats),
