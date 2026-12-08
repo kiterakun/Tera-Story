@@ -11,20 +11,71 @@
 
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutGrid, Trophy, Users, Globe, Compass, Settings as SettingsIcon } from 'lucide-react';
+import { LayoutGrid, Trophy, Users, Globe, Compass, Settings as SettingsIcon, ChevronRight, BookOpen } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { NavLink } from './NavLink';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
 import { MobileMenu } from './MobileMenu';
+import { useStoryStore } from '../../stores/storyStore';
+import type { ShellContext } from './AppHeader';
 import logo from '../../assets/logo.png';
 
-export function TopNavRow({ leading }: { leading?: ReactNode }) {
+/**
+ * Two-level breadcrumb for the shell header: the context root (worlds hub
+ * or the playthroughs list) and the current entity name. Keeps the global
+ * row informative when a context is active, without a second nav row.
+ */
+function ContextCrumb({ context }: { context: ShellContext }) {
   const t = useTranslation();
+  const rootTo =
+    context.kind === 'world' ? '/worlds' : `/worlds/${context.id}#section-playthroughs`;
+  const rootLabel = context.kind === 'world' ? t.layout.worlds : t.context.playthroughsCrumb;
+
+  return (
+    <nav aria-label={t.layout.breadcrumb} className="flex items-center gap-1.5 min-w-0">
+      <Link
+        to={rootTo}
+        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-2 transition-colors duration-fast ease-standard hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        {context.kind === 'world' ? (
+          <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+        )}
+        <span className="hidden sm:inline">{rootLabel}</span>
+      </Link>
+      <ChevronRight className="w-4 h-4 shrink-0 text-ink-2/60" aria-hidden="true" />
+      <span className="truncate text-sm font-display font-medium text-ink" title={context.title ?? undefined}>
+        {context.title ?? (context.kind === 'world' ? t.context.worldFallback : t.context.playthroughFallback)}
+      </span>
+    </nav>
+  );
+}
+
+export interface TopNavRowProps {
+  leading?: ReactNode;
+  /** Contextual breadcrumb (world / playthrough) rendered in the global row. */
+  context?: ShellContext | null;
+}
+
+export function TopNavRow({ leading, context }: TopNavRowProps) {
+  const t = useTranslation();
+  // Breadcrumb needs the store name when the shell resolves a playthrough
+  // context without an explicit title (Layout has no route params).
+  const storePlaythrough = useStoryStore((s) => s.currentPlaythrough);
+  const resolvedContext: ShellContext | null =
+    context?.kind === 'playthrough' && !context.title
+      ? {
+          ...context,
+          title:
+            typeof storePlaythrough?.name === 'string' ? storePlaythrough.name : context.title ?? null,
+        }
+      : (context ?? null);
 
   return (
     <div className="max-w-7xl mx-auto px-page-x md:px-page-x-lg h-16 flex items-center justify-between gap-2">
-      {leading ?? (
+      {leading ?? (resolvedContext ? <ContextCrumb context={resolvedContext} /> : (
         <Link
           to="/worlds"
           className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
@@ -34,7 +85,7 @@ export function TopNavRow({ leading }: { leading?: ReactNode }) {
             Tera<span className="text-accent">·</span>Story
           </span>
         </Link>
-      )}
+      ))}
 
       {/* Desktop nav — user-level only */}
       <nav aria-label={t.layout.primaryNavigation} className="hidden md:flex items-center gap-1">

@@ -7,9 +7,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TopNav } from '../../../components/Layout/TopNav';
+import { AppHeader } from '../../../components/Layout/AppHeader';
 
 vi.mock('../../../stores/authStore', () => ({
   useAuthStore: () => ({ user: { username: 'alice' }, logout: vi.fn() }),
+}));
+vi.mock('../../../stores/storyStore', () => ({
+  useStoryStore: vi.fn((selector?: (s: unknown) => unknown) =>
+    typeof selector === 'function'
+      ? selector({ currentPlaythrough: { _id: 'pt-1', worldId: 'w-1', name: 'PT' } })
+      : { currentPlaythrough: null },
+  ),
 }));
 vi.mock('../../../stores/storyStore', () => ({
   useStoryStore: () => ({ currentPlaythrough: null }),
@@ -48,6 +56,16 @@ describe('Layout touch target compliance (WCAG 2.1 AA ≥44×44px)', () => {
     renderWithRouter(<TopNav />);
     const nav = screen.getByRole('navigation', { name: /primary navigation|điều hướng chính/i });
     nav.querySelectorAll('a').forEach((link) => {
+      expect(link.className).toMatch(/min-h-\[44px\]/);
+    });
+  });
+
+  it('every context segment tab has min-h-[44px] (world + playthrough)', () => {
+    renderWithRouter(
+      <AppHeader context={{ kind: 'world', id: 'world-1', title: 'W' }} />,
+    );
+    const seg = screen.getByTestId('context-segment');
+    seg.querySelectorAll('a').forEach((link) => {
       expect(link.className).toMatch(/min-h-\[44px\]/);
     });
   });

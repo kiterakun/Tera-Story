@@ -17,8 +17,10 @@ describe('StoryReaderPage imports', () => {
     // The old ContextDock rail is gone.
     expect(source).not.toContain('<ReaderContextDock');
     // The new floating action bar with popup buttons is present.
-    expect(source).toContain('setGamePanelOpen(true)');
     expect(source).toContain('setEventLogOpen(true)');
+    // The Game panel entry point is the header Game tab: the dock no longer
+    // carries a Game button (it duplicated the tab).
+    expect(source).not.toContain('onClick={openGamePanel}');
   });
 
   it('reads playthroughId from useParams, not from a store', () => {

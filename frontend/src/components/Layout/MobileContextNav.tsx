@@ -1,16 +1,20 @@
 /**
  * MobileContextNav — the mobile replacement for the global bottom nav.
  *
- * DESIGN.md §3.3: on small screens the Reader shows a *context action
- * bar* (Chapter / Game / Tools / Map / Exit) instead of the user-level
- * bottom nav, because playthrough tools need `playthroughId` from the URL.
+ * DESIGN.md §3.3: on small screens the playthrough tools live in a bottom
+ * action bar (Story / Game board / Map / Fate Threads / Chronicle / Back to
+ * playthrough) because playthrough tools need `playthroughId` from the URL.
+ *
+ * Navigation model: the reader page owns the "back to world" exit — the
+ * bottom bar's Exit returns to the PLAYTHROUGH (it lives on the playthrough
+ * page), and the header breadcrumb walks playthrough → world.
  *
  * The bar only renders when the URL carries a valid `playthroughId`
  * (`useParams`) — never from a store.
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { BookOpen, Layers, Map, LogOut } from 'lucide-react';
+import { BookOpen, Layers, Map, GitBranch, ScrollText, LogOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
@@ -44,6 +48,8 @@ export function MobileContextNav({ worldId = null, playthroughId: playthroughIdP
     { to: `/play/${playthroughId}`, labelKey: 'reader', icon: BookOpen },
     { to: `/play/${playthroughId}#section-game`, labelKey: 'game', icon: Layers },
     { to: `/playthroughs/${playthroughId}/map`, labelKey: 'playthroughMap', icon: Map },
+    { to: `/play/${playthroughId}/threads`, labelKey: 'fateThreads', icon: GitBranch },
+    { to: `/chronicle/${playthroughId}`, labelKey: 'chronicle', icon: ScrollText },
     { to: exitTarget, labelKey: 'exit', icon: LogOut },
   ];
 

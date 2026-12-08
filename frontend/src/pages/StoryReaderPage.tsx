@@ -10,7 +10,7 @@ import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
-import { Swords, ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
+import { ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
@@ -247,12 +247,9 @@ export default function StoryReaderPage() {
   // reader page). Router pushState also never scrolls, so `#section-game`
   // remains a marker the browser never jumps to — the reader keeps its
   // reading position.
-  const openGamePanel = () => {
-    setGamePanelOpen(true);
-    if (location.hash !== '#section-game') {
-      navigate(`${location.pathname}${location.search}#section-game`);
-    }
-  };
+  // The Game panel's only entry point now is the header Game tab (and the
+  // hash contract it shares with deep links / back-forward); the old floating
+  // dock button duplicated it and was removed.
   const closeGamePanel = () => {
     setGamePanelOpen(false);
     if (location.hash === '#section-game') {
@@ -943,25 +940,16 @@ export default function StoryReaderPage() {
         />
       </div>
 
-      {/* Compact floating action dock — the four reader tools stay reachable
+      {/* Compact floating action dock — the reader tools stay reachable
           by accessible name, but occupy one small token-based cluster instead
-          of four wide stacked bars (21st Dock structure, no new deps). */}
+          of four wide stacked bars (21st Dock structure, no new deps).
+          The Game panel needs no dock button: the header segment tab owns
+          that entry point. */}
       <div
         className="fixed bottom-20 right-3 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm sm:bottom-4 sm:right-4"
         role="toolbar"
         aria-label={t.context.playthroughTools}
       >
-        <button
-          type="button"
-          onClick={openGamePanel}
-          aria-haspopup="dialog"
-          aria-label={t.storyReader.rpgPanel}
-          title={t.storyReader.rpgPanel}
-          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Swords size={18} aria-hidden="true" />
-        </button>
-
         <button
           type="button"
           onClick={() => setEventLogOpen(true)}

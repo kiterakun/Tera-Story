@@ -136,17 +136,26 @@ describe('AppHeader — playthrough context segment', () => {
     ));
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/play/pt-1');
+    expect(hrefs).toContain('/play/pt-1#section-game');
     expect(hrefs).toContain('/play/pt-1/threads');
     expect(hrefs).toContain('/chronicle/pt-1');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
   });
 
-  it('falls back to the store worldId so "back to world" never dead-ends', () => {
+  it('breadcrumb roots the playthrough context in its world section', () => {
+    renderAt('/play/pt-1', '/play/:playthroughId', (
+      <AppHeader context={{ kind: 'playthrough', id: 'pt-1', title: 'Lượt của Lan' }} />
+    ));
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs).toContain('/worlds/pt-1#section-playthroughs');
+    expect(screen.getByText('Lượt của Lan')).toBeInTheDocument();
+  });
+
+  it('breadcrumb falls back to the store playthrough name', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', (
       <AppHeader context={{ kind: 'playthrough', id: 'pt-1' }} />
     ));
-    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
-    expect(hrefs).toContain('/worlds/world-store');
+    expect(screen.getAllByText('Lượt từ store').length).toBeGreaterThanOrEqual(1);
   });
 
   it('reads the playthrough name from the store when no title prop is given', () => {
@@ -155,6 +164,7 @@ describe('AppHeader — playthrough context segment', () => {
     ));
     expect(screen.getAllByText('Lượt từ store').length).toBeGreaterThanOrEqual(1);
   });
+
 });
 
 describe('MobileContextNav', () => {
@@ -171,20 +181,23 @@ describe('MobileContextNav', () => {
   it('highlights exactly one of Reader/Game, split by the #section-game hash', () => {
     // Both actions target /play/:id; pathname alone lit both at once.
     renderAt('/play/pt-1#section-game', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
-    expect(screen.getByRole('link', { name: /^game$/i })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /^đọc$/i })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /^bảng trò chơi$/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^đọc truyện$/i })).not.toHaveAttribute('aria-current');
   });
 
   it('highlights Reader (not Game) on the bare play route', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
-    expect(screen.getByRole('link', { name: /^đọc$/i })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /^game$/i })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /^đọc truyện$/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^bảng trò chơi$/i })).not.toHaveAttribute('aria-current');
   });
 
   it('every action points at a real playthrough route', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', <MobileContextNav worldId="world-1" />);
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/play/pt-1');
+    expect(hrefs).toContain('/play/pt-1#section-game');
+    expect(hrefs).toContain('/play/pt-1/threads');
+    expect(hrefs).toContain('/chronicle/pt-1');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
     expect(hrefs).toContain('/worlds/world-1');
   });

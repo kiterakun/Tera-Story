@@ -144,7 +144,7 @@ vi.mock('../../i18n', () => ({
       relationshipsTab: 'Relationships',
     },
     map: { title: 'Map' },
-    context: { playthroughTools: 'Reader tools' },
+    context: { playthroughTools: 'Reader tools', game: 'Game board' },
     eventLog: { title: 'Event log' },
     echoes: { indicatorTitle: 'Echoes' },
     whispers: { title: 'Whispers' },
@@ -163,17 +163,21 @@ describe('StoryReaderPage — Game menu button', () => {
     window.location.hash = '';
   });
 
-  it('opens the game panel from the dock button and writes #section-game to the router location', async () => {
+  it('opens the game panel when the router location carries #section-game (header Game tab contract)', async () => {
     const user = userEvent.setup();
     renderWithRouter(
       <>
         <LocationProbe />
+        <TabButtons />
         <StoryReaderPage />
       </>,
       { initialEntries: ['/play/test-playthrough-id'] },
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Game menu' }));
+    // The dock no longer carries a Game button — the header Game tab owns
+    // that entry point; it navigates to #section-game, which the reader
+    // observes (same contract as the tab switch test below).
+    await user.click(screen.getByRole('button', { name: 'tab-game' }));
 
     expect(await screen.findByTestId('game-panel')).toBeInTheDocument();
     // Router pushState writes the hash without any anchor scroll (the old
