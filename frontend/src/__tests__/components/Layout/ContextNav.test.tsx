@@ -13,6 +13,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppHeader } from '../../../components/Layout/AppHeader';
 import { MobileContextNav } from '../../../components/Layout/MobileContextNav';
@@ -89,6 +90,26 @@ describe('AppHeader — world context segment', () => {
     ));
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/worlds');
+  });
+
+  it('re-clicking the active playthroughs tab scrolls its section into view', async () => {
+    // The hash is already #section-playthroughs, so the click changes no URL
+    // and the destination page's hash effect cannot re-run — the header must
+    // scroll the mounted section itself (first clicks stay page-owned).
+    let scrolledId = '';
+    const scrollSpy = vi.fn(function (this: Element) { scrolledId = this.id; });
+    Element.prototype.scrollIntoView = scrollSpy;
+    renderAt('/worlds/world-1#section-playthroughs', '/worlds/:worldId', (
+      <>
+        <AppHeader context={{ kind: 'world', id: 'world-1', title: 'W' }} />
+        <section id="section-playthroughs" />
+      </>
+    ));
+
+    await userEvent.setup().click(screen.getByRole('link', { name: /lượt chơi/i }));
+
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(scrolledId).toBe('section-playthroughs');
   });
 
   it('segment nav has an accessible name', () => {

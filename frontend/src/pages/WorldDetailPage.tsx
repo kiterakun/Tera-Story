@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Spinner } from '../design-system/Spinner';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useWorldStore } from '../stores/worldStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
@@ -26,6 +26,7 @@ import { RetryImageButton } from '../components/RetryImageButton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ResourceTemplateSummary } from '../components/ResourceTemplateSummary';
 import { getImageUrl } from '../utils/url';
+import { scrollToSection } from '../utils/scrollToSection';
 import { Badge, Button, Card, cn } from '../design-system';
 import { Input, Textarea } from '../design-system';
 import { Modal, ModalBody, ModalFooter } from '../design-system';
@@ -45,6 +46,7 @@ export default function WorldDetailPage() {
   const t = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { currentWorld, currentWorldTemplates, isLoading, fetchWorld, deleteWorld } = useWorldStore();
 
   const [playthroughs, setPlaythroughs] = useState<Playthrough[]>([]);
@@ -169,8 +171,8 @@ export default function WorldDetailPage() {
       : '';
 
   // Sections are stacked on one scroll page; the AppHeader segment links
-  // (#section-overview / #section-playthroughs) anchor-scroll to them.
-  // No in-page tab state: the URL hash is display-only here.
+  // (#section-overview / #section-playthroughs) scroll via the hash effect
+  // below. No in-page tab state.
 
   useEffect(() => {
     if (id) {
@@ -237,6 +239,20 @@ export default function WorldDetailPage() {
     }, 5000);
     return () => clearInterval(timer);
   }, [id, worldLoaded, worldHasImage, fetchWorld]);
+
+  // AppHeader segment tabs link to #section-overview / #section-playthroughs.
+  // React Router navigates via pushState, so the browser never performs its
+  // native anchor jump — this page must scroll itself (regression: the tabs
+  // highlighted but the viewport stayed put). `worldLoaded` in the deps makes
+  // a deep/cross-page link scroll once the sections render past the loading
+  // skeleton; keying on the boolean (not the world object) keeps the image
+  // poll above from yanking the viewport back on every refetch.
+  useEffect(() => {
+    if (!id || !worldLoaded) return;
+    const targetId = location.hash.replace('#', '');
+    if (targetId !== 'section-overview' && targetId !== 'section-playthroughs') return;
+    scrollToSection(targetId);
+  }, [id, worldLoaded, location.hash]);
 
   const loadPlaythroughs = async (worldId: string) => {
     setIsLoadingPlaythroughs(true);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import WorldDetailPage from '../../pages/WorldDetailPage';
 
@@ -86,6 +86,16 @@ function renderWorldDetail(entry = '/worlds/world-1', hash = '') {
   );
 }
 
+/** Stand-in for the AppHeader segment tab: same-page hash navigation. */
+function HashNavButton() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate('/worlds/world-1#section-playthroughs')}>
+      go to playthroughs section
+    </button>
+  );
+}
+
 describe('WorldDetailPage smoke test', () => {
   beforeEach(() => {
     listPlaythroughsMock.mockResolvedValue([]);
@@ -116,6 +126,50 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(document.getElementById('section-overview')).not.toBeNull();
     expect(document.getElementById('section-playthroughs')).not.toBeNull();
+  });
+
+  it('scrolls to the playthroughs section when the hash changes (segment tab click)', async () => {
+    // Regression: React Router pushState never triggers the browser's native
+    // anchor jump, so without the page's hash effect the segment tab only
+    // highlighted and the viewport stayed on the overview.
+    let scrolledId = '';
+    const scrollSpy = vi.fn(function (this: Element) { scrolledId = this.id; });
+    Element.prototype.scrollIntoView = scrollSpy;
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={['/worlds/world-1']}>
+        <Routes>
+          <Route
+            path="/worlds/:id"
+            element={(
+              <>
+                <HashNavButton />
+                <WorldDetailPage />
+              </>
+            )}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(scrollSpy).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'go to playthroughs section' }));
+
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
+    expect(scrolledId).toBe('section-playthroughs');
+  });
+
+  it('scrolls to the hashed section on deep-link arrival', async () => {
+    let scrolledId = '';
+    const scrollSpy = vi.fn(function (this: Element) { scrolledId = this.id; });
+    Element.prototype.scrollIntoView = scrollSpy;
+
+    renderWorldDetail('/worlds/world-1', 'section-playthroughs');
+
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
+    expect(scrolledId).toBe('section-playthroughs');
   });
 
   it('shows only world-level data on the overview panel (no playthrough tools)', () => {

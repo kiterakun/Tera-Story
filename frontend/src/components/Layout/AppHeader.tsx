@@ -18,6 +18,7 @@ import { ArrowLeft, BookOpen, Globe, Layers, Map, GitBranch, ScrollText } from '
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
 import { useStoryStore } from '../../stores/storyStore';
+import { scrollToSection } from '../../utils/scrollToSection';
 import { TopNavRow } from './TopNav';
 
 export interface ShellContext {
@@ -118,6 +119,18 @@ function ContextSegment({ context }: { context: ShellContext }) {
     return !location.hash || location.hash !== '#section-game';
   };
 
+  // First clicks are owned by the destination page (WorldDetailPage scrolls
+  // when its hash changes, after async data lands) — the header must not
+  // scroll before the target page mounts. But re-clicking the ALREADY-active
+  // hash tab changes nothing in the URL, so no hash effect re-runs; scroll
+  // the already-mounted section here instead.
+  const handleTabClick = (tab: SegmentTab) => () => {
+    if (context.kind !== 'world') return;
+    const hashId = tab.to.split('#')[1];
+    if (!hashId || location.hash !== `#${hashId}`) return;
+    scrollToSection(hashId);
+  };
+
   return (
     <div
       data-testid="context-segment"
@@ -137,6 +150,7 @@ function ContextSegment({ context }: { context: ShellContext }) {
             <Link
               key={tab.labelKey}
               to={tab.to}
+              onClick={handleTabClick(tab)}
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-fast ease-standard',
