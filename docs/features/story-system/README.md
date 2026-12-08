@@ -15,7 +15,7 @@
 | Map agent | `backend/src/agents/mapAgent.ts` (`upsertMapNodes` + seed skeleton lúc spawn) + `mapDraftAgent.ts` (`prompts/map-multiverse.prompt.md`) | Tạo/cập nhật cây node qua rào cản tier; draft bản đồ cho customizer |
 | Post effects | `backend/src/services/story/postChapterEffects.ts` | XP, quests, echoes, story cards, achievements |
 | Arc phase | `backend/src/services/story/arcPhase.ts` | Nudge kết thúc arc khi ≥30 chương |
-| Opening phase | `backend/src/services/story/openingPhase.ts` | 4 chương đầu, mỗi chương 1 nhiệm vụ riêng (world→protagonist→inciting→rising), không lặp chỉ thị |
+| Opening phase | `backend/src/services/story/openingPhase.ts` | Chỉ chương 1: giới thiệu bối cảnh thế giới + nhân vật chính trong một khoảnh khắc; chương 2+ theo CONTINUATION ANCHOR (đuôi chương trước + lựa chọn đã chọn), không còn directive mở đầu |
 | Narrative style | `backend/src/services/story/narrativeStyle.ts` | Storytelling/deep/balanced |
 | Retry | `backend/src/services/agentRetryService.ts` | withAgentRetry (1 + 3 retries, backoff) |
 | Event log | `backend/src/services/eventLogService.ts` | Audit trail mỗi hành động agent |

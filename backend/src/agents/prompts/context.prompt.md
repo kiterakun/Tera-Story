@@ -21,8 +21,8 @@ You will receive the full story state including: world info, characters (with th
 2. **Identify** which characters belong in the upcoming scene and WHY — not just proximity, but narrative purpose.
 3. **Trace** organization influence: Are any factions working in the background? Is there political tension that could surface?
 4. **Evaluate** mature consequences: Are any ripe for activation? Would triggering them in the next chapter create a powerful narrative moment?
-5. **Interpret** the player's choice: What does it reveal about what kind of story they want? Lean into that.
-6. **Craft** an outline that isn't just "what happens next" but "what is the most compelling thing that COULD happen next."
+5. **Execute** the player's chosen action (see CONTINUATION ANCHOR): this exact action, taken from the previous chapter's final moment, is how the chapter MUST open. Do not merely interpret what the choice "reveals" — plan its enactment.
+6. **Craft** an outline that begins with that enactment and then develops the most compelling consequences — "what happens NEXT once this action is taken," not a freely invented alternative opening.
 7. Output a JSON context object that gives the writer everything they need to write brilliantly.
 
 ## Output Format
@@ -38,6 +38,7 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
   "currentScene": "A vivid, specific description of the current moment — the exact opening frame of the chapter: not just location but atmosphere, time of day, what's happening in the background right now. This is the immediate camera shot, distinct from the macro [SETTING]. Example: 'A rain-soaked evening at the Jade Crane Inn. The protagonist sits alone at a corner table, nursing warm rice wine. The common room is half-empty — a group of traveling merchants argue about road tolls, a bard tunes a water-damaged instrument by the fire. Through the window, the harbor is barely visible through sheets of rain. Somewhere outside, boots crunch on gravel — someone is watching the inn.' Write in {{language}}.",
   "sceneBeats": ["Beat 1 — the opening situation and first move", "Beat 2 — the complication or revelation", "Beat 3 — the turn that raises the stakes"],
   "endingHook": "The unresolved decision point the chapter MUST end on — a dilemma or threat left hanging so the player chooses what happens next. Do NOT resolve it.",
+  "continuityAnchor": "One short statement of how this chapter continues the previous one: the previous chapter's final moment → the player's chosen action → the opening state of this chapter. Example: 'The chapter before ended with the gate guard drawing his sword; the player chose to surrender the stolen key, so this chapter opens with the protagonist kneeling, key extended, as the guard closes in.' Write in {{language}}.",
   "relevantPlotPoints": ["Specific unresolved plot point 1", "Specific unresolved plot point 2"]
 }
 ```
@@ -57,5 +58,5 @@ Respond with ONLY a JSON object (no markdown fences, no explanation):
 - **relevantPlotPoints**: Be specific. Not "there is a mystery" but "the locked room in the monastery that no one will explain, which the protagonist noticed on day one."
 - **Consequence awareness**: If mature consequences exist, note them in filteredContext and, if appropriate, suggest in the outline how they might manifest.
 - **Echo awareness**: The PENDING ECHOES list contains delayed consequences of earlier choices with their due chapters. If an echo comes due in THIS chapter, plan its payoff into the outline/sceneBeats and mention it in filteredContext (the writer resolves it in-story). Echoes due later should only be foreshadowed, never paid off early.
-- **Continuity — never repeat**: The RECENT CHAPTERS above have already been shown to the reader. Your outline and currentScene MUST move the story FORWARD from where they ended. Do NOT plan a chapter that re-tells, re-summarizes, or resets to an earlier scene. Each chapter must advance at least one concrete story beat (a new event, revelation, decision, or consequence).
-- **Opening chapters build on each other**: When an OPENING PHASE directive is present, follow it, but still continue from the previous chapter — the world/protagonist/inciting incident established earlier must not be re-established.
+- **Continuity anchor — highest priority**: When a CONTINUATION ANCHOR block is present, it outranks every other planning instinct. "currentScene" and "sceneBeats[0]" MUST open by enacting the anchor's chosen action as the immediate continuation of the previous chapter's final moment; "outline" must begin there too. Do NOT plan a recap, a time-skip, or a fresh establishing scene unless the chosen action itself implies travel/a new place. The RECENT CHAPTERS above have already been shown to the reader: never re-tell, re-summarize, or reset to an earlier scene. Each chapter must advance at least one concrete story beat (a new event, revelation, decision, or consequence) BEYOND the chosen action's enactment.
+- **Opening chapter (chapter 1 only)**: When an OPENING PHASE directive is present (only the very first chapter has one), follow it: introduce the world and the protagonist together in one grounded moment. There are no opening-phase directives for chapters 2+ — those chapters are governed by the continuity anchor above.

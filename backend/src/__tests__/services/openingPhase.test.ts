@@ -7,74 +7,45 @@ import {
 
 describe('openingPhase', () => {
   describe('getOpeningPhase', () => {
-    it('gives each opening chapter a DISTINCT phase (no two consecutive chapters match)', () => {
-      expect(getOpeningPhase(0)).toBe('world');
-      expect(getOpeningPhase(1)).toBe('protagonist');
-      expect(getOpeningPhase(2)).toBe('inciting');
-      expect(getOpeningPhase(3)).toBe('rising');
+    it('applies only to the very first chapter', () => {
+      expect(getOpeningPhase(0)).toBe('opening');
     });
 
-    it('returns null from chapter 5 onward (normal flow)', () => {
-      expect(getOpeningPhase(4)).toBeNull();
+    it('returns null from chapter 2 onward (normal continuity flow)', () => {
+      expect(getOpeningPhase(1)).toBeNull();
+      expect(getOpeningPhase(2)).toBeNull();
+      expect(getOpeningPhase(3)).toBeNull();
       expect(getOpeningPhase(10)).toBeNull();
     });
   });
 
   describe('buildOpeningWriterInstruction', () => {
-    it('produces world guidance for chapter 1', () => {
-      const text = buildOpeningWriterInstruction('world', 0);
-      expect(text).toContain('ESTABLISH THE WORLD');
+    it('introduces BOTH world and protagonist together in chapter 1', () => {
+      const text = buildOpeningWriterInstruction('opening', 0);
+      expect(text).toContain('INTRODUCE THE WORLD AND THE PROTAGONIST');
       expect(text).toContain('CHAPTER 1');
-    });
-
-    it('produces protagonist guidance for chapter 2 and warns against repeating chapter 1', () => {
-      const text = buildOpeningWriterInstruction('protagonist', 1);
-      expect(text).toContain('ESTABLISH THE PROTAGONIST');
-      expect(text).toContain('CHAPTER 2');
-      expect(text.toLowerCase()).toContain('do not repeat');
-    });
-
-    it('produces inciting-incident guidance for chapter 3', () => {
-      const text = buildOpeningWriterInstruction('inciting', 2);
-      expect(text).toContain('INCITING INCIDENT');
-      expect(text).toContain('CHAPTER 3');
-    });
-
-    it('produces rising-action guidance for chapter 4', () => {
-      const text = buildOpeningWriterInstruction('rising', 3);
-      expect(text).toContain('FIRST RISING ACTION');
-      expect(text).toContain('CHAPTER 4');
+      // World facet and protagonist facet are both mandatory in the one moment.
+      expect(text.toLowerCase()).toContain('where and when');
+      expect(text.toLowerCase()).toContain('desires, fears, and values');
+      expect(text).toContain('Do NOT open with dialogue, a fight, a chase');
     });
 
     it('returns an empty string when there is no opening phase', () => {
+      expect(buildOpeningWriterInstruction(null, 1)).toBe('');
       expect(buildOpeningWriterInstruction(null, 5)).toBe('');
     });
   });
 
   describe('buildOpeningContextInstruction', () => {
-    it('produces outline guidance for the world phase', () => {
-      const text = buildOpeningContextInstruction('world', 0);
-      expect(text).toContain('OUTLINE FOR WORLD INTRODUCTION');
+    it('plans the combined world+protagonist introduction for chapter 1', () => {
+      const text = buildOpeningContextInstruction('opening', 0);
+      expect(text).toContain('FIRST CHAPTER');
       expect(text).toContain('CHAPTER 1');
-    });
-
-    it('produces outline guidance for the protagonist phase', () => {
-      const text = buildOpeningContextInstruction('protagonist', 1);
-      expect(text).toContain('OUTLINE FOR PROTAGONIST INTRODUCTION');
-      expect(text).toContain('CHAPTER 2');
-    });
-
-    it('produces outline guidance for the inciting phase', () => {
-      const text = buildOpeningContextInstruction('inciting', 2);
-      expect(text).toContain('OUTLINE FOR THE INCITING INCIDENT');
-    });
-
-    it('produces outline guidance for the rising phase', () => {
-      const text = buildOpeningContextInstruction('rising', 3);
-      expect(text).toContain('OUTLINE FOR FIRST RISING ACTION');
+      expect(text.toLowerCase()).toContain('both the world and the protagonist');
     });
 
     it('returns an empty string when there is no opening phase', () => {
+      expect(buildOpeningContextInstruction(null, 1)).toBe('');
       expect(buildOpeningContextInstruction(null, 6)).toBe('');
     });
   });

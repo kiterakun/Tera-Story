@@ -22,15 +22,15 @@ Legend: ✅ đầy đủ · 🟡 một phần / gián tiếp · ❌ không có
 | Cây bản đồ đầy đủ (mọi tier, id/area/status; focus kèm mô tả + mandatory + stats) | ✅ | ✅ | ✅ |
 | Reachable theo movement | ✅ (cap 16) | ✅ (cap 12) | ✅ (không cap) |
 | Đang di chuyển (travelStatus: from→to) | ✅ | ✅ | ✅ |
-| Arc memory (chương full + bridge + tóm tắt arc cũ) | ✅ đầy đủ | 🟡 outline/scene + **prose chương liền trước** (block PREVIOUS CHAPTER, giữ phần cuối 6000 ký tự) | ❌ |
+| Arc memory (chương full + bridge + tóm tắt arc cũ) | ✅ đầy đủ | 🟡 outline/scene + **CONTINUATION ANCHOR** (đuôi prose chương liền trước/bridge + lựa chọn người chơi đã chọn nguyên văn kèm type/travel; đuôi giữ 6000 ký tự) | ❌ |
 | Premise / Director settings | ✅ | ✅ | ❌ |
-| Player choice | ✅ | 🟡 | ✅ (đối chiếu travel) |
+| Player choice | ✅ (neo CONTINUATION ANCHOR đầu prompt + field output `continuityAnchor`) | ✅ (trong CONTINUATION ANCHOR, ưu tiên trên outline khi mâu thuẫn + final-recall cuối prompt) | ✅ (đối chiếu travel) |
 | Opening/arc-phase/narrative instructions | ✅ | ✅ | ❌ |
-| **Output** | outline, filteredContext, currentScene, sceneBeats, endingHook, relevantPlotPoints, activeCharacters(sceneRelevant) + activeCharacterNotes(motivation/attitude) | prose 800–1500 từ, **POV 3 giới hạn theo protagonist**, kết tại endingHook (không tự quyết) | cập nhật game state + generateChoices |
+| **Output** | outline, filteredContext, currentScene, sceneBeats, endingHook, continuityAnchor, relevantPlotPoints, activeCharacters(sceneRelevant) + activeCharacterNotes(motivation/attitude) | prose 800–1500 từ, **POV 3 giới hạn theo protagonist**, kết tại endingHook (không tự quyết) | cập nhật game state + generateChoices |
 
 > **POV cứng**: Writer luôn viết Third-Person Limited, chỉ neo vào protagonist (không head-hop). **Player agency**: kết chương tại điểm quyết định chưa giải quyết (endingHook) — không tự chọn hành động thay người chơi. **Clichés** inject theo `{{language}}` (vi/en) qua `{{cliches}}`. **activeCharacters** chỉ đánh dấu nhân vật **đã có** (sceneRelevant), KHÔNG tạo nhân vật (việc tạo là tool `createCharacter`).
 
-> **Opening phase**: 4 chương đầu mỗi chương một nhiệm vụ KHÁC NHAU (không lặp chỉ thị) — ch1 world → ch2 protagonist → ch3 inciting incident → ch4 rising action → ch5+ normal. Writer Pass 1 còn nhận block "PREVIOUS CHAPTER" (prose chương liền trước) + luật "không kể lại" để tránh lặp cốt truyện.
+> **Opening phase**: chỉ chương 1 có opening directive — giới thiệu **bối cảnh thế giới + nhân vật chính trong cùng một khoảnh khắc đời thường** (nhân vật lộ qua hành động, thế giới lộ qua giác quan; không mở bằng action/đối thoại căng). Chương 2+ không còn opening directive nào: chương mới được điều phối bởi CONTINUATION ANCHOR xác định (đuôi chương trước/bridge + lựa chọn đã chọn) — context prompt đặt anchor ở đầu và bắt `currentScene`/`sceneBeats[0]` phải thực thi lựa chọn đó từ đúng điểm cuối chương trước, writer nhận cùng anchor phía trên outline (anchor thắng khi mâu thuẫn) và một final-recall ở cuối prompt. Chương đầu arc mới dùng bridge chapter của arc trước trong cùng anchor; chỉ dẫn new-arc khẳng định lựa chọn `new_arc` mở chương và setting/chủ đề mới nổi lên *thông qua* hành động đó.
 
 ## Khác biệt cốt lõi
 

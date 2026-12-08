@@ -113,7 +113,7 @@ export async function prepareChapterGeneration(
     if (activeArc) {
       const arcChapters = await Chapter.find({ arcId: activeArc._id, status: 'completed' })
         .sort({ chapterIndex: 1 })
-        .select('content chapterIndex')
+        .select('content chapterIndex choices')
         .lean();
       if (arcChapters.length > 0) {
         await Arc.findOneAndUpdate(

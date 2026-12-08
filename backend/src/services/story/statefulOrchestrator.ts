@@ -298,6 +298,26 @@ async function runToolsPhase(
       { playthroughId, resolvedAt: { $gte: chapter.createdAt } },
       { $set: { status: 'planted' }, $unset: { narrative: '', resolvedAt: '' } },
     );
+    // The summarizeArc tool may have closed this chapter's arc and opened the
+    // next one during a failed attempt — undo both so the retry re-derives
+    // the arc ending from fresh prose instead of keeping a stale summary
+    // (and a prematurely opened next arc) from the discarded attempt. Signal:
+    // the empty successor arc was created after this chapter's placeholder
+    // (the tool ran inside this generation), unlike a pre-existing successor.
+    const arcDoc = await Arc.findById(state.arcId).select('status arcIndex').lean();
+    if (arcDoc?.status === 'completed') {
+      const successor = await Arc.findOne({ playthroughId, arcIndex: arcDoc.arcIndex + 1, status: 'active' })
+        .select('_id createdAt')
+        .lean();
+      if (
+        successor &&
+        successor.createdAt >= chapter.createdAt &&
+        (await Chapter.countDocuments({ arcId: successor._id })) === 0
+      ) {
+        await Arc.findByIdAndUpdate(state.arcId, { $set: { status: 'active' }, $unset: { summary: '' } });
+        await Arc.findByIdAndDelete(successor._id);
+      }
+    }
     // createSpecialItem incremented the profile counter per creation; undo the
     // deleted attempt's increments so retries do not double-count.
     if (specialDeleted.deletedCount > 0) {
@@ -673,6 +693,13 @@ async function runGenerationFromState(
       language,
       arcId: state.arcId.toString(),
       chapterIndex: chapter.chapterIndex,
+      chosenChoice: state.chosenChoiceType
+        ? {
+            type: state.chosenChoiceType,
+            ...(state.chosenTravelTo ? { travelTo: state.chosenTravelTo } : {}),
+            ...(state.chosenTravelMode ? { travelMode: state.chosenTravelMode } : {}),
+          }
+        : undefined,
     });
     try {
       await stateService.persistSnapshot(state._id.toString(), snapshot);
@@ -1029,7 +1056,7 @@ export async function summarizeCurrentArc(
 
   const chapters = await Chapter.find({ arcId: currentArc._id, status: 'completed' })
     .sort({ chapterIndex: 1 })
-    .select('content chapterIndex')
+    .select('content chapterIndex choices')
     .lean();
 
   if (chapters.length === 0) throw new Error('No chapters in current arc to summarize');
@@ -1040,9 +1067,9 @@ export async function summarizeCurrentArc(
   const { streamText } = await import('ai');
   // Cap the prompt: newest-first allocation (buildArcExcerpt) so a long arc's
   // ending/climax is never the part dropped by the budget.
-  const chapterTexts = [buildArcExcerpt(chapters as Array<{ content?: string; chapterIndex: number }>)];
+  const chapterTexts = [buildArcExcerpt(chapters as Array<{ content?: string; chapterIndex: number; choices?: Array<{ text: string; type?: string }> }>)];
 
-  const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts.join('\n---\n')}`;
+  const summaryPrompt = `Summarize the following story arc into a concise narrative summary (2-4 paragraphs). Capture the key events, character developments, important decisions, and plot points. Each chapter may list the choices presented at its end — preserve the FINAL chapter's decision point and where it leaves the protagonist, since the next arc continues from there. This summary will be used as context for future chapters, so include all critically important information.\n\nLanguage: ${settings.language}\n\n${chapterTexts.join('\n---\n')}`;
 
   const contextHandle = registry.getContextModel();
   const result = streamText({

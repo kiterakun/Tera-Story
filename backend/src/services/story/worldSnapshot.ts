@@ -23,6 +23,7 @@ import type {
   IConsequenceSeedRef,
   ICombatRef,
   IOrganizationRef,
+  IChapterChoiceRef,
 } from '../../types/agent.types';
 import { DEFAULT_MOVEMENT, type IMovement } from '../../types/character.types';
 import {
@@ -46,6 +47,9 @@ export interface BuildSnapshotParams {
   arcId?: string;
   /** Global index of the chapter being generated (opening-phase directives). */
   chapterIndex?: number;
+  /** The picked choice resolved structurally by the caller (generation state);
+   *  when omitted, resolved here by exact-text match on the previous chapter. */
+  chosenChoice?: { type?: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string };
 }
 
 type MapNodeDoc = {
@@ -78,6 +82,19 @@ function toStatRefs(
     ...(Array.isArray(s.children) && s.children.length > 0
       ? { children: toStatRefs(s.children as Array<{ k: string; v: string | number | boolean; t?: string; maxV?: number; children?: unknown }>) }
       : {}),
+  }));
+}
+
+/** Normalize chapter choices for the snapshot (drop null travel fields). */
+function toChoiceRefs(
+  choices: ReadonlyArray<{ text: string; type: string; travelTo?: string | null; travelMode?: string | null }> | undefined,
+): IChapterChoiceRef[] | undefined {
+  if (!choices || choices.length === 0) return undefined;
+  return choices.map((c) => ({
+    text: c.text,
+    type: c.type as IChapterChoiceRef['type'],
+    ...(c.travelTo ? { travelTo: c.travelTo } : {}),
+    ...(c.travelMode ? { travelMode: c.travelMode } : {}),
   }));
 }
 
@@ -233,7 +250,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
   ]);
 
   // ── Chapters / arcs ────────────────────────────────────────────────────
-  let recentChapters: Array<{ content: string; chapterIndex: number }> = [];
+  let recentChapters: IWorldSnapshot['arc']['recentChapters'] = [];
   // Honour THIS generation's arc when given — re-deriving "the active arc"
   // can silently switch arcs mid-generation (e.g. summarizeArc just opened a
   // new one) and erase the current arc's recent chapters from the prompt.
@@ -250,18 +267,21 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       recentChapters = await Chapter.find({ arcId: currentArcId, status: 'completed' })
         .sort({ chapterIndex: -1 })
         .limit(recentChapterLimit)
-        .select('content chapterIndex')
+        .select('content chapterIndex choices')
         .lean();
       recentChapters.reverse();
     } else {
       recentChapters = await Chapter.find({ arcId: currentArcId, status: 'completed' })
         .sort({ chapterIndex: 1 })
-        .select('content chapterIndex')
+        .select('content chapterIndex choices')
         .lean();
     }
   }
 
-  let bridgeChapter: { content: string; chapterIndex: number } | null = null;
+  // Normalize choices (strip null travel fields) for a clean persisted snapshot.
+  recentChapters = recentChapters.map((ch) => ({ ...ch, choices: toChoiceRefs(ch.choices) }));
+
+  let bridgeChapter: IWorldSnapshot['arc']['bridgeChapter'] = null;
   if (recentChapters.length === 0) {
     // Bridge from the arc immediately BEFORE this one (not merely the latest
     // completed arc, which could be this arc itself in odd states).
@@ -274,10 +294,10 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     if (prevArc) {
       const bridge = await Chapter.findOne({ arcId: prevArc._id, status: 'completed' })
         .sort({ chapterIndex: -1 })
-        .select('content chapterIndex')
+        .select('content chapterIndex choices')
         .lean();
       if (bridge) {
-        bridgeChapter = { content: bridge.content ?? '', chapterIndex: bridge.chapterIndex };
+        bridgeChapter = { content: bridge.content ?? '', chapterIndex: bridge.chapterIndex, choices: toChoiceRefs(bridge.choices) };
       }
     }
   }
@@ -424,6 +444,40 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
       .filter((n): n is string => Boolean(n)),
   }));
 
+  // ── Chosen choice (continuity anchor) ────────────────────────────────────
+  // The structured choice stored on the generation state wins; legacy states
+  // without it fall back to an exact-text match on the latest completed
+  // chapter before this one. Agents need the TYPE/travel, not just the text,
+  // to open the chapter by enacting this exact action (incl. arc transitions).
+  let chosenChoice: IWorldSnapshot['chosenChoice'];
+  if (params.chosenChoice?.type) {
+    chosenChoice = {
+      text: playerChoice,
+      type: params.chosenChoice.type,
+      ...(params.chosenChoice.travelTo ? { travelTo: params.chosenChoice.travelTo } : {}),
+      ...(params.chosenChoice.travelMode ? { travelMode: params.chosenChoice.travelMode } : {}),
+    };
+  } else if (playerChoice) {
+    const nextIndex = params.chapterIndex ?? chapterCount;
+    const prevChapter = await Chapter.findOne({
+      playthroughId,
+      status: 'completed',
+      chapterIndex: { $lt: nextIndex },
+    })
+      .sort({ chapterIndex: -1 })
+      .select('choices')
+      .lean();
+    const matched = prevChapter?.choices?.find((c) => c.text === playerChoice);
+    if (matched) {
+      chosenChoice = {
+        text: matched.text,
+        type: matched.type,
+        ...(matched.travelTo ? { travelTo: matched.travelTo } : {}),
+        ...(matched.travelMode ? { travelMode: matched.travelMode } : {}),
+      };
+    }
+  }
+
   const director = playthrough.directorSettings ?? { tone: 'balanced', pacing: 'normal', narrativeStyle: 'balanced' };
 
   // ── Multiverse map + movement ──
@@ -480,6 +534,7 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
     premise: playthrough.premise || undefined,
     directorSettings: { tone: director.tone, pacing: director.pacing, narrativeStyle: director.narrativeStyle },
     playerChoice,
+    ...(chosenChoice ? { chosenChoice } : {}),
     language,
   };
 }

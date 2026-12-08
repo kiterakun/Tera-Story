@@ -110,6 +110,22 @@ export interface IReachableNode {
   path: string[];
 }
 
+/** One end-of-chapter choice as handed to agents (continuity anchor material). */
+export interface IChapterChoiceRef {
+  text: string;
+  type: 'continue' | 'new_arc' | 'custom';
+  travelTo?: string;
+  travelMode?: string;
+}
+
+/** A past chapter as handed to agents — prose PLUS the choices it presented,
+ *  so the next chapter can continue from the exact decision point. */
+export interface IChapterRef {
+  content: string;
+  chapterIndex: number;
+  choices?: IChapterChoiceRef[];
+}
+
 export interface IWorldSnapshot {
   world: { name: string; genre: string; description: string; totalArea?: number; areaUnit?: string; mapScale: string };
   /** Multiverse map: tiered nodes + current position. */
@@ -149,13 +165,16 @@ export interface IWorldSnapshot {
     chapterCount: number;
     /** Global 0-based index of the chapter this snapshot was built FOR. */
     nextChapterIndex?: number;
-    recentChapters: Array<{ content: string; chapterIndex: number }>;
-    bridgeChapter?: { content: string; chapterIndex: number } | null;
+    recentChapters: IChapterRef[];
+    bridgeChapter?: IChapterRef | null;
     previousArcSummaries: Array<{ title: string; summary?: string; arcIndex: number }>;
   };
   premise?: string;
   directorSettings?: { tone: string; pacing: string; narrativeStyle: string };
   playerChoice: string;
+  /** The picked choice resolved structurally (type/travel) — the continuity
+   *  anchor contract: this exact action opens the chapter being generated. */
+  chosenChoice?: IChapterChoiceRef;
   language: string;
   usage?: { inputTokens: number; outputTokens: number };
 }
@@ -182,6 +201,9 @@ export interface IContextOutput {
   organizations?: IOrganizationRef[];
   /** Number of chapters in the current arc (so the writer knows arc length). */
   arcChapterCount?: number;
+  /** Context agent's statement of how this chapter continues the previous one
+   *  (final moment → chosen action → opening state). Optional/tolerant. */
+  continuityAnchor?: string;
   usage?: { inputTokens: number; outputTokens: number };
 }
 

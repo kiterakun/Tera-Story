@@ -16,8 +16,8 @@
  * is the DEGREE of abstraction/depth.
  *
  * Precedence: the OPENING CHAPTER directive (see openingPhase.ts) overrides this
- * voice for the first chapters — the opening must always stay accessible while
- * it onboards the reader.
+ * voice for the first chapter only — the opening must always stay accessible while
+ * it introduces the world and the protagonist.
  */
 
 export type NarrativeStyle = 'storytelling' | 'deep' | 'balanced';
@@ -67,7 +67,7 @@ Voice: ${STYLE_ESENCE[style]}
 Rules:
 ${STYLE_RULES[style].map((r) => `- ${r}`).join('\n')}
 - ${CLARITY_GUARDRAIL}
-- If an OPENING CHAPTER directive is also present, it takes precedence for the first chapters: keep the opening accessible and establishing regardless of this style.
+- If an OPENING CHAPTER directive is also present (chapter 1 only), it takes precedence: keep the opening accessible and establishing regardless of this style.
 `;
 }
 

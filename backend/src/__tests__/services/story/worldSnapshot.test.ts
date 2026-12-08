@@ -117,6 +117,10 @@ describe('buildWorldSnapshot map scope', () => {
       chapterIndex: 0,
       status: 'completed',
       toolsStatus: 'completed',
+      choices: [
+        { text: 'continue west', type: 'new_arc' },
+        { text: 'stay put', type: 'continue' },
+      ],
     });
     await Chapter.create({
       content: '',
@@ -150,8 +154,15 @@ describe('buildWorldSnapshot map scope', () => {
 
     // No completed chapters in the new arc yet — and no placeholder leakage.
     expect(snapshot.arc.recentChapters).toEqual([]);
-    // Bridge = last COMPLETED chapter of the previous arc (failed one skipped).
+    // Bridge = last COMPLETED chapter of the previous arc (failed one skipped),
+    // carrying the choices it presented so the new arc can continue from them.
     expect(snapshot.arc.bridgeChapter?.content).toBe('Old ending.');
+    expect(snapshot.arc.bridgeChapter?.choices).toEqual([
+      { text: 'continue west', type: 'new_arc' },
+      { text: 'stay put', type: 'continue' },
+    ]);
+    // The picked choice resolves structurally (type included) for the anchor.
+    expect(snapshot.chosenChoice).toEqual({ text: 'continue west', type: 'new_arc' });
     // Chapter count counts completed chapters only (maturity delays).
     expect(snapshot.arc.chapterCount).toBe(1);
     expect(snapshot.travelStatus).toEqual({

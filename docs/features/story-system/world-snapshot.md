@@ -32,11 +32,13 @@ pendingEchoes: { id, description, type, targetChapterIndex, triggerChapterIndex 
 activeCombat: ICombatRef | null
 templates: { resource, locationResource, specialItemCategories }
 arc: { currentArcId, chapterCount, nextChapterIndex, recentChapters, bridgeChapter, previousArcSummaries }
-premise?, directorSettings?, playerChoice, language, usage?
+       // recentChapters/bridgeChapter: { content, chapterIndex, choices? } — kèm choices chương đó đã trình bày
+premise?, directorSettings?, playerChoice, chosenChoice?, language, usage?
+       // chosenChoice: { text, type, travelTo?, travelMode? } của lựa chọn mở chương này — neo liên tục cho context/writer
 ```
 
 ## Ghi chú
-- `recentChapterLimit` chỉ dùng cho test; mặc định đọc **toàn arc** — nhưng chỉ chương **`status:'completed'`**: placeholder của chương hiện tại và chương failed không nhiễm vào ngữ cảnh (nhờ vậy bridge chapter của arc mới hoạt động). `chapterCount` (maturity của consequence seed) cũng chỉ đếm chương completed.
+- `recentChapterLimit` chỉ dùng cho test; mặc định đọc **toàn arc** — nhưng chỉ chương **`status:'completed'`**: placeholder của chương hiện tại và chương failed không nhiễm vào ngữ cảnh (nhờ vậy bridge chapter của arc mới hoạt động). `chapterCount` (maturity của consequence seed) cũng chỉ đếm chương completed. `recentChapters`/`bridgeChapter` kèm `choices` chương đó đã trình bày (đã chuẩn hoá bỏ `travelTo/travelMode` null). Snapshot mang `chosenChoice` (lựa chọn mở chương này, kèm `type`/`travelTo`/`travelMode`): ưu tiên structured choice từ generation state, thiếu thì builder khớp text với chương completed gần nhất trước chương đang sinh — đây là neo liên tục để context/writer thực thi đúng lựa chọn từ điểm cuối chương trước (kể cả khi lựa chọn là `new_arc` qua arc mới). Input summary arc (excerpt đóng arc ở `chapterPreparation`/summary thủ công) cũng kèm choices của từng chương, gồm điểm quyết định cuối chương cuối arc.
 - Render cho agent dùng chung `mapTreeRender.buildMapGeographyBlock()`: in toàn bộ cây; node focus (hiện tại + tổ tiên + cùng level) kèm `description`, `mandatory`, `dynamicStats`; node khác mặc định (`known`) không gắn nhãn status, node `undiscovered`/portal có marker riêng. Danh sách reachable bị cắt theo từng pass (Context 16, Writer P1 12, P2 không giới hạn) — việc cắt không có dấu hiệu "còn nữa" trong prompt.
 - `dynamicStats` là **stat có cấu trúc** (`IStatRef`: giữ `t`/`maxV`/`children`); render dạng `Sinh lực=40/100`, object lồng nhau `{...}` qua `formatDynamicStats` (`utils/entityStats.ts`).
 - `area` là diện tích ước lượng lưu thẳng trên mỗi node kèm `areaUnit` riêng; top tier `multiverse`/`world` không có area (unbounded).

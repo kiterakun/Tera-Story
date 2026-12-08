@@ -68,5 +68,5 @@ backend/src/
 - **Memory inspector**: `GET /api/v1/playthroughs/:id/memory`.
 - **Chapter changes**: `GET /api/playthroughs/:pid/chapters/:cid/changes`.
 - **Items & special items thuộc protagonist**; context không còn `ownerName`/`owner`.
-- **Tests: 781 / 70 files.** tsc/lint/build sạch.
+- **Tests: 780 / 72 files.** tsc/lint/build sạch.
 - **Khi đổi code: cập nhật docs/backend + docs/features/story-system.**

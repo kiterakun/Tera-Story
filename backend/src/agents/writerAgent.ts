@@ -122,39 +122,60 @@ function buildMapTreeBlock(
 const PREVIOUS_CHAPTER_CHAR_CAP = 6000;
 
 /**
- * The chapter immediately before the one being written, so Pass 1 can continue
- * seamlessly instead of re-telling events the reader has already seen. Picks the
- * most recent NON-EMPTY chapter with a lower index than the current one (the
- * current chapter's placeholder has empty content), falling back to the previous
- * arc's bridge chapter. Returns '' when there is no prior chapter.
+ * The deterministic continuity anchor for Pass 1: the chapter immediately
+ * before this one (its TAIL — continuation happens from where it ended) plus
+ * the player's chosen action that opens this chapter. Both come straight
+ * from the snapshot (no LLM interpretation), and this block is placed ABOVE
+ * the context agent's outline/scene beats — the writer follows the outline
+ * strongly, so the anchor must outrank it when they conflict.
+ *
+ * Picks the most recent NON-EMPTY chapter with a lower index than the
+ * current one (the current chapter's placeholder has empty content), falling
+ * back to the previous arc's bridge chapter. Returns '' when there is no
+ * prior chapter and no chosen action.
  */
 function buildPreviousChapterBlock(
   snapshot: IWorldSnapshot | undefined,
   currentChapterIndex: number,
 ): string {
   const arc = snapshot?.arc;
-  if (!arc) return '';
+  const chosenText = snapshot?.chosenChoice?.text ?? snapshot?.playerChoice ?? '';
+  const chosenType = snapshot?.chosenChoice?.type;
+  const chosenDestName = snapshot?.chosenChoice?.travelTo
+    ? snapshot.mapTree?.nodes.find((n) => n.id === snapshot.chosenChoice!.travelTo)?.name
+    : undefined;
 
-  const candidates = (arc.recentChapters ?? [])
-    .filter((c) => c.chapterIndex < currentChapterIndex && typeof c.content === 'string' && c.content.trim().length > 0)
-    .sort((a, b) => b.chapterIndex - a.chapterIndex);
-  let prev = candidates[0];
-
-  if (!prev && arc.bridgeChapter && arc.bridgeChapter.content?.trim()) {
-    prev = arc.bridgeChapter;
+  let prev: { content: string; chapterIndex: number } | undefined;
+  if (arc) {
+    const candidates = (arc.recentChapters ?? [])
+      .filter((c) => c.chapterIndex < currentChapterIndex && typeof c.content === 'string' && c.content.trim().length > 0)
+      .sort((a, b) => b.chapterIndex - a.chapterIndex);
+    prev = candidates[0];
+    if (!prev && arc.bridgeChapter && arc.bridgeChapter.content?.trim()) {
+      prev = arc.bridgeChapter;
+    }
   }
-  if (!prev) return '';
+  if (!prev && !chosenText) return '';
 
-  // Keep the TAIL: continuation happens from where the previous chapter
-  // ENDED (its cliffhanger), not from its opening. Mirrors combatContext.
-  const body = prev.content.length > PREVIOUS_CHAPTER_CHAR_CAP
-    ? `…${prev.content.slice(-PREVIOUS_CHAPTER_CHAR_CAP)}`
-    : prev.content;
-
-  return `=== PREVIOUS CHAPTER (Chapter ${prev.chapterIndex + 1} — the one immediately before this) ===
-${body}
-
-CONTINUE SEAMLESSLY from exactly where it ended. Do NOT repeat, re-describe, or re-tell any event, scene, image, or detail the reader has already seen — move the story forward.`;
+  const lines: string[] = ['=== CONTINUATION ANCHOR (highest priority for how this chapter opens) ==='];
+  if (prev) {
+    // Keep the TAIL: continuation happens from where the previous chapter
+    // ENDED (its cliffhanger), not from its opening. Mirrors combatContext.
+    const body = prev.content.length > PREVIOUS_CHAPTER_CHAR_CAP
+      ? `…${prev.content.slice(-PREVIOUS_CHAPTER_CHAR_CAP)}`
+      : prev.content;
+    lines.push(`Previous chapter (Chapter ${prev.chapterIndex + 1} — the one immediately before this):\n${body}`);
+  }
+  if (chosenText) {
+    lines.push(
+      `Player's chosen action (verbatim — made at the end of the previous chapter; THIS exact action opens this chapter): "${chosenText}"` +
+        (chosenType ? ` [type: ${chosenType}${snapshot?.chosenChoice?.travelMode ? `, travel mode: ${snapshot.chosenChoice.travelMode}` : ''}${chosenDestName ? `, toward ${chosenDestName}` : ''}]` : ''),
+    );
+  }
+  lines.push(
+    "CONTINUE SEAMLESSLY from exactly where the previous chapter ended, by ENACTING the chosen action above as this chapter's opening movement. Do NOT repeat, re-describe, or re-tell any event, scene, image, or detail the reader has already seen — move the story forward. If the outline or scene beats below conflict with this anchor, THIS ANCHOR WINS.",
+  );
+  return lines.join('\n');
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -322,7 +343,7 @@ export async function runWriterAgent(
           .join('\n')
       : '';
 
-  // --- Opening phase (gradual onboarding across the first chapters) ---
+  // --- Opening phase (chapter 1 only: introduce world + protagonist together) ---
   const currentChapterDoc = await Chapter.findById(chapterId).lean();
   const currentChapterIndex = currentChapterDoc ? currentChapterDoc.chapterIndex : 0;
   const openingPhase = getOpeningPhase(currentChapterIndex);
@@ -331,31 +352,35 @@ export async function runWriterAgent(
   // one told inciting/rising chapters to "introduce the main character" and
   // not open with action, directly contradicting their directives.
   const openingReminder =
-    openingPhase === 'world'
-      ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (INTRODUCE THE WORLD) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in the setting and a quiet moment of everyday life in this world. Reveal where and when this is and the basic rules of the world gradually, through lived experience rather than exposition.\n`
-      : openingPhase === 'protagonist'
-        ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (INTRODUCE THE MAIN CHARACTER) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in the protagonist and their ordinary world. Reveal who the protagonist is — their desires, fears, and values — gradually, through lived experience rather than exposition.\n`
-        : openingPhase === 'inciting'
-          ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (THE INCITING INCIDENT) ===\nBuild on the small hint planted earlier and let the disruption arrive. Do NOT re-introduce the world or protagonist, and do NOT reset to an ordinary establishing scene — this chapter BREAKS the ordinary.\n`
-          : openingPhase === 'rising'
-            ? `\n=== REMINDER — THIS IS AN OPENING CHAPTER (FIRST RISING ACTION) ===\nOpen in the direct aftermath of the inciting incident. Do NOT reset to a calm establishing scene, do NOT open with quiet routine — the story is already in motion.\n`
-            : '';
+    openingPhase === 'opening'
+      ? `\n=== REMINDER — THIS IS THE OPENING CHAPTER (INTRODUCE THE WORLD AND THE PROTAGONIST) ===\nDo NOT open with action, a fight, a chase, or tense dialogue — that instinct is OVERRIDDEN here. The FIRST paragraph must ground the reader in the protagonist's ordinary moment (or the player's chosen action, if given) and this world. Reveal who the protagonist is and where/when this is — desires, fears, values, and the basic rules of the world — gradually, through lived experience rather than exposition.\n`
+      : '';
   const arcPhase = getArcPhase(contextOutput.arcChapterCount ?? 0);
   const arcEndInstruction = arcPhase === 'ending' ? buildArcEndWriterInstruction(currentChapterIndex + 1) : '';
   // First chapter of a NEW arc (global index > 0 but the current arc has no
-  // chapters yet): continue seamlessly from the previous arc's ending.
+  // chapters yet): open by enacting the player's chosen action from the
+  // previous arc's final moment, and let the new arc emerge THROUGH it.
+  const chosenActionText = snapshot?.chosenChoice?.text ?? snapshot?.playerChoice ?? '';
   const newArcBridgeInstruction =
     currentChapterIndex > 0 && (contextOutput.arcChapterCount ?? 0) === 0
-      ? `\n=== NEW ARC — CONTINUE SEAMLESSLY ===\nThis is the first chapter of a new arc. Continue DIRECTLY from the end of the previous arc (its final chapter is reflected in the context above). Keep the same scene flow, character positions, tone, and unresolved tension. Do NOT recap, summarize, or restart — pick up exactly where it left off.\n`
+      ? `\n=== NEW ARC — CONTINUE SEAMLESSLY ===\nThis is the first chapter of a new arc. Open by enacting the player's chosen action${chosenActionText ? ` ("${chosenActionText}")` : ''}, continuing directly from the final moment of the previous arc (its final chapter is in the CONTINUATION ANCHOR above). Keep the scene flow, character positions, tone, and unresolved tension of that ending, and let the new arc's setting and theme EMERGE THROUGH the chosen action within this chapter. Do NOT recap or summarize the previous arc, and do NOT restart with a fresh establishing scene — unless the chosen action itself begins a journey to a new place, in which case travel there through the action.\n`
       : '';
   const narrativeStyle = isNarrativeStyle(contextOutput.directorSettings?.narrativeStyle)
     ? contextOutput.directorSettings.narrativeStyle
     : 'balanced';
   const narrativeStyleInstruction = buildNarrativeStyleWriterInstruction(narrativeStyle);
-  // The prose of the chapter immediately before this one — grounds continuity so
-  // the writer continues instead of re-telling the same events (a common cause of
-  // chapters 2-3 echoing chapter 1).
+  // The deterministic continuity anchor (previous chapter tail + chosen
+  // action) — placed ABOVE the context outline below, because the writer
+  // follows the outline strongly and must not let it override the ending of
+  // the previous chapter (a common cause of chapters echoing their predecessor).
   const previousChapterBlock = buildPreviousChapterBlock(snapshot, currentChapterIndex);
+  // Final-recency continuity reminder for EVERY chapter after the first:
+  // without it, the outline/filtered-context in the middle of the prompt is
+  // the last strong signal and can pull the opening away from the anchor.
+  const continuityReminder =
+    currentChapterIndex > 0 && (previousChapterBlock || chosenActionText)
+      ? `\n=== REMINDER — CONTINUITY (THIS CHAPTER OPENS FROM THE PREVIOUS CHAPTER'S ENDING) ===\nOpen by ENACTING the player's chosen action in the CONTINUATION ANCHOR, from exactly the previous chapter's final moment. If the outline, scene beats, or filtered context below conflict with that anchor, THE ANCHOR WINS. Do not re-tell, recap, or reset the scene.\n`
+      : '';
   console.log(`[Writer] chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcPhase=${arcPhase ?? 'none'} narrativeStyle=${narrativeStyle} prevChapter=${previousChapterBlock ? 'yes' : 'no'}`);
 
   const cleanProseInstruction = `CRITICAL INSTRUCTION: You must ONLY write the narrative prose of the chapter. Absolutely do NOT output any chapter titles, headings, headers, subtitles, or Markdown headers (e.g., #, ##, ###, "Chapter X: ...", "Chapter 1"). Start directly with the very first sentence of the story.`;
@@ -367,7 +392,7 @@ ${previousChapterBlock ? `\n${previousChapterBlock}\n` : ''}
 === STORY CONTEXT ===
 ${contextOutput.premise ? `Story Premise (player's desired direction): ${contextOutput.premise}\n` : ''}${contextOutput.directorSettings ? `Director Mode — Tone: ${contextOutput.directorSettings.tone}, Pacing: ${contextOutput.directorSettings.pacing}, Narrative Style: ${narrativeStyle}\n` : ''}
 Outline: ${contextOutput.outline}
-${snapshot?.playerChoice ? `\nPlayer's Chosen Action (verbatim — this exact action opens the chapter; honor its intent, do not soften or replace it): "${snapshot.playerChoice}"\n` : ''}
+${contextOutput.continuityAnchor ? `Continuity (from context): ${contextOutput.continuityAnchor}\n` : ''}${!previousChapterBlock && snapshot?.playerChoice ? `\nPlayer's Chosen Action (verbatim — this exact action opens the chapter; honor its intent, do not soften or replace it): "${snapshot.playerChoice}"\n` : ''}
 Scene: ${contextOutput.currentScene}
 ${sceneBeatsBlock ? `\nScene Beats (follow in order, do not resolve the dilemma early):\n${sceneBeatsBlock}\n` : ''}
 Active Characters: ${existingCharacterNames.join(', ') || 'None specified'}
@@ -394,7 +419,7 @@ ${consequencesBlock}
 
 ${combatBlock ? `=== ACTIVE COMBAT ===\n${combatBlock}\n` : ''}${pendingEchoes.length > 0 ? `=== PENDING ECHOES (delayed consequences of earlier choices — pay off the ones that come due in THIS chapter; only foreshadow ones due later) ===\n${pendingEchoesBlock}\n\n` : ''}${endingHookBlock}${openingReminder}
 Write the complete chapter now. Use [[char:Name]], [[item:Name:rarity]], [[special:Name:rarity]], [[org:Name]] markup for all entities.
-${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}
+${arcEndInstruction ? `\n=== REMINDER — THIS ARC IS LONG; MOVE TOWARD ITS ENDING ===\n${arcEndInstruction}` : ''}${newArcBridgeInstruction ? `\n=== REMINDER — FIRST CHAPTER OF A NEW ARC ===\n${newArcBridgeInstruction}` : ''}${continuityReminder}
 ${cleanProseInstruction}`.trim();
 
   let chapterContent: string;

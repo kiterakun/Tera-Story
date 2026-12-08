@@ -18,6 +18,8 @@ export interface ContextAgentParams {
   playthroughId: string;
   currentArcId?: string;
   playerChoice: string;
+  /** The picked choice resolved structurally; forwarded to the snapshot builder. */
+  chosenChoice?: { type?: 'continue' | 'new_arc' | 'custom'; travelTo?: string; travelMode?: string };
   userId: string;
   model: LanguageModel;
   /** Reasoning/thinking provider options from user agent settings. */
@@ -54,6 +56,7 @@ export async function runContextAgent(
       language,
       recentChapterLimit: params.recentChapterLimit,
       arcId: params.currentArcId,
+      chosenChoice: params.chosenChoice,
     }));
 
   const { world, characters, items, specialItems, organizations, relationships, matureConsequences, activeCombat, arc } = snapshot;
@@ -166,6 +169,38 @@ export async function runContextAgent(
   const openingContextInstruction = buildOpeningContextInstruction(openingPhase, currentChapterIndex);
   const arcPhase = getArcPhase(arcChapterCount);
   const arcEndContextInstruction = arcPhase === 'ending' ? buildArcEndContextInstruction(currentChapterIndex + 1) : '';
+
+  // ── Continuation anchor (deterministic, highest priority) ──
+  // Built from the snapshot (previous chapter tail + the structured chosen
+  // choice) and placed at the TOP of the prompt so the context agent plans
+  // the opening as the enactment of this exact action — not as a fresh,
+  // freely-invented scene that the writer then obeys over the previous
+  // chapter's ending.
+  const chosenChoice = snapshot.chosenChoice;
+  const prevChapterRef =
+    arc.bridgeChapter ??
+    [...arc.recentChapters]
+      .filter((c) => c.chapterIndex < currentChapterIndex)
+      .sort((a, b) => b.chapterIndex - a.chapterIndex)[0];
+  const chosenDestName = chosenChoice?.travelTo
+    ? snapshot.mapTree.nodes.find((n) => n.id === chosenChoice.travelTo)?.name
+    : undefined;
+  const continuationAnchor =
+    prevChapterRef || playerChoice
+      ? [
+          '=== CONTINUATION ANCHOR — HIGHEST PRIORITY FOR THIS CHAPTER\'S OPENING ===',
+          prevChapterRef
+            ? `Previous chapter: Chapter ${prevChapterRef.chapterIndex + 1}${arc.bridgeChapter && arc.recentChapters.length === 0 ? ' — the FINAL chapter of the previous arc' : ''}. Its final moment is the launchpad for this chapter (full text in RECENT CHAPTERS below; here is its tail):\n${prevChapterRef.content.slice(-3000)}`
+            : 'No previous chapter (this is the opening chapter).',
+          `Player's chosen action (verbatim — this exact action opens the chapter): "${snapshot.playerChoice || playerChoice}"`,
+          chosenChoice?.type
+            ? `Choice type: ${chosenChoice.type}${chosenChoice.travelMode ? ` (travel mode: ${chosenChoice.travelMode})` : ''}${chosenDestName ? ` toward ${chosenDestName}` : ''}.`
+            : '',
+          'DIRECTIVE: "currentScene", "sceneBeats[0]" and the opening of "outline" MUST enact this chosen action as the immediate continuation of the previous chapter\'s final moment. No recap, no time-skip, and no fresh establishing scene unless the chosen action itself implies one. Also fill "continuityAnchor" with one short statement: final moment → chosen action → opening state.',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : '';
   console.log(`[Context] chapterCount=${chapterCount} chapterIndex=${currentChapterIndex} openingPhase=${openingPhase ?? 'none'} arcChapters=${arcChapterCount} arcPhase=${arcPhase ?? 'none'}`);
 
   const isColdStart = arc.recentChapters.length === 0 && !arc.bridgeChapter;
@@ -185,7 +220,7 @@ export async function runContextAgent(
 
   const userPrompt = `
 Language: ${language}
-Player's choice: "${playerChoice}"
+${continuationAnchor ? `${continuationAnchor}\n` : ''}Player's choice: "${playerChoice}"
 ${premiseInfo ? `\n=== STORY PREMISE ===\n${premiseInfo}\n` : ''}${directorInfo}${directorInstruction}
 === WORLD ===
 ${worldInfo}
@@ -221,7 +256,7 @@ ${openingContextInstruction}
 
 ${arcEndContextInstruction}
 
-Based on the player's choice and the FULL story state above, produce the JSON context for the next chapter writer.
+Based on the player's choice and the FULL story state above, produce the JSON context for the next chapter writer. Your "currentScene" and "sceneBeats[0]" MUST enact the CONTINUATION ANCHOR's chosen action from the previous chapter's final moment.
 `.trim();
 
   const result = streamText({
@@ -256,6 +291,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     currentScene: z.string().catch(''),
     sceneBeats: z.array(z.string()).catch([]),
     endingHook: z.string().catch(''),
+    continuityAnchor: z.string().catch(''),
     relevantPlotPoints: z
       .union([z.array(z.string()), z.string()])
       .transform((v) => (Array.isArray(v) ? v : v ? [v] : []))
@@ -288,6 +324,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     currentScene: validated.currentScene ?? '',
     sceneBeats: validated.sceneBeats ?? [],
     endingHook: validated.endingHook ?? '',
+    continuityAnchor: validated.continuityAnchor ?? '',
     activeCharacterNotes: validated.activeCharacterNotes ?? [],
     relevantPlotPoints: validated.relevantPlotPoints ?? [],
     arcChapterCount,
