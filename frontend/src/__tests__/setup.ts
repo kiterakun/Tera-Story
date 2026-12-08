@@ -20,3 +20,13 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 window.scrollTo = () => {};
+
+// @xyflow/react measures its pane with ResizeObserver; jsdom has none, so
+// every canvas surface (map pages, fate threads, relationship web) needs a
+// no-op stand-in to mount under vitest.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+window.ResizeObserver = ResizeObserverStub;

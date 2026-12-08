@@ -51,7 +51,7 @@ interface MapTreeCanvasProps {
 const nodeTypes = { mapNode: MapNodeCard };
 
 const toolbarBtnClass =
-  'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface-2/80 text-ink-2 transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent';
+  'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2/80 text-ink-2 transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent';
 
 /**
  * Read-only tree overview canvas for the playthrough map. Pan/zoom via
@@ -318,13 +318,13 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
 
         <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-surface/90 p-1.5 shadow-sm backdrop-blur" role="toolbar" aria-label={t.map.tree.fitView}>
           <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.fitView} title={t.map.tree.fitView} onClick={fitAll}>
-            <Maximize size={17} aria-hidden="true" />
+            <Maximize size={14} aria-hidden="true" />
           </button>
           <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomIn} title={t.map.tree.zoomIn} onClick={() => zoomAnchored(1.25)}>
-            <Plus size={17} aria-hidden="true" />
+            <Plus size={14} aria-hidden="true" />
           </button>
           <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.zoomOut} title={t.map.tree.zoomOut} onClick={() => zoomAnchored(0.8)}>
-            <Minus size={17} aria-hidden="true" />
+            <Minus size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -334,13 +334,13 @@ function MapTreeCanvasInner({ nodes, currentNodeId, travelToId, selectedNodeId, 
             disabled={!currentNodeId || !model.parentOf.has(currentNodeId)}
             onClick={() => currentNodeId && focusNode(currentNodeId, false)}
           >
-            <LocateFixed size={17} aria-hidden="true" />
+            <LocateFixed size={14} aria-hidden="true" />
           </button>
           <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.expandAll} title={t.map.tree.expandAll} onClick={expandAll}>
-            <ChevronsUpDown size={17} aria-hidden="true" />
+            <ChevronsUpDown size={14} aria-hidden="true" />
           </button>
           <button type="button" className={toolbarBtnClass} aria-label={t.map.tree.collapseAll} title={t.map.tree.collapseAll} onClick={collapseAll}>
-            <ChevronsDownUp size={17} aria-hidden="true" />
+            <ChevronsDownUp size={14} aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -3,9 +3,21 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { RelationshipWebModal } from '../../components/RelationshipWebModal';
 import { RELATIONSHIP_TYPE_COLORS } from '../../design-system/colors';
 
-vi.mock('react-force-graph-2d', () => ({
-  default: () => <div data-testid="force-graph-stub" />,
-}));
+vi.mock('@xyflow/react', async () => {
+  const actual = await vi.importActual<typeof import('@xyflow/react')>('@xyflow/react');
+  return {
+    ...actual,
+    ReactFlow: ({ children }: { children?: React.ReactNode }) => <div data-testid="rf-canvas">{children}</div>,
+    useReactFlow: () => ({
+      fitView: vi.fn(),
+      setCenter: vi.fn(),
+      setViewport: vi.fn(),
+      getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      getZoom: () => 1,
+      screenToFlowPosition: (p: { x: number; y: number }) => p,
+    }),
+  };
+});
 
 const chars = [
   { _id: 'a', name: 'Linh', description: '', role: 'protagonist' as const, status: 'active' as const, dynamicStats: [], background: '', personality: '', goals: '', appearance: '', playthroughId: 'p', worldId: 'w', userId: 'u', createdAt: '', updatedAt: '' },
@@ -58,5 +70,10 @@ describe('RelationshipWebModal', () => {
     expect(screen.getByText(/Legend|Chú giải/i)).toBeInTheDocument();
     const items = screen.getAllByTestId('relationship-legend-item');
     expect(items.length).toBe(Object.keys(RELATIONSHIP_TYPE_COLORS).length);
+  });
+
+  it('renders the React Flow canvas (not the removed force-graph)', () => {
+    render(<RelationshipWebModal isOpen onClose={() => undefined} relationships={rels} characters={chars} />);
+    expect(screen.getByTestId('rf-canvas')).toBeInTheDocument();
   });
 });

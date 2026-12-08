@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ZoomIn, ZoomOut, Maximize } from 'lucide-react';
-import ForceGraph2D from 'react-force-graph-2d';
-import type { ForceGraphMethods } from 'react-force-graph-2d';
+import {
+  ReactFlow,
+  ReactFlowProvider,
+  Background,
+  BackgroundVariant,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import './map/map-canvas.css';
 import type { Relationship, Character } from '../services/playthroughApi';
 import { useTranslation } from '../i18n';
 import { Modal, ModalBody } from '../design-system';
@@ -16,156 +26,238 @@ interface RelationshipWebModalProps {
   characters: Character[];
 }
 
-type ForceGraphRef = ForceGraphMethods<GraphNode, GraphLink>;
-
-interface GraphNode {
-  id: string;
-  name: string;
-  val: number;
-  color: string;
-  imageUrl?: string;
-  role: string;
-  x?: number;
-  y?: number;
-}
-
-interface GraphLink {
-  source: string;
-  target: string;
-  type: string;
-  intensity: number;
-  color: string;
-}
-
-const NODE_SIZE = 14;
-
 /**
- * Canvas 2D `fillStyle`/`strokeStyle` do NOT resolve CSS `var()` references
- * (unlike SVG attributes) — assigning `"var(--success)"` is ignored and the
- * context keeps its previous value, which is why links rendered black. Resolve
- * each token to its concrete computed color before handing it to the canvas.
+ * Relationship web — React Flow canvas, same engine and visual language as
+ * the map surfaces (cards + handles + pan/zoom/fit). Replaces the old
+ * react-force-graph-2d canvas (that dependency is gone).
  */
-function resolveCssVar(value: string): string {
-  const match = /^var\((--[\w-]+)\)$/.exec(value.trim());
-  if (!match) return value;
-  const resolved = getComputedStyle(document.documentElement).getPropertyValue(match[1]!).trim();
-  return resolved || value;
+
+const CARD_W = 140;
+const CARD_H = 64;
+
+/** Deterministic layout: connected NPCs circle the protagonist. */
+function buildLayout(
+  characters: Character[],
+  relationships: Relationship[],
+): { nodes: Node<Record<string, unknown>>[]; edges: Edge[] } {
+  const charIdsInRels = new Set<string>();
+  relationships.forEach((r) => {
+    charIdsInRels.add(r.characterA._id);
+    charIdsInRels.add(r.characterB._id);
+  });
+
+  const cast = characters.filter((c) => charIdsInRels.has(c._id) || c.role === 'protagonist');
+  const protagonist = cast.find((c) => c.role === 'protagonist');
+  const others = cast.filter((c) => c._id !== protagonist?._id);
+
+  const positions = new Map<string, { x: number; y: number }>();
+  if (protagonist) positions.set(protagonist._id, { x: 0, y: 0 });
+  others.forEach((c, i) => {
+    const angle = (i / Math.max(others.length, 1)) * 2 * Math.PI - Math.PI / 2;
+    positions.set(c._id, {
+      x: Math.cos(angle) * 280,
+      y: Math.sin(angle) * 200,
+    });
+  });
+
+  const nodes: Node<Record<string, unknown>>[] = cast.map((c) => ({
+    id: c._id,
+    type: 'relationshipNode',
+    position: positions.get(c._id) ?? { x: 0, y: 0 },
+    data: { character: c },
+  }));
+
+  const edges: Edge[] = relationships.map((r, i) => ({
+    id: r._id ?? `rel-${i}`,
+    source: r.characterA._id,
+    target: r.characterB._id,
+    label: r.type,
+    style: { stroke: getRelationshipTypeColor(r.type).color, strokeWidth: 1.5 + r.intensity / 3 },
+    labelStyle: { fill: 'var(--ink-2)', fontSize: 9 },
+    labelBgStyle: { fill: 'var(--surface)', fillOpacity: 0.85 },
+    labelBgPadding: [4, 2] as [number, number],
+    labelBgBorderRadius: 4,
+  }));
+
+  return { nodes, edges };
+}
+
+/** One relationship card: portrait/initial, name, role. */
+function RelationshipCard({ data, selected }: NodeProps) {
+  const character = data.character as Character;
+  const isProtagonist = character.role === 'protagonist';
+  const ringColor = isProtagonist ? 'var(--accent)' : 'var(--info)';
+
+  return (
+    <div
+      className={cn(
+        'relative flex items-center gap-2 rounded-xl border bg-surface p-2 shadow-sm transition-shadow',
+        isProtagonist ? 'border-accent/50' : 'border-line',
+        selected ? 'ring-2 ring-accent/70' : '',
+      )}
+      style={{ width: CARD_W, height: CARD_H }}
+    >
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-xs font-bold"
+        style={{ borderColor: ringColor, color: ringColor, background: 'var(--surface-2)' }}
+      >
+        {character.imageUrl ? (
+          <img src={getImageUrl(character.imageUrl)} alt="" className="h-full w-full rounded-full object-cover" />
+        ) : (
+          character.name.charAt(0).toUpperCase()
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium text-ink">{character.name}</span>
+        <span className="block text-[10px] uppercase tracking-wide text-ink-2">
+          {isProtagonist ? 'Protagonist' : 'NPC'}
+        </span>
+      </span>
+      <span
+        className="absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-surface"
+        style={{ background: ringColor }}
+        aria-hidden="true"
+      />
+    </div>
+  );
+}
+
+const nodeTypes = { relationshipNode: RelationshipCard };
+
+function RelationshipFlow({
+  relationships,
+  characters,
+  centerRequestId,
+}: {
+  relationships: Relationship[];
+  characters: Character[];
+  /** Bumped by the side listbox to center that character on the canvas. */
+  centerRequestId: { id: string; seq: number } | null;
+}) {
+  const t = useTranslation();
+  const rf = useReactFlow();
+  const { nodes, edges } = useMemo(
+    () => buildLayout(characters, relationships),
+    [characters, relationships],
+  );
+
+  // First paint fits the whole web; later center requests come from the
+  // listbox (centerRequestId), never re-fit on every data change.
+  const didFit = useRef(false);
+  useEffect(() => {
+    if (didFit.current) return;
+    didFit.current = true;
+    const timer = setTimeout(() => {
+      rf.fitView({ padding: 0.1, maxZoom: 1.2, duration: 300 });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [rf]);
+
+  useEffect(() => {
+    if (!centerRequestId) return;
+    const node = nodes.find((n) => n.id === centerRequestId.id);
+    if (!node) return;
+    void rf.setCenter(node.position.x + CARD_W / 2, node.position.y + CARD_H / 2, {
+      zoom: Math.max(rf.getZoom(), 0.9),
+      duration: 400,
+    });
+  }, [centerRequestId, nodes, rf]);
+
+  const zoomBy = (factor: number) => {
+    const vp = rf.getViewport();
+    void rf.setViewport(
+      { ...vp, zoom: Math.min(2, Math.max(0.2, vp.zoom * factor)) },
+      { duration: 200 },
+    );
+  };
+
+  return (
+    <div className="relative h-full w-full">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable
+        panOnDrag
+        zoomOnScroll
+        zoomOnPinch
+        zoomOnDoubleClick={false}
+        minZoom={0.2}
+        maxZoom={2}
+        onlyRenderVisibleElements
+      >
+        <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--line)" />
+      </ReactFlow>
+
+      <div className="absolute bottom-4 right-4 flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => zoomBy(1.25)}
+          aria-label={t.relationship.zoomIn}
+          title={t.relationship.zoomIn}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ZoomIn size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => zoomBy(0.8)}
+          aria-label={t.relationship.zoomOut}
+          title={t.relationship.zoomOut}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ZoomOut size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => rf.fitView({ padding: 0.1, maxZoom: 1.2, duration: 300 })}
+          aria-label={t.relationship.fitToScreen}
+          title={t.relationship.fitToScreen}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Maximize size={15} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function RelationshipWebModal({ isOpen, onClose, relationships, characters }: RelationshipWebModalProps) {
   const t = useTranslation();
-  const fgRef = useRef<ForceGraphRef | undefined>(undefined);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [focusedIndex, setFocusedIndex] = useState(0);
+  const [centerRequestId, setCenterRequestId] = useState<{ id: string; seq: number } | null>(null);
+  const centerSeq = useRef(0);
 
-  const { nodes, links } = useMemo(() => {
-    if (!isOpen) return { nodes: [] as GraphNode[], links: [] as GraphLink[] };
+  // Flat node list for the side navigation listbox (kept from the old
+  // canvas version: keyboard users can walk the cast without touching the
+  // canvas; focusing a card centers it on the flow).
+  const cast = useMemo(() => {
+    if (!isOpen) return [] as Character[];
     const charIdsInRels = new Set<string>();
     relationships.forEach((r) => {
       charIdsInRels.add(r.characterA._id);
       charIdsInRels.add(r.characterB._id);
     });
-
-    const graphNodes: GraphNode[] = characters
-      .filter((c) => charIdsInRels.has(c._id) || c.role === 'protagonist')
-      .map((c) => {
-        const relColor = c.role === 'protagonist'
-          ? 'var(--accent)'
-          : 'var(--info)';
-        return {
-          id: c._id,
-          name: c.name,
-          val: c.role === 'protagonist' ? NODE_SIZE + 4 : NODE_SIZE,
-          color: resolveCssVar(relColor),
-          imageUrl: getImageUrl(c.imageUrl),
-          role: c.role,
-        };
-      });
-    const graphLinks: GraphLink[] = relationships.map((r) => ({
-      source: r.characterA._id,
-      target: r.characterB._id,
-      type: r.type,
-      intensity: r.intensity,
-      color: resolveCssVar(getRelationshipTypeColor(r.type).color),
-    }));
-    return { nodes: graphNodes, links: graphLinks };
+    return characters.filter((c) => charIdsInRels.has(c._id) || c.role === 'protagonist');
   }, [isOpen, relationships, characters]);
 
-  // Stable graphData reference — a new object literal each render would make
-  // force-graph re-create the simulation and reset the forces we configure.
-  const graphData = useMemo(() => ({ nodes, links }), [nodes, links]);
-
-  // Configure the live d3 forces via the ref (d3Force is a ref method, not a
-  // prop). Without this the default link distance is smaller than a node
-  // diameter, so unconnected/dragged nodes snap back on top of each other.
   useEffect(() => {
     if (!isOpen) return;
-    const fg = fgRef.current;
-    if (!fg) return;
-    fg.d3Force('link')?.distance?.(140);
-    fg.d3Force('charge')?.strength?.(-700);
-    fg.d3ReheatSimulation();
-  }, [isOpen, graphData]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const timer = setTimeout(() => {
-      fgRef.current?.zoomToFit(400, 60);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [isOpen, nodes, links]);
-
-  useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     setFocusedIndex(0);
+    setCenterRequestId(null);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [isOpen]);
 
-  const focusNode = (index: number) => {
-    const length = Math.max(nodes.length, 1);
-    const bounded = ((index % length) + length) % length;
+  const focusCharacter = (index: number) => {
+    const bounded = ((index % cast.length) + cast.length) % Math.max(cast.length, 1);
     setFocusedIndex(bounded);
-    const node = nodes[bounded];
-    if (node && typeof node.x === 'number' && typeof node.y === 'number') {
-      fgRef.current?.centerAt(node.x, node.y, 600);
-      fgRef.current?.zoom(3, 600);
-    }
+    centerSeq.current += 1;
+    setCenterRequestId({ id: cast[bounded]?._id ?? '', seq: centerSeq.current });
   };
-
-  const handleListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      focusNode(focusedIndex + 1);
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-      event.preventDefault();
-      focusNode(focusedIndex - 1);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      focusNode(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      focusNode(nodes.length - 1);
-    }
-  };
-
-  // Preload character images into a cache (avoids allocating new Image() per frame)
-  const imageCache = useRef<Map<string, HTMLImageElement>>(new Map());
-  useEffect(() => {
-    if (!isOpen) return;
-    const cache = imageCache.current;
-    nodes.forEach((node) => {
-      if (node.imageUrl && !cache.has(node.id)) {
-        const img = new Image();
-        img.onload = () => { cache.set(node.id, img); };
-        img.src = node.imageUrl;
-      }
-    });
-    return () => { cache.clear(); };
-  }, [isOpen, nodes]);
-
-  // Resolve label/fallback colors once per render (canvas can't use var()).
-  const surfaceColor = resolveCssVar('var(--surface)');
-  const inkColor = resolveCssVar('var(--ink)');
 
   return (
     <Modal
@@ -177,108 +269,13 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
     >
       <ModalBody className="flex-1 relative bg-bg p-0 flex flex-col md:flex-row">
         <div className="flex-1 relative">
-          <ForceGraph2D
-            ref={fgRef}
-            graphData={graphData}
-            nodeLabel="name"
-            nodeColor="color"
-            nodeRelSize={NODE_SIZE}
-            linkColor="color"
-            linkWidth={(link: GraphLink) => 1.5 + (link.intensity / 3)}
-            linkDirectionalParticles={(link: GraphLink) => link.intensity / 3}
-            linkDirectionalParticleSpeed={(link: GraphLink) => link.intensity * 0.0015}
-            d3AlphaDecay={0.02}
-            d3VelocityDecay={0.15}
-            warmupTicks={120}
-            onNodeClick={(node: GraphNode) => {
-              fgRef.current?.centerAt(node.x, node.y, 1000);
-              fgRef.current?.zoom(3, 2000);
-            }}
-            nodeCanvasObject={(node: GraphNode, ctx, globalScale) => {
-              const r = node.val;
-              const x = node.x ?? 0;
-              const y = node.y ?? 0;
-
-              // Outer ring — accent for protagonist, info for NPC
-              ctx.beginPath();
-              ctx.arc(x, y, r + 2, 0, 2 * Math.PI, false);
-              ctx.fillStyle = node.color;
-              ctx.fill();
-
-              // Inner circle — image or fallback
-              const cachedImg = imageCache.current.get(node.id);
-              if (cachedImg && cachedImg.complete) {
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, 2 * Math.PI, false);
-                ctx.clip();
-                ctx.drawImage(cachedImg, x - r, y - r, r * 2, r * 2);
-                ctx.restore();
-              } else {
-                // Fallback: colored circle with initial
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, 2 * Math.PI, false);
-                ctx.fillStyle = surfaceColor;
-                ctx.fill();
-                ctx.fillStyle = node.color;
-                ctx.font = `bold ${r}px Sans-Serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(node.name.charAt(0).toUpperCase(), x, y);
-              }
-
-              // Label below node
-              const fontSize = 11 / globalScale;
-              ctx.font = `${fontSize}px Sans-Serif`;
-              const textWidth = ctx.measureText(node.name).width;
-              const padX = fontSize * 0.3;
-              const labelY = y + r + fontSize + 2;
-
-              ctx.fillStyle = surfaceColor;
-              ctx.beginPath();
-              ctx.roundRect(
-                x - textWidth / 2 - padX,
-                labelY - fontSize / 2 - 1,
-                textWidth + padX * 2,
-                fontSize + 2,
-                4,
-              );
-              ctx.fill();
-
-              ctx.fillStyle = inkColor;
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(node.name, x, labelY);
-            }}
-          />
-
-          {/* Controls Overlay */}
-          <div className="absolute bottom-4 right-4 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => fgRef.current?.zoom((fgRef.current?.zoom() ?? 1) * 1.2, 400)}
-              aria-label={t.relationship.zoomIn}
-              className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <ZoomIn size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => fgRef.current?.zoom((fgRef.current?.zoom() ?? 1) / 1.2, 400)}
-              aria-label={t.relationship.zoomOut}
-              className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <ZoomOut size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => fgRef.current?.zoomToFit(400, 60)}
-              aria-label={t.relationship.fitToScreen}
-              className="p-2 bg-surface/80 border border-line text-ink-2 hover:text-ink rounded-lg backdrop-blur shadow hover:bg-surface-2/80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <Maximize size={18} aria-hidden="true" />
-            </button>
-          </div>
+          <ReactFlowProvider>
+            <RelationshipFlow
+              relationships={relationships}
+              characters={characters}
+              centerRequestId={centerRequestId}
+            />
+          </ReactFlowProvider>
         </div>
 
         {/* Character navigation list */}
@@ -290,25 +287,39 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             role="listbox"
             aria-label={t.characterPanel.characters}
             aria-orientation="vertical"
-            onKeyDown={handleListKeyDown}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                focusCharacter(focusedIndex + 1);
+              } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+                event.preventDefault();
+                focusCharacter(focusedIndex - 1);
+              } else if (event.key === 'Home') {
+                event.preventDefault();
+                focusCharacter(0);
+              } else if (event.key === 'End') {
+                event.preventDefault();
+                focusCharacter(cast.length - 1);
+              }
+            }}
             className="flex flex-col gap-1 max-h-60 md:max-h-full overflow-y-auto"
           >
-            {nodes.length === 0 && (
+            {cast.length === 0 && (
               <p className="text-xs text-ink-2/60 italic">
                 {t.relationship.noCharacters}
               </p>
             )}
-            {nodes.map((node, idx) => (
+            {cast.map((c, idx) => (
               <button
-                key={node.id}
+                key={c._id}
                 ref={(el) => { buttonRefs.current[idx] = el; }}
                 type="button"
                 role="option"
                 aria-selected={idx === focusedIndex}
-                aria-label={node.name}
+                aria-label={c.name}
                 tabIndex={idx === focusedIndex ? 0 : -1}
-                onClick={() => focusNode(idx)}
-                onFocus={() => setFocusedIndex(idx)}
+                onClick={() => focusCharacter(idx)}
+                onFocus={() => focusCharacter(idx)}
                 className={cn(
                   'flex items-center gap-2 text-left text-sm rounded-md px-2 py-1.5 transition-colors',
                   'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
@@ -317,18 +328,18 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
                     : 'text-ink hover:bg-surface-2',
                 )}
               >
-                {node.imageUrl ? (
+                {c.imageUrl ? (
                   <img
-                    src={node.imageUrl}
+                    src={getImageUrl(c.imageUrl)}
                     alt=""
                     className="h-6 w-6 rounded-full object-cover border border-line shrink-0"
                   />
                 ) : (
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-surface-2 border border-line text-xs font-bold text-ink-2 shrink-0">
-                    {node.name.charAt(0).toUpperCase()}
+                    {c.name.charAt(0).toUpperCase()}
                   </span>
                 )}
-                <span className="truncate">{node.name}</span>
+                <span className="truncate">{c.name}</span>
               </button>
             ))}
           </div>

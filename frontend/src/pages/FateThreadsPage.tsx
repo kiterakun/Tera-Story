@@ -7,14 +7,26 @@ import {
 } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
   GitBranch,
   ChevronDown,
   AlertCircle,
   Layers,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
 } from 'lucide-react';
+import {
+  ReactFlow,
+  ReactFlowProvider,
+  Background,
+  BackgroundVariant,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import '../components/map/map-canvas.css';
 import { Spinner } from '../design-system/Spinner';
 import { Button } from '../design-system';
 import { useFateThreads } from '../hooks/useFateThreads';
@@ -26,11 +38,10 @@ import {
   resolveBackTarget,
   resolveChoiceIndex,
   resolveSourceChapter,
-  resolveEdgeAnchor,
   arcLabel,
   truncateLabel,
 } from '../components/fate/fateThreads.contract';
-import { FATE_THREAD_TOKENS, FATE_THREAD_SWATCH_CLASS } from '../components/fate/fateThreadTokens';
+import { FATE_THREAD_SWATCH_CLASS } from '../components/fate/fateThreadTokens';
 
 // ── Layout constants ──
 const NODE_WIDTH = 180;
@@ -40,34 +51,9 @@ const V_SPACING = 130;
 const ARC_GAP = 60;
 const PADDING = 60;
 
-/** Ghost-stub geometry, fed to `resolveEdgeAnchor`. */
-const EDGE_DIMS = {
-  nodeWidth: NODE_WIDTH,
-  nodeHeight: NODE_HEIGHT,
-  ghostStubDx: 150,
-  ghostStubDy: 26,
-} as const;
-
-// ── Helpers ──
-
-interface LayoutNode {
-  node: ThreadNode;
-  x: number;
-  y: number;
-}
-
-/** Active mobile gesture: one finger pans, two fingers pinch-zoom. */
-type TouchGesture =
-  | { mode: 'pan'; startX: number; startY: number; panX: number; panY: number }
-  | {
-      mode: 'pinch';
-      initialDistance: number;
-      initialScale: number;
-      centerX: number;
-      centerY: number;
-      panX: number;
-      panY: number;
-    };
+/** Ghost-stub geometry: a never-written branch ends in a short dashed stub. */
+const GHOST_STUB_DX = 150;
+const GHOST_STUB_DY = 26;
 
 interface ArcInfo {
   arcId: string;
@@ -77,12 +63,18 @@ interface ArcInfo {
   height: number;
 }
 
+interface LayoutNode {
+  node: ThreadNode;
+  x: number;
+  y: number;
+}
+
 function buildLayout(
   graph: { nodes: ThreadNode[] } | null,
   selectedArcId: string | null,
-): { nodes: LayoutNode[]; arcs: ArcInfo[]; contentWidth: number; contentHeight: number } {
+): { nodes: LayoutNode[]; arcs: ArcInfo[] } {
   if (!graph || !graph.nodes.length) {
-    return { nodes: [], arcs: [], contentWidth: 0, contentHeight: 0 };
+    return { nodes: [], arcs: [] };
   }
 
   const filtered = selectedArcId
@@ -153,21 +145,91 @@ function buildLayout(
     currentY += arcHeight + ARC_GAP;
   }
 
-  const contentWidth =
-    layoutNodes.length > 0
-      ? Math.max(...layoutNodes.map((n) => n.x + NODE_WIDTH)) + PADDING
-      : PADDING;
-  const contentHeight =
-    layoutNodes.length > 0
-      ? Math.max(...layoutNodes.map((n) => n.y + NODE_HEIGHT)) + PADDING
-      : PADDING;
-
-  return { nodes: layoutNodes, arcs: arcInfos, contentWidth, contentHeight };
+  return { nodes: layoutNodes, arcs: arcInfos };
 }
+
+/** Where a ghost edge's stub ends: fanned out by ordinal per source node. */
+function ghostStubTarget(
+  layoutNodes: LayoutNode[],
+  edges: ThreadEdge[],
+  edge: ThreadEdge,
+): { x: number; y: number } | null {
+  const source = layoutNodes.find((n) => n.node.id === edge.from);
+  if (!source) return null;
+  const ghostsFromSource = edges.filter(
+    (e) => e.from === edge.from && !layoutNodes.some((n) => n.node.id === e.to),
+  );
+  const ordinal = Math.max(ghostsFromSource.findIndex((e) => e.to === edge.to), 0);
+  return {
+    x: source.x + NODE_WIDTH + GHOST_STUB_DX,
+    y: source.y + NODE_HEIGHT / 2 + ordinal * GHOST_STUB_DY,
+  };
+}
+
+// ── React Flow node card ──
+
+interface FateNodeData {
+  [key: string]: unknown;
+  thread: ThreadNode;
+  isCurrent: boolean;
+  onSelect?: (node: ThreadNode) => void;
+}
+
+function FateNodeCard({ data, selected }: NodeProps<Node<FateNodeData>>) {
+  const thread = data.thread;
+  const isCurrent = data.isCurrent;
+  const bgColor = isCurrent ? 'var(--accent-soft)' : 'var(--surface)';
+  const borderColor = isCurrent ? 'var(--accent)' : 'var(--line)';
+  const textColor = 'var(--ink)';
+  const subtitleColor = 'var(--ink-2)';
+
+  return (
+    <div
+      data-node
+      role="button"
+      tabIndex={0}
+      aria-label={`Chapter: ${thread.title}`}
+      className={`relative cursor-pointer rounded-lg border px-3 py-2 shadow-sm transition-colors hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        selected ? 'ring-2 ring-accent/70' : ''
+      }`}
+      style={{
+        width: NODE_WIDTH,
+        height: NODE_HEIGHT,
+        background: bgColor,
+        borderColor,
+      }}
+      onClick={() => data.onSelect?.(thread)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          data.onSelect?.(thread);
+        }
+      }}
+    >
+      <p className="truncate text-xs font-semibold" style={{ color: textColor }}>
+        {truncateLabel(thread.title, 28)}
+      </p>
+      {thread.summary && (
+        <p className="mt-1 line-clamp-2 text-[10px] leading-snug" style={{ color: subtitleColor }}>
+          {truncateLabel(thread.summary, 50)}
+        </p>
+      )}
+      {isCurrent && (
+        <span
+          className="absolute top-2 right-2 h-2 w-2 rounded-full"
+          style={{ background: 'var(--accent)' }}
+          aria-hidden="true"
+        />
+      )}
+    </div>
+  );
+}
+
+const nodeTypes = { fateNode: FateNodeCard };
 
 // ── Main component ──
 
-export default function FateThreadsPage() {
+function FateThreadsGraph() {
   const t = useTranslation();
   const { playthroughId } = useParams<{ playthroughId: string }>();
   const {
@@ -182,71 +244,23 @@ export default function FateThreadsPage() {
     clearPeek,
   } = useFateThreads(playthroughId);
 
-  // ── Viewport state ──
-  const [scale, setScale] = useState(1);
-  const [panX, setPanX] = useState(0);
-  const [panY, setPanY] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
-  const hasDraggedRef = useRef(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const arcTriggerRef = useRef<HTMLButtonElement>(null);
-  const arcMenuRef = useRef<HTMLDivElement>(null);
-  const touchGestureRef = useRef<TouchGesture | null>(null);
-  // Native touch/wheel listeners read the latest viewport values without
-  // re-registering on every pan; state still drives rendering.
-  const viewRef = useRef({ scale, panX, panY });
-  useEffect(() => {
-    viewRef.current = { scale, panX, panY };
-  }, [scale, panX, panY]);
-
   // ── Selection ──
   const [selectedNode, setSelectedNode] = useState<ThreadNode | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [peekModalOpen, setPeekModalOpen] = useState(false);
 
-  // ── Viewport dimensions (for minimap) ──
-  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setViewportSize({
-          width: entry.contentRect.width,
-          height: entry.contentRect.height,
-        });
-      }
-    });
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, []);
-
   // ── Arc filter ──
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [arcDropdownOpen, setArcDropdownOpen] = useState(false);
 
+  const arcTriggerRef = useRef<HTMLButtonElement>(null);
+  const arcMenuRef = useRef<HTMLDivElement>(null);
+  const rf = useReactFlow();
+
   // ── Layout ──
-  const { nodes: layoutNodes, arcs, contentWidth, contentHeight } = useMemo(
+  const { nodes: layoutNodes, arcs } = useMemo(
     () => buildLayout(graph, selectedArcId),
     [graph, selectedArcId],
-  );
-
-  // Build node position lookup (by node.id)
-  const nodePosMap = useMemo(() => {
-    const map = new Map<string, LayoutNode>();
-    for (const ln of layoutNodes) {
-      map.set(ln.node.id, ln);
-    }
-    return map;
-  }, [layoutNodes]);
-
-  // Edge anchors: real node centres, plus ghost stubs for branches that were
-  // never written (their `to` is a synthetic id with no matching node).
-  const edgeAnchors = useMemo(
-    () =>
-      layoutNodes.map((ln) => ({ id: ln.node.id, x: ln.x, y: ln.y })),
-    [layoutNodes],
   );
 
   // ── Unique arcs for dropdown ──
@@ -261,262 +275,97 @@ export default function FateThreadsPage() {
     return Array.from(arcSet.values()).sort((a, b) => a.arcIndex - b.arcIndex);
   }, [graph]);
 
-  // ── Zoom / pan ──
-  const clampScale = useCallback((s: number) => Math.min(3, Math.max(0.2, s)), []);
-
-  // React attaches wheel/touch listeners as passive, so preventDefault() in a
-  // synthetic handler cannot stop page zoom/scroll. Register natively instead.
-  const handleWheel = useCallback(
-    (e: WheelEvent) => {
-      e.preventDefault();
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-
-      const { scale: currentScale, panX: currentPanX, panY: currentPanY } = viewRef.current;
-      const mouseX = e.clientX - rect.left;
-      const mouseY = e.clientY - rect.top;
-
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      const newScale = clampScale(currentScale * delta);
-
-      // Zoom toward mouse position
-      const newPanX = mouseX - (mouseX - currentPanX) * (newScale / currentScale);
-      const newPanY = mouseY - (mouseY - currentPanY) * (newScale / currentScale);
-
-      setScale(newScale);
-      setPanX(newPanX);
-      setPanY(newPanY);
-    },
-    [clampScale],
+  // ── Flow model ──
+  const flowNodes: Node<Record<string, unknown>>[] = useMemo(
+    () =>
+      layoutNodes.map((ln) => ({
+        id: ln.node.id,
+        type: 'fateNode',
+        position: { x: ln.x, y: ln.y },
+        data: {
+          thread: ln.node,
+          isCurrent: ln.node.isCurrentPath,
+          onSelect: (node: ThreadNode) => {
+            setSelectedNode(node);
+            setPanelOpen(true);
+          },
+        },
+      })),
+    [layoutNodes],
   );
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
-  }, [handleWheel]);
-
-  // ── Touch pan / pinch-zoom ──
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const touchDistance = (a: Touch, b: Touch) =>
-      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    const touchCenter = (a: Touch, b: Touch) => ({
-      x: (a.clientX + b.clientX) / 2,
-      y: (a.clientY + b.clientY) / 2,
-    });
-
-    const onTouchStart = (e: TouchEvent) => {
-      // Controls (zoom buttons, arc menu) keep their native behaviour.
-      if ((e.target as Element).closest('button')) return;
-      const { scale: currentScale, panX, panY } = viewRef.current;
-      if (e.touches.length === 1) {
-        const finger = e.touches[0]!;
-        hasDraggedRef.current = false;
-        touchGestureRef.current = {
-          mode: 'pan',
-          startX: finger.clientX,
-          startY: finger.clientY,
-          panX,
-          panY,
-        };
-      } else if (e.touches.length >= 2) {
-        hasDraggedRef.current = true;
-        const [a, b] = [e.touches[0]!, e.touches[1]!];
-        const center = touchCenter(a, b);
-        touchGestureRef.current = {
-          mode: 'pinch',
-          initialDistance: Math.max(1, touchDistance(a, b)),
-          initialScale: currentScale,
-          centerX: center.x,
-          centerY: center.y,
-          panX,
-          panY,
-        };
-      }
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      const gesture = touchGestureRef.current;
-      if (!gesture) return;
-      const rect = el.getBoundingClientRect();
-
-      if (gesture.mode === 'pan' && e.touches.length === 1) {
-        const finger = e.touches[0]!;
-        const dx = finger.clientX - gesture.startX;
-        const dy = finger.clientY - gesture.startY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) hasDraggedRef.current = true;
-        e.preventDefault();
-        setPanX(gesture.panX + dx);
-        setPanY(gesture.panY + dy);
-      } else if (gesture.mode === 'pinch' && e.touches.length >= 2) {
-        e.preventDefault();
-        const [a, b] = [e.touches[0]!, e.touches[1]!];
-        const distance = Math.max(1, touchDistance(a, b));
-        const center = touchCenter(a, b);
-        const newScale = clampScale(gesture.initialScale * (distance / gesture.initialDistance));
-        const ratio = newScale / gesture.initialScale;
-        // Zoom toward the pinch centre, expressed in container coordinates.
-        const cx = center.x - rect.left;
-        const cy = center.y - rect.top;
-        setScale(newScale);
-        setPanX(cx - (cx - gesture.panX) * ratio);
-        setPanY(cy - (cy - gesture.panY) * ratio);
-      }
-    };
-
-    const onTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length === 0) {
-        touchGestureRef.current = null;
-        return;
-      }
-      // If one finger remains after a pinch, continue panning from there.
-      if (touchGestureRef.current?.mode === 'pinch' && e.touches.length === 1) {
-        const finger = e.touches[0]!;
-        touchGestureRef.current = {
-          mode: 'pan',
-          startX: finger.clientX,
-          startY: finger.clientY,
-          panX: viewRef.current.panX,
-          panY: viewRef.current.panY,
-        };
-      }
-    };
-
-    el.addEventListener('touchstart', onTouchStart, { passive: false });
-    el.addEventListener('touchmove', onTouchMove, { passive: false });
-    el.addEventListener('touchend', onTouchEnd);
-    el.addEventListener('touchcancel', onTouchEnd);
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchEnd);
-    };
-  }, [clampScale]);
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      // Only pan with left button on background
-      if (e.button !== 0) return;
-      const target = e.target as HTMLElement;
-      // Don't start drag if clicking a node or control
-      if (target.closest('[data-node]') || target.closest('[data-edge]') || target.closest('button')) {
-        return;
-      }
-      setIsDragging(true);
-      hasDraggedRef.current = false;
-      dragStartRef.current = {
-        x: e.clientX,
-        y: e.clientY,
-        panX,
-        panY,
-      };
-    },
-    [panX, panY],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (!isDragging) return;
-      const dx = e.clientX - dragStartRef.current.x;
-      const dy = e.clientY - dragStartRef.current.y;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        hasDraggedRef.current = true;
-      }
-      setPanX(dragStartRef.current.panX + dx);
-      setPanY(dragStartRef.current.panY + dy);
-    },
-    [isDragging],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  useEffect(() => {
-    if (!isDragging) return;
-    const handleGlobalUp = () => setIsDragging(false);
-    window.addEventListener('mouseup', handleGlobalUp);
-    return () => window.removeEventListener('mouseup', handleGlobalUp);
-  }, [isDragging]);
-
-  // ── Node click ──
-  const handleNodeClick = useCallback(
-    (node: ThreadNode) => {
-      if (hasDraggedRef.current) return;
-      setSelectedNode(node);
-      setPanelOpen(true);
-    },
-    [],
-  );
+  const flowEdges: Edge[] = useMemo(() => {
+    if (!graph) return [];
+    const byId = new Map(layoutNodes.map((ln) => [ln.node.id, ln]));
+    const result: Edge[] = [];
+    for (const edge of graph.edges) {
+      const from = byId.get(edge.from);
+      const target = byId.get(edge.to);
+      const ghost = !edge.isChosen && !target;
+      const stub = ghost ? ghostStubTarget(layoutNodes, graph.edges, edge) : null;
+      if (!from || (!target && !stub)) continue;
+      result.push({
+        id: `${edge.from}->${edge.to}`,
+        source: edge.from,
+        target: edge.to,
+        type: 'smoothstep',
+        data: { edge },
+        style: {
+          stroke: edge.isChosen ? 'var(--accent)' : 'var(--ink-2)',
+          strokeWidth: edge.isChosen ? 2.5 : 1.5,
+          strokeDasharray: edge.isChosen ? undefined : '6 4',
+          cursor: edge.isChosen ? 'default' : 'pointer',
+        },
+        label: edge.isChosen ? undefined : edge.choiceText,
+        labelStyle: { fill: 'var(--ink-2)', fontSize: 9 },
+        labelBgStyle: { fill: 'var(--surface)', fillOpacity: 0.85 },
+        labelBgPadding: [4, 2] as [number, number],
+        labelBgBorderRadius: 4,
+      });
+    }
+    return result;
+  }, [graph, layoutNodes]);
 
   // ── Edge click (ghost peek) ──
   const handleEdgeClick = useCallback(
-    (edge: ThreadEdge) => {
-      if (hasDraggedRef.current || edge.isChosen) return;
+    (_: unknown, edge: Edge) => {
       if (!graph) return;
-
-      const sourceNode = resolveSourceChapter(graph.nodes, edge);
+      const threadEdge = edge.data?.edge as ThreadEdge | undefined;
+      if (!threadEdge || threadEdge.isChosen) return;
+      const sourceNode = resolveSourceChapter(graph.nodes, threadEdge);
       if (!sourceNode) return;
-
       // chapterId + choiceIndex both come from the real payload (W4-S02
       // must-do), not a hard-coded constant.
       setPeekModalOpen(true);
-      peekGhostThread(sourceNode.chapterId, resolveChoiceIndex(graph.edges, edge));
+      peekGhostThread(sourceNode.chapterId, resolveChoiceIndex(graph.edges, threadEdge));
     },
     [graph, peekGhostThread],
   );
 
-  // ── Zoom controls ──
-  const zoomIn = useCallback(() => {
-    setScale((s) => clampScale(s * 1.25));
-  }, [clampScale]);
-
-  const zoomOut = useCallback(() => {
-    setScale((s) => clampScale(s * 0.8));
-  }, [clampScale]);
-
-  const fitToView = useCallback(() => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect || contentWidth === 0 || contentHeight === 0) return;
-
-    const pad = 40;
-    const scaleX = (rect.width - pad * 2) / contentWidth;
-    const scaleY = (rect.height - pad * 2) / contentHeight;
-    const newScale = clampScale(Math.min(scaleX, scaleY, 1.5));
-
-    const centerX = contentWidth / 2;
-    const centerY = contentHeight / 2;
-
-    setScale(newScale);
-    setPanX(rect.width / 2 - centerX * newScale);
-    setPanY(rect.height / 2 - centerY * newScale);
-  }, [contentWidth, contentHeight, clampScale]);
-
   // Auto-fit on first load
-  const hasFitted = useRef(false);
+  const didFit = useRef(false);
   useEffect(() => {
-    if (!hasFitted.current && layoutNodes.length > 0) {
-      hasFitted.current = true;
-      // Small delay to ensure container has dimensions
-      const timer = setTimeout(() => fitToView(), 100);
-      return () => clearTimeout(timer);
-    }
-  }, [layoutNodes.length, fitToView]);
+    if (didFit.current || flowNodes.length === 0) return;
+    didFit.current = true;
+    const timer = setTimeout(() => {
+      rf.fitView({ padding: 0.08, maxZoom: 1.5, duration: 250 });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [flowNodes.length, rf]);
 
-  // ── Minimap ──
-  const minimapWidth = 180;
-  const minimapHeight = 120;
-  const minimapScale = useMemo(() => {
-    if (contentWidth === 0 || contentHeight === 0) return 1;
-    const sx = (minimapWidth - 16) / contentWidth;
-    const sy = (minimapHeight - 16) / contentHeight;
-    return Math.min(sx, sy);
-  }, [contentWidth, contentHeight]);
+  const zoomBy = useCallback(
+    (factor: number) => {
+      const vp = rf.getViewport();
+      void rf.setViewport(
+        { ...vp, zoom: Math.min(3, Math.max(0.2, vp.zoom * factor)) },
+        { duration: 200 },
+      );
+    },
+    [rf],
+  );
+  const fitToView = useCallback(() => {
+    rf.fitView({ padding: 0.08, maxZoom: 1.5, duration: 300 });
+  }, [rf]);
 
   // ── Peek close ──
   const handlePeekClose = useCallback(() => {
@@ -744,271 +593,67 @@ export default function FateThreadsPage() {
         </div>
       </header>
 
-      {/* ── Graph canvas ── */}
-      <div
-        ref={containerRef}
-        className="flex-1 relative overflow-hidden bg-bg cursor-grab active:cursor-grabbing touch-none"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-      >
-        <svg className="absolute inset-0 w-full h-full" style={{ pointerEvents: 'none' }}>
-          <g
-            transform={`translate(${panX}, ${panY}) scale(${scale})`}
-            style={{ pointerEvents: 'auto' }}
+      {/* ── Graph canvas (React Flow) ── */}
+      <div className="flex-1 relative overflow-hidden bg-bg">
+        <ReactFlow
+          nodes={flowNodes}
+          edges={flowEdges}
+          nodeTypes={nodeTypes}
+          onEdgeClick={handleEdgeClick}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          panOnDrag
+          zoomOnScroll
+          zoomOnPinch
+          zoomOnDoubleClick={false}
+          minZoom={0.2}
+          maxZoom={3}
+          onlyRenderVisibleElements
+        >
+          <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--line)" />
+        </ReactFlow>
+
+        {/* ── Arc band labels (drawn as HTML overlay, aligned to layout y) ── */}
+        {arcs.map((arc) => (
+          <div
+            key={arc.arcId}
+            className="pointer-events-none absolute left-3 rounded-md border border-dashed border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-2 bg-surface/70 backdrop-blur-sm"
+            style={{ top: arc.y - 8 }}
           >
-            {/* ── Arc labels ── */}
-            {arcs.map((arc) => (
-              <g key={arc.arcId}>
-                <rect
-                  x={0}
-                  y={arc.y - 8}
-                  width={contentWidth}
-                  height={arc.height + 16}
-                  rx={6}
-                  fill="transparent"
-                  stroke={FATE_THREAD_TOKENS.minimapFrame}
-                  strokeWidth={1}
-                  strokeDasharray="4 4"
-                />
-                <text
-                  x={8}
-                  y={arc.y + 14}
-                  fill="currentColor"
-                  className="text-ink-2 text-xs font-semibold"
-                >
-                  {t.fateThreads.arcLabel.replace('{index}', arc.label)}
-                </text>
-              </g>
-            ))}
+            {t.fateThreads.arcLabel.replace('{index}', arc.label)}
+          </div>
+        ))}
 
-            {/* ── Edges ── */}
-            {fateGraph.edges.map((edge) => {
-              const from = nodePosMap.get(edge.from);
-              if (!from) return null;
-
-              // Real chapters and ghost (never-written) branches both need a
-              // visible target, or the peek gesture is unreachable.
-              const anchor = resolveEdgeAnchor(edgeAnchors, fateGraph.edges, edge, EDGE_DIMS);
-              if (!anchor) return null;
-
-              const x1 = from.x + NODE_WIDTH / 2;
-              const y1 = from.y + NODE_HEIGHT / 2;
-              const x2 = anchor.x;
-              const y2 = anchor.y;
-
-              return (
-                <g key={`${edge.from}-${edge.to}`} data-edge>
-                  {/* Hit area for ghost edges */}
-                  {!edge.isChosen && (
-                    <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke="transparent"
-                      strokeWidth={16}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={t.fateThreads.peekEdgeLabel.replace('{from}', from.node.title)}
-                      className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      onClick={() => handleEdgeClick(edge)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleEdgeClick(edge);
-                        }
-                      }}
-                    />
-                  )}
-                  <line
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke={edge.isChosen ? FATE_THREAD_TOKENS.chosen : FATE_THREAD_TOKENS.inactive}
-                    strokeWidth={edge.isChosen ? 2.5 : 1.5}
-                    strokeDasharray={edge.isChosen ? undefined : '6 4'}
-                    strokeLinecap="round"
-                    className={
-                      edge.isChosen
-                        ? ''
-                        : 'cursor-pointer hover:stroke-ink transition-colors duration-fast motion-reduce:transition-none'
-                    }
-                    onClick={
-                      edge.isChosen
-                        ? undefined
-                        : () => handleEdgeClick(edge)
-                    }
-                  />
-                  {/* Arrowhead for chosen edges */}
-                  {edge.isChosen && (
-                    <polygon
-                      points={`${x2 - 5},${y2 - 8} ${x2},${y2} ${x2 + 5},${y2 - 8}`}
-                      fill={FATE_THREAD_TOKENS.chosen}
-                    />
-                  )}
-                </g>
-              );
-            })}
-
-            {/* ── Nodes ── */}
-            {layoutNodes.map((ln) => {
-              const isCurrent = ln.node.isCurrentPath;
-              const bgColor = isCurrent ? 'var(--accent-soft)' : 'var(--surface)';
-              const borderColor = isCurrent ? FATE_THREAD_TOKENS.current : FATE_THREAD_TOKENS.other;
-              const textColor = isCurrent ? FATE_THREAD_TOKENS.textCurrent : 'var(--ink)';
-              const subtitleColor = isCurrent ? FATE_THREAD_TOKENS.currentSub : FATE_THREAD_TOKENS.inactive;
-
-              const title = truncateLabel(ln.node.title, 28);
-              const summary = truncateLabel(ln.node.summary, 50);
-
-              return (
-                <g
-                  key={ln.node.id}
-                  data-node
-                  role="button"
-                  tabIndex={0}
-                  aria-label={t.fateThreads.nodeLabel.replace('{title}', ln.node.title)}
-                  className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  onClick={() => handleNodeClick(ln.node)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleNodeClick(ln.node);
-                    }
-                  }}
-                >
-                  <rect
-                    x={ln.x}
-                    y={ln.y}
-                    width={NODE_WIDTH}
-                    height={NODE_HEIGHT}
-                    rx={8}
-                    fill={bgColor}
-                    stroke={borderColor}
-                    strokeWidth={isCurrent ? 2 : 1}
-                    className="transition-colors duration-fast motion-reduce:transition-none hover:brightness-110"
-                  />
-                  <text
-                    x={ln.x + NODE_WIDTH / 2}
-                    y={ln.y + 24}
-                    textAnchor="middle"
-                    fill={textColor}
-                    className="text-xs font-semibold"
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {title}
-                  </text>
-                  {summary && (
-                    <text
-                      x={ln.x + NODE_WIDTH / 2}
-                      y={ln.y + 48}
-                      textAnchor="middle"
-                      fill={subtitleColor}
-                      className="text-[10px]"
-                      style={{ pointerEvents: 'none' }}
-                    >
-                      {summary}
-                    </text>
-                  )}
-                  {isCurrent && (
-                    <circle
-                      cx={ln.x + NODE_WIDTH - 12}
-                      cy={ln.y + 12}
-                      r={4}
-                      fill={FATE_THREAD_TOKENS.chosen}
-                      style={{ pointerEvents: 'none' }}
-                    />
-                  )}
-                </g>
-              );
-            })}
-          </g>
-        </svg>
-
-        {/* ── Zoom controls ── */}
-        <div className="absolute bottom-6 left-6 flex flex-col gap-2">
+        {/* ── Zoom controls (compact, like the map toolbar) ── */}
+        <div className="absolute bottom-6 left-6 flex flex-col gap-1.5">
           <button
             type="button"
-            onClick={zoomIn}
+            onClick={() => zoomBy(1.25)}
             aria-label={t.fateThreads.zoomIn}
-            className="min-h-[44px] min-w-[44px] p-2 rounded-lg bg-surface border border-line text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            title={t.fateThreads.zoomIn}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <ZoomIn size={18} aria-hidden="true" />
+            <ZoomIn size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
-            onClick={zoomOut}
+            onClick={() => zoomBy(0.8)}
             aria-label={t.fateThreads.zoomOut}
-            className="min-h-[44px] min-w-[44px] p-2 rounded-lg bg-surface border border-line text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            title={t.fateThreads.zoomOut}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <ZoomOut size={18} aria-hidden="true" />
+            <ZoomOut size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={fitToView}
             aria-label={t.fateThreads.fitToView}
-            className="min-h-[44px] min-w-[44px] p-2 rounded-lg bg-surface border border-line text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            title={t.fateThreads.fitToView}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Maximize2 size={18} aria-hidden="true" />
+            <Maximize2 size={15} aria-hidden="true" />
           </button>
-        </div>
-
-        {/* ── Minimap ── */}
-        <div className="absolute bottom-6 right-6 rounded-lg border border-line bg-surface overflow-hidden shadow-sm">
-          <svg
-            role="presentation"
-            aria-hidden="true"
-            focusable="false"
-            width={minimapWidth}
-            height={minimapHeight}
-            viewBox={`0 0 ${minimapWidth} ${minimapHeight}`}
-          >
-            <rect
-              x={0}
-              y={0}
-              width={minimapWidth}
-              height={minimapHeight}
-              fill="var(--surface-2)"
-            />
-            {/* All nodes */}
-            {layoutNodes.map((ln) => {
-              const mx = 8 + ln.x * minimapScale;
-              const my = 8 + ln.y * minimapScale;
-              const mw = NODE_WIDTH * minimapScale;
-              const mh = NODE_HEIGHT * minimapScale;
-              return (
-                <rect
-                  key={ln.node.id}
-                  x={mx}
-                  y={my}
-                  width={Math.max(mw, 1.5)}
-                  height={Math.max(mh, 1.5)}
-                  rx={1}
-                  fill={ln.node.isCurrentPath ? FATE_THREAD_TOKENS.current : FATE_THREAD_TOKENS.other}
-                  opacity={0.7}
-                />
-              );
-            })}
-            {/* Viewport indicator */}
-            {viewportSize.width > 0 && viewportSize.height > 0 && (
-              <rect
-                x={8 + (-panX / scale) * minimapScale}
-                y={8 + (-panY / scale) * minimapScale}
-                width={
-                  (viewportSize.width / scale) * minimapScale
-                }
-                height={
-                  (viewportSize.height / scale) * minimapScale
-                }
-                fill="none"
-                stroke={FATE_THREAD_TOKENS.chosen}
-                strokeWidth={1.5}
-                rx={2}
-              />
-            )}
-          </svg>
         </div>
 
         {/* Mobile legend (shown below sm breakpoint) */}
@@ -1041,5 +686,15 @@ export default function FateThreadsPage() {
         error={peekError}
       />
     </div>
+  );
+}
+
+/** React Flow needs its provider above any useReactFlow() call; the app
+ *  route mounts this wrapper (tests do too). */
+export default function FateThreadsPage() {
+  return (
+    <ReactFlowProvider>
+      <FateThreadsGraph />
+    </ReactFlowProvider>
   );
 }

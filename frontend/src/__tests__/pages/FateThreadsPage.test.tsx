@@ -13,6 +13,68 @@ import FateThreadsPage from '../../pages/FateThreadsPage';
  * "chưa đủ dữ liệu" with a route back to a real workspace.
  */
 
+/**
+ * The page renders a real @xyflow/react canvas in the app; under vitest the
+ * canvas internals (measures, portals) are replaced by a stand-in that keeps
+ * the contract the page relies on: nodes/edges render, fitView runs, and
+ * edge labels stay in the DOM so tests can click ghost branches.
+ */
+vi.mock('@xyflow/react', async () => {
+  const React = await import('react');
+  return {
+    ReactFlow: (props: Record<string, unknown>) =>
+      React.createElement(
+        'div',
+        { 'data-testid': 'rf-canvas' },
+        (props.nodes as Array<{ id: string; data?: Record<string, unknown> }>)?.map((n) =>
+          React.createElement(
+            'button',
+            {
+              key: n.id,
+              type: 'button',
+              'data-node-id': n.id,
+              onClick: () => (n.data as { onSelect?: (t: unknown) => void } | undefined)?.onSelect?.(n.data?.thread),
+            },
+            String((n.data as { thread?: { title?: string } } | undefined)?.thread?.title ?? n.id),
+          ) as React.ReactElement,
+        ),
+        (props.edges as Array<{ id: string; label?: string; data?: unknown }>)?.map((e) =>
+          e.label
+            ? React.createElement(
+                'span',
+                {
+                  key: e.id,
+                  'data-edge-id': e.id,
+                  role: 'button',
+                  tabIndex: 0,
+                  onClick: () =>
+                    (props.onEdgeClick as ((e: unknown, edge: unknown) => void) | undefined)?.(
+                      null,
+                      e,
+                    ),
+                },
+                String(e.label),
+              ) as React.ReactElement
+            : null,
+        ),
+        props.children as React.ReactNode,
+      ),
+    ReactFlowProvider: ({ children }: { children?: React.ReactNode }) =>
+      React.createElement(React.Fragment, null, children),
+    useReactFlow: () => ({
+      fitView: vi.fn(() => Promise.resolve(true)),
+      setViewport: vi.fn(() => Promise.resolve(true)),
+      getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      setCenter: vi.fn(() => Promise.resolve(true)),
+      getZoom: () => 1,
+      screenToFlowPosition: (p: { x: number; y: number }) => p,
+    }),
+    Background: () => null,
+    BackgroundVariant: { Dots: 'dots', Lines: 'lines' },
+    Position: { Left: 'left', Right: 'right', Top: 'top', Bottom: 'bottom' },
+  };
+});
+
 const hoisted = vi.hoisted(() => ({
   getThreads: vi.fn(),
   peekThread: vi.fn(),
@@ -96,10 +158,11 @@ describe('FateThreadsPage', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Bản Đồ Định Mệnh');
 
     // Clicking a node opens the detail drawer with the chapter's real title.
-    const node = document.querySelector('[data-node]')!;
+    // React Flow renders nodes as buttons (the custom fateNode card).
+    const node = await screen.findByRole('button', { name: /Bậc thềm đền/i });
     fireEvent.click(node);
     const drawer = await screen.findByRole('dialog');
-    // The title appears in both the drawer heading and the SVG node card.
+    // The title appears in both the drawer heading and the node card.
     expect(within(drawer).getAllByText('Bậc thềm đền').length).toBeGreaterThan(0);
   });
 
@@ -131,12 +194,10 @@ describe('FateThreadsPage', () => {
     renderPageAt('/play/p1/threads');
     await screen.findByRole('heading', { level: 1 });
 
-    // Ghost edges render a dashed stub; the chosen edge has no hit area, so
-    // the second [data-edge] group is the clickable ghost branch.
-    const edgeGroups = document.querySelectorAll('[data-edge]');
-    expect(edgeGroups.length).toBe(2);
-    const ghostLine = edgeGroups[1]!.querySelector('line')!;
-    fireEvent.click(ghostLine);
+    // Ghost edges render as labelled edge wrappers (the choice text); the
+    // chosen edge carries no label, so the labelled element is the ghost.
+    const edgeLabel = await screen.findByRole('button', { name: /Quay lại cổng/i });
+    fireEvent.click(edgeLabel);
 
     await waitFor(() =>
       expect(hoisted.peekThread).toHaveBeenCalledWith('p1', 'ch-0', 1, 'vi'),
@@ -150,8 +211,8 @@ describe('FateThreadsPage', () => {
     renderPageAt('/play/p1/threads');
     await screen.findByRole('heading', { level: 1 });
 
-    const edgeGroups = document.querySelectorAll('[data-edge]');
-    fireEvent.click(edgeGroups[1]!.querySelector('line')!);
+    const edgeLabel = await screen.findByRole('button', { name: /Quay lại cổng/i });
+    fireEvent.click(edgeLabel);
     const modal = await screen.findByRole('dialog');
     expect(modal).toHaveAttribute('aria-modal', 'true');
 
