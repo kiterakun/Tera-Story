@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Spinner } from '../design-system/Spinner';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useWorldStore } from '../stores/worldStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
@@ -29,8 +29,6 @@ import { getImageUrl } from '../utils/url';
 import { Badge, Button, Card, cn } from '../design-system';
 import { Input, Textarea } from '../design-system';
 import { Modal, ModalBody, ModalFooter } from '../design-system';
-import { WorldTabs } from '../components/world/WorldTabs';
-import { sectionId, tabFromHash, type WorldTabId } from '../components/world/worldTabs.contract';
 
 /**
  * Status colour comes from the semantic tokens now. The old map used raw
@@ -170,28 +168,9 @@ export default function WorldDetailPage() {
       ? shareUrlFor(shareInfo.token, window.location.origin)
       : '';
 
-  // W3-S03: the WorldContextBar tabs live in the shell, the panels live
-  // here. They used to share only a `#section-*` anchor that this page never
-  // rendered, so three of five tabs did nothing. The tab now comes from the
-  // URL hash (so the shell link still works and is shareable/bookmarkable)
-  // and falls back to overview. Read it from the router, not from
-  // `window.location`, so MemoryRouter (tests) and BrowserRouter (app) agree.
-  const location = useLocation();
-  const [activeTab, setActiveTab] = useState<WorldTabId>(() => tabFromHash(location.hash));
-
-  useEffect(() => {
-    setActiveTab(tabFromHash(location.hash));
-  }, [location.hash]);
-
-  const selectTab = (tab: WorldTabId) => {
-    setActiveTab(tab);
-    // Keep the URL as the source of context (navModel): the shell writes the
-    // same hash, so a reload lands on the same panel.
-    if (location.hash !== `#section-${tab}`) {
-      navigate({ hash: `#section-${tab}` }, { replace: true });
-    }
-    document.getElementById(sectionId(tab))?.focus({ preventScroll: true });
-  };
+  // Sections are stacked on one scroll page; the AppHeader segment links
+  // (#section-overview / #section-playthroughs) anchor-scroll to them.
+  // No in-page tab state: the URL hash is display-only here.
 
   useEffect(() => {
     if (id) {
@@ -539,17 +518,6 @@ export default function WorldDetailPage() {
           </div>
         </Card>
 
-        {/* Map summary — the multi-tier map customiser lives at
-            /worlds/:worldId/map/customize. */}
-        <Card variant="panel" className="p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-display text-ink">{t.worldDetail.mapCardTitle}</h2>
-            <Button href={`/worlds/${currentWorld._id}/map/customize`} variant="secondary" size="sm">
-              {t.worldDetail.openWorldMap}
-            </Button>
-          </div>
-          <p className="text-sm text-ink-2">{t.worldDetail.mapCardHint}</p>
-        </Card>
       </div>
 
       {/* Sidebar — world-level only */}
@@ -689,9 +657,6 @@ export default function WorldDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8">
-      {/* The "back to worlds" link is now owned by WorldContextBar; keeping a
-          second one here stacked two identical links on every world page. */}
-
       <header className="mb-6">
         <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
           {t.context.inWorld}
@@ -702,13 +667,13 @@ export default function WorldDetailPage() {
         </p>
       </header>
 
-      <WorldTabs
-        worldId={currentWorld._id}
-        active={activeTab}
-        onTabChange={selectTab}
-        overview={overviewPanel}
-        playthroughs={playthroughsPanel}
-      />
+      <section id="section-overview" className="scroll-mt-[calc(var(--shell-offset)+1rem)]">
+        {overviewPanel}
+      </section>
+
+      <section id="section-playthroughs" className="mt-10 scroll-mt-[calc(var(--shell-offset)+1rem)]">
+        {playthroughsPanel}
+      </section>
 
       {/* Create Playthrough Modal */}
       <Modal

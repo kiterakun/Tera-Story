@@ -20,7 +20,7 @@
  *      `tailwind.config.ts` if it should be a Tailwind utility.
  */
 
-/** Surface + semantic color tokens every theme must define (37 total). */
+/** Surface + semantic color tokens every theme must define (38 total). */
 export interface ThemeTokens {
   /* Surfaces */
   bg: string;
@@ -42,6 +42,8 @@ export interface ThemeTokens {
   'warning-soft': string;
   danger: string;
   'danger-soft': string;
+  /** Foreground ON solid danger surfaces (delete/destructive buttons) — tuned per theme for ≥4.5:1 on `danger`. */
+  'danger-ink': string;
   info: string;
   'info-soft': string;
   /* Highlight (romance / mentor / epic) + muted + overlay */

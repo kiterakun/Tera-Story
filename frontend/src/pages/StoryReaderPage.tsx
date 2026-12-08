@@ -10,7 +10,7 @@ import { useStoryStore } from '../stores/storyStore';
 import { useAuthStore } from '../stores/authStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
-import { Swords, Compass, ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
+import { Swords, ScrollText, Sparkles, Layers, RefreshCw } from 'lucide-react';
 import type { CombatEncounter, Relationship, ConsequenceSeed } from '../services/playthroughApi';
 import ChapterNav from '../components/ChapterNav';
 import { showSuccess, showError } from '../lib/toast';
@@ -831,20 +831,12 @@ export default function StoryReaderPage() {
   }
 
   return (
-    <div className="flex bg-bg min-h-[calc(100vh-4rem)] relative">
+    <div className="flex min-h-[calc(100dvh-var(--shell-offset))] bg-bg relative">
       {/* Desktop Left rail — Chapter Navigation (200px at 1440, DESIGN.md §3.1).
           Sticky + height-capped so long generated prose scrolls in the center
           only and never drags the rail down with it. */}
-      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0 sticky top-16 h-[calc(100vh-4rem)] self-start overflow-y-auto">
+      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0 sticky top-[var(--shell-offset)] self-start overflow-y-auto h-[calc(100dvh-var(--shell-offset))]">
         <h3 className="font-display text-sm text-ink mb-4 border-b border-line pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
-        
-        <button
-          onClick={() => navigate(`/playthroughs/${playthroughId}/map`)}
-          className="mb-4 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent hover:text-accent font-semibold text-sm transition-colors duration-fast ease-standard min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Compass size={16} aria-hidden="true" />
-          {t.map.title}
-        </button>
 
         <ChapterNav
           chapters={chapters}

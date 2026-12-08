@@ -51,6 +51,24 @@
   --swatch-moon-secondary: #D8BE86;
 }
 
+/* Shell heights — single source for sticky offsets across pages.
+   --shell-h is the 64px header row; the optional context segment row adds
+   2.75rem. The playthrough segment row is hidden on mobile (the bottom
+   MobileContextNav owns contextual navigation there), so its offset drops
+   back to just the header row below md. */
+:root {
+  --shell-h: 4rem;
+  --shell-offset: var(--shell-h);
+}
+[data-shell-context="true"] {
+  --shell-offset: calc(var(--shell-h) + 2.75rem);
+}
+@media (max-width: 767px) {
+  [data-shell-kind="playthrough"] {
+    --shell-offset: var(--shell-h);
+  }
+}
+
 /* ----- mist (default, light) ----- */
 :root,
 [data-theme="mist"] {
@@ -77,6 +95,11 @@
   --warning-soft: #F5EEDC;
   --danger: #A23E3E;
   --danger-soft: #F5E5E5;
+  --danger-ink: #FFFFFF;
+  --destructive: var(--danger);
+  --destructive-ink: var(--danger-ink);
+  --destructive-soft: var(--danger-soft);
+  --error: var(--danger);
   --info: #4B6A7A;
   --info-soft: #E5EDF1;
   --highlight: #8A5B86;
@@ -146,6 +169,11 @@
   --warning-soft: #3A3020;
   --danger: #E39A8B;
   --danger-soft: #3A2520;
+  --danger-ink: #2B2422;
+  --destructive: var(--danger);
+  --destructive-ink: var(--danger-ink);
+  --destructive-soft: var(--danger-soft);
+  --error: var(--danger);
   --info: #A9C1D0;
   --info-soft: #252F36;
   --highlight: #D3AEC7;
@@ -211,6 +239,11 @@
   --warning-soft: #F0E8D5;
   --danger: #9C4C42;
   --danger-soft: #F0E2DF;
+  --danger-ink: #FFFFFF;
+  --destructive: var(--danger);
+  --destructive-ink: var(--danger-ink);
+  --destructive-soft: var(--danger-soft);
+  --error: var(--danger);
   --info: #456770;
   --info-soft: #DCE6E9;
   --highlight: #785C80;
@@ -276,6 +309,11 @@
   --warning-soft: #2E2A1A;
   --danger: #E1A199;
   --danger-soft: #3A2220;
+  --danger-ink: #10201F;
+  --destructive: var(--danger);
+  --destructive-ink: var(--danger-ink);
+  --destructive-soft: var(--danger-soft);
+  --error: var(--danger);
   --info: #A7C5D0;
   --info-soft: #1E2E36;
   --highlight: #C6B4D8;

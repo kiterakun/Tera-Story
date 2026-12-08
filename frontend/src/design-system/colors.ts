@@ -232,6 +232,8 @@ export const NODE_GRAPH_COLORS = {
 
 export const ROLE = {
   danger:  { text: 'text-danger',  bg: 'bg-danger/10',  border: 'border-danger/30' },
+  // Destructive actions (delete/close-confirm) — same hue, action-oriented name.
+  destructive: { text: 'text-destructive', bg: 'bg-destructive-soft', border: 'border-destructive/40' },
   success: { text: 'text-success', bg: 'bg-success/10', border: 'border-success/30' },
   info:    { text: 'text-info',    bg: 'bg-info/10',    border: 'border-info/30' },
   warning: { text: 'text-warning', bg: 'bg-warning/10', border: 'border-warning/30' },

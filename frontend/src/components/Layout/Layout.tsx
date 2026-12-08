@@ -2,9 +2,8 @@
  * Layout — the authenticated app shell.
  *
  * Composition (DESIGN.md §3):
- *   TopNav (user-level)            → always
- *   WorldContextBar                → only when `worldId` ∈ useParams
- *   PlaythroughContextBar          → only when `playthroughId` ∈ useParams
+ *   AppHeader (ONE sticky header)   → always; row 2 = contextual segment
+ *                                      (world/playthrough) when in context
  *   MobileContextNav               → mobile + playthrough context only
  *   <main id="main-content">       → route content (extra bottom padding
  *                                    on mobile so the context bar never
@@ -17,9 +16,7 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from '../../i18n';
-import { TopNav } from './TopNav';
-import { WorldContextBar } from './WorldContextBar';
-import { PlaythroughContextBar } from './PlaythroughContextBar';
+import { AppHeader, type ShellContext } from './AppHeader';
 import { MobileContextNav } from './MobileContextNav';
 import { useWorldStore } from '../../stores/worldStore';
 
@@ -53,11 +50,20 @@ export function Layout({ children }: { children: ReactNode }) {
   const showWorldBar = Boolean(worldId) && !isWorldCreate;
   const showPlaythroughBar = Boolean(resolvedPlaythroughId);
   const showMobileContext = showPlaythroughBar;
+  const headerContext: ShellContext | null = showPlaythroughBar
+    ? { kind: 'playthrough', id: resolvedPlaythroughId! }
+    : showWorldBar
+      ? { kind: 'world', id: worldId!, title: worldName }
+      : null;
 
   if (location.pathname === '/share' || location.pathname.startsWith('/share/')) return <>{children}</>;
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
+    <div
+      data-shell-context={headerContext ? 'true' : undefined}
+      data-shell-kind={headerContext?.kind}
+      className="min-h-screen bg-bg text-ink"
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
@@ -65,14 +71,16 @@ export function Layout({ children }: { children: ReactNode }) {
         {t.layout.skipToContent}
       </a>
 
-      <TopNav />
+      <AppHeader context={headerContext} />
 
-      {showWorldBar && !showPlaythroughBar && <WorldContextBar key={`world-${worldId}`} worldId={worldId} worldName={worldName} />}
-      {showPlaythroughBar && (
-        <PlaythroughContextBar key={`pt-${resolvedPlaythroughId}`} playthroughId={resolvedPlaythroughId} worldId={worldId} />
-      )}
-
-      <main id="main-content" className={showMobileContext ? 'min-h-[calc(100vh-4rem)] pb-16' : 'min-h-[calc(100vh-4rem)]'}>
+      <main
+        id="main-content"
+        className={
+          showMobileContext
+            ? 'min-h-[calc(100dvh-var(--shell-offset))] pb-16'
+            : 'min-h-[calc(100dvh-var(--shell-offset))]'
+        }
+      >
         {children}
       </main>
 

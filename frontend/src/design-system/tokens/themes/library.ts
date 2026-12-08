@@ -25,6 +25,7 @@ export const library: ThemeTokens = {
   'warning-soft': '#F0E8D5',
   danger: '#9C4C42',
   'danger-soft': '#F0E2DF',
+  'danger-ink': '#FFFFFF',
   info: '#456770',
   'info-soft': '#DCE6E9',
 

@@ -5,9 +5,8 @@ import {
   useRef,
   useEffect,
 } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -626,23 +625,15 @@ export default function FateThreadsPage() {
   const fateGraph = graph;
   if (!fateGraph) return null;
 
-  // TopNav is h-16 (4rem) and /play/:id adds a PlaythroughContextBar (~4rem).
-  // On small screens the fixed MobileContextNav is accounted for by the
+  // Shell offset comes from --shell-offset (TopNav + context segment row);
+  // on small screens the fixed MobileContextNav is accounted for by the
   // shell's bottom padding, so the canvas flows with a min-height instead of
   // a hard viewport clamp. dvh keeps mobile browser chrome from cropping it.
   return (
-    <div className="flex flex-col min-h-[calc(100dvh-4rem)] md:h-[calc(100dvh-8rem)]">
+    <div className="flex flex-col min-h-[calc(100dvh-var(--shell-offset))] md:h-[calc(100dvh-var(--shell-offset))]">
       {/* ── Header ── */}
       <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-line bg-surface-2/60">
         <div className="flex items-center gap-3 min-w-0">
-          {/* W4-S02 / FE-02: a real route target, not history.back(). */}
-          <Link
-            to={resolveBackTarget(playthroughId)}
-            aria-label={t.fateThreads.back}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-ink-2 hover:text-ink hover:bg-surface transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <ArrowLeft size={20} aria-hidden="true" />
-          </Link>
           <h1 className="text-2xl font-display text-ink flex items-center gap-2">
             <GitBranch size={20} className="text-accent shrink-0" aria-hidden="true" />
             {t.fateThreads.title}

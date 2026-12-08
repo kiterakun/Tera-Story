@@ -1,20 +1,20 @@
 /**
- * ContextBar contract — the core of the new navigation model.
+ * Context navigation contract — the unified AppHeader model.
  *
- * Rules under test (Design/DESIGN.md §3, Plan/RISK_REGISTER.md §A):
- * 1. Context bars render ONLY when their param comes from `useParams`.
- * 2. Context tools never appear in the global TopNav.
- * 3. Sub-routes carry a working "back to context" link built from the
- *    real param (no `navigate(-1)` only path).
- * 4. World map and playthrough map are distinct, separately-labelled
- *    entries (MapPage serves both routes).
+ * Rules under test:
+ * 1. The shell header shows a contextual segment ONLY when Layout resolves
+ *    a world/playthrough id from the URL (passed as props — Layout sits
+ *    outside <Routes>, so useParams is empty in the shell).
+ * 2. Context tools never appear in the global nav row.
+ * 3. Every segment tab points at a real route (world map tab → customiser,
+ *    never the nonexistent /worlds/:id/map).
+ * 4. Mobile playthrough context lives in MobileContextNav (bottom bar).
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { WorldContextBar } from '../../../components/Layout/WorldContextBar';
-import { PlaythroughContextBar } from '../../../components/Layout/PlaythroughContextBar';
+import { AppHeader } from '../../../components/Layout/AppHeader';
 import { MobileContextNav } from '../../../components/Layout/MobileContextNav';
 import { Layout } from '../../../components/Layout/Layout';
 
@@ -61,106 +61,78 @@ function renderShellAt(path: string, routePath: string) {
   );
 }
 
-describe('WorldContextBar', () => {
-  it('renders when the URL carries a worldId', () => {
+describe('AppHeader — world context segment', () => {
+  it('renders the segment + world title when a world context is present', () => {
     renderAt('/worlds/world-1', '/worlds/:worldId', (
-      <WorldContextBar worldName="Vùng đất sau sương" />
+      <AppHeader context={{ kind: 'world', id: 'world-1', title: 'Vùng đất sau sương' }} />
     ));
-    expect(screen.getByTestId('world-context-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
     expect(screen.getByText('Vùng đất sau sương')).toBeInTheDocument();
   });
 
-  it('does NOT render without a worldId', () => {
-    renderAt('/worlds', '/worlds', <WorldContextBar worldName="Nope" />);
-    expect(screen.queryByTestId('world-context-bar')).not.toBeInTheDocument();
+  it('renders no segment without a context', () => {
+    renderAt('/worlds', '/worlds', <AppHeader context={null} />);
+    expect(screen.queryByTestId('context-segment')).not.toBeInTheDocument();
   });
 
-  it('links to the world-scoped map, not the playthrough map', () => {
-    renderAt('/worlds/world-1', '/worlds/:worldId', <WorldContextBar />);
+  it('world map tab goes to the customiser route', () => {
+    renderAt('/worlds/world-1', '/worlds/:worldId', (
+      <AppHeader context={{ kind: 'world', id: 'world-1', title: 'W' }} />
+    ));
     const link = screen.getByRole('link', { name: /bản đồ thế giới/i });
-    expect(link).toHaveAttribute('href', '/worlds/world-1/map');
+    expect(link).toHaveAttribute('href', '/worlds/world-1/map/customize');
   });
 
   it('offers a back link to the worlds hub', () => {
-    renderAt('/worlds/world-1', '/worlds/:worldId', <WorldContextBar />);
-    const back = screen
-      .getAllByRole('link')
-      .find((a) => a.getAttribute('href') === '/worlds');
-    // The back link keeps an accessible name via its <span> (label may be
-    // visually hidden on mobile, so match on href).
-    expect(back).toBeDefined();
+    renderAt('/worlds/world-1', '/worlds/:worldId', (
+      <AppHeader context={{ kind: 'world', id: 'world-1', title: 'W' }} />
+    ));
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs).toContain('/worlds');
   });
 
-  it('has a labeled region landmark', () => {
-    renderAt('/worlds/world-1', '/worlds/:worldId', <WorldContextBar />);
-    const region = screen.getByRole('region');
-    expect(region.getAttribute('aria-label')).toBeTruthy();
+  it('segment nav has an accessible name', () => {
+    renderAt('/worlds/world-1', '/worlds/:worldId', (
+      <AppHeader context={{ kind: 'world', id: 'world-1', title: 'W' }} />
+    ));
+    const navs = screen.getAllByRole('navigation');
+    expect(navs.some((n) => n.getAttribute('aria-label'))).toBe(true);
   });
 });
 
-describe('PlaythroughContextBar', () => {
-  it('renders when the URL carries a playthroughId', () => {
+describe('AppHeader — playthrough context segment', () => {
+  it('renders the segment + explicit title', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', (
-      <PlaythroughContextBar playthroughName="Lượt của Lan" worldId="world-1" />
+      <AppHeader context={{ kind: 'playthrough', id: 'pt-1', title: 'Lượt của Lan' }} />
     ));
-    expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
-    // The name appears twice: the "back to world" link label and the
-    // breadcrumb — both must use the real prop.
-    const names = screen.getAllByText('Lượt của Lan');
-    expect(names.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('does NOT render without a playthroughId', () => {
-    renderAt('/worlds', '/worlds', <PlaythroughContextBar playthroughName="Nope" />);
-    expect(screen.queryByTestId('playthrough-context-bar')).not.toBeInTheDocument();
-  });
-
-  it('links to the playthrough-scoped map, not the world map', () => {
-    renderAt('/play/pt-1', '/play/:playthroughId', (
-      <PlaythroughContextBar worldId="world-1" />
-    ));
-    const link = screen.getByRole('link', { name: /bản đồ lượt chơi/i });
-    expect(link).toHaveAttribute('href', '/playthroughs/pt-1/map');
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
+    expect(screen.getAllByText('Lượt của Lan').length).toBeGreaterThanOrEqual(1);
   });
 
   it('exposes every playthrough tool with a real href (no navigate(-1) only path)', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', (
-      <PlaythroughContextBar worldId="world-1" worldName="Rừng" />
+      <AppHeader context={{ kind: 'playthrough', id: 'pt-1' }} />
     ));
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/play/pt-1');
     expect(hrefs).toContain('/play/pt-1/threads');
     expect(hrefs).toContain('/chronicle/pt-1');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
-    // Back to world uses the real param, not history.
-    expect(hrefs).toContain('/worlds/world-1');
   });
 
   it('falls back to the store worldId so "back to world" never dead-ends', () => {
-    // No worldId prop — the bar must resolve it from the fetched playthrough.
-    renderAt('/play/pt-1', '/play/:playthroughId', <PlaythroughContextBar />);
+    renderAt('/play/pt-1', '/play/:playthroughId', (
+      <AppHeader context={{ kind: 'playthrough', id: 'pt-1' }} />
+    ));
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/worlds/world-store');
   });
 
-  it('prefers the prop worldId over the store value', () => {
+  it('reads the playthrough name from the store when no title prop is given', () => {
     renderAt('/play/pt-1', '/play/:playthroughId', (
-      <PlaythroughContextBar worldId="world-1" />
+      <AppHeader context={{ kind: 'playthrough', id: 'pt-1' }} />
     ));
-    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
-    expect(hrefs).toContain('/worlds/world-1');
-    expect(hrefs).not.toContain('/worlds/world-store');
-  });
-
-  it('reads the playthrough name from the store when the prop is absent', () => {
-    renderAt('/play/pt-1', '/play/:playthroughId', <PlaythroughContextBar />);
     expect(screen.getAllByText('Lượt từ store').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('has a labeled region landmark', () => {
-    renderAt('/play/pt-1', '/play/:playthroughId', <PlaythroughContextBar />);
-    const region = screen.getByRole('region');
-    expect(region.getAttribute('aria-label')).toBeTruthy();
   });
 });
 
@@ -185,29 +157,29 @@ describe('MobileContextNav', () => {
 });
 
 describe('Layout — context gating', () => {
-  it('renders no context bars on a user-level route', () => {
+  it('renders no context segment on a user-level route', () => {
     renderShellAt('/worlds', '/worlds');
-    expect(screen.queryByTestId('world-context-bar')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('playthrough-context-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('context-segment')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-context-nav')).not.toBeInTheDocument();
     expect(screen.getByText('content')).toBeInTheDocument();
   });
 
-  it('renders the world bar on a world route', () => {
+  it('renders the segment on a world route', () => {
     renderShellAt('/worlds/world-1', '/worlds/:worldId');
-    expect(screen.getByTestId('world-context-bar')).toBeInTheDocument();
-    expect(screen.queryByTestId('playthrough-context-bar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-context-nav')).not.toBeInTheDocument();
   });
 
-  it('renders the playthrough bar in the reader', () => {
+  it('renders segment + mobile nav in the reader', () => {
     renderShellAt('/play/pt-1', '/play/:playthroughId');
-    expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
     expect(screen.getByTestId('mobile-context-nav')).toBeInTheDocument();
   });
 
-  it('renders the bars in the real App composition (Layout OUTSIDE <Routes>)', () => {
+  it('renders the segment in the real App composition (Layout OUTSIDE <Routes>)', () => {
     // Regression: Layout sits outside <Routes> in App.tsx, so useParams is
-    // empty inside the bars — the shell must pass its URL-resolved ids as
-    // props or the mobile nav (and its Map button) never renders.
+    // empty inside the shell — Layout must pass its URL-resolved ids as
+    // props or the segment/mobile nav (and its Map button) never renders.
     render(
       <MemoryRouter initialEntries={['/play/pt-1']}>
         <Layout>
@@ -218,19 +190,19 @@ describe('Layout — context gating', () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId('mobile-context-nav')).toBeInTheDocument();
-    expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs).toContain('/playthroughs/pt-1/map');
   });
 
-  it('renders the playthrough bar on /chronicle/:playthroughId', () => {
+  it('renders the segment on /chronicle/:playthroughId', () => {
     renderShellAt('/chronicle/pt-1', '/chronicle/:playthroughId');
-    expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
   });
 
-  it('renders both bars on the playthrough map route', () => {
+  it('renders the segment on the playthrough map route', () => {
     renderShellAt('/playthroughs/pt-1/map', '/playthroughs/:playthroughId/map');
-    expect(screen.getByTestId('playthrough-context-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('context-segment')).toBeInTheDocument();
   });
 
   it('keeps a skip link to main content', () => {

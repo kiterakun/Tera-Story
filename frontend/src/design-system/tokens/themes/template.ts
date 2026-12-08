@@ -44,6 +44,7 @@ export const template: ThemeTokens = {
   'warning-soft': '__HEX__',
   danger: '__HEX__',
   'danger-soft': '__HEX__',
+  'danger-ink': '__HEX__',
   info: '__HEX__',
   'info-soft': '__HEX__',
 

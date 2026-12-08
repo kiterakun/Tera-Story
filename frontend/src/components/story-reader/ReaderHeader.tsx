@@ -45,7 +45,7 @@ export function ReaderHeader({
   return (
     <header
       aria-label={t.storyReader.storyNavigation}
-      className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-surface-2/85 backdrop-blur-md border-b border-line/50"
+      className="sticky top-[var(--shell-offset)] z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-surface-2/85 backdrop-blur-md border-b border-line/50"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-h-[44px]">
         {/* Mobile only — open chapter navigation drawer (desktop uses the left rail) */}

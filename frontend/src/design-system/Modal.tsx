@@ -155,7 +155,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-danger hover:bg-danger-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
             >
               <X className="w-5 h-5" />
             </button>
@@ -166,7 +166,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="absolute top-4 right-4 min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
+            className="absolute top-4 right-4 min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-danger hover:bg-danger-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>

@@ -109,16 +109,13 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     setWorld(true);
   });
 
-  it('renders the three world tabs and defaults to overview', () => {
+  it('renders stacked overview + playthroughs sections (no in-page tablist)', () => {
     renderWorldDetail();
 
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.length).toBe(3);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'World map' })).toBeInTheDocument();
-    // Characters and organizations are playthrough-scoped, not world tabs.
-    expect(screen.queryByRole('tab', { name: 'Characters' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Organizations' })).not.toBeInTheDocument();
+    // Stacked sections anchored for the shell segment links; no tablist.
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(document.getElementById('section-overview')).not.toBeNull();
+    expect(document.getElementById('section-playthroughs')).not.toBeNull();
   });
 
   it('shows only world-level data on the overview panel (no playthrough tools)', () => {
@@ -131,16 +128,10 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     expect(screen.queryByText(/echo/i)).not.toBeInTheDocument();
   });
 
-  it('labels the world map link "World map" so it never reads as the playthrough map', () => {
+  it('does not duplicate the world map entry in-page (the shell segment owns it)', () => {
     renderWorldDetail('/worlds/world-1', 'section-worldMap');
 
-    // The URL hash selects the panel, proving the shell tab now works.
-    const mapTab = document.getElementById('world-tab-worldMap');
-    expect(mapTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('link', { name: /Open world map/i })).toHaveAttribute(
-      'href',
-      '/worlds/world-1/map/customize',
-    );
+    expect(screen.queryByRole('link', { name: /Open world map/i })).not.toBeInTheDocument();
   });
 
   it('never fetches playthrough-scoped characters or organizations on the world page', () => {
@@ -157,19 +148,12 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     expect(listOrganizationsMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the playthrough list under the playthroughs tab', async () => {
+  it('keeps the playthrough list under the playthroughs section', async () => {
     listPlaythroughsMock.mockResolvedValue([
       { _id: 'pt-1', name: 'Adventure One', status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
     ]);
-    const { default: userEvent } = await import('@testing-library/user-event');
-    const user = userEvent.setup();
 
     renderWorldDetail();
-
-    // The tablist is a single landmark; scope the click to it so a second
-    // copy of the tab rendered by a hidden panel cannot be picked instead.
-    const tablist = screen.getAllByRole('tablist', { name: /World workspace/i })[0]!;
-    await user.click(within(tablist).getByRole('tab', { name: 'Playthroughs' }));
 
     await waitFor(() => {
       expect(listPlaythroughsMock).toHaveBeenCalledWith('world-1');
@@ -195,7 +179,6 @@ describe('WorldDetailPage world-scoped tabs (W3-S03)', () => {
     });
 
     renderWorldDetail();
-    await user.click(screen.getByRole('tab', { name: 'Playthroughs' }));
     await user.click(screen.getByRole('button', { name: /Start Journey/i }));
 
     const dialog = await screen.findByRole('dialog');

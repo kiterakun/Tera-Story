@@ -25,6 +25,7 @@ export const moon: ThemeTokens = {
   'warning-soft': '#2E2A1A',
   danger: '#E1A199',
   'danger-soft': '#3A2220',
+  'danger-ink': '#10201F',
   info: '#A7C5D0',
   'info-soft': '#1E2E36',
 

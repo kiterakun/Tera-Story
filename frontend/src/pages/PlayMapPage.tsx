@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Compass, RefreshCw } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { Compass, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { getPlaythrough } from '../services/playthroughApi';
 import { getMapTree, type MapNode } from '../services/mapApi';
@@ -77,15 +77,7 @@ export default function PlayMapPage() {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-10.5rem)] min-h-[520px] w-full max-w-[1600px] flex-col gap-3 px-3 py-4 animate-fade-in sm:h-[calc(100dvh-8rem)] sm:px-4">
-      <Link
-        to={`/play/${playthroughId}`}
-        className="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink transition-colors min-h-[44px]"
-      >
-        <ArrowLeft size={16} aria-hidden="true" />
-        {t.map.backToStory}
-      </Link>
-
+    <div className="mx-auto flex h-[calc(100dvh-var(--shell-offset))] min-h-[520px] w-full max-w-[1600px] flex-col gap-3 px-3 py-4 animate-fade-in sm:px-4">
       <header className="mb-1 shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

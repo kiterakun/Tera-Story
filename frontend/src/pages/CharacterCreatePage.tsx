@@ -629,7 +629,7 @@ export default function CharacterCreatePage() {
         </div>
 
         <aside aria-label={t.characterCreate.previewTitle} className="space-y-6">
-          <div className="hidden lg:block sticky top-24">{previewCursor}</div>
+          <div className="hidden lg:block sticky top-[calc(var(--shell-offset)+1.5rem)]">{previewCursor}</div>
         </aside>
       </div>
     </div>

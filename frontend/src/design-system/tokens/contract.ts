@@ -37,6 +37,7 @@ export const TOKEN_KEYS: readonly (keyof ThemeTokens)[] = [
   'warning-soft',
   'danger',
   'danger-soft',
+  'danger-ink',
   'info',
   'info-soft',
   'highlight',

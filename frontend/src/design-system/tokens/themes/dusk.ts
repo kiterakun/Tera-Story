@@ -25,6 +25,7 @@ export const dusk: ThemeTokens = {
   'warning-soft': '#3A3020',
   danger: '#E39A8B',
   'danger-soft': '#3A2520',
+  'danger-ink': '#2B2422',
   info: '#A9C1D0',
   'info-soft': '#252F36',
 

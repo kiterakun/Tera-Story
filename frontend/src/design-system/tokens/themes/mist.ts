@@ -25,6 +25,7 @@ export const mist: ThemeTokens = {
   'warning-soft': '#F5EEDC',
   danger: '#A23E3E',
   'danger-soft': '#F5E5E5',
+  'danger-ink': '#FFFFFF',
   info: '#4B6A7A',
   'info-soft': '#E5EDF1',
 

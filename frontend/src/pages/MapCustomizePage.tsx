@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { ArrowLeft, Compass, Save } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { Button, Card, Input } from '../design-system';
@@ -87,16 +87,6 @@ export default function MapCustomizePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-8 sm:py-12">
-      <nav className="mb-6">
-        <Link
-          to={`/worlds/${worldId}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-accent transition-colors duration-fast"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t.map.backToWorldDetail}
-        </Link>
-      </nav>
-
       <header className="mb-8">
         <p className="text-xs uppercase tracking-wider text-ink-2 mb-1">{t.map.customizeEyebrow}</p>
         <div className="flex items-center gap-3">

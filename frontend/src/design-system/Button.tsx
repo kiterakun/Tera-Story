@@ -39,7 +39,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
     'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink ' +
     'active:translate-y-px',
   danger:
-    'bg-danger text-accent-ink hover:bg-danger/90 shadow-sm ' +
+    'bg-danger text-danger-ink hover:bg-danger/90 shadow-sm ' +
     'active:translate-y-px',
   gold:
     'bg-rar-legendary text-accent-ink hover:bg-rar-legendary/90 shadow-sm ' +
