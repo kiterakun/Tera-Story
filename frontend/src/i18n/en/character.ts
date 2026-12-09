@@ -47,6 +47,7 @@ export default {
   },
   movement: {
     title: 'Travel capability',
+    aiManagedNote: 'Set by the story as events unfold (a mount, flight, teleport…) — not editable here.',
     note: 'How far this character can travel on the map in one move. The protagonist’s range decides which destinations the story can offer.',
     mode: 'Mode',
     range: 'Range',

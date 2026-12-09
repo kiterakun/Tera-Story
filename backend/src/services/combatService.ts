@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { CombatEncounter, ICombatEncounterDocument } from '../models/CombatEncounter';
 import { Character } from '../models/Character';
 import { updateStat } from './characterService';
-import { findHealthStat } from '../utils/entityStats';
+import { resolveHealthStat } from '../utils/entityStats';
+import { World } from '../models/World';
 import { checkAchievements } from './achievementService';
 import { addXp, XP_REWARDS } from './progressionService';
 import { emit } from './sseManager';
@@ -243,15 +244,31 @@ RULES:
     // Combat is over — drop any cached snapshot for this encounter so memory is
     // freed and a fresh snapshot is built if the chapter is ever resolved again.
     invalidateSnapshot(encounter.playthroughId.toString(), encounter.chapterId.toString());
+    const firstCombatant = encounter.combatants[0];
+    const firstChar = firstCombatant ? await Character.findById(firstCombatant.characterId).select('worldId').lean() : null;
+    const worldTemplates = firstChar
+      ? ((await World.findById(firstChar.worldId).select('resourceTemplates').lean())?.resourceTemplates ?? [])
+      : [];
     for (const combatant of encounter.combatants) {
       const char = await Character.findById(combatant.characterId).lean();
       if (!char) continue;
-      const hpStat = findHealthStat(char.dynamicStats);
+      const hpStat = resolveHealthStat(char.dynamicStats as Array<{ k: string; v: string | number | boolean; t: string; maxV?: number }>, worldTemplates as Array<{ key: string; type: string; max?: number }>);
       if (hpStat) {
         try {
-          await updateStat(char._id.toString(), hpStat.k, combatant.currentHp, userId);
+          // Sync BOTH current HP and the encounter cap (maxV for pools) so the
+          // sheet never clamps a combatant back to a stale ceiling. For
+          // number-type health stats maxV is ignored by updateStat.
+          await updateStat(char._id.toString(), hpStat.k, combatant.currentHp, userId, undefined, combatant.maxHp);
         } catch (syncErr) {
-          console.error(`[Combat] HP sync failed for "${combatant.name}":`, syncErr);
+          // The cap write can be rejected after the fact if the world template
+          // ceiling shrank mid-encounter. Current HP must still land — retry
+          // without the cap before giving up (never lose the whole sync).
+          console.error(`[Combat] HP sync (with cap) failed for "${combatant.name}":`, syncErr);
+          try {
+            await updateStat(char._id.toString(), hpStat.k, combatant.currentHp, userId);
+          } catch (retryErr) {
+            console.error(`[Combat] HP sync retry failed for "${combatant.name}":`, retryErr);
+          }
         }
       }
       // Defeated ENEMIES are dead on their sheets too (the protagonist is

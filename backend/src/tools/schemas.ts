@@ -131,6 +131,7 @@ export const initiateCombatOutput = z.discriminatedUnion('initiated', [
       }),
     ),
     availableActions: z.array(z.string()),
+    warnings: z.array(z.string()).optional(),
   }),
   z.object({ initiated: z.literal(false), error: z.string() }),
 ]);

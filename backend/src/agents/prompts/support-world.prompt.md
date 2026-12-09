@@ -119,7 +119,7 @@ Fields: `category` (string), `description` (string), `fields` (array). Each fiel
 
 ### resourceTemplates
 
-These define the stats/attributes that CHARACTERS will have. Design stats that create interesting gameplay decisions and reflect the genre. Generate a generous set covering the world's distinct mechanics — physical, mental, social, magical/technological, economic, status-based — rather than a minimal handful.
+These define the stats/attributes that CHARACTERS will have. Design stats that create interesting gameplay decisions and reflect the genre. Generate a generous set covering the world's distinct mechanics — physical, mental, social, magical/technological, economic, status-based — rather than a minimal handful. **HARD MINIMUM: at least 3 stats (never empty), including one health-like pool or number stat (e.g. "Sinh lực" / "Máu" in {{language}}) that combat reads as HP.**
 
 - **Key naming**: Use beautiful, human-readable names in **{{language}}** (titles/phrases, NOT codes like "hp" or "danger_level").
 - **displayFormat**: REQUIRED for all non-text, non-object stats. Use `{v}` as a placeholder for the value (e.g. pool `"{v} HP"`, number `"{v} credits"`, progress `"{v}% rep"`, enum `"Rank: {v}"` — invent formats that fit your stat).
@@ -134,7 +134,7 @@ These define the stats/attributes that CHARACTERS will have. Design stats that c
 
 ### specialItemTemplates
 
-Each category represents a type of special ability/technique/artifact. Create many thematically distinct categories, each with several fields that meaningfully differentiate its items.
+Each category represents a type of special ability/technique/artifact. Create many thematically distinct categories, each with several fields that meaningfully differentiate its items. **HARD MINIMUM: at least 3 categories (never empty), ideally 3-4.**
 
 - **Fields** help structure what information to track for each special item.
 - Use **"name"** for the field name (NOT "key").
@@ -146,7 +146,8 @@ Each category represents a type of special ability/technique/artifact. Create ma
 
 These define types of organizations (factions, guilds, kingdoms, cults, etc.) that create the political and social fabric of the world.
 
-- Create many organization types spanning the world's power landscape — political, military, economic, religious, criminal, scholarly, local/community… whatever this world genuinely has. Each type needs a clear description and several relevant default stats.
+- **HARD MINIMUM: at least 3 organization types (never empty), ideally 3-4, and every type MUST carry at least 2 defaultStats.**
+- Create organization types spanning the world's power landscape — political, military, economic, religious, criminal, scholarly, local/community… whatever this world genuinely has. Each type needs a clear description and several relevant default stats.
 - Stats should reflect what makes that type of organization powerful or vulnerable:
   - Military factions: troops, territory, morale
   - Trade guilds: wealth, trade routes, market share

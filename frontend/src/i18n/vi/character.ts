@@ -47,6 +47,7 @@ export default {
   },
   movement: {
     title: 'Khả năng di chuyển',
+    aiManagedNote: 'Do câu chuyện quyết định khi có diễn biến (ngựa, bay, dịch chuyển…) — không chỉnh tại đây.',
     note: 'Nhân vật này đi được bao xa trên bản đồ trong một lần di chuyển. Phạm vi của nhân vật chính quyết định những điểm đến mà câu chuyện có thể đề xuất.',
     mode: 'Cách di chuyển',
     range: 'Phạm vi',

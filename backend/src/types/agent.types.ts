@@ -160,6 +160,9 @@ export interface IWorldSnapshot {
     resource: IResourceTemplate[];
     locationResource: IResourceTemplate[];
     specialItemCategories: Array<{ category: string; description: string; fields: Array<{ name: string; type: string; options?: string[]; required?: boolean }> }>;
+    /** Organization type templates (type + its stat defaults) so the writer
+     *  can create/update organizations with legal types and stat keys. */
+    organizations: Array<{ type: string; description?: string; defaultStats: IResourceTemplate[] }>;
   };
   arc: {
     currentArcId?: string;
@@ -197,6 +200,7 @@ export interface IContextOutput {
   relevantPlotPoints: string[];
   resourceTemplates?: IResourceTemplate[];
   locationResourceTemplates?: IResourceTemplate[];
+  organizationTemplates?: Array<{ type: string; description?: string; defaultStats: IResourceTemplate[] }>;
   relationships: IRelationshipRef[];
   matureConsequences: IConsequenceSeedRef[];
   activeCombat: ICombatRef | null;

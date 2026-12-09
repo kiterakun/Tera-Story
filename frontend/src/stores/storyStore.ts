@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as playthroughApi from '../services/playthroughApi';
 import * as organizationApi from '../services/organizationApi';
 import type { Playthrough, Character, Arc, Item, SpecialItem, Organization } from '../services/playthroughApi';
-import type { World, SpecialItemTemplate, DynamicStat, CharacterMovement } from '@/types/entities';
+import type { World, SpecialItemTemplate, DynamicStat } from '@/types/entities';
 import * as worldApi from '../services/worldApi';
 
 interface StoryState {
@@ -27,8 +27,7 @@ interface StoryState {
   invalidateOrganizations: () => Promise<void>;
   addOrganization: (org: Organization) => void;
   updateOrganization: (org: Organization) => void;
-  createCharacter: (playthroughId: string, data: { name: string; description: string; role: 'protagonist' | 'npc'; background?: string; personality?: string; goals?: string; appearance?: string; dynamicStats?: DynamicStat[]; movement?: CharacterMovement }) => Promise<Character>;
-  updateCharacterMovement: (characterId: string, movement: CharacterMovement) => Promise<Character>;
+  createCharacter: (playthroughId: string, data: { name: string; description: string; role: 'protagonist' | 'npc'; background?: string; personality?: string; goals?: string; appearance?: string; dynamicStats?: DynamicStat[] }) => Promise<Character>;
   refreshAll: (playthroughId: string) => Promise<void>;
 }
 
@@ -190,14 +189,6 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       set({ isLoading: false });
       throw error;
     }
-  },
-
-  updateCharacterMovement: async (characterId: string, movement: CharacterMovement) => {
-    const updated = await playthroughApi.updateCharacter(characterId, { movement });
-    set((state) => ({
-      characters: state.characters.map((c) => (c._id === updated._id ? updated : c)),
-    }));
-    return updated;
   },
 
   refreshAll: async (playthroughId: string) => {

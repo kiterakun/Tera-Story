@@ -2,7 +2,6 @@ import { api } from './api';
 import type {
   Arc,
   Character,
-  CharacterMovement,
   CombatActionResponse,
   CombatEncounter,
   ConsequenceSeed,
@@ -69,17 +68,19 @@ export async function createCharacter(
     goals?: string;
     appearance?: string;
     dynamicStats?: DynamicStat[];
-    movement?: CharacterMovement;
   }
 ): Promise<Character> {
   const { data } = await api.post<{ character: Character }>(`/playthroughs/${playthroughId}/characters`, characterData);
   return data.character;
 }
 
-/** Update a character (currently used for travel capability edits). */
+/**
+ * Update a character's profile fields. Travel capability (`movement`) is
+ * AI-managed by the story and is intentionally not updatable from here.
+ */
 export async function updateCharacter(
   id: string,
-  updates: { movement?: CharacterMovement }
+  updates: { name?: string; description?: string; status?: string; background?: string; personality?: string; goals?: string; appearance?: string }
 ): Promise<Character> {
   const { data } = await api.put<{ character: Character }>(`/characters/${id}`, updates);
   return data.character;

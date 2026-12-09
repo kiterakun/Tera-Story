@@ -22,8 +22,12 @@ export function makeCreateItemTool(playthroughId: string, worldId: string, userI
         .enum(['common', 'uncommon', 'rare', 'epic', 'legendary'])
         .describe('The rarity tier of the item'),
       whyItMatters: z.string().min(12).describe('Short justification: how will the protagonist actually use/need this item in upcoming story?'),
+      properties: z
+        .record(z.string(), z.union([z.string(), z.number()]))
+        .optional()
+        .describe('Optional item properties set at creation (e.g. { "damage": 25, "material": "meteorite iron", "durability": 80 }). Pick only properties that are true of this item; omit for plain items.'),
     }),
-    execute: async ({ name, description, rarity }) => {
+    execute: async ({ name, description, rarity, properties }) => {
       // Gate 1 — markup evidence (name + rarity must match the prose token).
       if (chapterText !== undefined && !hasMarkupEvidence(chapterText, 'item', name, rarity)) {
         return validateToolOutput(
@@ -65,6 +69,7 @@ export function makeCreateItemTool(playthroughId: string, worldId: string, userI
         description,
         rarity,
         playthroughId,
+        ...(properties && Object.keys(properties).length > 0 ? { properties } : {}),
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 

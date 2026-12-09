@@ -2,12 +2,18 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { Organization } from '../models/Organization';
 import { World } from '../models/World';
-import { initializeOrganizationDynamicStats } from '../services/organizationService';
+import { buildSubsetStatsFromRecord } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
 import { createOrganizationOutput, validateToolOutput } from './schemas';
-import { mergeAiStatsWithTemplates } from '../utils/statMerge';
-import { DEFAULT_ORGANIZATION_STATS, validateEntityStats } from '../utils/entityStats';
+import { validateEntityStats } from '../utils/entityStats';
 import { findNormalizedDuplicate, hasMarkupEvidence } from './markupEvidence';
+
+/** Pool value shape: bare number = full strength (v = maxV), or {value,maxV}. */
+const aiStatValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.object({ value: z.union([z.string(), z.number()]), maxV: z.number().optional() }),
+]);
 
 /** Hard per-chapter ceiling (not a quota — most chapters found 0–1 factions). */
 export const MAX_NEW_ORGANIZATIONS_PER_CHAPTER = 2;
@@ -27,8 +33,8 @@ export function makeCreateOrganizationTool(
       type: z.string().describe('Type of organization (e.g., guild, kingdom, cult, faction, corporation, order)'),
       goals: z.string().optional().describe('The organization\'s goals and motivations'),
       structure: z.string().optional().describe('Organizational structure (hierarchy, leadership, ranks)'),
-      dynamicStats: z.record(z.string(), z.union([z.string(), z.number()])).optional().describe(
-        'An object mapping stat keys to values. For object type stats, use dot notation for nested children. For pool stats, the value is the CURRENT value; its current maximum starts at the template defaultValue (the template max is a hard ceiling, not the starting cap).'
+      dynamicStats: z.record(z.string(), aiStatValueSchema).optional().describe(
+        'OPTIONAL SUBSET of stat keys -> values from this organization TYPE template (see ORGANIZATION TEMPLATES). Only keys you send are stored; omit the rest. Dot notation for object children. For pools send a bare number (full strength) or { value, maxV }.'
       ),
       whyItMatters: z.string().min(12).describe('Short justification: how will this organization shape upcoming plot beyond this scene?'),
     }),
@@ -69,22 +75,34 @@ export function makeCreateOrganizationTool(
         }
       }
 
-      // Get default stats from world organization templates
-      const defaultStats = await initializeOrganizationDynamicStats(worldId, type);
+      // Resolve the world templates for this organization TYPE. When the
+      // world defines organization templates, the type MUST match one of
+      // them — reject instead of silently borrowing another type's stats.
+      const world = await World.findById(worldId).select('organizationTemplates').lean();
+      const orgTemplates = (world?.organizationTemplates ?? []) as Array<{
+        type: string;
+        defaultStats?: Array<{ key: string; type: string }>;
+      }>;
 
-      // Merge AI-provided values with defaults (dot-notation + template clamps).
-      let warnings: string[] = [];
-      if (aiStats && Object.keys(aiStats).length > 0) {
-        const world = await World.findById(worldId).select('organizationTemplates').lean();
-        const orgTemplates = world?.organizationTemplates ?? [];
-        const matched = orgTemplates.find((t) => t.type === type) ?? orgTemplates[0];
-        warnings = mergeAiStatsWithTemplates(
-          defaultStats,
-          (matched?.defaultStats ?? DEFAULT_ORGANIZATION_STATS) as Array<{ key: string; type: string }>,
-          aiStats,
-        ).warnings;
+      let matched: { type: string; defaultStats?: Array<{ key: string; type: string }> } | undefined;
+      if (orgTemplates.length > 0) {
+        matched = orgTemplates.find((t) => t.type === type);
+        if (!matched) {
+          return validateToolOutput(
+            { error: `Rejected: no organization template matches type "${type}". Copy the type EXACTLY from ORGANIZATION TEMPLATES. Available types: ${orgTemplates.map((t) => t.type).join(', ')}.` },
+            createOrganizationOutput,
+            'createOrganization',
+          );
+        }
       }
-      validateEntityStats(defaultStats, 'organization', name);
+
+      // SUBSET build against the matched type template (or no template at
+      // all): only keys the AI sent are stored, validated/clamped.
+      const { stats: subsetStats, warnings } = buildSubsetStatsFromRecord(
+        (matched?.defaultStats ?? []) as never,
+        (aiStats ?? null) as Record<string, unknown> | null,
+      );
+      validateEntityStats(subsetStats, 'organization', name);
 
       const organization = await Organization.create({
         name,
@@ -95,7 +113,7 @@ export function makeCreateOrganizationTool(
         userId,
         goals: goals || '',
         structure: structure || '',
-        dynamicStats: defaultStats,
+        dynamicStats: subsetStats,
         ...(chapterId ? { createdInChapterId: chapterId } : {}),
       });
 

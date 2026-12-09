@@ -47,7 +47,10 @@ function initStatFromTemplate(tpl: IResourceTemplateDocument): IDynamicStat {
 
 /**
  * Initialize dynamicStats for an organization from world organizationTemplates.
- * If orgType is provided, uses matching template; otherwise uses the first template.
+ * If orgType is provided, uses the MATCHING template only — never silently
+ * borrows another type's stats. Unknown types (or template-less worlds) fall
+ * back to the legacy default block. Kept for compatibility; the create tool
+ * itself now uses the subset builder (see buildSubsetStatsFromRecord).
  */
 export async function initializeOrganizationDynamicStats(
   worldId: string,
@@ -61,14 +64,11 @@ export async function initializeOrganizationDynamicStats(
 
   const templates = world.organizationTemplates;
   if (!templates || !Array.isArray(templates) || templates.length === 0) {
-    // No world organization templates — fall back to a complete default stat
-    // block so generated organizations always carry stats.
     return DEFAULT_ORGANIZATION_STATS.map((s) => ({ ...s }));
   }
 
-  // Find matching template by type, or use first
   const template = orgType
-    ? templates.find((t) => t.type === orgType) || templates[0]
+    ? templates.find((t) => t.type === orgType)
     : templates[0];
 
   if (!template || !template.defaultStats) {

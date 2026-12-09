@@ -84,20 +84,9 @@ const resourceTemplateSchema: z.ZodType<ResourceTemplateInput> = z.object({
 const organizationTemplateSchema = z.object({
   type: z.string().min(1),
   description: z.string().optional(),
-  defaultStats: z.array(resourceTemplateSchema).optional(),
-});
-
-const createWorldSchema = z.object({
-  name: z.string().min(1, 'Name is required').trim(),
-  description: z.string().optional(),
-  genre: z.enum(['fantasy', 'sci-fi', 'wuxia', 'modern', 'custom']),
-  imageUrl: z.string().url().optional(),
-  totalArea: z.number().positive().optional(),
-  areaUnit: z.string().min(1).optional(),
-  resourceTemplates: z.array(resourceTemplateSchema).optional(),
-  locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
-  organizationTemplates: z.array(organizationTemplateSchema).optional(),
-  mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']),
+  // Every organization type needs at least one stat — a type with an empty
+  // stat list would force every organization of that type to stat-less.
+  defaultStats: z.array(resourceTemplateSchema).min(1, 'Each organization template needs at least one default stat'),
 });
 
 const specialItemTemplateInputSchema = z.object({
@@ -115,6 +104,26 @@ const specialItemTemplateInputSchema = z.object({
     .optional(),
 });
 
+// A world MUST ship with all three template kinds (≥1 each): character stats,
+// organization types, and special-item categories. An empty kind left every
+// generated entity stat-less (or on global fallbacks). Professional worlds
+// will carry 3–4 of each kind; the hard floor is 1. `specialItemTemplates`
+// arrives alongside the body (its own collection), so it is validated here
+// and consumed by the create handler from the parsed data.
+const createWorldSchema = z.object({
+  name: z.string().min(1, 'Name is required').trim(),
+  description: z.string().optional(),
+  genre: z.enum(['fantasy', 'sci-fi', 'wuxia', 'modern', 'custom']),
+  imageUrl: z.string().url().optional(),
+  totalArea: z.number().positive().optional(),
+  areaUnit: z.string().min(1).optional(),
+  resourceTemplates: z.array(resourceTemplateSchema).min(1, 'A world needs at least one character stat template'),
+  locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
+  organizationTemplates: z.array(organizationTemplateSchema).min(1, 'A world needs at least one organization template'),
+  specialItemTemplates: z.array(specialItemTemplateInputSchema).min(1, 'A world needs at least one special-item template category'),
+  mapScale: z.enum(['multiverse', 'world', 'planet', 'super-continent']),
+});
+
 const updateWorldSchema = z.object({
   name: z.string().min(1).trim().optional(),
   description: z.string().optional(),
@@ -122,10 +131,12 @@ const updateWorldSchema = z.object({
   imageUrl: z.string().url().nullable().optional(),
   totalArea: z.number().positive().nullable().optional(),
   areaUnit: z.string().min(1).nullable().optional(),
-  resourceTemplates: z.array(resourceTemplateSchema).optional(),
+  // Updates may omit a kind, but sending one means sending a non-empty list —
+  // a world can never be edited back into a template-less state.
+  resourceTemplates: z.array(resourceTemplateSchema).min(1).optional(),
   locationResourceTemplates: z.array(resourceTemplateSchema).optional(),
-  organizationTemplates: z.array(organizationTemplateSchema).optional(),
-  specialItemTemplates: z.array(specialItemTemplateInputSchema).optional(),
+  organizationTemplates: z.array(organizationTemplateSchema).min(1).optional(),
+  specialItemTemplates: z.array(specialItemTemplateInputSchema).min(1).optional(),
 });
 
 // --- Routes ---
@@ -273,16 +284,16 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
       return;
     }
 
-    const { specialItemTemplates: sitData } = req.body;
-    const worldData = parsed.data;
+    const { specialItemTemplates: sitData, ...worldData } = parsed.data;
     const world = await World.create({
       ...worldData,
       userId,
     });
 
-    // If specialItemTemplates were sent alongside (from enrichWorld flow), create them
+    // Special-item templates are mandatory (≥1, enforced by the schema) and
+    // live in their own collection — create them alongside the world.
     if (Array.isArray(sitData) && sitData.length > 0) {
-      const templateDocs = sitData.map((t: { category: string; description?: string; fields?: unknown[] }) => ({
+      const templateDocs = sitData.map((t) => ({
         worldId: world._id,
         category: t.category,
         description: t.description || '',

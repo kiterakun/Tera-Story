@@ -39,6 +39,17 @@ export function useWorldCreateActions(draft: WorldDraftState) {
 
   const handleSubmit = useCallback(async (): Promise<{ world: World; customizeMap: boolean } | null> => {
     if (!draft.name.trim()) return null;
+    // Mirror the backend rule (all three template kinds ≥1) so a resumed or
+    // AI-filled draft never hits a bare 400 with no guidance.
+    const specialItemTemplates = draft.specialItemTemplates.filter((t) => t.category.trim());
+    const organizationTemplates = draft.organizationTemplates.filter(
+      (t) => t.type.trim() && (t.defaultStats?.length ?? 0) > 0,
+    );
+    const resources = draft.resources.filter((r) => r.key.trim());
+    if (resources.length === 0 || specialItemTemplates.length === 0 || organizationTemplates.length === 0) {
+      showError(t.toast.worldCreateFailed);
+      return null;
+    }
     setIsSubmitting(true);
     try {
       const { world: newWorld } = await createWorld({
@@ -48,9 +59,9 @@ export function useWorldCreateActions(draft: WorldDraftState) {
         ...(draft.totalArea ? { totalArea: draft.totalArea } : {}),
         ...(draft.areaUnit ? { areaUnit: draft.areaUnit } : {}),
         mapScale: draft.mapScale,
-        resourceTemplates: draft.resources,
-        specialItemTemplates: draft.specialItemTemplates.filter((t) => t.category.trim()),
-        organizationTemplates: draft.organizationTemplates.filter((t) => t.type.trim()),
+        resourceTemplates: resources,
+        specialItemTemplates,
+        organizationTemplates,
       });
       showSuccess(t.toast.worldCreated);
       // The world now exists — drop the persisted form draft so it is not

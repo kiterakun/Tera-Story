@@ -23,7 +23,7 @@
 
     <rule number="1" tool="createCharacter">createCharacter — ONLY for NEW, SIGNIFICANT characters carrying a [[char:Name]] markup token in the prose, that will have a recurring role or major impact on the plot. Do NOT create for background, minor, or unnamed characters (e.g., generic guards, villagers, random monsters and beasts, passers-by, one-scene figures) — and never for anyone without markup.</rule>
     <detail>Provide name (exactly as in the [[char:]] markup), description, role='npc', significance ('key' = recurring/distinctive, central to upcoming plot, gets a portrait; 'supporting' = genuine but lesser role, no portrait), and whyItMatters (why registration — not just prose mention — is warranted)</detail>
-    <detail>MUST provide dynamicStats with meaningful values based on the character's role and strength in the story</detail>
+    <detail>dynamicStats is a SUBSET: send ONLY the stats this character genuinely needs, with keys exactly as listed in RESOURCE TEMPLATES (dot-paths for object children, e.g. "equipment.weapon"). Stats you omit do not exist on this NPC — nothing is filled in with defaults. For pool stats send a bare number for a fresh uninjured character (current = cap = that number, clamped to the template ceiling) or { "value": N, "maxV": M } when entering already hurt. Enum stats MUST pick exactly one listed option; numbers must respect min/max. Unknown/invalid keys are dropped with a warning, so send them correctly the first time.</detail>
     <detail>NEVER create characters that already exist in EXISTING CHARACTERS</detail>
     <detail>KEEP ALL PROFILE FIELDS CONCISE — a short phrase or one sentence each, factual and clear. Do NOT write mini-stories or flowery prose.</detail>
     <detail>description: one short sentence on the defining trait. e.g. "A wiry merchant with ink-stained fingers who trades in rare manuscripts and secrets."</detail>
@@ -35,13 +35,13 @@
     <rule number="2" tool="createItem">createItem — ONLY for NEW, IMPORTANT items carrying a [[item:Name:rarity]] markup token (rarity must match the token) that the protagonist possesses and will use or that carry plot weight. Do NOT create for incidental objects (basic weapons picked up in passing, everyday tools, ordinary food, common loot with no future use); a common-rarity item the protagonist will actually rely on later MAY register.</rule>
     <detail>Items ALWAYS belong to the protagonist — only create an item the protagonist actually possesses. It goes straight into the protagonist's inventory; there is no separate owner to set.</detail>
     <detail>Provide whyItMatters: how the protagonist will actually use or need this item in upcoming story. Portraits are generated only from rare rarity up.</detail>
-    <detail>Provide name, description, rarity matching the [[item:Name:rarity]] markup used in the chapter</detail>
+    <detail>Provide name, description, rarity matching the [[item:Name:rarity]] markup used in the chapter, and STAMP `properties` now for traits true at creation (e.g. { "damage": 25, "material": "meteorite iron" }) — properties set later via updateItem are fine too, but creation-time truth belongs here.</detail>
     <detail>Write descriptions that make items feel legendary. Instead of "A powerful sword" → "A blade forged from meteorite iron, its edge never dulls. The crossguard is shaped like two ravens in flight, and ancient runes along the fuller glow faintly in moonlight — said to be a prayer against the Nameless Dark."</detail>
 
     <rule number="3" tool="createSpecialItem">createSpecialItem — ONLY for NEW, NOTABLE special abilities/skills/spells carrying a [[special:Name:rarity]] markup token (rarity must match), that change what the protagonist can do (a common-tier staple they will rely on qualifies; one-off tricks stay prose).</rule>
     <detail>Special items are the PROTAGONIST's own abilities/techniques — ONLY create one when the protagonist actually acquires or learns it. They live in the protagonist's inventory alongside regular items; there is no separate owner to set. Provide whyItMatters (how this changes what the protagonist can do); portraits only from rare rarity up.</detail>
-    <detail>The category MUST match one of the AVAILABLE SPECIAL ITEM CATEGORIES</detail>
-    <detail>Provide customFields matching the category's field definitions</detail>
+    <detail>The category MUST match one of the AVAILABLE SPECIAL ITEM CATEGORIES exactly (copy it character-for-character) — mismatches are REJECTED</detail>
+    <detail>Provide customFields matching the category's field definitions: every required field present, number fields numeric, enum fields exactly one listed option — invalid calls are REJECTED with the reason so you can resend corrected in a follow-up step</detail>
     <detail>Category name MUST be in the story's language</detail>
     <detail>Write descriptions that convey power and cost. Example: "A forbidden technique that converts the user's own life force into destructive energy. Each use permanently shortens the caster's lifespan, leaving silver streaks in their hair."</detail>
 
@@ -50,6 +50,8 @@
     <detail>Values must match data types: numbers for 'number'/'progress'/'pool' type, strings for 'text'/'enum' type</detail>
     <detail>For 'pool' type stats (e.g. HP, MP): you can update both 'value' (current) and 'maxV' (this character's CURRENT maximum/cap). The template's `max` in resourceTemplates is a HARD ceiling distinct from `maxV` — never raise `maxV` to it by default; only change `maxV` when the narrative permanently changes the cap (buffs/debuffs/growth).</detail>
     <detail>For 'object' type stats: use dot notation for nested children (e.g. "equipment.weapon" to update a weapon stat inside an equipment object)</detail>
+    <detail>updateStats may also set a template stat the character does not carry yet (an NPC subset sheet, or a template stat added later) — the stat is added from its template, then your value applied. Keys that match no template still fail: re-check the exact key (incl. dot-path children) in RESOURCE TEMPLATES.</detail>
+    <detail>NEVER updateStats a combatant's sheet HP after initiateCombat in the same chapter (encounter HP is authoritative until the fight ends), and never update HP for a continuing active combat.</detail>
     <stat-examples>
       <example>Character takes a serious wound in battle → HP drops from 85 to 40 (not just -5, reflect severity)</example>
       <example>Character trains intensely for weeks → Strength increases from 25 to 32 (gradual, earned growth)</example>
@@ -101,7 +103,7 @@
     <detail>Mark them as activated so they won't be repeated</detail>
 
     <rule number="9" tool="initiateCombat">initiateCombat — If a NEW combat encounter begins in this chapter:</rule>
-    <detail>Provide enemy combatants with HP based on their strength — a starving wolf (30 HP) vs. an ancient dragon (500 HP). Every enemy must be an EXISTING, living character; unresolved names fail the call.</detail>
+    <detail>You MUST declare currentHp and maxHp for the protagonist AND every enemy, copied from their sheets in EXISTING CHARACTERS (pool stats read "key=current/cap"; for number-type health stats the cap is the template max). If a combatant has NO health-like stat (marked HEALTH in RESOURCE TEMPLATES), estimate currentHp/maxHp from their role, strength and story circumstances — a starving wolf (30 HP) vs. an ancient dragon (500 HP); your numbers drive the encounter as-is. Characters created THIS chapter: declare the HP you gave them at creation. The backend reconciles pre-existing characters against their persisted sheets and corrects mismatches (reported in warnings) — so declare sheet values faithfully, don't invent. Every enemy must be an EXISTING, living character; unresolved names fail the call. After initiateCombat, NEVER updateStats sheet HP for anyone in this fight.</detail>
     <detail>Provide 3-6 available combat actions for the player, each feeling distinct and meaningful. Not just "Attack/Defend/Run" but creative options tied to the scene and character abilities</detail>
     <detail>Only initiate if the chapter describes the START of a fight. NEVER call it when an ACTIVE COMBAT block is already present — a continuing fight keeps its encounter and HP.</detail>
 
@@ -136,10 +138,10 @@
     <detail>Mandatory metrics have FIXED keys per tier (see CREATE above) — always supply meaningful values for exactly those keys and never invent new mandatory keys or tier ids. Areas are omitted for multiverse/world (unbounded).</detail>
 
     <rule number="15" tool="createOrganization">createOrganization — When the story introduces a NEW organization, faction, guild, kingdom, cult, or group:</rule>
-    <detail>Provide name, description, type (guild, kingdom, cult, faction, corporation, order, etc.)</detail>
+    <detail>Provide name, description, and a type copied EXACTLY from a type listed in ORGANIZATION TEMPLATES (guild, kingdom, cult, order… as listed there) — unknown types are REJECTED with the available list</detail>
     <detail>Write descriptions that convey the organization's soul: Instead of "A powerful guild" → "A network of spies and information brokers operating under the guise of a cartography guild. Their true maps chart not geography but the flow of secrets between the powerful."</detail>
     <detail>Include goals and structure if relevant to the story</detail>
-    <detail>Provide dynamicStats with meaningful values if the world has organization templates</detail>
+    <detail>dynamicStats is a SUBSET of THAT type's template stats (listed under ORGANIZATION TEMPLATES): send only the stats this organization needs, dot-paths for nested children, { value, maxV } for wounded pools. Omitted stats do not exist on it.</detail>
 
     <rule number="16" tool="updateOrganization">updateOrganization — When story events affect an existing organization:</rule>
     <detail>Power shifts, leadership changes, members joining/leaving, territory gained/lost</detail>

@@ -22,6 +22,11 @@ interface EnrichWorldResult {
     description: string;
     fields: Array<{ name: string; type: 'text' | 'number' | 'enum'; options?: string[] }>;
   }>;
+  organizationTemplates?: Array<{
+    type: string;
+    description?: string;
+    defaultStats: IResourceTemplate[];
+  }>;
 }
 
 interface EnrichCharacterResult {
@@ -41,19 +46,51 @@ export async function enrichWorld(
   mapScale?: string,
   providerOptions?: AgentProviderOptions
 ): Promise<EnrichWorldResult> {
-  const result = streamText({
-    model,
-    providerOptions,
-    system: renderPrompt('support-world.prompt.md', {
-      language,
-      mapScale: mapScale || 'not chosen yet (you must suggest the most fitting one)',
-    }),
-    prompt: description,
-    temperature: 0.7,
+  const system = renderPrompt('support-world.prompt.md', {
+    language,
+    mapScale: mapScale || 'not chosen yet (you must suggest the most fitting one)',
   });
 
-  const text = await result.text;
-  return extractJson<EnrichWorldResult>(text);
+  const runOnce = async (prompt: string): Promise<EnrichWorldResult> => {
+    const result = streamText({
+      model,
+      providerOptions,
+      system,
+      prompt,
+      temperature: 0.7,
+    });
+    const text = await result.text;
+    return extractJson<EnrichWorldResult>(text);
+  };
+
+  // A world must ship with all three template kinds (≥1 each, ideally 3–4).
+  // If the first answer comes back with an empty kind, retry ONCE with an
+  // explicit correction request instead of handing the wizard a world the
+  // create-world endpoint will (correctly) refuse.
+  const isComplete = (r: EnrichWorldResult): boolean =>
+    Array.isArray(r.resourceTemplates) && r.resourceTemplates.length > 0 &&
+    Array.isArray(r.organizationTemplates) && r.organizationTemplates.length > 0 &&
+    r.organizationTemplates.every((t) => Array.isArray(t.defaultStats) && t.defaultStats.length > 0) &&
+    Array.isArray(r.specialItemTemplates) && r.specialItemTemplates.length > 0;
+
+  const first = await runOnce(description);
+  if (isComplete(first)) return first;
+
+  const missing: string[] = [];
+  if (!Array.isArray(first.resourceTemplates) || first.resourceTemplates.length === 0) missing.push('resourceTemplates (character stats)');
+  if (!Array.isArray(first.organizationTemplates) || first.organizationTemplates.length === 0) {
+    missing.push('organizationTemplates (each with at least one default stat)');
+  } else if (!first.organizationTemplates.every((t) => Array.isArray(t.defaultStats) && t.defaultStats.length > 0)) {
+    // Orgs exist but at least one carries no stats — the previous check only
+    // covered the empty-array case and could leave this list empty.
+    missing.push('organizationTemplates.defaultStats (every organization type needs at least one default stat)');
+  }
+  if (!Array.isArray(first.specialItemTemplates) || first.specialItemTemplates.length === 0) missing.push('specialItemTemplates (ability categories)');
+
+  const second = await runOnce(
+    `${description}\n\n=== CORRECTION REQUIRED ===\nYour previous answer left these template kinds empty: ${missing.join(', ')}. Regenerate the FULL world JSON, this time including at least 1 (ideally 3-4) entries for EVERY template kind: resourceTemplates, organizationTemplates (each with >=1 defaultStats), specialItemTemplates. Never return an empty array for any of them.`,
+  );
+  return second;
 }
 
 export async function enrichCharacter(

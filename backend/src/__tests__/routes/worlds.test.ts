@@ -6,7 +6,7 @@ vi.mock('../../services/imageService', () => ({
 }));
 
 import { app } from '../../index';
-import { registerAndGetAgent } from '../helpers';
+import { registerAndGetAgent, minimalWorldPayload } from '../helpers';
 import { User } from '../../models/User';
 
 describe('Worlds routes', () => {
@@ -23,7 +23,7 @@ describe('Worlds routes', () => {
   it('POST /api/worlds creates a world', async () => {
     const res = await agent
       .post('/api/worlds')
-      .send({ name: 'Middle-earth', genre: 'fantasy', mapScale: 'world', description: 'A fantasy realm' });
+      .send({ name: 'Middle-earth', genre: 'fantasy', mapScale: 'world', description: 'A fantasy realm', ...minimalWorldPayload() });
 
     expect(res.status).toBe(201);
     expect(res.body.world).toMatchObject({ name: 'Middle-earth', genre: 'fantasy' });
@@ -50,6 +50,9 @@ describe('Worlds routes', () => {
             type: 'Guild',
             defaultStats: [{ key: 'Khẩu hiệu', type: 'text', defaultValue: 'Công bằng' }],
           },
+        ],
+        specialItemTemplates: [
+          { category: 'Technique', description: 'Test techniques', fields: [{ name: 'Power', type: 'number', required: true }] },
         ],
       });
 
@@ -85,7 +88,7 @@ describe('Worlds routes', () => {
   });
 
   it('GET /api/worlds lists user worlds', async () => {
-    await agent.post('/api/worlds').send({ name: 'Arda', genre: 'fantasy', mapScale: 'world' });
+    await agent.post('/api/worlds').send({ name: 'Arda', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
 
     const res = await agent.get('/api/worlds');
 
@@ -98,7 +101,7 @@ describe('Worlds routes', () => {
   it('GET /api/worlds/:id returns world by ID', async () => {
     const create = await agent
       .post('/api/worlds')
-      .send({ name: 'Narnia', genre: 'fantasy', mapScale: 'world' });
+      .send({ name: 'Narnia', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
 
     const res = await agent.get(`/api/worlds/${create.body.world._id}`);
 
@@ -116,7 +119,7 @@ describe('Worlds routes', () => {
   it('PUT /api/worlds/:id updates world', async () => {
     const create = await agent
       .post('/api/worlds')
-      .send({ name: 'Azeroth', genre: 'fantasy', mapScale: 'world' });
+      .send({ name: 'Azeroth', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
 
     const res = await agent
       .put(`/api/worlds/${create.body.world._id}`)
@@ -138,7 +141,7 @@ describe('Worlds routes', () => {
   it('DELETE /api/worlds/:id deletes world', async () => {
     const create = await agent
       .post('/api/worlds')
-      .send({ name: 'Cybertron', genre: 'sci-fi', mapScale: 'world' });
+      .send({ name: 'Cybertron', genre: 'sci-fi', mapScale: 'world', ...minimalWorldPayload() });
 
     const res = await agent.delete(`/api/worlds/${create.body.world._id}`);
 
@@ -151,6 +154,21 @@ describe('Worlds routes', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('World not found');
+  });
+
+  it('POST /api/worlds rejects a world missing any template kind (all three are mandatory)', async () => {
+    const base = { name: 'HalfBaked', genre: 'fantasy', mapScale: 'world' };
+    const variants: Array<Record<string, unknown>> = [
+      { ...base, ...minimalWorldPayload(), resourceTemplates: [] },
+      { ...base, ...minimalWorldPayload(), organizationTemplates: [] },
+      { ...base, ...minimalWorldPayload(), specialItemTemplates: [] },
+      { ...base }, // nothing at all
+    ];
+    for (const body of variants) {
+      const res = await agent.post('/api/worlds').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Validation failed');
+    }
   });
 
   it('rejects unauthenticated requests with 401', async () => {

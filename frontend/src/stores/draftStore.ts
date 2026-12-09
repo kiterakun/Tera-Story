@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { CharacterMovement } from '../types/entities';
+
 
 /**
  * useDraftStore — local autosave/draft for long forms and freeform
@@ -53,8 +53,6 @@ export interface CharacterDraft {
   /** Optional so older persisted drafts (pre-goals) still restore. */
   goals?: string;
   appearance: string;
-  /** Travel capability chosen on the create form. Optional for older drafts. */
-  movement?: CharacterMovement;
   step: number;
   /**
    * The playthrough + world this form was opened in. Optional so older

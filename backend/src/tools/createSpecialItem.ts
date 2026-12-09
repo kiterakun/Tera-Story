@@ -81,62 +81,69 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         return validateToolOutput({ error: 'Playthrough not found' }, createSpecialItemOutput, 'createSpecialItem');
       }
 
-      // 2. Validate category against SpecialItemTemplate
+      // 2. Validate category against SpecialItemTemplate — REJECT on mismatch
+      // (previously persisted an orphan with raw, unvalidated customFields).
       const template = await SpecialItemTemplate.findOne({
         worldId: playthrough.worldId,
         category,
       }).lean();
 
-      let templateId: string | undefined;
-      const warnings: string[] = [];
-      if (template) {
-        templateId = template._id.toString();
-      } else {
-        // Creation still proceeds (the story needs the entity), but the
-        // unmatched category is reported so the model can correct it instead
-        // of the orphan going unnoticed.
-        warnings.push(`No special-item template matches category "${category}" — copy the category EXACTLY from AVAILABLE SPECIAL ITEM CATEGORIES.`);
+      if (!template) {
+        const available = await SpecialItemTemplate.find({ worldId: playthrough.worldId }).select('category').lean();
+        const list = available.map((t) => t.category).join(', ') || '(none defined)';
+        return validateToolOutput(
+          { error: `Rejected: no special-item template matches category "${category}". Copy the category EXACTLY from AVAILABLE SPECIAL ITEM CATEGORIES. Available: ${list}.` },
+          createSpecialItemOutput,
+          'createSpecialItem',
+        );
       }
 
-      // 3. Build validated customFields from template definition
-      let finalCustomFields: Record<string, unknown> = {};
-      if (template && template.fields && template.fields.length > 0) {
-        for (const fieldDef of template.fields) {
-          const val = customFields?.[fieldDef.name];
-          if (val !== undefined) {
-            // Type coercion based on field type
-            if (fieldDef.type === 'number') {
-              const num = Number(val);
-              if (Number.isNaN(num)) warnings.push(`Field "${fieldDef.name}" needs a number — set to 0.`);
-              finalCustomFields[fieldDef.name] = Number.isNaN(num) ? 0 : num;
-            } else if (fieldDef.type === 'enum' && fieldDef.options && fieldDef.options.length > 0) {
-              if (fieldDef.options.includes(String(val))) {
-                finalCustomFields[fieldDef.name] = String(val);
-              } else {
-                warnings.push(`Field "${fieldDef.name}" value "${String(val)}" is not one of: ${fieldDef.options.join(', ')} — set to "${fieldDef.options[0]}".`);
-                finalCustomFields[fieldDef.name] = fieldDef.options[0];
-              }
+      const templateId = template._id.toString();
+      const warnings: string[] = [];
+
+      // 3. Build validated customFields from template definition — REJECT when
+      // a required field is missing, a number field is non-numeric, or an enum
+      // value is outside its options (previously silently defaulted, hiding
+      // the model's error). Unknown keys are dropped with a warning.
+      const problems: string[] = [];
+      const finalCustomFields: Record<string, unknown> = {};
+      const fieldDefs = template.fields ?? [];
+      for (const fieldDef of fieldDefs) {
+        const val = customFields?.[fieldDef.name];
+        if (val !== undefined) {
+          if (fieldDef.type === 'number') {
+            const num = Number(val);
+            if (Number.isNaN(num)) {
+              problems.push(`field "${fieldDef.name}" must be a number (got "${String(val)}")`);
             } else {
+              finalCustomFields[fieldDef.name] = num;
+            }
+          } else if (fieldDef.type === 'enum' && fieldDef.options && fieldDef.options.length > 0) {
+            if (fieldDef.options.includes(String(val))) {
               finalCustomFields[fieldDef.name] = String(val);
+            } else {
+              problems.push(`field "${fieldDef.name}" value "${String(val)}" is not one of: ${fieldDef.options.join(', ')}`);
             }
-          } else if (fieldDef.required) {
-            // Fill required fields with defaults
-            if (fieldDef.type === 'number') finalCustomFields[fieldDef.name] = 0;
-            else if (fieldDef.type === 'enum' && fieldDef.options?.length) finalCustomFields[fieldDef.name] = fieldDef.options[0];
-            else finalCustomFields[fieldDef.name] = '';
+          } else {
+            finalCustomFields[fieldDef.name] = String(val);
+          }
+        } else if (fieldDef.required) {
+          problems.push(`required field "${fieldDef.name}" is missing${fieldDef.options?.length ? ` (one of: ${fieldDef.options.join(', ')})` : ''}`);
+        }
+      }
+      if (problems.length > 0) {
+        return validateToolOutput(
+          { error: `Rejected: invalid customFields for category "${category}" — ${problems.join('; ')}. Resend with corrected customFields.` },
+          createSpecialItemOutput,
+          'createSpecialItem',
+        );
+      }
+      if (customFields) {
+        for (const k of Object.keys(customFields)) {
+          if (!(k in finalCustomFields) && !fieldDefs.some((f) => f.name === k)) {
+            warnings.push(`Field "${k}" is not defined by the "${category}" template — dropped.`);
           }
         }
-        // Keys the template does not define are DROPPED (previously copied in
-        // unchecked, persisting invisible junk fields).
-        if (customFields) {
-          for (const k of Object.keys(customFields)) {
-            if (!(k in finalCustomFields)) {
-              warnings.push(`Field "${k}" is not defined by the "${category}" template — dropped.`);
-            }
-          }
-        }
-      } else {
-        finalCustomFields = customFields ?? {};
       }
 
       // 4. Create SpecialItem with templateId FK and validated customFields

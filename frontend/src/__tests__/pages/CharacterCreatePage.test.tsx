@@ -318,19 +318,18 @@ describe('CharacterCreatePage (W3-S05)', () => {
     expect(within(preview).getByText('No templates yet.')).toBeInTheDocument();
   });
 
-  it('submits the chosen travel capability with the character', async () => {
+  it('never sends travel capability — movement is AI-managed and read-only here', async () => {
     renderPage();
+    // No hand-editable movement controls exist on the form any more.
+    expect(screen.queryByLabelText('Mode')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Range')).not.toBeInTheDocument();
+
     fireEvent.change(nameField(), { target: { value: 'Elara Vance' } });
-    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'flight' } });
-    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '50' } });
-    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'dặm' } });
-    fireEvent.change(screen.getByLabelText('Conditions'), { target: { value: 'calm wind' } });
     fireEvent.click(screen.getByRole('button', { name: 'Forge Character' }));
 
     await vi.waitFor(() => expect(mocks.createCharacter).toHaveBeenCalled());
-    expect(mocks.createCharacter.mock.calls[0]![1]).toMatchObject({
-      movement: { mode: 'flight', range: 50, unit: 'dặm', conditions: 'calm wind' },
-    });
+    const payload = mocks.createCharacter.mock.calls[0]![1] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('movement');
   });
 
   it('saves the draft with the playthrough it belongs to', () => {

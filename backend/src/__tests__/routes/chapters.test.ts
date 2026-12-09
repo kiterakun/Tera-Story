@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { app } from '../../index';
-import { registerAndGetAgent } from '../helpers';
+import { registerAndGetAgent, minimalWorldPayload } from '../helpers';
 import { Arc } from '../../models/Arc';
 import { Chapter } from '../../models/Chapter';
 import { Character } from '../../models/Character';
@@ -28,7 +28,7 @@ describe('Chapters routes', () => {
     agent = await registerAndGetAgent({ username: 'chaptertester', email: 'chapter@test.com' });
     const user = await User.findOne({ email: 'chapter@test.com' }).orFail();
     userId = String(user._id);
-    const w = await agent.post('/api/worlds').send({ name: 'ChapterWorld', genre: 'fantasy', mapScale: 'world' });
+    const w = await agent.post('/api/worlds').send({ name: 'ChapterWorld', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
     worldId = w.body.world._id;
     const pt = await agent
       .post(`/api/worlds/${w.body.world._id}/playthroughs`)

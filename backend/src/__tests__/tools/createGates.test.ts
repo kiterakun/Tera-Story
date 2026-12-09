@@ -13,6 +13,7 @@ import { Item } from '../../models/Item';
 import { Organization } from '../../models/Organization';
 import { Playthrough } from '../../models/Playthrough';
 import { SpecialItem } from '../../models/SpecialItem';
+import { SpecialItemTemplate } from '../../models/SpecialItemTemplate';
 import { World } from '../../models/World';
 
 const WHY = 'Recurring figure who will shape upcoming chapters';
@@ -33,6 +34,13 @@ describe('creator tool gates (markup evidence, budgets, rarity floor, image thre
     worldId = world._id.toString();
     const pt = await Playthrough.create({ name: 'Gate Run', worldId: world._id, userId });
     playthroughId = pt._id.toString();
+    // Special-item creation now rejects unknown categories — seed a template.
+    await SpecialItemTemplate.create({
+      worldId: world._id,
+      category: 'Technique',
+      description: 'Test techniques',
+      fields: [{ name: 'Power', type: 'number' }],
+    });
   });
 
   it('rejects a character with no [[char:]] markup in the prose', async () => {

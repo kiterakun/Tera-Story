@@ -1,4 +1,5 @@
 import { World } from '../../models/World';
+import { SpecialItemTemplate } from '../../models/SpecialItemTemplate';
 import { Playthrough } from '../../models/Playthrough';
 import { Arc } from '../../models/Arc';
 import { Chapter } from '../../models/Chapter';
@@ -27,10 +28,59 @@ export async function seedDemoWorldGraph(): Promise<void> {
         genre: 'fantasy',
         mapScale: 'world',
         userId: DEMO_USERS.demo,
-        resourceTemplates: [],
+        resourceTemplates: [
+          { key: 'Sinh lực', type: 'pool', min: 0, max: 1000, defaultValue: 100, displayFormat: '{v} HP' },
+          { key: 'Sức mạnh', type: 'number', min: 0, max: 100, defaultValue: 10, displayFormat: '{v}' },
+          { key: 'Chức danh', type: 'text', defaultValue: 'Lữ khách' },
+        ],
         locationResourceTemplates: [],
-        organizationTemplates: [],
+        organizationTemplates: [
+          {
+            type: 'guild',
+            description: 'Thương hội và bang hội nghề nghiệp',
+            defaultStats: [
+              { key: 'Ảnh hưởng', type: 'number', min: 0, max: 100, defaultValue: 10, displayFormat: '{v}' },
+              { key: 'Tài sản', type: 'number', min: 0, max: 100, defaultValue: 10, displayFormat: '{v}' },
+            ],
+          },
+          {
+            type: 'kingdom',
+            description: 'Vương quốc và triều đình',
+            defaultStats: [
+              { key: 'Quân lực', type: 'number', min: 0, max: 100, defaultValue: 10, displayFormat: '{v}' },
+              { key: 'Uy tín', type: 'number', min: 0, max: 100, defaultValue: 10, displayFormat: '{v}' },
+            ],
+          },
+          {
+            type: 'cult',
+            description: 'Giáo phái và hội kín',
+            defaultStats: [
+              { key: 'Tín đồ', type: 'number', min: 0, max: 100, defaultValue: 5, displayFormat: '{v}' },
+              { key: 'Bí mật', type: 'number', min: 0, max: 100, defaultValue: 5, displayFormat: '{v}' },
+            ],
+          },
+        ],
         deletedAt: null,
+      },
+      $setOnInsert: { createdAt: now },
+    },
+    { upsert: true },
+  );
+
+  // The demo world must satisfy the mandatory-template rule for all three
+  // kinds — without a special-item category every createSpecialItem call
+  // would reject ("none defined") and world editing would stay blocked.
+  await SpecialItemTemplate.updateOne(
+    { worldId: DEMO_WORLD, category: 'Kỹ pháp' },
+    {
+      $set: {
+        worldId: DEMO_WORLD,
+        category: 'Kỹ pháp',
+        description: 'Chiêu thức và kỹ năng đặc biệt',
+        fields: [
+          { name: 'Sát thương', type: 'number', required: true },
+          { name: 'Cấp', type: 'enum', options: ['Cấp 1', 'Cấp 2', 'Cấp 3'], required: true },
+        ],
       },
       $setOnInsert: { createdAt: now },
     },

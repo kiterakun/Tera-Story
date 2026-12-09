@@ -8,7 +8,7 @@ vi.mock('../../services/imageService', () => ({
 import { queueImageGeneration } from '../../services/imageService';
 
 import { app } from '../../index';
-import { registerAndGetAgent } from '../helpers';
+import { registerAndGetAgent, minimalWorldPayload } from '../helpers';
 import { User } from '../../models/User';
 
 describe('Characters routes', () => {
@@ -21,7 +21,7 @@ describe('Characters routes', () => {
 
   beforeEach(async () => {
     agent = await registerAndGetAgent({ username: 'chartester', email: 'char@test.com' });
-    const w = await agent.post('/api/worlds').send({ name: 'CharWorld', genre: 'fantasy', mapScale: 'world' });
+    const w = await agent.post('/api/worlds').send({ name: 'CharWorld', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
     const worldId = w.body.world._id;
     const pt = await agent
       .post(`/api/worlds/${worldId}/playthroughs`)
@@ -51,6 +51,44 @@ describe('Characters routes', () => {
       expect.any(String),
       expect.any(String),
     );
+  });
+
+  it('POST creates an NPC with a subset of stats without protagonist-strict completeness', async () => {
+    // minimalWorldPayload templates: 'Sinh lực' (pool) + 'Sức mạnh' (number).
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({
+        name: 'SubsetNpc', role: 'npc', description: 'A minor figure',
+        dynamicStats: [{ k: 'Sức mạnh', v: 7, t: 'number' }],
+      });
+
+    expect(res.status).toBe(201);
+    const stats = res.body.character.dynamicStats as Array<{ k: string; v: unknown }>;
+    // Only the supplied stat is persisted — no 'Sinh lực' default fill-in, and
+    // no "Missing required protagonist stats" rejection (REST NPCs are subset).
+    expect(stats.map((s) => s.k)).toEqual(['Sức mạnh']);
+    expect(stats[0]).toMatchObject({ v: 7 });
+  });
+
+  it('POST creates an NPC with no stats at all as an empty sheet (no default fill-in)', async () => {
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({ name: 'StatlessNpc', role: 'npc', description: 'No stats needed' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.character.dynamicStats).toEqual([]);
+  });
+
+  it('POST still enforces protagonist completeness for partial stats', async () => {
+    const res = await agent
+      .post(`/api/playthroughs/${playthroughId}/characters`)
+      .send({
+        name: 'PartialHero', role: 'protagonist', description: 'Incomplete sheet',
+        dynamicStats: [{ k: 'Sức mạnh', v: 7, t: 'number' }],
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/Missing required protagonist stats.*Sinh lực/);
   });
 
   it('POST /api/playthroughs/:playthroughId/characters returns 400 for missing name', async () => {
@@ -91,6 +129,8 @@ describe('Characters routes', () => {
         { key: 'Rank', type: 'enum', options: ['A', 'B', 'C'], defaultValue: 'A' },
         { key: 'Attributes', type: 'object', children: [{ key: 'Strength', type: 'number', defaultValue: 5, min: 0, max: 20 }] },
       ],
+      organizationTemplates: [{ type: 'guild', defaultStats: [{ key: 'Ảnh hưởng', type: 'number', min: 0, max: 100, defaultValue: 10 }] }],
+      specialItemTemplates: [{ category: 'Technique', description: 'Test techniques', fields: [{ name: 'Power', type: 'number', required: true }] }],
     });
     const worldId = w.body.world._id;
     const pt = await agent.post(`/api/worlds/${worldId}/playthroughs`).send({ name: 'StatPlaythrough' });
@@ -123,6 +163,8 @@ describe('Characters routes', () => {
       genre: 'fantasy',
       mapScale: 'world',
       resourceTemplates: [{ key: 'Mana', type: 'number', defaultValue: 10, min: 0, max: 50 }],
+      organizationTemplates: [{ type: 'guild', defaultStats: [{ key: 'Ảnh hưởng', type: 'number', min: 0, max: 100, defaultValue: 10 }] }],
+      specialItemTemplates: [{ category: 'Technique', description: 'Test techniques', fields: [{ name: 'Power', type: 'number', required: true }] }],
     });
     const manaPt = await agent.post(`/api/worlds/${w.body.world._id}/playthroughs`).send({ name: 'ManaPlaythrough' });
 
@@ -181,7 +223,10 @@ describe('Characters routes', () => {
     expect(res.body.character.name).toBe('Gimli son of Gloin');
   });
 
-  it('POST persists provided movement and defaults the rest', async () => {
+  // Movement is AI-managed (story tools set it when the narrative grants
+  // flight/teleport/a mount). The REST API must IGNORE any client-sent
+  // `movement` — players cannot hand-edit travel capability.
+  it('POST ignores client-sent movement (AI-managed only)', async () => {
     const res = await agent
       .post(`/api/playthroughs/${playthroughId}/characters`)
       .send({
@@ -191,53 +236,43 @@ describe('Characters routes', () => {
       });
 
     expect(res.status).toBe(201);
-    expect(res.body.character.movement).toMatchObject({
-      mode: 'flight',
-      range: 500,
-      unit: 'dặm',
-      costPerKm: 0.5,
-      conditions: 'wind favourable',
-    });
+    expect(res.body.character.movement).toBeUndefined();
   });
 
-  it('POST rejects invalid movement with 400', async () => {
+  it('POST ignores invalid client-sent movement instead of erroring', async () => {
     const res = await agent
       .post(`/api/playthroughs/${playthroughId}/characters`)
       .send({ name: 'BadMove', role: 'npc', movement: { mode: 'rocket', range: -1 } });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toContain('movement.mode');
+    expect(res.status).toBe(201);
+    expect(res.body.character.movement).toBeUndefined();
   });
 
-  it('PUT /api/characters/:id merges a partial movement patch', async () => {
+  it('PUT ignores client-sent movement patches', async () => {
     const create = await agent
       .post(`/api/playthroughs/${playthroughId}/characters`)
-      .send({
-        name: 'Walker',
-        role: 'protagonist',
-        movement: { mode: 'foot', range: 10, unit: 'km' },
-      });
+      .send({ name: 'Walker', role: 'protagonist' });
 
     const res = await agent
       .put(`/api/characters/${create.body.character._id}`)
       .send({ movement: { mode: 'teleport', range: 0 } });
 
     expect(res.status).toBe(200);
-    // Untouched fields (unit) are preserved from the existing movement.
-    expect(res.body.character.movement).toMatchObject({ mode: 'teleport', range: 0, unit: 'km' });
+    expect(res.body.character.movement).toBeUndefined();
   });
 
-  it('PUT /api/characters/:id rejects invalid movement with 400', async () => {
+  it('PUT ignores invalid movement without touching other fields', async () => {
     const create = await agent
       .post(`/api/playthroughs/${playthroughId}/characters`)
       .send({ name: 'WalkerTwo', role: 'protagonist' });
 
     const res = await agent
       .put(`/api/characters/${create.body.character._id}`)
-      .send({ movement: { costPerKm: 0 } });
+      .send({ movement: { costPerKm: 0 }, description: 'Still walks' });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toContain('costPerKm');
+    expect(res.status).toBe(200);
+    expect(res.body.character.description).toBe('Still walks');
+    expect(res.body.character.movement).toBeUndefined();
   });
 
   it('rejects unauthenticated requests with 401', async () => {

@@ -301,6 +301,10 @@ export default {
     categoryRequired: 'Vui lòng nhập tên danh mục',
     mapAutoTitle: 'Bản đồ thế giới',
     mapAutoSpawnHint: 'Sau khi thế giới được tạo, bạn chọn vùng bắt đầu rồi lượt chơi đầu tiên sẽ mở ra.',
-    submitBlockedHint: 'Cần có tên thế giới và ít nhất một tài nguyên.',
+    submitBlockedHint: 'Cần có tên thế giới và ít nhất một mục cho mỗi loại mẫu (tài nguyên, vật phẩm đặc biệt, tổ chức).',
+    noSpecialItemsDefined: 'Thêm ít nhất một loại vật phẩm đặc biệt.',
+    noOrganizations: 'Thêm ít nhất một loại tổ chức (mỗi loại có ít nhất một chỉ số).',
+    templateKindCount: 'Đã có {count}',
+    templateKindRecommended: 'Gợi ý: 3–4 mỗi loại để thế giới phong phú hơn.',
   },
 };

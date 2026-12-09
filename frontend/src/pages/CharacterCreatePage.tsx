@@ -2,11 +2,12 @@
  *
  * Contracts kept intact (must-not-do of the brief):
  * - The create payload sends name/description/role + optional
- *   background/personality/goals/appearance, `dynamicStats` (editable
- *   starting stats seeded from the world templates, validated server-side)
- *   and `movement` (travel capability from the MovementEditor section).
+ *   background/personality/goals/appearance and `dynamicStats` (editable
+ *   starting stats seeded from the world templates, validated server-side).
  *   When omitted, the backend initialises them from `world.resourceTemplates`
  *   (backend/src/routes/characters.ts → buildDynamicStatsFromInput).
+ *   Travel capability (`movement`) is AI-managed by the story — this form
+ *   shows the default read-only and never sends it.
  * - The role defaults to 'protagonist' (same behaviour as before).
  * - Context (worldId / playthroughId) comes from useParams. The store is
  *   only a display fallback for the world segment, and the back link
@@ -32,12 +33,12 @@ import { DraftResumeBanner } from '../components/DraftResumeBanner';
 import {
   CharacterStatsEditor,
 } from '../components/character/CharacterStatsEditor';
-import { MovementEditor, MovementSummary } from '../components/character/MovementEditor';
+import { MovementSummary } from '../components/character/MovementSummary';
 import {
   buildDefaultStats,
   mergeSuggestedStats,
 } from '../components/character/characterStats';
-import type { CharacterMovement, DynamicStat } from '../types/entities';
+import type { DynamicStat } from '../types/entities';
 import { DEFAULT_MOVEMENT } from '../types/entities';
 import {
   Badge,
@@ -84,8 +85,8 @@ export default function CharacterCreatePage() {
   const [aiPrompt, setAiPrompt] = useState('');
   // Editable starting stats, seeded from the world's resourceTemplates.
   const [statValues, setStatValues] = useState<DynamicStat[]>([]);
-  // Travel capability (gates map reachability during Play).
-  const [movement, setMovement] = useState<CharacterMovement>({ ...DEFAULT_MOVEMENT });
+  // Travel capability is AI-managed by the story (see MovementSummary note).
+  const movement = DEFAULT_MOVEMENT;
   const resourceTemplates = world?.resourceTemplates ?? [];
 
   // Draft persistence — useCharacterDraft reads/writes the useDraftStore
@@ -108,7 +109,6 @@ export default function CharacterCreatePage() {
     setPersonality(restored.personality);
     setGoals(restored.goals);
     setAppearance(restored.appearance);
-    setMovement(restored.movement);
   };
 
   const handleDiscard = () => {
@@ -119,7 +119,7 @@ export default function CharacterCreatePage() {
   // so `/drafts` can route restore back to this reader.
   const handleSaveDraft = () => {
     const saved = characterDraft.saveDraft(
-      { name, description, archetype: role, background, personality, goals, appearance, movement },
+      { name, description, archetype: role, background, personality, goals, appearance },
       { playthroughId, worldId: realWorldId },
     );
     if (saved) showSuccess(t.characterCreate.draftSaved);
@@ -176,7 +176,6 @@ export default function CharacterCreatePage() {
         ...(goals ? { goals } : {}),
         ...(appearance ? { appearance } : {}),
         ...(statValues.length > 0 ? { dynamicStats: statValues } : {}),
-        movement,
       });
       showSuccess(t.toast.characterCreated);
       navigate(`/worlds/${realWorldId}/playthroughs/${playthroughId}`);
@@ -586,8 +585,11 @@ export default function CharacterCreatePage() {
                   {t.movement.title}
                 </h2>
               </CardHeader>
-              <CardBody className="p-5">
-                <MovementEditor value={movement} onChange={setMovement} />
+              <CardBody className="p-5 space-y-2">
+                <p className="text-sm text-ink">
+                  <MovementSummary movement={movement} />
+                </p>
+                <p className="text-xs text-ink-2 leading-relaxed">{t.movement.aiManagedNote}</p>
               </CardBody>
             </Card>
 

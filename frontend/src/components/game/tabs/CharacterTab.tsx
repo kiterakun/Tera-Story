@@ -4,7 +4,7 @@ import type { Character } from '../../../services/playthroughApi';
 import { useTranslation } from '../../../i18n';
 import { getImageUrl } from '../../../utils/url';
 import { EntityCard } from '../../../design-system/EntityCard';
-import { MovementSummary } from '../../character/MovementEditor';
+import { MovementSummary } from '../../character/MovementSummary';
 
 interface CharacterTabProps {
   protagonist: Character | null;

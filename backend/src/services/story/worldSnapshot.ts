@@ -525,6 +525,11 @@ export async function buildWorldSnapshot(params: BuildSnapshotParams): Promise<I
           ...(f.required ? { required: true } : {}),
         })),
       })),
+      organizations: ((world.organizationTemplates || []) as Array<{ type: string; description?: string; defaultStats?: IWorldSnapshot['templates']['organizations'][number]['defaultStats'] }>).map((t) => ({
+        type: t.type,
+        description: t.description,
+        defaultStats: t.defaultStats ?? [],
+      })),
     },
     arc: {
       currentArcId,

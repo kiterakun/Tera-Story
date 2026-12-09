@@ -68,5 +68,8 @@ backend/src/
 - **Memory inspector**: `GET /api/v1/playthroughs/:id/memory`.
 - **Chapter changes**: `GET /api/playthroughs/:pid/chapters/:cid/changes`.
 - **Items & special items thuộc protagonist**; context không còn `ownerName`/`owner`.
-- **Tests: 808 / 79 files.** tsc/lint/build sạch.
+- **Tests: 827 / 80 files.** tsc/lint/build sạch.
+- **World templates bắt buộc**: `POST /worlds` cần cả 3 loại (resource ≥1, organization ≥1 mỗi loại ≥1 stat, special-item categories ≥1); PUT không xoá sạch được loại nào. `enrichWorld` retry 1 lần khi thiếu loại.
+- **Stats AI**: NPC/tổ chức = subset (không điền default, giá trị invalid bị loại thì stat trống cũng bị loại khỏi sheet); protagonist qua REST = strict đủ template theo sự hiện diện của key; `mergeAiStatsWithTemplates` (chỉ `updateOrganization` dùng) gửi số thuần cho pool chỉ đổi `v` theo cap hiện tại — cap chỉ đổi khi gửi `maxV`; `createSpecialItem`/`createOrganization` reject khi category/type/required/enum sai (kèm danh sách hợp lệ).
+- **`movement` là AI-managed**: REST `POST/PUT /characters` bỏ qua field `movement` từ client (chỉ story tools set); UI chỉ hiển thị read-only.
 - **Khi đổi code: cập nhật docs/backend + docs/features/story-system.**

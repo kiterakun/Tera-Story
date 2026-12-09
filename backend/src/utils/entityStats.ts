@@ -1,15 +1,14 @@
 import type { IDynamicStat } from '../types/character.types';
 
 /**
- * Fallback stat sets used when a world was created without the matching
- * resource templates (resourceTemplates / organizationTemplates). Without
- * these, AI-generated entities (NPCs, organizations) could be persisted with an
- * empty `dynamicStats` array — i.e. "missing stats". Every generated entity
- * must be complete, so these defaults guarantee a non-empty, type-correct stat
- * block.
+ * Fallback stat sets for worlds created before template validation existed
+ * (resourceTemplates / organizationTemplates are now mandatory ≥1 at world
+ * creation). Kept only so legacy/empty-template worlds never crash combat or
+ * creation paths; new worlds always carry real templates.
  *
- * AI-provided values are still merged on top of these by the create tools;
- * the defaults only fill the gap when the world has no templates at all.
+ * NOTE: there is deliberately NO implicit "fill every NPC with HP/MP" path
+ * anymore — NPC sheets are AI-chosen subsets (see statMerge). These constants
+ * only serve the protagonist strict-build fallback for template-less worlds.
  */
 export const DEFAULT_CHARACTER_STATS: IDynamicStat[] = [
   { k: 'HP', v: 100, t: 'pool', maxV: 100 },
@@ -23,23 +22,84 @@ export const DEFAULT_ORGANIZATION_STATS: IDynamicStat[] = [
 ];
 
 /**
- * Find a character's health stat without assuming an English key. World
- * templates deliberately use human-readable names in the story language
- * ("Sinh lực", "Máu", …), so match health-ish keys first, then fall back to
- * the first pool stat (HP is a pool by construction).
+ * Health-ish stat keys in the languages worlds are generated in. World
+ * templates use human-readable names ("Sinh lực", "Máu", …), so matching is by
+ * key, never by position inside the array.
  */
-const HEALTH_KEY_PATTERN = /hp|health|máu|mau|sinh lực|sinh mệnh|sinh luc|sinh menh|生命|体力|生命值/i;
+export const HEALTH_KEY_PATTERN =
+  /(hp|health|hit points?|máu|mau|sinh lực|sinh mệnh|sinh luc|sinh menh|tử khí|生命|体力|生命值|sức khỏe|suc khoe)/i;
 
+/** True when a stat key reads as a health stat. */
+export function isHealthKey(k: string): boolean {
+  return HEALTH_KEY_PATTERN.test(k.trim());
+}
+
+export interface HealthStatLike {
+  k: string;
+  v: string | number | boolean;
+  t: string;
+  maxV?: number;
+}
+
+export interface TemplateLike {
+  key: string;
+  type: string;
+  min?: number;
+  max?: number;
+  defaultValue?: string | number;
+  options?: string[];
+  children?: TemplateLike[];
+}
+
+/** Resolve the template for a top-level stat key (undefined for legacy/custom stats). */
+function templateForKey(templates: ReadonlyArray<TemplateLike> | undefined, key: string): TemplateLike | undefined {
+  return templates?.find((t) => t.key === key);
+}
+
+/**
+ * Resolve a character's health (current + cap) from its dynamicStats.
+ *
+ * Priority: health-keyed `pool` → health-keyed `number` (cap from the
+ * template's hard `max`). There is deliberately NO "first pool" fallback:
+ * silently treating e.g. MP as HP corrupts sync. `null` means "this character
+ * has no health statistic" — combat must then fall back to AI-declared HP for
+ * the encounter only, without inventing a new sheet statistic.
+ */
+export function resolveHealthStat(
+  stats: ReadonlyArray<HealthStatLike> | undefined | null,
+  templates?: ReadonlyArray<TemplateLike>,
+): { k: string; t: string; current: number; cap: number } | null {
+  if (!Array.isArray(stats) || stats.length === 0) return null;
+  const byKey = stats.filter((s) => isHealthKey(s.k));
+  const tpl = (k: string) => templateForKey(templates, k);
+
+  const pool = byKey.find((s) => s.t === 'pool');
+  if (pool) {
+    const current = typeof pool.v === 'number' ? pool.v : Number(pool.v) || 0;
+    const cap = pool.maxV ?? tpl(pool.k)?.max ?? current;
+    return { k: pool.k, t: pool.t, current, cap: Math.max(cap, 0) };
+  }
+
+  const numeric = byKey.find((s) => s.t === 'number' || s.t === 'progress');
+  if (numeric) {
+    const current = typeof numeric.v === 'number' ? numeric.v : Number(numeric.v) || 0;
+    const cap = tpl(numeric.k)?.max ?? current;
+    return { k: numeric.k, t: numeric.t, current, cap: Math.max(cap, 0) };
+  }
+
+  return null;
+}
+
+/**
+ * Back-compat wrapper: returns the raw health stat entry (pool preferred,
+ * then any health-keyed stat). Prefer `resolveHealthStat` in new code.
+ */
 export function findHealthStat(
-  stats: ReadonlyArray<{ k: string; v: string | number | boolean; t: string; maxV?: number }> | undefined | null,
-): { k: string; v: string | number | boolean; t: string; maxV?: number } | undefined {
+  stats: ReadonlyArray<HealthStatLike> | undefined | null,
+): HealthStatLike | undefined {
   if (!Array.isArray(stats) || stats.length === 0) return undefined;
-  const byKey = stats.filter((s) => HEALTH_KEY_PATTERN.test(s.k));
-  return (
-    byKey.find((s) => s.t === 'pool') ??
-    byKey[0] ??
-    stats.find((s) => s.t === 'pool')
-  );
+  const byKey = stats.filter((s) => isHealthKey(s.k));
+  return byKey.find((s) => s.t === 'pool') ?? byKey[0];
 }
 
 /**
@@ -69,6 +129,34 @@ export function formatDynamicStats(
     return `${s.k}=${s.v}`;
   };
   return stats.map(formatOne).join(', ');
+}
+
+/** One template line for agent prompts; recurses into object children. */
+function formatTemplateLine(tpl: TemplateLike, prefix = '', lines: string[]): void {
+  let desc = `- ${prefix}${tpl.key} (${tpl.type}`;
+  if (tpl.min !== undefined) desc += `, min: ${tpl.min}`;
+  if (tpl.max !== undefined) desc += `, max: ${tpl.max}`;
+  if (tpl.defaultValue !== undefined) desc += `, default: ${tpl.defaultValue}`;
+  if (tpl.options && tpl.options.length > 0) desc += `, options: ${tpl.options.join('|')}`;
+  if (isHealthKey(tpl.key)) desc += ', HEALTH stat';
+  desc += ')';
+  lines.push(desc);
+  for (const child of tpl.children ?? []) {
+    formatTemplateLine(child, `${prefix}${tpl.key}.`, lines);
+  }
+}
+
+/**
+ * Render resource templates for an agent prompt with nested object children
+ * expanded as dot-paths ("equipment.weapon"). Shared by Writer Pass 2,
+ * Context and support enrichment so every agent sees the exact keys it may
+ * legally send.
+ */
+export function formatResourceTemplates(templates: ReadonlyArray<TemplateLike> | undefined | null): string {
+  if (!templates || templates.length === 0) return 'No resource templates defined.';
+  const lines: string[] = [];
+  for (const tpl of templates) formatTemplateLine(tpl, '', lines);
+  return lines.join('\n');
 }
 
 /**

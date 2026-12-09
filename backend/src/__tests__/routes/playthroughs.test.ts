@@ -7,7 +7,7 @@ vi.mock('../../services/imageService', () => ({
 }));
 
 import { app } from '../../index';
-import { registerAndGetAgent } from '../helpers';
+import { registerAndGetAgent, minimalWorldPayload } from '../helpers';
 import { User } from '../../models/User';
 import { World } from '../../models/World';
 import { Playthrough } from '../../models/Playthrough';
@@ -23,7 +23,7 @@ describe('Playthroughs routes', () => {
 
   beforeEach(async () => {
     agent = await registerAndGetAgent({ username: 'pttester', email: 'pt@test.com' });
-    const w = await agent.post('/api/worlds').send({ name: 'PlaythroughWorld', genre: 'fantasy', mapScale: 'world' });
+    const w = await agent.post('/api/worlds').send({ name: 'PlaythroughWorld', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
     worldId = w.body.world._id;
   });
 
@@ -214,7 +214,7 @@ describe('Playthrough creation (seed + spawn)', () => {
   });
 
   it('POST /api/worlds/:worldId/playthroughs spawns under the safest region of the chosen branch', async () => {
-    const w = await agent.post('/api/worlds').send({ name: 'Branch Spawn World', genre: 'fantasy', mapScale: 'planet' });
+    const w = await agent.post('/api/worlds').send({ name: 'Branch Spawn World', genre: 'fantasy', mapScale: 'planet', ...minimalWorldPayload() });
     const wid = w.body.world._id as string;
     const planet = await MapNode.create({
       worldId: wid, parentId: null, playthroughId: null, level: 2, tierType: 'planet',
@@ -244,7 +244,7 @@ describe('Playthrough creation (seed + spawn)', () => {
   });
 
   it('POST /api/worlds/:worldId/playthroughs rejects an invalid spawnNodeId without creating a playthrough', async () => {
-    const w = await agent.post('/api/worlds').send({ name: 'Invalid Spawn World', genre: 'fantasy', mapScale: 'planet' });
+    const w = await agent.post('/api/worlds').send({ name: 'Invalid Spawn World', genre: 'fantasy', mapScale: 'planet', ...minimalWorldPayload() });
     const wid = w.body.world._id as string;
     const res = await agent
       .post(`/api/worlds/${wid}/playthroughs`)

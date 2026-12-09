@@ -317,6 +317,7 @@ Based on the player's choice and the FULL story state above, produce the JSON co
     specialItemTemplateCategories: snapshot.templates.specialItemCategories,
     resourceTemplates: snapshot.templates.resource,
     locationResourceTemplates: snapshot.templates.locationResource,
+    organizationTemplates: snapshot.templates.organizations,
     relationships,
     matureConsequences,
     activeCombat,

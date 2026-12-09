@@ -1,6 +1,6 @@
 import type { IWorldSnapshot, ICharacterRef } from '../../types/agent.types';
 import type { ICombatEncounterDocument } from '../../models/CombatEncounter';
-import { formatDynamicStats } from '../../utils/entityStats';
+import { formatDynamicStats, isHealthKey } from '../../utils/entityStats';
 import { buildMapGeographyBlock } from './mapTreeRender';
 
 /**
@@ -58,9 +58,11 @@ function buildCurrentChapterBlock(currentChapterContent?: string): string {
 }
 
 /** HP-like stat keys are dropped from profiles: the authoritative live HP is in
- *  COMBAT STATE, and the character-sheet HP is only synced when combat ends. */
+ *  COMBAT STATE, and the character-sheet HP is only synced when combat ends.
+ *  Uses the shared health-key matcher so number-type health stats (Sinh lực
+ *  as `number`) are filtered exactly like pools. */
 function isHpKey(k: string): boolean {
-  return /hp|health|máu|mau|sinh lực|sinh mệnh|生命/i.test(k);
+  return isHealthKey(k);
 }
 
 function buildCharacterLine(c: ICharacterRef): string {

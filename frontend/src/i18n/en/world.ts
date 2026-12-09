@@ -301,6 +301,10 @@ export default {
     categoryRequired: 'Category name is required',
     mapAutoTitle: 'World map',
     mapAutoSpawnHint: 'After the world is created you choose the region where your story begins, then your first playthrough opens.',
-    submitBlockedHint: 'A world name and at least one resource are required.',
+    submitBlockedHint: 'A world name and at least one of each template kind (resources, special items, organizations) are required.',
+    noSpecialItemsDefined: 'Add at least one special-item category.',
+    noOrganizations: 'Add at least one organization type (each with at least one stat).',
+    templateKindCount: '{count} defined',
+    templateKindRecommended: 'Recommended: 3–4 per kind for a richer world.',
   },
 };

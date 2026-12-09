@@ -25,7 +25,7 @@ import { makeUpdateOrganizationTool } from '../tools/updateOrganization';
 import { emit } from '../services/sseManager';
 import { Chapter } from '../models/Chapter';
 import { extractJson } from '../utils/jsonExtractor';
-import { formatDynamicStats } from '../utils/entityStats';
+import { formatDynamicStats, formatResourceTemplates } from '../utils/entityStats';
 import { formatMovement } from '../utils/movement';
 import { getOpeningPhase, buildOpeningWriterInstruction } from '../services/story/openingPhase';
 import { getArcPhase, buildArcEndWriterInstruction } from '../services/story/arcPhase';
@@ -278,17 +278,14 @@ export async function runWriterAgent(
       }).join('\n')
     : 'No special item categories defined.';
 
-  const resourceTemplatesBlock = contextOutput.resourceTemplates && contextOutput.resourceTemplates.length > 0
-    ? contextOutput.resourceTemplates.map(rt => {
-        let desc = `- ${rt.key} (${rt.type}`;
-        if (rt.min !== undefined) desc += `, min: ${rt.min}`;
-        if (rt.max !== undefined) desc += `, max: ${rt.max}`;
-        if (rt.defaultValue !== undefined) desc += `, default: ${rt.defaultValue}`;
-        if (rt.options && rt.options.length > 0) desc += `, options: ${rt.options.join('|')}`;
-        desc += ')';
-        return desc;
+  const resourceTemplatesBlock = formatResourceTemplates(contextOutput.resourceTemplates ?? []);
+
+  const organizationTemplatesBlock = contextOutput.organizationTemplates && contextOutput.organizationTemplates.length > 0
+    ? contextOutput.organizationTemplates.map((t) => {
+        const stats = formatResourceTemplates(t.defaultStats ?? []);
+        return `- ${t.type}${t.description ? `: ${t.description}` : ''}\n${stats.split('\n').map((l) => `  ${l}`).join('\n')}`;
       }).join('\n')
-    : 'No resource templates defined.';
+    : 'No organization templates defined.';
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // PASS 1 — WRITE the chapter (no tools, pure prose)
@@ -553,8 +550,11 @@ ${existingSpecialItemsBlock}
 === AVAILABLE SPECIAL ITEM CATEGORIES (MUST use one when calling createSpecialItem) ===
 ${templateCategoriesBlock}
 
-=== RESOURCE TEMPLATES / CHARACTER STATS (MUST provide dynamicStats when calling createCharacter) ===
+=== RESOURCE TEMPLATES / CHARACTER STATS (keys an NPC may carry; health-like stats are marked HEALTH) ===
 ${resourceTemplatesBlock}
+
+=== ORGANIZATION TEMPLATES (types an organization may use; stats listed per type) ===
+${organizationTemplatesBlock}
 
 ${locationGraphBlock ? `\n${locationGraphBlock}\n` : ''}
 === MATURE CONSEQUENCES (mark as activated if woven into this chapter) ===
@@ -566,10 +566,10 @@ ${snapshot?.activeCombat ? `\n=== ACTIVE COMBAT (already running from an earlier
 === INSTRUCTIONS ===
 Based on the chapter above:
 1. Registration checklist for EVERY creator tool (createCharacter/createItem/createSpecialItem/createOrganization): register ONLY when ALL hold — (a) the entity carries its markup token in the chapter prose ([[char:Name]] / [[item:Name:rarity]] / [[special:Name:rarity]] / [[org:Name]]; item/special rarity must match the token), (b) it is not already in the EXISTING lists above (incl. name variants without diacritics — update the existing record instead), (c) you can justify whyItMatters: recurring role / protagonist gains and will use it / lasting plot impact beyond this scene. Unmarked or incidental mentions stay unregistered prose — the tools REJECT unmarked creations. Per-chapter ceilings (hard caps, NOT quotas — most chapters register 0–1 per kind; spend extra slots only when they genuinely lift the story): ≤3 characters, ≤3 items, ≤2 special items, ≤2 organizations. Common-rarity items/specials may register when they clear the same bar (marked up + justified + within budget) but earn no portrait; significance "key" characters and rare+ items/specials get portraits, "supporting"/common/uncommon creations register without image cost.
-1. Create NEW characters only with [[char:]] markup in the prose and not in EXISTING CHARACTERS — never generic background figures, passers-by, or one-scene extras (leave those unmarked in prose too). Set significance: "key" only for recurring/distinctive characters central to upcoming plot; otherwise "supporting". Provide dynamicStats with values meaningful to their role. If a stat has options, you MUST choose exactly one of those options. Include background and personality for significant characters.
-2. Create NEW items only with [[item:Name:rarity]] markup where the PROTAGONIST gains/possesses it and it will matter beyond this scene (not in EXISTING ITEMS; incidental finds stay unregistered, but a common-rarity item they will rely on later may register).
-3. Create NEW special items/abilities only with [[special:Name:rarity]] markup where the protagonist learns/uses it (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES. If a custom field has options, you MUST choose exactly one of those options.
-4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV.
+1. Create NEW characters only with [[char:]] markup in the prose and not in EXISTING CHARACTERS — never generic background figures, passers-by, or one-scene extras (leave those unmarked in prose too). Set significance: "key" only for recurring/distinctive characters central to upcoming plot; otherwise "supporting". dynamicStats is a SUBSET: send ONLY the stats this character genuinely needs, using the exact template keys above (dot-paths for object children, e.g. "equipment.weapon"). Omitted stats simply do not exist on the NPC — nothing is filled in. For pool stats send a bare number for a fresh, uninjured character (current = cap = that number) or { value, maxV } when entering already hurt. Enum stats MUST pick exactly one listed option. Include background and personality for significant characters.
+2. Create NEW items only with [[item:Name:rarity]] markup where the PROTAGONIST gains/possesses it and it will matter beyond this scene (not in EXISTING ITEMS; incidental finds stay unregistered, but a common-rarity item they will rely on later may register). Send properties at creation for traits that are true now (damage, material, durability…).
+3. Create NEW special items/abilities only with [[special:Name:rarity]] markup where the protagonist learns/uses it (not in EXISTING SPECIAL ITEMS). Category MUST match AVAILABLE SPECIAL ITEM CATEGORIES exactly, every required field must be present, number fields must be numeric, and enum fields must pick one listed option — invalid calls are REJECTED with the reason so you can resend corrected.
+4. Update stats for characters whose attributes changed. Reference their CURRENT values above and calculate new values based on events. For pool-type stats, you may also update maxV. updateStats may also set a template stat the character does not carry yet (it is added then) — but NEVER update sheet HP after initiating combat in the same chapter: encounter HP is authoritative until the fight ends.
 4b. Update character PROFILES with updateCharacter when narrative details changed (level-up demeanor, revealed identity/history, personality/goals shift, new appearance, gained/lost travel capability such as flight/teleport/a mount) — for the protagonist too. A new portrait is generated automatically when appearance/description changes.
 4c. Update EXISTING items with updateItem when they are reforged/upgraded (rarity), get a new description/name, or gain properties — do NOT recreate them.
 4d. Update EXISTING special items with updateSpecialItem when their power/rank changes (customFields), they change owner, or their description/name/rarity changes — do NOT recreate them.
@@ -577,12 +577,13 @@ Based on the chapter above:
 6. Update relationships with updateRelationship if character dynamics changed (new alliance, betrayal, rivalry, romance, etc.). Also update organizations with updateOrganization when a faction's power, membership, or status shifts.
 7. Plant consequence seeds for significant player decisions with delayed effects.
 8. Activate any MATURE CONSEQUENCES that were incorporated into this chapter.
-9. Initiate combat if a NEW fight scene begins in this chapter (only when there is NO active combat above).
+9. Initiate combat if a NEW fight scene begins in this chapter (only when there is NO active combat above). You MUST declare currentHp/maxHp for the protagonist AND every enemy: copy them from the EXISTING CHARACTERS sheets above (pool stats read "key=current/cap"; for number-type health stats the cap is the template max). If a combatant has NO health-like stat (marked HEALTH above), estimate currentHp/maxHp from their role, strength and story circumstances — the encounter uses your numbers as-is. Characters created THIS chapter: declare the HP you gave them at creation. After initiateCombat, do NOT updateStats sheet HP for anyone in this fight.
 10. Call summarizeArc ONLY if a major story arc concluded (never emit a new_arc choice in the same chapter — pick ONE way to end the arc).
 11. Archive entities (characters, items, special items, locations) ONLY when they died, were consumed/destroyed, or will NEVER appear again — never merely because they left the current scene.
 12. Update location stats if locations changed (e.g., a town was attacked, corruption spread, population changed).
 13. ALWAYS call generateChoices with 3-4 choices for the end of this chapter (unless combat just started and the story continues in combat). Call it LAST — after map/character creation — so travelTo can reference nodes created this chapter by their returned ids.
 14. Call resolveEcho for any PENDING ECHO whose delayed consequence came due and paid off in this chapter (pass its id + how it played out).
+15. Create NEW organizations only with [[org:Name]] markup. The type MUST match one ORGANIZATION TEMPLATES type exactly (unknown types are REJECTED) and dynamicStats is a subset of THAT type's stats. Update organizations with updateOrganization when power/membership/status shifts.
 
 Call all applicable tools NOW. Do NOT output any text — ONLY tool calls. Work in phases across steps when calls depend on each other: (1) creators first (createCharacter/createItem/createSpecialItem/createOrganization/upsertMapNodes), (2) dependent updates next (updateStats/updateCharacter/updateRelationship/updateOrganization/initiateCombat), (3) generateChoices LAST. You may use follow-up steps to fix any failed tool calls (wrong name, key, or value) before finishing.`.trim();
 

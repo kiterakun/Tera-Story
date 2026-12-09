@@ -6,25 +6,25 @@ Factory pattern `makeXxxTool(params)` → Vercel AI SDK `tool()` với Zod schem
 
 | Tool | Mục đích |
 |---|---|
-| `createCharacter` | Tạo NPC **có markup** `[[char:tên]]` trong prose (validate/clamp dynamicStats theo template, dot-notation cho object; trả `warnings` + `status` khi đã tồn tại). Cổng: `significance`(`key`/`supporting`, persist) + `whyItMatters` bắt buộc, trùng tên chuẩn hoá bỏ dấu → trả cũ, trần **3/chương**; ảnh tự động chỉ `key` |
-| `createItem` | Tạo item protagonist sở hữu — cổng: markup `[[item:tên:rarity]]` khớp rarity + `whyItMatters` (kể cả `common` khi có đất dùng thật), trần **3/chương**, ảnh tự động từ `rare` (trả `status` khi đã tồn tại/trùng chuẩn hoá) |
-| `createSpecialItem` | Tạo ability/skill protagonist — cổng như createItem (markup `[[special:tên:rarity]]` khớp rarity, `common` được phép khi qua cổng, trần **2/chương**, ảnh từ `rare`); field lạ bị loại kèm warning; category không khớp template → warning |
+| `createCharacter` | Tạo NPC **có markup** `[[char:tên]]` trong prose. `dynamicStats` là **subset AI chọn** (chỉ key được gửi mới lưu trên sheet, dot-notation cho object; pool gửi số thuần = lành lặn `v=maxV`, hoặc `{value,maxV}` khi đã bị thương; clamp theo trần cứng template; key lạ/enum sai → bỏ + `warnings`; **không điền default**) + `status` khi đã tồn tại. Cổng: `significance`(`key`/`supporting`, persist) + `whyItMatters` bắt buộc, trùng tên chuẩn hoá bỏ dấu → trả cũ, trần **3/chương**; ảnh tự động chỉ `key` |
+| `createItem` | Tạo item protagonist sở hữu — cổng: markup `[[item:tên:rarity]]` khớp rarity + `whyItMatters` (kể cả `common` khi có đất dùng thật), trần **3/chương**, ảnh tự động từ `rare`; `properties` gửi được ngay lúc tạo (trả `status` khi đã tồn tại/trùng chuẩn hoá) |
+| `createSpecialItem` | Tạo ability/skill protagonist — cổng như createItem (markup `[[special:tên:rarity]]` khớp rarity, `common` được phép khi qua cổng, trần **2/chương**, ảnh từ `rare`); category không khớp template / thiếu `required` / enum ngoài options / số không phải số → **reject kèm lý do để resend sửa**; field lạ bị loại kèm warning |
 | `updateItem` | Cập nhật item (rarity/desc/status/properties) |
 | `updateSpecialItem` | Cập nhật special item (customFields validate theo template khi merge) |
-| `updateStats` | Cập nhật dynamicStats nhân vật (gồm pool maxV; key/path không tồn tại → lỗi rõ ràng, giá trị pool không vượt maxV hiện tại) |
+| `updateStats` | Cập nhật dynamicStats nhân vật (gồm pool maxV; **stat thuộc template nhưng sheet chưa có → tự backfill từ template** kể cả child lồng; key không thuộc template nào → lỗi rõ ràng; giá trị pool không vượt maxV hiệu lực) |
 | `updateCharacter` | Cập nhật profile (desc/background/personality/goals/appearance/role/status/movement; không bao giờ giết protagonist) |
 | `updateEntityStatus` | Đổi status (dead/injured/missing/destroyed/lost/consumed/sealed…; protagonist không thể bị đánh dấu `dead`) |
 | `updateRelationship` | Tạo/cập nhật quan hệ (type + intensity CÓ DẤU nhất quán type×dấu + `reason` được lưu và hiện ở snapshot) |
 | `plantConsequence` | Gieo consequence trễ (delay 3–10; dedupe theo mô tả chuẩn hoá trong chương) |
 | `activateConsequence` | Đánh dấu consequence đã dùng — chỉ trong cửa sổ chín (trigger+delay … +10 chương) |
-| `initiateCombat` | Khởi tạo combat encounter (một encounter active duy nhất cho cả lượt; enemy phải tồn tại/sống/không trùng) |
+| `initiateCombat` | Khởi tạo combat encounter (một active duy nhất cho cả lượt; enemy phải tồn tại/sống/không trùng). AI **khai `currentHp/maxHp`** cho protagonist + từng địch: nhân vật cũ có stat máu → sheet thắng + `warnings`; nhân vật tạo cùng chương → tin số khai; không có stat máu → dùng số diễn hoá cho encounter, không phát sinh chỉ số mới trên sheet (xem `combat.md`) |
 | `resolveEcho` | Đóng một pending echo trong truyện (theo `id`; cổng due-date: chưa tới hạn không đóng được) |
 | `summarizeArc` | Tóm tắt, đóng arc hiện tại & mở arc kế (arc lấy từ params; từ chối đóng arc trống) |
 | `generateChoices` | Sinh 3–4 lựa chọn (type `continue`/`new_arc`/`custom` có ngữ nghĩa downstream rõ; `travelTo` validate reachable ngay tại tool) |
 | `upsertMapNodes` | Tạo/cập nhật node bản đồ theo `id` (merge stats theo key; lỗi theo từng node kèm rollback) |
 | `archiveEntity` | Lưu trữ entity không còn xuất hiện (guard: không archive protagonist/combatant/điểm hiện tại/đích đang đi; tên location trùng → yêu cầu `entityId`) |
-| `createOrganization` | Tạo tổ chức/faction — cổng markup `[[org:tên]]` + `whyItMatters`, trần **2/chương** (merge stat theo template như createCharacter) |
-| `updateOrganization` | Cập nhật tổ chức (profile/stats validate theo template — key lạ bị từ chối/member không tồn tại báo lỗi/status) |
+| `createOrganization` | Tạo tổ chức/faction — cổng markup `[[org:tên]]` + `whyItMatters`, trần **2/chương**; `type` phải khớp một organization template của world (không khớp → reject kèm danh sách; không còn mượn template đầu tiên), `dynamicStats` là subset của template theo type đó |
+| `updateOrganization` | Cập nhật tổ chức (profile/stats validate theo template — key lạ bị từ chối/member không tồn tại báo lỗi/status; đổi `type` sang type không có template → **reject toàn bộ call trước khi chạm field nào** (kể cả description/goals cùng call); pool gửi số thuần chỉ đổi `v` theo cap hiện tại trên sheet — cap chỉ đổi khi gửi `maxV` tường minh; thành công tính theo `appliedKeys` thực ghi, không so với số warning) |
 
 ## Quy tắc chung
 - Không tạo entity tầm thường (guard/loot/place thoáng qua) — chỉ entity quan trọng, ảnh hưởng truyện.

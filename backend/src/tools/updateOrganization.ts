@@ -78,21 +78,45 @@ export function makeUpdateOrganizationTool(playthroughId: string) {
       const errors: string[] = [];
       let applied = false;
 
+      // Type change is validated FIRST and atomically: an unknown type rejects
+      // the whole call before any sibling field is touched (otherwise a
+      // description/goals edit would silently save alongside the bad type).
+      // When the world defines organization templates, the new type must match
+      // one of them; the stat merge below uses the NEW type's template.
+      const world = await World.findById(organization.worldId)
+        .select('organizationTemplates')
+        .lean();
+      const orgTemplates = (world?.organizationTemplates ?? []) as Array<{
+        type: string;
+        defaultStats?: Array<{ key: string; type: string }>;
+      }>;
+      let effectiveType = organization.type;
+      if (type !== undefined && type !== organization.type) {
+        if (orgTemplates.length > 0 && !orgTemplates.some((t) => t.type === type)) {
+          return validateToolOutput(
+            { updated: false, error: `Cannot change type to "${type}": no organization template matches it. Available types: ${orgTemplates.map((t) => t.type).join(', ')}.` },
+            updateOrganizationOutput,
+            'updateOrganization'
+          );
+        }
+        organization.type = type;
+        effectiveType = type;
+        applied = true;
+      }
+
       if (description !== undefined) { organization.description = description; applied = true; }
       if (goals !== undefined) { organization.goals = goals; applied = true; }
       if (structure !== undefined) { organization.structure = structure; applied = true; }
-      if (type !== undefined) { organization.type = type; applied = true; }
       if (status !== undefined) { organization.status = status; applied = true; }
 
       // Stats: merge through the template-aware helper (dot paths, clamps,
       // enum checks). Unknown keys are ERRORS now — previously they invented
       // permanent junk stats (typos and dot-keys became top-level stats).
+      // `appliedKeys` (actually-written keys) decides success — comparing
+      // counts against warnings wrongly failed calls where one key was
+      // unknown but another was merely clamped.
       if (updates && updates.length > 0) {
-        const world = await World.findById(organization.worldId)
-          .select('organizationTemplates')
-          .lean();
-        const orgTemplates = world?.organizationTemplates ?? [];
-        const matched = orgTemplates.find((t) => t.type === organization.type) ?? orgTemplates[0];
+        const matched = orgTemplates.find((t) => t.type === effectiveType);
         const templates = (matched?.defaultStats ?? DEFAULT_ORGANIZATION_STATS) as Array<{ key: string; type: string }>;
 
         const flat: Record<string, string | number> = {};
@@ -101,12 +125,13 @@ export function makeUpdateOrganizationTool(playthroughId: string) {
           flat[u.key] = u.value;
           if (u.maxV !== undefined) maxVByKey.set(u.key, u.maxV);
         }
-        const { warnings } = mergeAiStatsWithTemplates(
+        const { warnings, appliedKeys } = mergeAiStatsWithTemplates(
           organization.dynamicStats as IDynamicStat[],
           templates,
           flat,
         );
         errors.push(...warnings);
+        let appliedAnyMaxV = false;
 
         for (const [key, maxV] of maxVByKey) {
           const stat = resolveStatByPath(organization.dynamicStats as IDynamicStat[], key);
@@ -121,8 +146,9 @@ export function makeUpdateOrganizationTool(playthroughId: string) {
           }
           stat.maxV = maxV;
           if (typeof stat.v === 'number' && stat.v > maxV) stat.v = maxV;
+          appliedAnyMaxV = true;
         }
-        if (updates.length > warnings.length) applied = true;
+        if (appliedKeys.length > 0 || appliedAnyMaxV) applied = true;
       }
 
       // Membership: unresolved or dead/missing characters are errors, not

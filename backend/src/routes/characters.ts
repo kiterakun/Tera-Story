@@ -2,10 +2,8 @@ import { Router, Response } from 'express';
 import mongoose from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { Character } from '../models/Character';
-import { buildDynamicStatsFromInput } from '../services/characterService';
+import { buildDynamicStatsFromInput, buildSubsetStatsFromInput } from '../services/characterService';
 import { queueImageGeneration } from '../services/imageService';
-import { parseMovement } from '../utils/movement';
-import type { IMovement } from '../types/character.types';
 
 const router = Router();
 
@@ -64,7 +62,10 @@ router.post(
     try {
       const userId = req.user!.id;
       const { playthroughId } = req.params;
-      const { name, role, description, background, personality, goals, appearance, dynamicStats, movement } = req.body;
+      // NOTE: `movement` is AI-managed (set by story tools when the narrative
+      // grants flight/teleport/a mount). It is deliberately NOT accepted from
+      // clients here — a `movement` field in the body is ignored.
+      const { name, role, description, background, personality, goals, appearance, dynamicStats } = req.body;
 
       // Validate required fields
       if (!name || typeof name !== 'string' || !name.trim()) {
@@ -116,27 +117,23 @@ router.post(
 
       // Initialize dynamic stats: use client-provided values (validated against
       // the world's resourceTemplates) when present, otherwise template defaults.
+      // Completeness is role-scoped: the protagonist must carry every template
+      // stat (strict build); a manually created NPC may carry a subset — only
+      // the stats actually provided are persisted, nothing is default-filled.
       const providedStats = Array.isArray(dynamicStats) ? dynamicStats : undefined;
       let stats;
       try {
-        stats = await buildDynamicStatsFromInput(worldId.toString(), providedStats);
+        // NPCs always use the subset builder — including "no stats supplied",
+        // which yields an empty sheet rather than template defaults. Only the
+        // protagonist path keeps the strict builder (defaults when omitted).
+        stats = role === 'npc'
+          ? await buildSubsetStatsFromInput(worldId.toString(), providedStats ?? [])
+          : await buildDynamicStatsFromInput(worldId.toString(), providedStats);
       } catch (statErr) {
         res.status(400).json({
           error: statErr instanceof Error ? statErr.message : 'Invalid character stats',
         });
         return;
-      }
-
-      // Movement capability (optional): governs travel reachability on the
-      // multi-tier map. Omitted → snapshot falls back to DEFAULT_MOVEMENT.
-      let parsedMovement: IMovement | undefined;
-      if (movement !== undefined) {
-        const parsed = parseMovement(movement);
-        if (!parsed.ok) {
-          res.status(400).json({ error: parsed.error });
-          return;
-        }
-        parsedMovement = parsed.value;
       }
 
       const character = await Character.create({
@@ -151,7 +148,6 @@ router.post(
         personality: personality || '',
         goals: goals || '',
         appearance: appearance || '',
-        ...(parsedMovement ? { movement: parsedMovement } : {}),
       });
 
       // Fire-and-forget image generation. Compose description + appearance
@@ -212,7 +208,8 @@ router.put(
     try {
       const userId = req.user!.id;
       const { id } = req.params;
-      const { name, description, imageUrl, status, role, background, personality, goals, appearance, movement } = req.body;
+      // `movement` is AI-managed (story tools only) — never accepted here.
+      const { name, description, imageUrl, status, role, background, personality, goals, appearance } = req.body;
 
       const character = await Character.findById(id).lean();
 
@@ -236,14 +233,6 @@ router.put(
       if (personality !== undefined) update.personality = personality;
       if (goals !== undefined) update.goals = goals;
       if (appearance !== undefined) update.appearance = appearance;
-      if (movement !== undefined) {
-        const parsed = parseMovement(movement, character.movement);
-        if (!parsed.ok) {
-          res.status(400).json({ error: parsed.error });
-          return;
-        }
-        update.movement = parsed.value;
-      }
 
       const updated = await Character.findByIdAndUpdate(
         id,

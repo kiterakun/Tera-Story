@@ -9,6 +9,7 @@ import { Playthrough } from '../models/Playthrough';
 import { Chapter } from '../models/Chapter';
 import { createUserProviderRegistry } from '../providers/registry';
 import { enrichWorld, enrichCharacter, enrichChoices, enrichCustomChoice } from '../agents/supportAgent';
+import { formatResourceTemplates } from '../utils/entityStats';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -87,8 +88,8 @@ router.post('/enrich-character', validate(enrichCharacterSchema), async (req: Au
       if (world) {
         worldContext = `World: ${world.name}\nGenre: ${world.genre}\nDescription: ${world.description}`;
         if (world.resourceTemplates.length > 0) {
-          const stats = world.resourceTemplates.map((t) => `${t.key} (${t.type}${t.min !== undefined ? `, min:${t.min}` : ''}${t.max !== undefined ? `, max:${t.max}` : ''}${t.defaultValue !== undefined ? `, default:${t.defaultValue}` : ''})`).join(', ');
-          worldContext += `\nResource Templates: ${stats}`;
+          const stats = formatResourceTemplates(world.resourceTemplates as Array<{ key: string; type: string; min?: number; max?: number; defaultValue?: string | number; options?: string[]; children?: never[] }>);
+          worldContext += `\nResource Templates:\n${stats}`;
         }
         // Query SpecialItemTemplate collection (extracted in Phase 2)
         const { SpecialItemTemplate } = await import('../models/SpecialItemTemplate');

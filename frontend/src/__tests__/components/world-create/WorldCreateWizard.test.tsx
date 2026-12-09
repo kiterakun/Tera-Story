@@ -15,8 +15,14 @@ function makeState(overrides: Partial<WizardFormState> = {}): WizardFormState {
     genre: 'fantasy',
     mapScale: 'world',
     resources: [{ key: 'HP', type: 'progress', min: 0, max: 100, defaultValue: 100 }],
-    specialItemTemplates: [],
-    organizationTemplates: [],
+    // All three template kinds are mandatory (≥1 each) — seed valid minima so
+    // navigation tests exercise step flow, not the template gate.
+    specialItemTemplates: [{ category: 'Technique', description: 'Test', fields: [{ name: 'Power', type: 'number' }] }],
+    organizationTemplates: [{
+      type: 'guild',
+      description: 'Test guild',
+      defaultStats: [{ key: 'Ảnh hưởng', type: 'number', min: 0, max: 100, defaultValue: 10 }],
+    }],
     aiPrompt: '',
     ...overrides,
   };
@@ -124,8 +130,15 @@ describe('WorldCreateWizard validation (W3-S04)', () => {
   it('explains in the summary when submit is still blocked', () => {
     renderWizard({ name: '' });
     expect(
-      screen.getByText(/Cần có tên thế giới và ít nhất một tài nguyên/),
+      screen.getByText(/Cần có tên thế giới và ít nhất một mục cho mỗi loại mẫu/),
     ).toBeInTheDocument();
+  });
+
+  it('blocks Next on the special-items step while no category is named', () => {
+    renderWizard({ specialItemTemplates: [] });
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ })); // basic → resources
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ })); // resources → special-items
+    expect(screen.getByRole('button', { name: /Tiếp tục/ })).toBeDisabled();
   });
 
   it('enables Next once a name is present', () => {

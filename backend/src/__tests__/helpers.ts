@@ -20,6 +20,31 @@ export async function registerAndGetAgent(userData?: {
 }
 
 /**
+ * Minimal payload satisfying the world-creation rule "all three template
+ * kinds present (≥1 each)". Spread into POST /api/worlds bodies in tests:
+ *   .send({ name: 'X', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() })
+ * Override any kind by setting it AFTER the spread.
+ */
+export function minimalWorldPayload(): Record<string, unknown> {
+  return {
+    resourceTemplates: [
+      { key: 'Sinh lực', type: 'pool', min: 0, max: 1000, defaultValue: 100 },
+      { key: 'Sức mạnh', type: 'number', min: 0, max: 100, defaultValue: 10 },
+    ],
+    organizationTemplates: [
+      {
+        type: 'guild',
+        description: 'Test guild',
+        defaultStats: [{ key: 'Ảnh hưởng', type: 'number', min: 0, max: 100, defaultValue: 10 }],
+      },
+    ],
+    specialItemTemplates: [
+      { category: 'Technique', description: 'Test techniques', fields: [{ name: 'Power', type: 'number', required: true }] },
+    ],
+  };
+}
+
+/**
  * Login and get an agent with auth cookie.
  */
 export async function loginAndGetAgent(

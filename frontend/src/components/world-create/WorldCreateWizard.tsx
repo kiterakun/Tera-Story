@@ -104,15 +104,28 @@ export function WorldCreateWizard({
   };
 
   // Validation is per-step so the user learns *what* is missing on the step
-  // they are on, instead of a silently disabled "Next".
+  // they are on, instead of a silently disabled "Next". All three template
+  // kinds are mandatory (≥1 each, mirroring the backend rule); organization
+  // types additionally need ≥1 stat each. Counts ignore blank placeholder
+  // rows (e.g. an untitled category row the editor keeps around).
   const basicValid = state.name.trim().length > 0;
-  const resourcesValid = state.resources.length > 0;
+  const resourcesValid = state.resources.some((r) => r.key.trim().length > 0);
+  const specialItemsValid = state.specialItemTemplates.some((tpl) => tpl.category.trim().length > 0);
+  const organizationsValid = state.organizationTemplates.some(
+    (tpl) => tpl.type.trim().length > 0 && (tpl.defaultStats?.length ?? 0) > 0,
+  );
   const stepError: Partial<Record<WorldCreateStepId, string>> = {
     basic: basicValid ? undefined : t.worldCreate.nameRequired,
     resources: resourcesValid ? undefined : t.worldCreate.noResources,
+    'special-items': specialItemsValid ? undefined : t.worldCreate.noSpecialItemsDefined,
+    organizations: organizationsValid ? undefined : t.worldCreate.noOrganizations,
   };
-  const blockedStep = activeStep === 'basic' && !basicValid;
-  const canSubmit = basicValid && resourcesValid;
+  const blockedStep =
+    (activeStep === 'basic' && !basicValid) ||
+    (activeStep === 'resources' && !resourcesValid) ||
+    (activeStep === 'special-items' && !specialItemsValid) ||
+    (activeStep === 'organizations' && !organizationsValid);
+  const canSubmit = basicValid && resourcesValid && specialItemsValid && organizationsValid;
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -239,9 +252,13 @@ export function WorldCreateWizard({
             specialCount={state.specialItemTemplates.length}
             organizationCount={state.organizationTemplates.length}
           />
-          {!canSubmit && (
-            <p className="mt-3 text-xs text-ink-2">
+          {!canSubmit ? (
+            <p role="alert" className="mt-3 text-xs text-danger">
               {t.worldCreate.submitBlockedHint}
+            </p>
+          ) : (
+            <p className="mt-3 text-xs text-ink-2">
+              {t.worldCreate.templateKindRecommended}
             </p>
           )}
         </div>

@@ -339,9 +339,18 @@ export default function WorldDetailPage() {
     setShowEditModal(true);
   };
 
+  // A world can never be edited back to an empty template kind (mirrors the
+  // backend min(1) rule): each kind needs ≥1 named entry, orgs ≥1 stat each.
+  const editTemplatesValid =
+    editResources.some((r) => r.key.trim().length > 0) &&
+    editSpecialItemTemplates.some((tpl) => tpl.category.trim().length > 0) &&
+    editOrganizationTemplates.some(
+      (tpl) => tpl.type.trim().length > 0 && (tpl.defaultStats?.length ?? 0) > 0,
+    );
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentWorld || !editName.trim()) return;
+    if (!currentWorld || !editName.trim() || !editTemplatesValid) return;
     setIsSavingEdit(true);
     try {
       const payload: Parameters<typeof updateWorld>[1] = {
@@ -349,12 +358,16 @@ export default function WorldDetailPage() {
         description: editDescription,
         genre: editGenre,
         resourceTemplates: editResources,
-        organizationTemplates: editOrganizationTemplates,
-        specialItemTemplates: editSpecialItemTemplates.map((tpl) => ({
-          category: tpl.category,
-          description: tpl.description,
-          fields: tpl.fields,
-        })) as unknown as SpecialItemTemplate[],
+        organizationTemplates: editOrganizationTemplates.filter(
+          (tpl) => tpl.type.trim() && (tpl.defaultStats?.length ?? 0) > 0,
+        ),
+        specialItemTemplates: editSpecialItemTemplates
+          .filter((tpl) => tpl.category.trim())
+          .map((tpl) => ({
+            category: tpl.category,
+            description: tpl.description,
+            fields: tpl.fields,
+          })) as unknown as SpecialItemTemplate[],
       };
       // Area only meaningful for planet / super-continent scales.
       if (currentWorld.mapScale !== 'multiverse' && currentWorld.mapScale !== 'world') {
@@ -918,11 +931,16 @@ export default function WorldDetailPage() {
               >
                 {t.eventLog.cancel}
               </Button>
+              {!editTemplatesValid && (
+                <p role="alert" className="mr-auto text-xs text-danger self-center">
+                  {t.worldCreate.submitBlockedHint}
+                </p>
+              )}
               <Button
                 type="submit"
                 variant="primary"
                 loading={isSavingEdit}
-                disabled={isSavingEdit || !editName.trim()}
+                disabled={isSavingEdit || !editName.trim() || !editTemplatesValid}
               >
                 {t.worldDetail.editWorld.save}
               </Button>

@@ -49,13 +49,15 @@ describe('initiateCombat idempotency', () => {
 
     const first = await tool.execute!({
       context: 'A goblin attacks',
-      enemies: [{ characterName: 'Goblin', maxHp: 30 }],
+      protagonistHp: { currentHp: 100, maxHp: 100 },
+      enemies: [{ characterName: 'Goblin', currentHp: 30, maxHp: 30 }],
       availableActions: ['Attack', 'Defend', 'Flee'],
     }, {} as any) as any;
 
     const second = await tool.execute!({
       context: 'A goblin attacks (retry)',
-      enemies: [{ characterName: 'Goblin', maxHp: 30 }],
+      protagonistHp: { currentHp: 100, maxHp: 100 },
+      enemies: [{ characterName: 'Goblin', currentHp: 30, maxHp: 30 }],
       availableActions: ['Attack', 'Defend', 'Flee'],
     }, {} as any) as any;
 
