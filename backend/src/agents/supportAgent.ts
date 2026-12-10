@@ -20,7 +20,7 @@ interface EnrichWorldResult {
   specialItemTemplates?: Array<{
     category: string;
     description: string;
-    fields: Array<{ name: string; type: 'text' | 'number' | 'enum'; options?: string[] }>;
+    fields: Array<{ name: string; type: 'text' | 'number' | 'enum'; options?: string[]; required?: boolean }>;
   }>;
   organizationTemplates?: Array<{
     type: string;
@@ -63,32 +63,60 @@ export async function enrichWorld(
     return extractJson<EnrichWorldResult>(text);
   };
 
-  // A world must ship with all three template kinds (≥1 each, ideally 3–4).
-  // If the first answer comes back with an empty kind, retry ONCE with an
-  // explicit correction request instead of handing the wizard a world the
-  // create-world endpoint will (correctly) refuse.
-  const isComplete = (r: EnrichWorldResult): boolean =>
-    Array.isArray(r.resourceTemplates) && r.resourceTemplates.length > 0 &&
-    Array.isArray(r.organizationTemplates) && r.organizationTemplates.length > 0 &&
-    r.organizationTemplates.every((t) => Array.isArray(t.defaultStats) && t.defaultStats.length > 0) &&
-    Array.isArray(r.specialItemTemplates) && r.specialItemTemplates.length > 0;
+  // The user edits/trims the result in the wizard, so AI generation must be
+  // ABUNDANT, not merely valid. The prompt targets a rich world (8–12
+  // character stats, 6–8 special categories with 3–5 fields each, 5–7 org
+  // types with 3–4 stats each; place-level stats are intentionally NOT
+  // generated here — map nodes carry agent-authored dynamicStats via
+  // upsertMapNodes since locationResourceTemplates was dropped from world
+  // creation). This completeness gate
+  // uses the same generous floors — a reply that is merely non-empty but
+  // sparse (e.g. 2 stats / 1 category / 1 org type) triggers ONE corrective
+  // regeneration instead of handing the wizard a thin world. The backend
+  // schema floor remains ≥1 per kind; these floors are generation quality,
+  // not validity.
+  const RICH_FLOORS = {
+    resources: 8,
+    specialCategories: 6,
+    specialFieldsPerCategory: 3,
+    organizationTypes: 5,
+    organizationStatsPerType: 3,
+  } as const;
+
+  const isRichEnough = (r: EnrichWorldResult): boolean =>
+    Array.isArray(r.resourceTemplates) && r.resourceTemplates.length >= RICH_FLOORS.resources &&
+    Array.isArray(r.specialItemTemplates) && r.specialItemTemplates.length >= RICH_FLOORS.specialCategories &&
+    r.specialItemTemplates.every((t) => Array.isArray(t.fields) && t.fields.length >= RICH_FLOORS.specialFieldsPerCategory) &&
+    Array.isArray(r.organizationTemplates) && r.organizationTemplates.length >= RICH_FLOORS.organizationTypes &&
+    r.organizationTemplates.every((t) => Array.isArray(t.defaultStats) && t.defaultStats.length >= RICH_FLOORS.organizationStatsPerType);
+
+  const shortfalls: string[] = [];
+  const collectShortfalls = (r: EnrichWorldResult): string[] => {
+    const out: string[] = [];
+    const count = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
+    if (count(r.resourceTemplates) < RICH_FLOORS.resources) {
+      out.push(`resourceTemplates: got ${count(r.resourceTemplates)}, need ${RICH_FLOORS.resources}–12 distinct character stats spanning body, power, mind, wealth, reputation, danger and world-specific systems (include a health-like stat)`);
+    }
+    if (count(r.specialItemTemplates) < RICH_FLOORS.specialCategories) {
+      out.push(`specialItemTemplates: got ${count(r.specialItemTemplates)}, need ${RICH_FLOORS.specialCategories}–8 thematically distinct categories`);
+    } else if (Array.isArray(r.specialItemTemplates) && r.specialItemTemplates.some((t) => !Array.isArray(t.fields) || t.fields.length < RICH_FLOORS.specialFieldsPerCategory)) {
+      out.push(`specialItemTemplates.fields: every category needs ${RICH_FLOORS.specialFieldsPerCategory}–5 differentiated fields`);
+    }
+    if (count(r.organizationTemplates) < RICH_FLOORS.organizationTypes) {
+      out.push(`organizationTemplates: got ${count(r.organizationTemplates)}, need ${RICH_FLOORS.organizationTypes}–7 types spanning the power landscape`);
+    } else if (Array.isArray(r.organizationTemplates) && r.organizationTemplates.some((t) => !Array.isArray(t.defaultStats) || t.defaultStats.length < RICH_FLOORS.organizationStatsPerType)) {
+      out.push(`organizationTemplates.defaultStats: every type needs ${RICH_FLOORS.organizationStatsPerType}–4 stats`);
+    }
+    return out;
+  };
 
   const first = await runOnce(description);
-  if (isComplete(first)) return first;
+  if (isRichEnough(first)) return first;
 
-  const missing: string[] = [];
-  if (!Array.isArray(first.resourceTemplates) || first.resourceTemplates.length === 0) missing.push('resourceTemplates (character stats)');
-  if (!Array.isArray(first.organizationTemplates) || first.organizationTemplates.length === 0) {
-    missing.push('organizationTemplates (each with at least one default stat)');
-  } else if (!first.organizationTemplates.every((t) => Array.isArray(t.defaultStats) && t.defaultStats.length > 0)) {
-    // Orgs exist but at least one carries no stats — the previous check only
-    // covered the empty-array case and could leave this list empty.
-    missing.push('organizationTemplates.defaultStats (every organization type needs at least one default stat)');
-  }
-  if (!Array.isArray(first.specialItemTemplates) || first.specialItemTemplates.length === 0) missing.push('specialItemTemplates (ability categories)');
+  shortfalls.push(...collectShortfalls(first));
 
   const second = await runOnce(
-    `${description}\n\n=== CORRECTION REQUIRED ===\nYour previous answer left these template kinds empty: ${missing.join(', ')}. Regenerate the FULL world JSON, this time including at least 1 (ideally 3-4) entries for EVERY template kind: resourceTemplates, organizationTemplates (each with >=1 defaultStats), specialItemTemplates. Never return an empty array for any of them.`,
+    `${description}\n\n=== CORRECTION REQUIRED — GENERATE A RICHER WORLD ===\nThe previous answer was too sparse. Shortfalls: ${shortfalls.join('; ')}. Regenerate the FULL world JSON at the SAME generous depth as your instructions in every kind — do not merely patch the listed arrays with one or two token entries, and do not return an empty array for any kind. The user will trim what they don't want; your job is abundance with distinct, non-duplicated entries that make the world feel alive.`,
   );
   return second;
 }

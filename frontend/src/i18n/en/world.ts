@@ -215,6 +215,7 @@ export default {
     customFields: 'Custom Fields',
     fieldName: 'Field Name',
     fieldType: 'Field Type',
+    fieldRequired: 'Required',
     addField: 'Add Field',
     removeCategory: 'Remove Category',
     unnamedCategory: 'Unnamed Category',

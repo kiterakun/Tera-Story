@@ -87,6 +87,37 @@ describe('Worlds routes', () => {
     expect(res.body.error).toBe('Validation failed');
   });
 
+  it('POST /api/worlds rejects unusable special-item templates (enum without options, duplicate fields, blank category)', async () => {
+    const base = { name: 'BadTemplates', genre: 'fantasy', mapScale: 'world' };
+
+    const enumWithoutOptions = await agent.post('/api/worlds').send({
+      ...base,
+      ...minimalWorldPayload(),
+      specialItemTemplates: [{ category: 'Technique', fields: [{ name: 'Rank', type: 'enum' }] }],
+    });
+    expect(enumWithoutOptions.status).toBe(400);
+
+    const duplicateFields = await agent.post('/api/worlds').send({
+      ...base,
+      ...minimalWorldPayload(),
+      specialItemTemplates: [{
+        category: 'Technique',
+        fields: [
+          { name: 'Power', type: 'number' },
+          { name: 'Power', type: 'text' },
+        ],
+      }],
+    });
+    expect(duplicateFields.status).toBe(400);
+
+    const blankCategory = await agent.post('/api/worlds').send({
+      ...base,
+      ...minimalWorldPayload(),
+      specialItemTemplates: [{ category: '   ', fields: [] }],
+    });
+    expect(blankCategory.status).toBe(400);
+  });
+
   it('GET /api/worlds lists user worlds', async () => {
     await agent.post('/api/worlds').send({ name: 'Arda', genre: 'fantasy', mapScale: 'world', ...minimalWorldPayload() });
 

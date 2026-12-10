@@ -56,6 +56,27 @@ describe('SpecialItemTemplateEditor (W3-S04)', () => {
     ]);
   });
 
+  it('toggles the required flag on a field', () => {
+    const onChange = vi.fn();
+    render(
+      <SpecialItemTemplateEditor
+        {...base}
+        onChange={onChange}
+        templates={[{
+          category: 'Skill',
+          description: '',
+          fields: [{ name: 'power', type: 'number' as const }],
+        }]}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Bắt buộc'));
+    expect(onChange).toHaveBeenCalledWith([{
+      category: 'Skill',
+      description: '',
+      fields: [{ name: 'power', type: 'number', required: true }],
+    }]);
+  });
+
   it('comma-splits enum options into an array', () => {
     const onChange = vi.fn();
     render(

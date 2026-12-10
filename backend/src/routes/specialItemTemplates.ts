@@ -8,23 +8,51 @@ import { World } from '../models/World';
 const router = Router();
 
 // --- Validation Schemas ---
-const specialItemFieldSchema = z.object({
-  name: z.string().min(1),
-  type: z.enum(['text', 'number', 'enum']),
-  options: z.array(z.string()).optional(),
-  required: z.boolean().optional(),
+// Mirrors the world-create rule: a template that cannot drive
+// createSpecialItem must not persist (blank category/field names, duplicate
+// field names, or an enum without options).
+const specialItemFieldSchema = z
+  .object({
+    name: z.string().trim().min(1),
+    type: z.enum(['text', 'number', 'enum']),
+    options: z.array(z.string().trim().min(1)).optional(),
+    required: z.boolean().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === 'enum' && (!data.options || data.options.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Enum fields need at least one option',
+        path: ['options'],
+      });
+    }
+  });
+
+const templateFieldsSchema = z.array(specialItemFieldSchema).superRefine((fields, ctx) => {
+  const seen = new Set<string>();
+  for (const [index, field] of fields.entries()) {
+    const key = field.name.trim().toLowerCase();
+    if (seen.has(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Duplicate field name "${field.name}"`,
+        path: [index, 'name'],
+      });
+    }
+    seen.add(key);
+  }
 });
 
 const createTemplateSchema = z.object({
-  category: z.string().min(1),
+  category: z.string().trim().min(1),
   description: z.string().optional(),
-  fields: z.array(specialItemFieldSchema).optional(),
+  fields: templateFieldsSchema.optional(),
 });
 
 const updateTemplateSchema = z.object({
-  category: z.string().min(1).optional(),
+  category: z.string().trim().min(1).optional(),
   description: z.string().optional(),
-  fields: z.array(specialItemFieldSchema).optional(),
+  fields: templateFieldsSchema.optional(),
 });
 
 // GET /api/worlds/:worldId/special-item-templates

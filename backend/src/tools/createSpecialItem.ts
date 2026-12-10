@@ -6,7 +6,7 @@ import { Playthrough } from '../models/Playthrough';
 import { User } from '../models/User';
 import { queueImageGeneration } from '../services/imageService';
 import { createSpecialItemOutput, validateToolOutput } from './schemas';
-import { findNormalizedDuplicate, hasMarkupEvidence } from './markupEvidence';
+import { findNormalizedDuplicate, hasMarkupEvidence, normalizeEntityName } from './markupEvidence';
 
 /** Hard per-chapter ceiling (not a quota — most chapters learn 0–1). */
 export const MAX_NEW_SPECIAL_ITEMS_PER_CHAPTER = 2;
@@ -81,35 +81,55 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
         return validateToolOutput({ error: 'Playthrough not found' }, createSpecialItemOutput, 'createSpecialItem');
       }
 
-      // 2. Validate category against SpecialItemTemplate — REJECT on mismatch
-      // (previously persisted an orphan with raw, unvalidated customFields).
-      const template = await SpecialItemTemplate.findOne({
-        worldId: playthrough.worldId,
-        category,
-      }).lean();
+      // 2. Resolve the category against the world's templates. Matching uses
+      // the same normalization as the markup gate (case/diacritic-insensitive)
+      // because the model frequently paraphrases a prompt-listed category
+      // ("Ky phap" for "Kỹ pháp", " technique " for "Technique") — an exact
+      // Mongo equality check rejected those creations outright, and with only
+      // a few tool steps the model often never recovered. A category that
+      // does not normalize-match ANY template is still rejected with the
+      // available list so the model can resend correctly.
+      const allTemplates = await SpecialItemTemplate.find({ worldId: playthrough.worldId }).lean();
+      const wantedCategory = normalizeEntityName(category);
+      const template = allTemplates.find((t) => normalizeEntityName(t.category) === wantedCategory);
 
       if (!template) {
-        const available = await SpecialItemTemplate.find({ worldId: playthrough.worldId }).select('category').lean();
-        const list = available.map((t) => t.category).join(', ') || '(none defined)';
+        const list = allTemplates.map((t) => t.category).join(', ') || '(none defined)';
         return validateToolOutput(
-          { error: `Rejected: no special-item template matches category "${category}". Copy the category EXACTLY from AVAILABLE SPECIAL ITEM CATEGORIES. Available: ${list}.` },
+          { error: `Rejected: no special-item template matches category "${category}". Copy the category from AVAILABLE SPECIAL ITEM CATEGORIES. Available: ${list}.` },
           createSpecialItemOutput,
           'createSpecialItem',
         );
       }
 
+      const canonicalCategory = template.category;
       const templateId = template._id.toString();
       const warnings: string[] = [];
+      if (canonicalCategory !== category) {
+        warnings.push(`Category "${category}" resolved to the template category "${canonicalCategory}".`);
+      }
 
-      // 3. Build validated customFields from template definition — REJECT when
-      // a required field is missing, a number field is non-numeric, or an enum
-      // value is outside its options (previously silently defaulted, hiding
-      // the model's error). Unknown keys are dropped with a warning.
+      // 3. Build validated customFields from the template definition.
+      // Field keys and enum values are matched with the same normalization,
+      // so harmless drift ("power"→"Power", "a"→"A", "sat thuong"→"Sát
+      // thương") resolves to the canonical field/option instead of failing.
+      // A missing REQUIRED field is default-filled with a warning (the item
+      // is still created — losing the whole creation over one absent field
+      // left marked abilities unregistered). Genuinely invalid values (a
+      // non-numeric number, an enum outside its options even after
+      // normalization) still reject with the reason so the model can resend.
+      const fieldDefs = template.fields ?? [];
+      const suppliedByNormalizedName = new Map<string, unknown>();
+      if (customFields) {
+        for (const [k, v] of Object.entries(customFields)) {
+          const nk = normalizeEntityName(k);
+          if (!suppliedByNormalizedName.has(nk)) suppliedByNormalizedName.set(nk, v);
+        }
+      }
       const problems: string[] = [];
       const finalCustomFields: Record<string, unknown> = {};
-      const fieldDefs = template.fields ?? [];
       for (const fieldDef of fieldDefs) {
-        const val = customFields?.[fieldDef.name];
+        const val = suppliedByNormalizedName.get(normalizeEntityName(fieldDef.name));
         if (val !== undefined) {
           if (fieldDef.type === 'number') {
             const num = Number(val);
@@ -119,8 +139,10 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
               finalCustomFields[fieldDef.name] = num;
             }
           } else if (fieldDef.type === 'enum' && fieldDef.options && fieldDef.options.length > 0) {
-            if (fieldDef.options.includes(String(val))) {
-              finalCustomFields[fieldDef.name] = String(val);
+            const wanted = normalizeEntityName(String(val));
+            const matchedOption = fieldDef.options.find((o) => normalizeEntityName(o) === wanted);
+            if (matchedOption !== undefined) {
+              finalCustomFields[fieldDef.name] = matchedOption;
             } else {
               problems.push(`field "${fieldDef.name}" value "${String(val)}" is not one of: ${fieldDef.options.join(', ')}`);
             }
@@ -128,29 +150,39 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
             finalCustomFields[fieldDef.name] = String(val);
           }
         } else if (fieldDef.required) {
-          problems.push(`required field "${fieldDef.name}" is missing${fieldDef.options?.length ? ` (one of: ${fieldDef.options.join(', ')})` : ''}`);
+          const fallback =
+            fieldDef.type === 'number'
+              ? 0
+              : fieldDef.type === 'enum' && fieldDef.options?.length
+                ? fieldDef.options[0]
+                : '';
+          finalCustomFields[fieldDef.name] = fallback;
+          warnings.push(`Required field "${fieldDef.name}" was missing — defaulted to ${JSON.stringify(fallback)}.`);
         }
       }
       if (problems.length > 0) {
         return validateToolOutput(
-          { error: `Rejected: invalid customFields for category "${category}" — ${problems.join('; ')}. Resend with corrected customFields.` },
+          { error: `Rejected: invalid customFields for category "${canonicalCategory}" — ${problems.join('; ')}. Resend with corrected customFields.` },
           createSpecialItemOutput,
           'createSpecialItem',
         );
       }
       if (customFields) {
         for (const k of Object.keys(customFields)) {
-          if (!(k in finalCustomFields) && !fieldDefs.some((f) => f.name === k)) {
-            warnings.push(`Field "${k}" is not defined by the "${category}" template — dropped.`);
+          const nk = normalizeEntityName(k);
+          if (!fieldDefs.some((f) => normalizeEntityName(f.name) === nk)) {
+            warnings.push(`Field "${k}" is not defined by the "${canonicalCategory}" template — dropped.`);
           }
         }
       }
 
-      // 4. Create SpecialItem with templateId FK and validated customFields
+      // 4. Create SpecialItem with templateId FK and validated customFields.
+      // The stored category is the template's canonical string, never the
+      // model's possibly-drifted spelling.
       const specialItem = await SpecialItem.create({
         name,
         description,
-        category,
+        category: canonicalCategory,
         rarity,
         playthroughId,
         customFields: finalCustomFields,
@@ -161,7 +193,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       // 5. Fire-and-forget image generation — rare+ only.
       if (IMAGE_RARITIES.has(rarity)) {
         queueImageGeneration(
-          { name, description, rarity, category },
+          { name, description, rarity, category: canonicalCategory },
           'special-item',
           specialItem._id.toString(),
           worldId,
@@ -179,7 +211,7 @@ export function makeCreateSpecialItemTool(playthroughId: string, worldId: string
       return validateToolOutput({
         specialItemId: specialItem._id.toString(),
         name,
-        category,
+        category: canonicalCategory,
         templateMatched: !!template,
         ...(warnings.length > 0 ? { warnings } : {}),
       }, createSpecialItemOutput, 'createSpecialItem');

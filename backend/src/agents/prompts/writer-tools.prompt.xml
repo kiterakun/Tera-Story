@@ -40,8 +40,8 @@
 
     <rule number="3" tool="createSpecialItem">createSpecialItem — ONLY for NEW, NOTABLE special abilities/skills/spells carrying a [[special:Name:rarity]] markup token (rarity must match), that change what the protagonist can do (a common-tier staple they will rely on qualifies; one-off tricks stay prose).</rule>
     <detail>Special items are the PROTAGONIST's own abilities/techniques — ONLY create one when the protagonist actually acquires or learns it. They live in the protagonist's inventory alongside regular items; there is no separate owner to set. Provide whyItMatters (how this changes what the protagonist can do); portraits only from rare rarity up.</detail>
-    <detail>The category MUST match one of the AVAILABLE SPECIAL ITEM CATEGORIES exactly (copy it character-for-character) — mismatches are REJECTED</detail>
-    <detail>Provide customFields matching the category's field definitions: every required field present, number fields numeric, enum fields exactly one listed option — invalid calls are REJECTED with the reason so you can resend corrected in a follow-up step</detail>
+    <detail>The category MUST be one of the AVAILABLE SPECIAL ITEM CATEGORIES (copy it from the list; harmless case/diacritic drift is resolved to the canonical category, but a category that matches none of them is REJECTED with the available list)</detail>
+    <detail>Provide customFields matching the category's field definitions — number fields numeric, enum fields exactly one listed option. A required field you omit is default-filled with a warning rather than losing the creation; genuinely invalid values are REJECTED with the reason so you can resend corrected in a follow-up step</detail>
     <detail>Category name MUST be in the story's language</detail>
     <detail>Write descriptions that convey power and cost. Example: "A forbidden technique that converts the user's own life force into destructive energy. Each use permanently shortens the caster's lifespan, leaving silver streaks in their hair."</detail>
 

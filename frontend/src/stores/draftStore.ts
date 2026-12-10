@@ -39,6 +39,7 @@ export interface WorldDraft {
   // Full world-form state persisted by useWorldDraft (round-tripped by
   // draftEntryToState). Optional so older drafts keep restoring.
   resources?: unknown[];
+  /** AI-generated location stats; optional so pre-existing drafts restore. */
   locationResources?: unknown[];
   specialItemTemplates?: unknown[];
   aiPrompt?: string;

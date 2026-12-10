@@ -174,6 +174,15 @@ export function SpecialItemTemplateEditor({ templates, onChange }: SpecialItemTe
                             wrapperClassName="flex-1"
                           />
                         )}
+                        <label htmlFor={`field-required-${index}-${fieldIdx}`} className="flex min-h-[44px] items-center gap-2 text-sm text-ink">
+                          <input
+                            id={`field-required-${index}-${fieldIdx}`}
+                            type="checkbox"
+                            checked={field.required ?? false}
+                            onChange={(e) => handleFieldChange(index, fieldIdx, 'required', e.target.checked)}
+                          />
+                          {t.worldCreate.fieldRequired}
+                        </label>
                         <Button
                           variant="ghost"
                           size="sm"

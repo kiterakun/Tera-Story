@@ -215,6 +215,7 @@ export default {
     customFields: 'Trường tùy chỉnh',
     fieldName: 'Tên trường',
     fieldType: 'Loại trường',
+    fieldRequired: 'Bắt buộc',
     addField: 'Thêm trường',
     removeCategory: 'Xóa danh mục',
     unnamedCategory: 'Danh mục chưa đặt tên',

@@ -22,7 +22,7 @@ export interface EnrichWorldResult {
   specialItemTemplates?: Array<{
     category: string;
     description: string;
-    fields: Array<{ name: string; type: 'text' | 'number' | 'enum'; options?: string[] }>;
+    fields: Array<{ name: string; type: 'text' | 'number' | 'enum'; options?: string[]; required?: boolean }>;
   }>;
   organizationTemplates?: Array<{
     type: string;

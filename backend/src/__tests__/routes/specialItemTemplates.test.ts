@@ -143,6 +143,33 @@ describe('Special Item Template routes', () => {
       expect(res.status).toBe(400);
     });
 
+    it('rejects templates that cannot drive createSpecialItem (blank category, enum without options, duplicate fields)', async () => {
+      const { agent, world } = await createScenario();
+      const url = `/api/worlds/${world._id}/special-item-templates`;
+
+      const blankCategory = await agent.post(url).send({ category: '   ' });
+      expect(blankCategory.status).toBe(400);
+
+      const enumWithoutOptions = await agent.post(url).send({
+        category: 'spell',
+        fields: [{ name: 'element', type: 'enum' }],
+      });
+      expect(enumWithoutOptions.status).toBe(400);
+
+      const duplicateFields = await agent.post(url).send({
+        category: 'spell',
+        fields: [
+          { name: 'Power', type: 'number' },
+          { name: 'power', type: 'text' },
+        ],
+      });
+      expect(duplicateFields.status).toBe(400);
+
+      // Nothing unusable was persisted.
+      const list = await agent.get(url);
+      expect(list.body.specialItemTemplates).toHaveLength(0);
+    });
+
     it('returns 401 without auth', async () => {
       const res = await request(app)
         .post(`/api/worlds/${new mongoose.Types.ObjectId()}/special-item-templates`)

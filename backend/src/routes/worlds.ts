@@ -89,20 +89,48 @@ const organizationTemplateSchema = z.object({
   defaultStats: z.array(resourceTemplateSchema).min(1, 'Each organization template needs at least one default stat'),
 });
 
-const specialItemTemplateInputSchema = z.object({
-  category: z.string().min(1),
-  description: z.string().optional(),
-  fields: z
-    .array(
-      z.object({
-        name: z.string().min(1),
-        type: z.enum(['text', 'number', 'enum']),
-        options: z.array(z.string()).optional(),
-        required: z.boolean().optional(),
-      }),
-    )
-    .optional(),
-});
+// A template that cannot drive createSpecialItem must never be persisted:
+// a whitespace-only category collapses to a blank normalized key, duplicate
+// field names make customFields ambiguous, and an enum without options can
+// never validate a value. The same schema backs create + update so the rule
+// cannot be bypassed by editing a world afterwards.
+const specialItemFieldInputSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Field name is required'),
+    type: z.enum(['text', 'number', 'enum']),
+    options: z.array(z.string().trim().min(1)).optional(),
+    required: z.boolean().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === 'enum' && (!data.options || data.options.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Enum fields need at least one option',
+        path: ['options'],
+      });
+    }
+  });
+
+const specialItemTemplateInputSchema = z
+  .object({
+    category: z.string().trim().min(1, 'Category is required'),
+    description: z.string().optional(),
+    fields: z.array(specialItemFieldInputSchema).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const seen = new Set<string>();
+    for (const [index, field] of (data.fields ?? []).entries()) {
+      const key = field.name.trim().toLowerCase();
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Duplicate field name "${field.name}"`,
+          path: ['fields', index, 'name'],
+        });
+      }
+      seen.add(key);
+    }
+  });
 
 // A world MUST ship with all three template kinds (≥1 each): character stats,
 // organization types, and special-item categories. An empty kind left every

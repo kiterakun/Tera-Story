@@ -254,7 +254,7 @@ describe('subset NPC stats + combat HP resolution', () => {
     expect(ghost?.dynamicStats.map((s) => s.k)).toEqual(['Chức danh']);
   });
 
-  it('createSpecialItem rejects unknown category and invalid required/enum fields', async () => {
+  it('createSpecialItem rejects unknown category and invalid enum fields', async () => {
     const tool = makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId, '[[special:Wave Slash:rare]]');
     const badCategory = (await tool.execute!(
       { name: 'Wave Slash', description: 'A technique', category: 'Nope', rarity: 'rare', whyItMatters: WHY },
@@ -262,17 +262,125 @@ describe('subset NPC stats + combat HP resolution', () => {
     )) as any;
     expect(badCategory.error).toMatch(/no special-item template matches category/);
 
-    const missingRequired = (await tool.execute!(
-      { name: 'Wave Slash', description: 'A technique', category: 'Technique', rarity: 'rare', whyItMatters: WHY, customFields: { Power: 50 } },
-      {} as never,
-    )) as any;
-    expect(missingRequired.error).toMatch(/required field "Rank"/);
-
+    // A missing required field no longer rejects the whole creation — it is
+    // default-filled with a warning (see the dedicated test below). A
+    // genuinely invalid enum value still rejects so the model can resend.
     const badEnum = (await tool.execute!(
       { name: 'Wave Slash', description: 'A technique', category: 'Technique', rarity: 'rare', whyItMatters: WHY, customFields: { Power: 50, Rank: 'Z' } },
       {} as never,
     )) as any;
     expect(badEnum.error).toMatch(/not one of: A, B/);
+  });
+
+  it('createSpecialItem resolves near-match category, field keys, and enum values to canonical template terms', async () => {
+    const tool = makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId, '[[special:Wave Slash:rare]]');
+    const result = (await tool.execute!(
+      {
+        name: 'Wave Slash',
+        description: 'A technique',
+        // Extra whitespace + different case than the stored 'Technique'.
+        category: ' technique ',
+        rarity: 'rare',
+        whyItMatters: WHY,
+        // Field keys and enum values also arrive with harmless casing drift.
+        customFields: { power: '50', rank: 'a' },
+      },
+      {} as never,
+    )) as any;
+
+    expect(result.error).toBeUndefined();
+    expect(result.specialItemId).toBeDefined();
+    expect(result.category).toBe('Technique');
+
+    const { SpecialItem } = await import('../../models/SpecialItem');
+    const saved = await SpecialItem.findById(result.specialItemId).lean();
+    expect(saved?.category).toBe('Technique');
+    expect(saved?.customFields).toEqual({ Power: 50, Rank: 'A' });
+  });
+
+  it('createSpecialItem accepts a Vietnamese category without diacritics and stores the canonical form', async () => {
+    await SpecialItemTemplate.create({
+      worldId,
+      category: 'Kỹ pháp',
+      description: 'Vietnamese techniques',
+      fields: [{ name: 'Sát thương', type: 'number', required: true }],
+    });
+    const tool = makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId, '[[special:Song Kiếm:rare]]');
+    const result = (await tool.execute!(
+      {
+        name: 'Song Kiếm',
+        description: 'Twin swords technique',
+        category: 'Ky phap',
+        rarity: 'rare',
+        whyItMatters: WHY,
+        customFields: { 'sat thuong': 77 },
+      },
+      {} as never,
+    )) as any;
+
+    expect(result.error).toBeUndefined();
+    const { SpecialItem } = await import('../../models/SpecialItem');
+    const saved = await SpecialItem.findById(result.specialItemId).lean();
+    expect(saved?.category).toBe('Kỹ pháp');
+    expect(saved?.customFields).toEqual({ 'Sát thương': 77 });
+  });
+
+  it('createSpecialItem still rejects a truly unknown category and a genuinely invalid enum value', async () => {
+    const tool = makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId, '[[special:Wave Slash:rare]]');
+
+    const unknown = (await tool.execute!(
+      {
+        name: 'Wave Slash', description: 'A technique', category: 'Totally Different', rarity: 'rare', whyItMatters: WHY,
+        customFields: { Power: 50, Rank: 'A' },
+      },
+      {} as never,
+    )) as any;
+    expect(unknown.error).toMatch(/no special-item template matches category/);
+
+    const badEnum = (await tool.execute!(
+      {
+        name: 'Wave Slash', description: 'A technique', category: 'Technique', rarity: 'rare', whyItMatters: WHY,
+        customFields: { Power: 50, Rank: 'Z' },
+      },
+      {} as never,
+    )) as any;
+    expect(badEnum.error).toMatch(/not one of: A, B/);
+  });
+
+  it('createSpecialItem defaults a missing required field instead of losing the whole creation', async () => {
+    const tool = makeCreateSpecialItemTool(playthroughId, worldId, userId, chapterId, '[[special:Wave Slash:rare]]');
+    const result = (await tool.execute!(
+      {
+        name: 'Wave Slash', description: 'A technique', category: 'Technique', rarity: 'rare', whyItMatters: WHY,
+        // Rank is required by the template but omitted by the model.
+        customFields: { Power: 50 },
+      },
+      {} as never,
+    )) as any;
+
+    expect(result.error).toBeUndefined();
+    expect(result.specialItemId).toBeDefined();
+    expect(result.warnings?.join(' ')).toMatch(/Rank/);
+
+    const { SpecialItem } = await import('../../models/SpecialItem');
+    const saved = await SpecialItem.findById(result.specialItemId).lean();
+    expect(saved?.customFields).toEqual({ Power: 50, Rank: 'A' });
+  });
+
+  it('createSpecialItem on a legacy world with no templates rejects with an actionable message (no orphan)', async () => {
+    const legacy = await World.create({
+      mapScale: 'world', name: 'Legacy World', description: 'Pre-mandatory templates', genre: 'fantasy', userId,
+    } as never);
+    const pt = await Playthrough.create({ name: 'Legacy Run', worldId: legacy._id, userId });
+    const tool = makeCreateSpecialItemTool(pt._id.toString(), legacy._id.toString(), userId, chapterId, '[[special:Wave Slash:rare]]');
+    const result = (await tool.execute!(
+      { name: 'Wave Slash', description: 'A technique', category: 'Technique', rarity: 'rare', whyItMatters: WHY, customFields: { Power: 50 } },
+      {} as never,
+    )) as any;
+    expect(result.error).toMatch(/no special-item template matches category "Technique".*\(none defined\)/);
+
+    const { SpecialItem } = await import('../../models/SpecialItem');
+    expect(await SpecialItem.countDocuments({ playthroughId: pt._id })).toBe(0);
   });
 
   it('createOrganization rejects unknown type; updateOrganization applies partial stats despite one unknown key', async () => {
