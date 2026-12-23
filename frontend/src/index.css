@@ -411,7 +411,7 @@
 
 /* ============================================================
    Legacy aliases — derived from the new tokens per theme.
-   Existing components keep using ink-*/accent-*/gold-* until W5-S03
+   Existing components keep using ink-*, accent-* and gold-* until W5-S03
    removes the last old-theme usage. Never introduce NEW usages.
    ============================================================ */
 [data-theme] {

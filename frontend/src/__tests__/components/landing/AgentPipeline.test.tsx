@@ -13,11 +13,12 @@ describe('AgentPipeline', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Mỗi chương đi qua một chuỗi tác nhân')).toBeInTheDocument();
+    expect(screen.getByText(/Sau mỗi quyết định, Tera-Story/)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
     expect(screen.getByText('Đọc bối cảnh')).toBeInTheDocument();
-    expect(screen.getByText('Viết văn xuôi')).toBeInTheDocument();
+    expect(screen.getByText('Viết chương mới')).toBeInTheDocument();
     expect(screen.getByText('Cập nhật trạng thái')).toBeInTheDocument();
-    expect(screen.getByText('Hậu quả & tiến độ')).toBeInTheDocument();
+    expect(screen.getByText('Ghi nhận hệ quả')).toBeInTheDocument();
     expect(screen.getByText('Di chuyển')).toBeInTheDocument();
     expect(screen.getByText('Hoàn tất chương')).toBeInTheDocument();
   });

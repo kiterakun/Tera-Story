@@ -1,0 +1,14 @@
+/* The public cover is art-directed independently of saved reading themes. */
+.ts-landing {
+  --cover-page: #fcf7ed;
+  --cover-sheet: #fffdf7;
+  --cover-wash: #f3eadb;
+  --cover-type: #2d2423;
+  --cover-glow: #ffbc48;
+  --cover-body: #5b4a43;
+  --cover-accent: #942f38;
+  --cover-pressed: #76232e;
+  --cover-on-accent: #fffaf3;
+  --cover-line: #d8c7b0;
+  --cover-shadow: rgb(91 51 33 / 12%);
+}

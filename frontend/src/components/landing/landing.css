@@ -1,0 +1,371 @@
+@import '../../design-system/tokens/landing.css';
+
+.ts-landing {
+  --gutter: clamp(1.25rem, 6.5vw, 8rem);
+  --wrap: min(81rem, 100% - 2 * var(--gutter));
+  --serif: 'Newsreader', Georgia, serif;
+  --ease: cubic-bezier(.2, .7, .25, 1);
+  isolation: isolate;
+  position: relative;
+  color: var(--cover-type);
+  background: var(--cover-page);
+  line-height: 1.6;
+}
+.ts-wrap { width: var(--wrap); margin-inline: auto; }
+.ts-landing :is(button, summary) { cursor: pointer; }
+.ts-landing :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--cover-accent);
+  outline-offset: 5px;
+}
+.ts-landing :is(a, button, summary) {
+  transition: color .2s, background-color .2s, border-color .2s, box-shadow .25s, transform .25s var(--ease);
+}
+.ts-landing svg { flex-shrink: 0; }
+.ts-skip {
+  position: absolute;
+  z-index: 5;
+  inset: 1rem auto auto 1rem;
+  padding: .6rem 1rem;
+  color: var(--cover-page);
+  background: var(--cover-accent);
+  transform: translateY(-200%);
+}
+.ts-skip:focus { transform: none; }
+.ts-header {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  background: linear-gradient(to bottom, var(--cover-page), transparent);
+}
+.ts-nav, .ts-account, .ts-links, .ts-brand, .ts-account > *, .ts-links a, .ts-baseline a {
+  display: flex;
+  align-items: center;
+}
+.ts-nav {
+  min-height: 5.75rem;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--cover-line);
+}
+.ts-brand { min-height: 44px; gap: .75rem; font: 500 1.78rem/1 var(--serif); letter-spacing: -.04em; white-space: nowrap; }
+.ts-mark { position: relative; color: var(--cover-accent); padding-top: .2rem; }
+.ts-mark::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 18px;
+  top: -5px;
+  left: 9px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 62%, 50% 100%, 37% 62%, 0 50%, 37% 37%);
+}
+.ts-account, .ts-links { font-weight: 500; font-size: .94rem; }
+.ts-account { gap: 1.6rem; order: 2; }
+.ts-account > *, .ts-links a, .ts-baseline a { min-height: 44px; gap: .5rem; }
+.ts-account .ts-toggle, .ts-links .ts-mobile-login { display: none; }
+.ts-links { gap: clamp(1.4rem, 3vw, 3rem); margin-left: 6%; }
+.ts-links a, .ts-login { position: relative; }
+.ts-links a::after, .ts-login::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 5px;
+  height: 1px;
+  background: var(--cover-accent);
+  transform: scaleX(0);
+  transition: transform .25s var(--ease);
+}
+.ts-links a:hover::after, .ts-login:hover::after { transform: scaleX(1); }
+.ts-landing :is(.ts-links a, .ts-login, .ts-language, .ts-brand, .ts-baseline a, summary):hover { color: var(--cover-accent); }
+.ts-language { font-size: .81rem; letter-spacing: .05em; }
+.ts-language::after { content: ''; height: 1rem; width: 1px; background: var(--cover-line); margin-left: 1rem; }
+.ts-signup, .ts-button {
+  border: 1px solid transparent;
+  border-radius: .6rem;
+  justify-content: center;
+}
+.ts-signup {
+  white-space: nowrap;
+  padding: .45rem 1.35rem;
+}
+
+/* Cover */
+.ts-hero {
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  position: relative;
+  min-height: max(43rem, 100svh);
+  padding-block: 8.75rem 7.5rem;
+  overflow: hidden;
+}
+.ts-landscape, .ts-landscape :is(img, canvas), .ts-landscape::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ts-landscape { z-index: -1; overflow: hidden; --sky: 5rem; }
+.ts-landscape :is(img, canvas) {
+  top: var(--sky);
+  height: calc(100% - var(--sky));
+  object-fit: cover;
+  object-position: 66% 16%;
+  mask-image: linear-gradient(transparent, var(--cover-page) 8%);
+}
+.ts-landscape::after {
+  content: '';
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--cover-page) 80%, transparent) 24%, color-mix(in srgb, var(--cover-page) 62%, transparent) 37%, transparent 65%),
+    linear-gradient(to bottom, transparent 79%, var(--cover-page));
+}
+.ts-intro { position: relative; max-width: 56%; }
+.ts-kicker, .ts-scroll {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font: 600 .76rem/1.55 var(--font-sans);
+  color: var(--cover-accent);
+  letter-spacing: .19em;
+  text-transform: uppercase;
+}
+.ts-kicker::before {
+  content: '';
+  width: 3.4rem;
+  height: 9px;
+  background: linear-gradient(to right, transparent, var(--cover-accent) 78%);
+  clip-path: polygon(0 44%, 82% 44%, 91% 0, 100% 50%, 91% 100%, 82% 56%, 0 56%);
+}
+.ts-hero h1 {
+  margin: 2rem 0 1.25rem;
+  font: 400 clamp(4.5rem, 7.5vw, 7.6rem)/.99 var(--serif);
+  letter-spacing: -.045em;
+}
+.ts-hero em { display: block; color: var(--cover-accent); font-style: italic; letter-spacing: -.035em; }
+.ts-landing:lang(vi) .ts-hero h1 { font-size: clamp(3.6rem, 6.65vw, 6.5rem); line-height: 1.09; }
+.ts-lead {
+  max-width: min(29rem, 88%);
+  color: var(--cover-body);
+  font-size: clamp(1.05rem, 1.33vw, 1.25rem);
+  line-height: 1.68;
+  text-wrap: pretty;
+}
+.ts-actions { display: flex; gap: 1rem; margin-top: 2.2rem; }
+.ts-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .8rem;
+  min-height: 3.5rem;
+  padding: .85rem 1.65rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ts-primary, .ts-signup {
+  background: var(--cover-accent);
+  color: var(--cover-on-accent);
+  box-shadow: 0 5px 16px var(--cover-shadow);
+}
+.ts-secondary, .ts-pause {
+  border-color: color-mix(in srgb, var(--cover-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--cover-sheet) 65%, transparent);
+  color: var(--cover-accent);
+}
+.ts-button:hover { transform: translateY(-2px); }
+.ts-primary:hover, .ts-signup:hover { background: var(--cover-pressed); }
+.ts-secondary:hover, .ts-pause:hover { border-color: var(--cover-accent); background: var(--cover-sheet); }
+.ts-button:active, .ts-signup:active { transform: scale(.97); }
+.ts-primary svg, .ts-choice svg, .ts-scroll svg { transition: transform .3s var(--ease); }
+.ts-primary:hover svg, .ts-choice:hover svg { transform: translateX(4px); }
+.ts-scroll, .ts-pause { position: absolute; bottom: 2.1rem; }
+.ts-scroll {
+  flex-direction: column;
+  gap: .45rem;
+  justify-self: center;
+  min-height: 44px;
+  font-size: .65rem;
+  font-weight: 500;
+  letter-spacing: .22em;
+  color: var(--cover-body);
+}
+.ts-scroll svg { color: var(--cover-accent); }
+.ts-scroll:hover svg { transform: translateY(4px); }
+.ts-pause {
+  right: calc((100% - var(--wrap)) / 2);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-width: 1px;
+  border-radius: 50%;
+  color: var(--cover-accent);
+}
+
+/* Chapter preview */
+.ts-section { display: grid; align-items: center; padding-block: clamp(5rem, 9vw, 9rem); }
+.ts-landing h2 {
+  font: 400 clamp(2.5rem, 4.15vw, 4.5rem)/1.1 var(--serif);
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.ts-landing h2 .ts-kicker { margin-bottom: 1.4rem; }
+.ts-how { background: linear-gradient(var(--cover-page), var(--cover-wash) 45%, var(--cover-page)); }
+.ts-how .ts-wrap, .ts-faq .ts-wrap {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 46% 1fr;
+  gap: 6%;
+}
+.ts-book {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  mask-image: linear-gradient(to right, transparent, var(--cover-page) 14% 90%, transparent),
+    linear-gradient(transparent, var(--cover-page) 14% 84%, transparent);
+  mask-composite: intersect;
+}
+.ts-book img {
+  position: absolute;
+  right: 0;
+  width: 301%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: right 58%;
+}
+@media (min-width: 761px) {
+  .ts-book { order: 1; }
+}
+.ts-how ul { margin-top: 2.2rem; }
+.ts-how li {
+  display: flex;
+  gap: 1.4rem;
+  border-top: 1px solid var(--cover-line);
+  padding-block: 1.25rem;
+}
+.ts-how li svg { color: var(--cover-accent); }
+.ts-how h3 { font: 500 1.55rem/1.2 var(--serif); }
+.ts-how p { color: var(--cover-body); margin-top: .3rem; max-width: 50ch; }
+
+/* Questions and close */
+.ts-faq .ts-wrap { align-items: start; grid-template-columns: 37% 1fr; }
+.ts-questions details { border-bottom: 1px solid var(--cover-line); }
+.ts-questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  font-size: clamp(1rem, 1.3vw, 1.25rem);
+  font-weight: 500;
+  padding-block: 1.4rem;
+  list-style: none;
+}
+.ts-questions summary::-webkit-details-marker { display: none; }
+.ts-questions summary svg { color: var(--cover-accent); transition: transform .25s var(--ease); }
+.ts-questions details[open] svg { transform: rotate(45deg); }
+.ts-questions p { color: var(--cover-body); padding-bottom: 1.4rem; line-height: 1.75; }
+.ts-pipeline ol { padding-left: 1.5rem; list-style-type: decimal-leading-zero; }
+.ts-pipeline li { padding-left: .75rem; }
+.ts-pipeline li::marker { color: var(--cover-accent); }
+.ts-pipeline h3 { font-weight: 600; }
+.ts-footer { background: linear-gradient(var(--cover-page), var(--cover-wash)); }
+.ts-closing { border-top: 1px solid var(--cover-line); text-align: center; padding-block: clamp(4rem, 8vw, 7.5rem); }
+.ts-closing .ts-button { margin-top: 2rem; }
+.ts-baseline { display: flex; justify-content: space-between; align-items: center; font-size: .9rem; color: var(--cover-body); padding-block: 1.5rem; border-top: 1px solid var(--cover-line); }
+
+/* Intro text only. The landscape has an independent playback control. */
+@keyframes ts-lift {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.ts-landing):not(:has(:focus-visible)) { scroll-behavior: smooth; }
+  .ts-intro > * { animation: ts-lift .65s var(--ease) backwards; }
+  .ts-intro h1 { animation-delay: .08s; }
+  .ts-lead { animation-delay: .16s; }
+  .ts-actions { animation-delay: .24s; }
+}
+.ts-pause[hidden] { display: none; }
+@media (max-width: 1100px) {
+  .ts-landing { --gutter: 5vw; }
+  .ts-links { margin-left: 0; }
+  .ts-account { gap: 1rem; }
+  .ts-button { padding-inline: 1.25rem; }
+
+}
+@media (max-width: 940px) {
+  .ts-brand { font-size: 1.55rem; }
+  .ts-nav { min-height: 4.75rem; }
+  .ts-links { display: none; }
+  .ts-links[data-open="true"] {
+    position: absolute;
+    display: grid;
+    inset: 100% 0 auto;
+    gap: .5rem;
+    padding: .75rem var(--gutter) 1.25rem;
+    background: var(--cover-page);
+    box-shadow: 0 20px 40px var(--cover-shadow);
+  }
+  .ts-header:has([data-open="true"]) { background: var(--cover-page); }
+  .ts-account .ts-toggle { display: flex; width: 44px; justify-content: center; margin-right: -.55rem; }
+  .ts-links .ts-mobile-login { display: flex; color: var(--cover-accent); }
+  .ts-account .ts-login { display: none; }
+  .ts-language::after { display: none; }
+  .ts-hero h1 { font-size: 8vw; }
+  .ts-landing:lang(vi) .ts-hero h1 { font-size: 7vw; }
+  .ts-lead { font-size: 1rem; }
+  .ts-actions { gap: .65rem; }
+  .ts-button { font-size: .9rem; gap: .55rem; padding-inline: 1rem; min-height: 3.25rem; }
+  .ts-how .ts-wrap, .ts-faq .ts-wrap { gap: 5%; }
+
+}
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .ts-section { min-height: auto; }
+  .ts-hero {
+    padding-block: clamp(23rem, 47svh, 40rem) 6rem;
+    min-height: 100svh;
+    align-content: center;
+  }
+  .ts-landscape { height: min(60%, clamp(24rem, 58svh, 48rem)); --sky: 3.8rem; }
+  .ts-landscape :is(img, canvas) { object-position: 95% center; }
+  .ts-landscape::after {
+    background: linear-gradient(to bottom, var(--cover-page), transparent 21%, transparent 58%, var(--cover-page) 94%);
+  }
+  .ts-intro { text-align: center; margin: auto; max-width: 100%; }
+  .ts-intro .ts-kicker { justify-content: center; }
+  .ts-intro .ts-kicker::before { display: none; }
+  .ts-hero h1 { font-size: clamp(3rem, 13vw, 5.5rem); margin: 1.25rem 0 .8rem; }
+  .ts-landing:lang(vi) .ts-hero h1 { font-size: clamp(2.4rem, 11.5vw, 5rem); }
+  .ts-lead { margin-inline: auto; max-width: 28rem; text-wrap: balance; }
+  .ts-actions { justify-content: center; margin-top: 1.5rem; }
+  .ts-scroll, .ts-pause { bottom: 1.2rem; }
+}
+@media (max-width: 760px) {
+  .ts-section { min-height: auto; padding-block: 4.5rem; }
+  .ts-how .ts-wrap, .ts-faq .ts-wrap { grid-template-columns: 1fr; gap: 2rem; }
+
+  .ts-landing h2 { font-size: 2.4rem; }
+  .ts-book { aspect-ratio: 1.55; }
+  .ts-how li { gap: 1rem; }
+  .ts-how ul { margin-top: 1.5rem; }
+
+  .ts-questions summary { padding-block: 1.1rem; }
+  .ts-baseline { font-size: .82rem; }
+}
+@media (max-width: 540px) {
+  .ts-nav { min-height: 4.25rem; }
+  .ts-brand { gap: .45rem; font-size: 1.35rem; }
+  .ts-mark { transform: scale(.8); }
+  .ts-account { gap: .7rem; }
+  .ts-signup { font-size: .83rem; padding-inline: .85rem; }
+  .ts-language { font-size: .75rem; gap: .3rem; min-width: 44px; }
+  .ts-kicker { font-size: .65rem; letter-spacing: .16em; }
+  .ts-lead { font-size: .96rem; line-height: 1.6; }
+  .ts-button { padding-inline: .85rem; }
+  .ts-intro .ts-button { flex: 1 1 auto; gap: .4rem; padding-inline: .55rem; }
+}
+@media (max-width: 375px) {
+  .ts-actions { flex-direction: column; }
+  .ts-account .ts-signup { display: none; }
+  .ts-brand { gap: .2rem; }
+  .ts-account { gap: .5rem; }
+}

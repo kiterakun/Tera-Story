@@ -22,6 +22,7 @@ Tera-Story/
 | Story System (agent/tool/workflow/context/snapshot/map) | `docs/features/story-system/` |
 | Backend routes/models/services | `docs/backend/README.md` |
 | Frontend pages/components/stores | `docs/frontend/README.md` |
+| Landing page, truyện đọc thử và ảnh minh họa | `docs/frontend/landing.md` |
 | Map đa tầng (đã triển khai) | `docs/features/story-system/map-geography.md` |
 
 ## CORE SYSTEMS (tóm tắt — chi tiết ở docs/features/story-system/)
@@ -74,7 +75,7 @@ cd frontend && npm run dev | build | lint | test
 
 ## NOTES
 - CI: GitHub Actions (lint+test+build, Node 22).
-- Backend tests: MongoDB Memory Server. **Backend 837 test / 81 files; Frontend 889 test / 112 files.**
+- Backend tests: MongoDB Memory Server. **Backend 837 test / 81 files; Frontend 897 test / 112 files.**
 - Per-user provider keys từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`).
 - i18n EN/VI custom hook. **MỌI chuỗi hiển thị cho người dùng PHẢI qua `t.*` (i18n), KHÔNG hardcode chuỗi (kể cả tiếng Việt) trong component.** Thêm key ở `i18n/en/*` (nguồn chuẩn) + `i18n/vi/*` (khớp shape). Placeholder như `{name}` dùng `.replace('{name}', …)`.
 - **Khi đổi code: cập nhật docs/ + AGENTS.md; docs và codebase luôn khớp.**

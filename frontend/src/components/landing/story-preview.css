@@ -1,0 +1,280 @@
+/* One illustrated spread. The active stage owns the playback clock. */
+.ts-tour {
+  display: grid;
+  align-items: center;
+  min-height: 100svh;
+  padding-block: clamp(3rem, 6vh, 6rem);
+}
+.ts-tour .ts-wrap { max-width: 71rem; }
+.ts-tour h2 { text-align: center; }
+.ts-tour h2 .ts-kicker { justify-content: center; margin-bottom: .9rem; }
+.ts-tour h2 .ts-kicker::before { display: none; }
+.ts-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 50rem;
+  margin: 1.6rem auto 2rem;
+}
+.ts-progress li { position: relative; }
+.ts-progress li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: calc(50% + 1.85rem);
+  width: calc(100% - 3.7rem);
+  height: 1px;
+  background: var(--cover-line);
+}
+.ts-progress li[data-complete="true"]::after { background: var(--cover-accent); }
+.ts-progress button {
+  display: grid;
+  width: 100%;
+  gap: .5rem;
+  justify-items: center;
+  font-weight: 600;
+  color: var(--cover-body);
+  font-size: .93rem;
+}
+.ts-progress button span, .ts-page-top button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--cover-line);
+  border-radius: 50%;
+  color: var(--cover-accent);
+  transition: background-color .35s, color .35s;
+}
+.ts-progress button:disabled { cursor: default; }
+.ts-progress button:disabled span { color: var(--cover-body); }
+.ts-progress button[aria-current], .ts-progress button:hover:enabled { color: var(--cover-accent); }
+.ts-progress button[aria-current] span, .ts-progress button:hover:enabled span, .ts-page-top button:hover {
+  color: var(--cover-on-accent);
+  background: var(--cover-accent);
+  border-color: var(--cover-accent);
+}
+.ts-folio {
+  display: grid;
+  grid-template-columns: 47fr 53fr;
+  min-height: clamp(30rem, 55svh, 34rem);
+  background: var(--cover-sheet);
+  border: 1px solid var(--cover-line);
+  border-radius: .45rem;
+  box-shadow: 0 5px 0 var(--cover-sheet), 0 6px 0 var(--cover-line), 0 1.6rem 3rem -1rem var(--cover-shadow);
+  overflow: hidden;
+}
+.ts-scene {
+  position: relative;
+  overflow: hidden;
+  background: var(--cover-sheet);
+  mask-image: linear-gradient(to right, var(--cover-sheet) 82%, transparent);
+}
+/* Each illustration sheet has three panels. Keep the join outside the frame. */
+.ts-scene img {
+  position: absolute;
+  width: 302%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: left 43%;
+}
+.ts-scene[data-panel="middle"] img { left: -101%; object-position: center 30%; }
+.ts-scene[data-panel="right"] img { right: 0; object-position: right 53%; }
+.ts-scene[data-scene="character"] img { object-position: center 15%; }
+.ts-route { position: absolute; inset: 0; color: var(--cover-accent); }
+.ts-route > svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 2px var(--cover-page));
+}
+.ts-route span {
+  position: absolute;
+  left: 20%;
+  top: 73%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  white-space: nowrap;
+  padding: .4rem .75rem;
+  border: 1px solid var(--cover-accent);
+  border-radius: 2rem;
+  background: var(--cover-page);
+  box-shadow: 0 2px 8px var(--cover-shadow);
+  font-weight: 600;
+  font-size: .85rem;
+}
+.ts-route span:nth-of-type(2) { left: 50%; top: 48%; }
+.ts-route span:last-child { left: 74%; top: 21%; }
+.ts-page {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2.1rem clamp(2rem, 4vw, 4.5rem) 2.1rem clamp(1.5rem, 2.25vw, 3rem);
+}
+.ts-page h3 {
+  font: 500 clamp(2rem, 3vw, 3.25rem)/1.08 var(--serif);
+  letter-spacing: -.035em;
+  margin: 1.2rem 0;
+}
+.ts-page input:focus-visible { outline: 2px solid var(--cover-accent); outline-offset: 4px; }
+.ts-page h3:focus-visible {
+  outline: 2px solid transparent;
+  margin-inline-start: -.75rem;
+  padding-inline-start: .75rem;
+  box-shadow: -3px 0 var(--cover-accent);
+}
+.ts-page-top, .ts-choice, .ts-branch-actions, .ts-branch-actions > *, .ts-selected, .ts-consequence {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.ts-page-top, .ts-choice, .ts-branch-actions { justify-content: space-between; }
+.ts-passage { color: var(--cover-body); font-size: 1.05rem; }
+.ts-passage blockquote, .ts-narrative {
+  color: var(--cover-type);
+  font: 400 1.36rem/1.48 var(--serif);
+  overflow-wrap: anywhere;
+}
+.ts-passage blockquote { margin-bottom: 1rem; font-style: italic; }
+.ts-passage .ts-button { min-height: 48px; margin-top: 1.5rem; padding: .7rem 1.3rem; font-size: .98rem; }
+.ts-passage form, .ts-passage fieldset { margin-top: 1.15rem; }
+.ts-passage legend, .ts-passage label { font-weight: 600; font-size: .93rem; color: var(--cover-type); }
+.ts-passage input, .ts-choice {
+  display: flex;
+  width: 100%;
+  border-radius: .6rem;
+  color: var(--cover-type);
+  border: 1px solid var(--cover-line);
+  background: var(--cover-page);
+  padding: .7rem 1rem;
+  min-height: 46px;
+  margin-top: .6rem;
+  font-size: 1rem;
+  text-align: start;
+}
+.ts-choice svg, .ts-selected, .ts-branch-actions a, .ts-consequence svg { color: var(--cover-accent); }
+.ts-choice:hover { background: var(--cover-wash); border-color: var(--cover-accent); }
+.ts-selected { font-size: .9rem; font-weight: 600; margin-bottom: .9rem; }
+.ts-consequence {
+  padding: .9rem 1rem;
+  background: var(--cover-wash);
+  border-radius: .6rem;
+  font-size: .9rem;
+  margin-top: 1.15rem;
+}
+.ts-consequence strong { color: var(--cover-type); }
+.ts-branch-actions { flex-wrap: wrap; margin-top: .9rem; }
+.ts-branch-actions > * { font-size: .92rem; font-weight: 600; min-height: 44px; }
+.ts-branch-actions > *:hover { text-decoration: underline; text-underline-offset: .25rem; }
+.ts-clock {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--cover-accent);
+  transform-origin: left;
+}
+@keyframes ts-track { from { transform: scaleX(0); } }
+@keyframes ts-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ts-ink { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+@keyframes ts-turn { from { opacity: .4; transform: translateX(16px); } }
+@keyframes ts-ember {
+  0%, 100% { opacity: 0; }
+  22%, 72% { opacity: 1; }
+  52% { transform: translate(3rem, -1.2rem); }
+  100% { transform: translate(6rem, -.7rem); }
+}
+@keyframes ts-fall {
+  0%, 100% { opacity: 0; }
+  24%, 70% { opacity: .85; }
+  50% { transform: translate(1.2rem, 2rem) rotate(80deg); }
+  100% { transform: translate(3rem, 6rem) rotate(230deg); }
+}
+@keyframes ts-daylight {
+  0%, 100% { opacity: 0; }
+  47% { opacity: .58; transform: translateX(4%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ts-folio[data-visible="true"] .ts-atmosphere {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ts-folio[data-visible="true"] .ts-atmosphere i {
+    position: absolute;
+    top: 17%;
+    left: 71%;
+    width: .96rem;
+    height: .48rem;
+    border-radius: 100% 0;
+    background: var(--cover-accent);
+    animation: ts-fall 3.6s linear both;
+  }
+  .ts-scene[data-scene="choice"] .ts-atmosphere i {
+    left: 46%;
+    top: 47%;
+    width: .32rem;
+    height: .32rem;
+    border-radius: 50%;
+    background: var(--cover-sheet);
+    box-shadow: 0 0 .25rem .12rem var(--cover-glow), 0 0 .65rem .25rem var(--cover-glow);
+    animation-name: ts-ember;
+    animation-duration: 2.8s;
+  }
+  .ts-folio .ts-atmosphere i:nth-child(2) { margin: 1rem 0 0 6%; animation-delay: .48s; }
+  .ts-folio .ts-atmosphere i:nth-child(3) { margin: -.75rem 0 0 11%; animation-delay: .96s; }
+  .ts-scene[data-panel="right"] .ts-atmosphere {
+    background: linear-gradient(113deg, transparent 28%, var(--cover-sheet) 36%, transparent 41% 43%, var(--cover-page) 45%, transparent 49%);
+    mix-blend-mode: screen;
+    animation: ts-daylight 4.6s linear both;
+  }
+  .ts-scene[data-panel="right"] .ts-atmosphere i { display: none; }
+  .ts-clock { animation: ts-track 7s linear both; }
+  .ts-folio[data-running="false"] .ts-clock { animation-play-state: paused; }
+  .ts-folio[data-visible="true"] .ts-route path { stroke-dasharray: 1; animation: ts-draw 2.8s ease-in-out both; }
+  .ts-folio[data-visible="true"] .ts-route span { animation: ts-lift .45s var(--ease) backwards; }
+  .ts-folio[data-visible="true"] .ts-route span:nth-of-type(2) { animation-delay: 1.3s; }
+  .ts-folio[data-visible="true"] .ts-route span:last-child { animation-delay: 2.6s; }
+  .ts-scene, .ts-passage { animation: ts-turn .55s var(--ease); }
+  .ts-scene[data-scene="result"] + .ts-page .ts-narrative { animation: ts-ink 1.1s ease-out backwards; }
+  .ts-consequence { animation: ts-lift .5s 1s var(--ease) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-page-top .ts-playback, .ts-clock { display: none; }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .ts-tour { padding-block: 2rem; }
+  .ts-progress { margin-block: 1rem 1.5rem; }
+  .ts-page { padding-block: 1.4rem; }
+  .ts-page h3 { margin-block: .9rem; }
+}
+@media (min-width: 761px) and (max-aspect-ratio: 1/1) {
+  .ts-tour { min-height: auto; padding-block: 6rem; }
+}
+@media (max-width: 900px) {
+  .ts-page { padding: 1.6rem; }
+  .ts-passage blockquote, .ts-narrative { font-size: 1.19rem; }
+  .ts-route span { font-size: .76rem; padding: .35rem .55rem; }
+}
+@media (max-width: 760px) {
+  .ts-tour { min-height: auto; padding-block: 3.5rem; }
+  .ts-folio { grid-template-columns: 1fr; }
+  .ts-scene {
+    height: clamp(11rem, 48vw, 17rem);
+    mask-image: linear-gradient(var(--cover-sheet) 78%, transparent);
+  }
+  .ts-progress { margin: 1.4rem auto; }
+  .ts-progress button { font-size: .78rem; line-height: 1.25; }
+  .ts-page { padding: 1rem 1.25rem 1.4rem; justify-content: flex-start; }
+  .ts-page h3 { margin: .7rem 0 1rem; }
+  .ts-page .ts-kicker::before { display: none; }
+  .ts-passage { font-size: .96rem; }
+  .ts-passage .ts-button { width: 100%; }
+  .ts-branch-actions { gap: .15rem; }
+  .ts-choice { font-size: .92rem; }
+  .ts-scene[data-scene="character"] img { object-position: center 19%; }
+  .ts-scene[data-panel="middle"][data-scene="result"] img { object-position: center 36%; }
+  .ts-route span { font-size: .7rem; padding: .25rem .45rem; gap: .15rem; }
+}

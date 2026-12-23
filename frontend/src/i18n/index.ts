@@ -14,8 +14,9 @@ const locales: Record<string, LocaleShape<Translations>> = { en, vi };
  *   const t = useTranslation();
  *   <h1>{t.login.title}</h1>
  */
-export function useTranslation(): Translations {
-  const language = useLanguage();
+export function useTranslation(languageOverride?: string): Translations {
+  const preferredLanguage = useLanguage();
+  const language = languageOverride ?? preferredLanguage;
   return (locales[language] as Translations) || (locales.en as Translations);
 }
 
