@@ -186,7 +186,11 @@ export function createInkScene(
   const robeSplit = 136;
   wandererBuf.drawImage(wanderer, robeSplit, 0, 194 - robeSplit, 148, robeSplit, 20, 194 - robeSplit, 148);
 
-  const pine = extractCutout(image, backdrop, 670, 0, 674, 506);
+  // Keep pine canopy (y: 0..240) and right-cliff trunk (x: 1110..1344, y: 228..506)
+  // strictly disjoint from the wanderer (x: 740..934, y: 384..532) — zero double-draw!
+  // 12px overlap at y=228..240 prevents any hairline gap when the upper canopy flexes.
+  const pineCanopy = extractCutout(image, backdrop, 670, 0, 674, 240);
+  const pineTrunk = extractCutout(image, backdrop, 1110, 228, 234, 278);
 
   const fallsMask = new Path2D();
   fallsMask.rect(144, 326, 102, 192);
@@ -309,12 +313,12 @@ export function createInkScene(
     // 5. Overhanging ink pine tree: trunk anchored on cliff, upper boughs flexing in wind
     ctx.save();
     pivot(ctx, 1218, 468, 0.005 * wind + 0.002 * sin(time * 1.5));
-    ctx.drawImage(pine, 0, 218, 674, 288, 670, 218, 674, 288);
+    ctx.drawImage(pineTrunk, 1110, 228);
     ctx.restore();
 
     ctx.save();
-    pivot(ctx, 1236, 224, 0.022 * wind + 0.009 * sin(time * 2.05 - 0.5));
-    ctx.drawImage(pine, 0, 0, 674, 232, 670, 0, 674, 232);
+    pivot(ctx, 1285, 232, 0.022 * wind + 0.009 * sin(time * 2.05 - 0.5));
+    ctx.drawImage(pineCanopy, 670, 0);
     ctx.restore();
 
     // 6. Drifting pine needles & rare crimson flecks caught in mountain breeze
@@ -356,11 +360,18 @@ export function createSkyScene(
   const goldColor = readToken(styles, '--warning');
   const cloudColor = readToken(styles, '--bg');
 
-  // Real painted cutouts
-  const dragon = extractCutout(image, backdrop, 30, 36, 704, 200, { low: 12, span: 18 });
+  // Real painted cutouts — diagonal partition y = 0.75*x + 110 keeps dragon
+  // and upper-left blossom branch 100% disjoint with zero shared pixels.
+  const dragon = extractCutout(image, backdrop, 30, 36, 704, 200, {
+    low: 12,
+    span: 18,
+    keepPixel: (_r, _g, _b, lx, ly) => (ly + 36) < (lx + 30) * 0.75 + 110,
+  });
   const dragonBuf = surface(704, 256);
 
-  const upperBranch = extractCutout(image, backdrop, 0, 145, 215, 240);
+  const upperBranch = extractCutout(image, backdrop, 0, 145, 215, 240, {
+    keepPixel: (_r, _g, _b, lx, ly) => (ly + 145) >= lx * 0.75 + 110,
+  });
   const lowerBranch = extractCutout(image, backdrop, 0, 460, 270, 296);
 
   // Real white blossom petals sampled from the foreground cluster with soft petal mask
