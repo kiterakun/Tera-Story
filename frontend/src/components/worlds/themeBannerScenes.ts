@@ -289,7 +289,7 @@ export function createEmberScene(ctx: Brush, image: HTMLImageElement): (time: nu
     ctx.globalCompositeOperation = 'lighter';
     const eclipsePulse = 0.11 + 0.035 * sin(time * 0.95);
     const ex = w * 0.342;
-    const ey = h * 0.145;
+    const ey = h * 0.205;
     const er = h * 0.24;
     const eGrad = ctx.createRadialGradient(ex, ey, er * 0.35, ex, ey, er);
     eGrad.addColorStop(0, accentColor);
@@ -387,8 +387,8 @@ export function createAstraScene(ctx: Brush, image: HTMLImageElement): (time: nu
   }));
 
   // Armillary crystal center in astra.webp
-  const centerX = w * 0.66;
-  const centerY = h * 0.257;
+  const centerX = w * 0.672;
+  const centerY = h * 0.255;
 
   // 3 tilted orbital rings matching the brass armillary sphere geometry
   const orbits = [
@@ -399,9 +399,9 @@ export function createAstraScene(ctx: Brush, image: HTMLImageElement): (time: nu
 
   // Desk candles
   const candles = [
-    { x: 0.026, y: 0.545 },
-    { x: 0.066, y: 0.618 },
-    { x: 0.483, y: 0.778 },
+    { x: 0.025, y: 0.51 },
+    { x: 0.064, y: 0.60 },
+    { x: 0.483, y: 0.74 },
   ];
 
   return (time: number) => {
