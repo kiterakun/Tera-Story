@@ -40,15 +40,13 @@ export function AiCharacterGenerator({
   };
 
   return (
-    <div className="relative overflow-hidden bg-surface border border-line rounded-2xl p-6 sm:p-7 group hover:border-accent/30 transition-all duration-300">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-accent-soft rounded-full blur-3xl group-hover:bg-accent/20 transition-all duration-500 -mr-6 -mt-6" aria-hidden="true" />
-
-      <div className="relative z-10">
-        <h2 className="text-lg font-display font-semibold text-ink mb-2 flex items-center gap-2.5">
-          <Sparkles size={18} className="text-accent animate-pulse" aria-hidden="true" />
+    <div className="bg-surface border border-line rounded-[var(--radius-card,var(--radius-lg))] p-6 transition-colors duration-fast">
+      <div>
+        <h2 className="text-lg font-display font-medium text-ink mb-1.5 flex items-center gap-2">
+          <Sparkles size={18} className="text-accent shrink-0" aria-hidden="true" />
           {t.characterCreate.aiGenerateTitle}
         </h2>
-        <p className="text-xs text-ink-2 leading-relaxed mb-4 font-read">
+        <p className="text-xs text-ink-2 leading-relaxed mb-4">
           {t.characterCreate.aiGenerateHint}
         </p>
 
@@ -58,7 +56,7 @@ export function AiCharacterGenerator({
         <textarea
           id="ai-character-prompt"
           rows={3}
-          className="w-full bg-surface border border-line rounded-xl px-4 py-3 text-ink placeholder:text-ink-2 focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-all duration-300 resize-none font-read text-sm mb-3.5"
+          className="w-full bg-bg border border-line rounded-[var(--radius,var(--radius-md))] px-3.5 py-3 text-base text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-colors resize-y font-read mb-3.5"
           placeholder={t.characterCreate.aiPromptPlaceholder}
           value={prompt}
           onChange={(e) => onChange(e.target.value)}
@@ -67,7 +65,7 @@ export function AiCharacterGenerator({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <fieldset>
-            <legend className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">{t.characterCreate.aiRoleChips}</legend>
+            <legend className="text-xs uppercase tracking-wider text-ink-2 mb-1">{t.characterCreate.aiRoleChips}</legend>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiRoleGroupLabel}>
               {ROLE_CHIPS.map((role) => {
                 const active = selectedRoles.includes(role);
@@ -77,7 +75,7 @@ export function AiCharacterGenerator({
                     type="button"
                     onClick={() => toggle(role, selectedRoles, setSelectedRoles)}
                     className={cn(
-                      'px-2.5 py-1 rounded-full text-[10px] font-medium border transition-colors',
+                      'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                       active
                         ? 'bg-accent-soft text-accent border-accent/40'
@@ -92,7 +90,7 @@ export function AiCharacterGenerator({
             </div>
           </fieldset>
           <fieldset>
-            <legend className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">{t.characterCreate.aiToneChips}</legend>
+            <legend className="text-xs uppercase tracking-wider text-ink-2 mb-1">{t.characterCreate.aiToneChips}</legend>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.characterCreate.aiToneGroupLabel}>
               {TONE_CHIPS.map((tone) => {
                 const active = selectedTones.includes(tone);
@@ -102,7 +100,7 @@ export function AiCharacterGenerator({
                     type="button"
                     onClick={() => toggle(tone, selectedTones, setSelectedTones)}
                     className={cn(
-                      'px-2.5 py-1 rounded-full text-[10px] font-medium border transition-colors',
+                      'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                       active
                         ? 'bg-accent-soft text-accent border-accent/40'
@@ -118,21 +116,21 @@ export function AiCharacterGenerator({
           </fieldset>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={onGenerate}
             disabled={isGenerating || !prompt.trim()}
-            className="inline-flex items-center gap-2 px-5 py-3 bg-accent text-accent-ink hover:bg-accent/90 disabled:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition-all duration-300 font-medium text-sm active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 bg-accent text-accent-ink hover:bg-accent/90 disabled:bg-surface-2 disabled:text-ink-2 disabled:opacity-50 disabled:cursor-not-allowed rounded-[var(--radius,var(--radius-md))] transition-colors duration-fast font-semibold text-sm active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             {isGenerating ? (
               <>
-                <Spinner size="sm" className="text-accent-ink/80" />
+                <Spinner size="sm" className="text-current" />
                 <span>{t.characterCreate.aiGenerating}</span>
               </>
             ) : (
               <>
-                <Wand2 size={16} className="text-accent-ink/90 group-hover:rotate-12 transition-transform duration-300" aria-hidden="true" />
+                <Wand2 size={16} aria-hidden="true" />
                 <span>{t.characterCreate.aiGenerateCharacter}</span>
               </>
             )}
@@ -141,7 +139,7 @@ export function AiCharacterGenerator({
           <button
             type="button"
             onClick={() => onChange(t.characterCreate.inspirationPrompts[Math.floor(Math.random() * t.characterCreate.inspirationPrompts.length)]!)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-ink-2 hover:text-ink border border-line hover:border-accent/40 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 text-ink-2 hover:text-ink border border-line hover:border-ink-2 rounded-[var(--radius,var(--radius-md))] text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {t.characterCreate.inspireMe}
           </button>
@@ -177,7 +175,7 @@ export function AiCharacterGenerator({
             data-testid="ai-character-preview"
             aria-live="polite"
           >
-            <p className="text-[10px] uppercase tracking-wider text-ink-2 mb-1">
+            <p className="text-xs uppercase tracking-wider text-ink-2 mb-1">
               {t.characterCreate.aiLivePreview}
             </p>
             {previewName && <p className="text-sm font-display text-ink">{previewName}</p>}

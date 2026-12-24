@@ -75,7 +75,7 @@ export const EchoIndicator: FC<EchoIndicatorProps> = ({
           );
         })}
         {onOpenList && (
-          <span className="flex items-center justify-end gap-1 text-[10px] text-accent">
+          <span className="flex items-center justify-end gap-1 text-xs text-accent">
             {t.echoes.showAll.replace('{count}', String(echoes.length))}
             <ChevronRight className="w-3 h-3" aria-hidden="true" />
           </span>

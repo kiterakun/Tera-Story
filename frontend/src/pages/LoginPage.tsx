@@ -4,18 +4,15 @@ import { AlertCircle, LogIn } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { useTranslation } from '../i18n';
 import { Button, Input } from '../design-system';
-import logo from '../assets/logo.png';
+import { BookBrand } from '../components/journal/BookBrand';
+import { ThemeArtwork } from '../components/journal/ThemeArtwork';
 
 /**
- * Login — controlled form with an accessible error association.
+ * Login — illustrated travel-journal split layout with single book branding
+ * and accessible error association.
  *
- * The email/password inputs come from the `Input` primitive so the label
- * association, `aria-invalid`, focus ring and 44px touch target all match
- * the rest of the app (DESIGN.md §4). The server error message stays a
- * single `role="alert"` region tied to the form via `aria-describedby`.
- *
- * The card carries the product logo + wordmark and sits on a soft material
- * wash so the entry point feels like the same premium product as the app.
+ * Keeps all Input label/id/aria-required/autocomplete contracts intact and
+ * renders a single `role="alert"` region only after a submission error.
  */
 export default function LoginPage() {
   const t = useTranslation();
@@ -38,87 +35,93 @@ export default function LoginPage() {
       await login(email, password);
       navigate('/worlds');
     } catch {
-      // One translated form-level alert; per-field copies would be announced
-      // two or three times by screen readers (Input emits role="alert").
       setError(t.login.failed);
     }
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg p-4">
-      {/* Soft material wash — never a hard gradient. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-accent-soft via-bg to-highlight-soft"
+    <div className="grid grid-cols-1 min-h-screen bg-bg text-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+      {/* Illustrated margin — cropped banner on mobile, full feathered plate on desktop */}
+      <ThemeArtwork
+        variant="margin"
+        className="h-44 w-full sm:h-56 lg:order-2 lg:h-full lg:min-h-screen"
       />
-      <div className="relative w-full max-w-md rounded-3xl border border-line bg-surface/90 p-6 shadow-[var(--shadow-2)] backdrop-blur sm:p-8">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <img
-            src={logo}
-            alt="Tera-Story"
-            className="h-14 w-14 rounded-2xl shadow-[var(--shadow-1)]"
-          />
-          <Link
-            to="/"
-            className="mt-3 rounded font-display text-lg text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            Tera·Story
-          </Link>
-          <h1 className="mt-4 font-display text-3xl text-ink sm:text-4xl">{t.login.title}</h1>
-          <p className="mt-2 text-sm text-ink-2">{t.login.subtitle}</p>
+
+      {/* Editorial form folio */}
+      <main className="min-w-0 flex flex-col px-5 pb-10 pt-6 sm:px-10 lg:order-1 lg:px-14 lg:py-12">
+        <div className="mx-auto flex w-full max-w-[400px] items-center justify-between">
+          <BookBrand />
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
+        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-8 lg:py-12">
+          <header className="mb-8">
+            <h1 className="font-display text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+              {t.login.title}
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-2 sm:text-base">
+              {t.login.subtitle}
+            </p>
+          </header>
 
-        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-          <Input
-            id="login-email"
-            type="email"
-            label={t.login.email}
-            placeholder={t.login.emailPlaceholder}
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <Input
-            id="login-password"
-            type="password"
-            label={t.login.password}
-            placeholder={t.login.passwordPlaceholder}
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {error && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-2.5 rd-control border border-danger/40 bg-danger-soft px-3.5 py-3 text-sm text-danger"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            loading={isLoading}
-            className="w-full"
-            leftIcon={<LogIn className="w-4 h-4" aria-hidden="true" />}
-          >
-            {isLoading ? t.login.loggingIn : t.login.loginBtn}
-          </Button>
-        </form>
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            <Input
+              id="login-email"
+              type="email"
+              label={t.login.email}
+              placeholder={t.login.emailPlaceholder}
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="bg-surface text-base"
+            />
+            <Input
+              id="login-password"
+              type="password"
+              label={t.login.password}
+              placeholder={t.login.passwordPlaceholder}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="bg-surface text-base"
+            />
 
-        <p className="text-center text-ink-2 mt-6 text-sm">
-          {t.login.noAccount}{' '}
-          <Link to="/register" className="font-medium text-accent hover:text-accent/80 min-h-[44px] inline-flex items-center">
-            {t.login.register}
-          </Link>
-        </p>
-      </div>
+            <div className="pt-1">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={isLoading}
+                className="w-full rd-control"
+                leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
+              >
+                {isLoading ? t.login.loggingIn : t.login.loginBtn}
+              </Button>
+            </div>
+          </form>
+
+          <p className="mt-8 border-t border-line pt-5 text-sm text-ink-2">
+            {t.login.noAccount}{' '}
+            <Link
+              to="/register"
+              className="inline-flex min-h-[44px] items-center font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t.login.register}
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

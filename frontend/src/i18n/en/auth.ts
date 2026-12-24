@@ -1,6 +1,6 @@
 export default {
   login: {
-    title: 'Tera-Story',
+    title: 'Sign in',
     subtitle: 'Enter the realm of infinite stories',
     email: 'Email',
     password: 'Password',

@@ -1,19 +1,15 @@
 /**
- * /chronicle/:playthroughId — the playthrough's recap timeline.
+ * /chronicle/:playthroughId — illustrated travel-journal recap timeline.
  *
- * This is a PLAYTHROUGH-scoped page, so the context strip at the top says
- * which playthrough you are in and links back to its reader using the real
- * route param (never a bare `/`, never a world-scoped detour).
- *
- * BE-03 was a real backend bug (per-arc lookups used a nonexistent
- * `arcIndex` field) but it is FIXED: `chronicleService` queries chapters by
- * `arcId` and sorts by `chapterIndex`, so `sceneCount` and `keyScenes` are
- * accurate. The UI now renders the real counts directly.
+ * Playthrough-scoped: preserves exact context strip linking back to `/play/:id`,
+ * truthful stats (dashes for missing values, real 0 scene counts), arc timeline
+ * with key-scene plates, accessible ExportMenu (PDF/Markdown/ePub), and
+ * expiring ShareDialog.
  */
 
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, GitBranch, Swords, Clock, ScrollText, Image as ImageIcon } from 'lucide-react';
+import { BookOpen, GitBranch, Swords, Clock, ScrollText, Image as ImageIcon, Share2 } from 'lucide-react';
 import { useChronicle } from '../hooks/useChronicle';
 import { ExportMenu } from '../components/ExportMenu';
 import { ShareDialog } from '../components/ShareDialog';
@@ -27,6 +23,7 @@ import {
 } from '../components/chronicle/chronicle.contract';
 import { Button, Card, Spinner } from '../design-system';
 import { useTranslation } from '../i18n';
+import { ThemeArtwork } from '../components/journal/ThemeArtwork';
 
 function StatTile({
   icon: Icon,
@@ -38,10 +35,12 @@ function StatTile({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4 text-center">
-      <Icon size={20} className="mx-auto text-accent" aria-hidden="true" />
-      <p className="mt-2 font-display text-2xl font-semibold text-ink">{value}</p>
-      <p className="text-xs text-ink-2">{label}</p>
+    <div className="rd-card border border-line bg-surface p-4 text-center sm:p-5">
+      <Icon size={18} className="mx-auto text-accent" aria-hidden="true" />
+      <p className="mt-2 font-display text-2xl font-medium text-ink tabular-nums sm:text-3xl">
+        {value}
+      </p>
+      <p className="mt-0.5 text-xs text-ink-2">{label}</p>
     </div>
   );
 }
@@ -87,7 +86,7 @@ export default function ChroniclePage() {
     return (
       <div className="mx-auto max-w-md px-4 py-20 text-center">
         <p className="text-sm text-ink-2">{error}</p>
-        <Button variant="primary" size="md" onClick={refetch} className="mt-4">
+        <Button variant="primary" size="md" onClick={refetch} className="mt-5">
           {t.chronicle.retry}
         </Button>
       </div>
@@ -98,44 +97,52 @@ export default function ChroniclePage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-      {/* Context strip — this page belongs to one playthrough. */}
-      <nav className="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label={t.context.breadcrumb}>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-ink-2">
+      {/* Playthrough context strip */}
+      <nav
+        className="mb-6 flex flex-wrap items-center gap-2 border-b border-line pb-4 text-sm"
+        aria-label={t.context.breadcrumb}
+      >
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-2">
           {t.chronicle.inPlaythrough}
         </span>
-        <span className="text-ink-2">{name}</span>
+        <span className="font-medium text-ink-2">{name}</span>
         <Link
           to={readerTarget}
-          className="ml-auto inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-accent hover:text-accent/80"
+          className="ml-auto inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-accent underline-offset-4 hover:underline"
         >
           <BookOpen className="h-4 w-4" aria-hidden="true" />
           {t.chronicle.backToReader}
         </Link>
       </nav>
 
-      <header className="mb-8">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
+      {/* Subtle illustrated folio header */}
+      <ThemeArtwork
+        variant="strip"
+        className="mb-8 h-28 w-full rd-card sm:h-40"
+      />
+
+      <header className="mb-8 border-b border-line pb-7">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           {t.context.playthroughRegion}
         </p>
-        <h1 className="mt-1 font-display text-3xl font-semibold text-ink">
-          {t.chronicle.openChronicle.replace('{name}', name)}
+        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+          {chronicle?.playthroughName ? t.chronicle.openChronicle.replace('{name}', name) : t.chronicle.title}
         </h1>
-        <p className="mt-2 text-sm text-narration">
+        <p className="mt-3 text-sm text-narration">
           {chronicle?.status === 'completed' ? t.chronicle.completed : t.chronicle.inProgress}
         </p>
       </header>
 
       {(phase === 'no-chronicle' || phase === 'no-arcs') && (
-        <Card variant="panel" className="py-16 text-center">
+        <Card variant="quiet" className="rd-card py-16 text-center">
           <ScrollText className="mx-auto h-10 w-10 text-ink-2" aria-hidden="true" />
-          <p className="mt-4 font-read text-lg text-ink">{t.chronicle.empty}</p>
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="mt-4 font-display text-xl text-ink">{t.chronicle.empty}</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">
             {phase === 'no-chronicle' ? t.chronicle.emptyHint : t.chronicle.noArcData}
           </p>
-          {/* The way out stays inside this playthrough. */}
           <Link
             to={readerTarget}
-            className="mt-6 inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
+            className="mt-6 inline-flex min-h-[44px] items-center rd-control border border-line bg-surface px-5 text-sm font-medium text-accent transition-colors duration-fast hover:border-accent"
           >
             {t.chronicle.backToReader}
           </Link>
@@ -144,9 +151,8 @@ export default function ChroniclePage() {
 
       {phase === 'ready' && (
         <>
-          {/* Stats — totals are counted across all chapters and are trustworthy;
-              a missing value renders "—" rather than a confident 0. */}
-          <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {/* Truthful stats ledger */}
+          <div className="mb-3 grid grid-cols-2 gap-3.5 sm:gap-4 md:grid-cols-4">
             <StatTile
               icon={BookOpen}
               label={t.chronicle.sceneLabel}
@@ -171,65 +177,71 @@ export default function ChroniclePage() {
             />
           </div>
 
-          <p className="mb-6 text-xs text-ink-2">{t.chronicle.statsUpdating}</p>
+          <p className="mb-10 text-xs text-ink-2">{t.chronicle.statsUpdating}</p>
 
-          <div className="mb-10">
-            <h2 className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-ink-2">
+          {/* Arc milestone timeline */}
+          <div className="mb-12">
+            <h2 className="mb-6 text-xs font-semibold uppercase tracking-[0.2em] text-ink-2">
               {t.chronicle.title}
             </h2>
             <ol className="space-y-0">
               {arcs.map((arc, idx) => (
-                <li key={arc.arcId} className="relative pl-8">
-                  {/* Timeline rail + dot */}
+                <li key={arc.arcId} className="relative pl-9">
+                  {/* Timeline rail + milestone marker */}
                   <span
                     aria-hidden="true"
                     className={`absolute left-0 top-1.5 h-4 w-4 rounded-full border-2 ${
                       idx === currentArc
-                        ? 'border-accent bg-accent/20'
+                        ? 'border-accent bg-accent-soft'
                         : 'border-accent bg-accent'
                     }`}
                   />
                   {idx < arcs.length - 1 && (
-                    <span aria-hidden="true" className="absolute left-1.5 top-5 h-full w-0.5 bg-line" />
+                    <span aria-hidden="true" className="absolute left-[7px] top-6 bottom-0 w-px bg-line" />
                   )}
 
-                  <div className="pb-8">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="font-display text-lg font-semibold text-ink">{arc.title}</h3>
+                  <div className="pb-10">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-xs font-semibold uppercase tracking-widest text-accent tabular-nums">
+                        {t.chronicle.arcLabel.replace('{count}', String(idx + 1))}
+                      </span>
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                          idx === currentArc ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
+                          idx === currentArc ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'
                         }`}
                       >
                         {idx === currentArc ? t.chronicle.arcWriting : t.chronicle.arcComplete}
                       </span>
-                      <span className="text-xs text-ink-2">
-                        {t.chronicle.arcLabel.replace('{count}', String(idx + 1))}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs text-ink-2">
+                      <span className="inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink-2 tabular-nums">
                         {arc.sceneCount} {t.chronicle.scenes}
                       </span>
                     </div>
 
-                    <p className="mt-2 font-read text-sm leading-relaxed text-narration">{arc.summary}</p>
+                    <h3 className="mt-2 font-display text-xl font-medium tracking-tight text-ink sm:text-2xl">
+                      {arc.title}
+                    </h3>
+
+                    <p className="mt-2.5 max-w-[68ch] font-read text-base leading-relaxed text-narration">
+                      {arc.summary}
+                    </p>
 
                     {arc.keyScenes.length > 0 && (
-                      <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                      <ul className="mt-4 flex gap-2.5 overflow-x-auto pb-1">
                         {arc.keyScenes.map((scene) => (
                           <li
                             key={scene.sceneId}
-                            className="shrink-0 overflow-hidden rounded-lg border border-line bg-surface-2"
+                            className="shrink-0 overflow-hidden rd-control border border-line bg-surface-2"
                             title={scene.title}
                           >
                             {scene.thumbnailUrl ? (
                               <img
                                 src={scene.thumbnailUrl}
                                 alt={scene.title}
-                                className="h-12 w-12 object-cover"
+                                className="h-14 w-16 object-cover sm:h-16 sm:w-20"
                                 loading="lazy"
                               />
                             ) : (
-                              <span className="flex h-12 w-12 items-center justify-center text-ink-2">
+                              <span className="flex h-14 w-16 items-center justify-center text-ink-2 sm:h-16 sm:w-20">
                                 <ImageIcon size={18} aria-hidden="true" />
                               </span>
                             )}
@@ -239,7 +251,7 @@ export default function ChroniclePage() {
                     )}
 
                     {shouldOfferExpander(arc) && (
-                      <p className="mt-2 text-xs text-ink-2">
+                      <p className="mt-2.5 text-xs text-ink-2 tabular-nums">
                         {t.chronicle.seeAll.replace('{count}', String(arc.sceneCount))}
                       </p>
                     )}
@@ -249,21 +261,37 @@ export default function ChroniclePage() {
             </ol>
           </div>
 
-          <Card variant="panel" className="p-6">
-            <h2 className="font-display text-lg text-ink">{t.chronicle.exportTitle}</h2>
-            <p className="mb-4 text-sm text-ink-2">{t.chronicle.exportHint}</p>
-            {playthroughId ? (
-              <ExportMenu playthroughId={playthroughId} playthroughName={chronicle?.playthroughName} />
-            ) : null}
-          </Card>
+          {/* Export & Share actions */}
+          <div className="grid gap-4 border-t border-line pt-8 md:grid-cols-2">
+            <Card variant="quiet" className="rd-card flex flex-col justify-between p-6">
+              <div>
+                <h2 className="font-display text-xl font-medium text-ink">{t.chronicle.exportTitle}</h2>
+                <p className="mt-1.5 mb-5 text-sm leading-relaxed text-ink-2">{t.chronicle.exportHint}</p>
+              </div>
+              <div>
+                {playthroughId ? (
+                  <ExportMenu playthroughId={playthroughId} playthroughName={chronicle?.playthroughName} />
+                ) : null}
+              </div>
+            </Card>
 
-          <Card variant="panel" className="mt-4 p-6">
-            <h2 className="font-display text-lg text-ink">{t.chronicle.shareSectionTitle}</h2>
-            <p className="mb-4 text-sm text-ink-2">{t.chronicle.shareExpiry}</p>
-            <Button variant="secondary" size="sm" onClick={() => setShareOpen(true)}>
-              {t.chronicle.share}
-            </Button>
-          </Card>
+            <Card variant="quiet" className="rd-card flex flex-col justify-between p-6">
+              <div>
+                <h2 className="font-display text-xl font-medium text-ink">{t.chronicle.shareSectionTitle}</h2>
+                <p className="mt-1.5 mb-5 text-sm leading-relaxed text-ink-2">{t.chronicle.shareExpiry}</p>
+              </div>
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShareOpen(true)}
+                  leftIcon={<Share2 className="h-4 w-4" aria-hidden="true" />}
+                >
+                  {t.chronicle.share}
+                </Button>
+              </div>
+            </Card>
+          </div>
         </>
       )}
 

@@ -272,9 +272,16 @@
   .ts-page .ts-kicker::before { display: none; }
   .ts-passage { font-size: .96rem; }
   .ts-passage .ts-button { width: 100%; }
-  .ts-branch-actions { gap: .15rem; }
+  .ts-branch-actions { gap: .45rem 1rem; }
   .ts-choice { font-size: .92rem; }
   .ts-scene[data-scene="character"] img { object-position: center 19%; }
   .ts-scene[data-panel="middle"][data-scene="result"] img { object-position: center 36%; }
   .ts-route span { font-size: .7rem; padding: .25rem .45rem; gap: .15rem; }
+}
+@media (max-width: 420px) {
+  .ts-progress { margin: 1.15rem auto 1.35rem; }
+  .ts-progress button { font-size: .72rem; gap: .35rem; }
+  .ts-page { padding: .95rem 1rem 1.35rem; }
+  .ts-page h3 { font-size: clamp(1.65rem, 7vw, 2rem); }
+  .ts-passage blockquote, .ts-narrative { font-size: 1.08rem; }
 }

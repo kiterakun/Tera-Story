@@ -29,10 +29,10 @@ function ExpandableField({ label, text }: { label: string; text: string }) {
 
   return (
     <div>
-      <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-1 font-medium">{label}</h4>
+      <h4 className="text-sm text-secondary mb-1 font-medium">{label}</h4>
       <p
         ref={ref}
-        className={`text-ink-2/80 text-sm leading-relaxed ${expanded ? '' : 'line-clamp-3'}`}
+        className={`text-ink-2 text-sm leading-relaxed ${expanded ? '' : 'line-clamp-3'}`}
       >
         {text}
       </p>
@@ -40,7 +40,7 @@ function ExpandableField({ label, text }: { label: string; text: string }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1 text-xs font-medium text-accent hover:text-accent/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1"
+          className="min-h-11 text-sm font-semibold text-accent hover:text-accent/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1"
           aria-expanded={expanded}
         >
           {expanded ? t.characterPanel.showLess : t.characterPanel.showMore}
@@ -56,13 +56,13 @@ export function CharacterDetail({ data }: { data: Character }) {
   const statusLabel = t.entityStatus[data.status as keyof typeof t.entityStatus] || data.status;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <HeroImage
         imageUrl={data.imageUrl}
         alt={data.name}
         entityType="character"
         entityId={data._id}
-        fallbackIcon={<UserRound size={40} className="text-ink-2/40" />}
+        fallbackIcon={<UserRound size={40} className="text-ink-2" />}
         borderClass="border-accent/30"
       />
       <EntityCard
@@ -93,16 +93,16 @@ export function CharacterDetail({ data }: { data: Character }) {
       )}
       {data.dynamicStats.length > 0 && (
         <div>
-          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-3 font-medium">{t.storyReader.statsTab}</h4>
+          <h4 className="text-sm text-secondary mb-3 font-medium">{t.storyReader.statsTab}</h4>
           <DynamicStatList stats={data.dynamicStats} templates={world?.resourceTemplates} />
         </div>
       )}
       <div className="space-y-1.5">
-        <h4 className="text-xs text-ink-2/50 uppercase tracking-wider font-medium">{t.movement.title}</h4>
+        <h4 className="text-sm text-secondary font-medium">{t.movement.title}</h4>
         <p className="text-sm text-ink-2">
           <MovementSummary movement={data.movement} />
         </p>
-        <p className="text-xs text-ink-2/70 leading-relaxed">{t.movement.aiManagedNote}</p>
+        <p className="text-xs text-ink-2 leading-relaxed">{t.movement.aiManagedNote}</p>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ interface SettingsState {
   settings: UserSettings | null;
   isLoading: boolean;
   fetchSettings: () => Promise<void>;
-  updateSettings: (data: Partial<UserSettings>) => Promise<void>;
+  updateSettings: (data: settingsApi.GeneralSettings) => Promise<void>;
   updateAIConfig: <K extends keyof AISettings>(agent: K, config: Partial<AISettings[K]>) => Promise<void>;
 }
 

@@ -13,7 +13,7 @@ export function SpecialItemDetail({ data }: { data: SpecialItem }) {
   const rc = getRarityStyle(data.rarity);
   const statusLabel = t.entityStatus[data.status as keyof typeof t.entityStatus] || data.status;
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <HeroImage
         imageUrl={data.imageUrl}
         alt={data.name}
@@ -34,7 +34,7 @@ export function SpecialItemDetail({ data }: { data: SpecialItem }) {
       />
       {Object.keys(data.customFields || {}).length > 0 && (
         <div>
-          <h4 className="text-xs text-ink-2/50 uppercase tracking-wider mb-3 font-medium">{t.itemDetail.properties}</h4>
+          <h4 className="text-sm text-secondary mb-3 font-medium">{t.itemDetail.properties}</h4>
           <div className="space-y-2">
             {Object.entries(data.customFields).map(([key, val]) => {
               const template = specialItemTemplates.find((tmpl) => tmpl.category === data.category);
@@ -42,7 +42,7 @@ export function SpecialItemDetail({ data }: { data: SpecialItem }) {
               return (
                 <div key={key} className="bg-bg/40 rounded-lg p-2 border border-line/30">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs text-ink-2/60">{fieldDef?.name || key}</span>
+                    <span className="text-xs text-ink-2">{fieldDef?.name || key}</span>
                     <span className="text-sm text-ink font-medium">{formatPropertyValue(val)}</span>
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, BookOpen, Menu, Scissors } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, ListTree, Scissors } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
 import { Spinner } from '../../design-system/Spinner';
@@ -45,7 +45,7 @@ export function ReaderHeader({
   return (
     <header
       aria-label={t.storyReader.storyNavigation}
-      className="sticky top-[var(--shell-offset)] z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 bg-surface-2/85 backdrop-blur-md border-b border-line/50"
+      className="py-2 sm:py-3"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-h-[44px]">
         {/* Mobile only — open chapter navigation drawer (desktop uses the left rail) */}
@@ -62,7 +62,8 @@ export function ReaderHeader({
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             )}
           >
-            <Menu size={20} />
+            <ListTree size={20} aria-hidden="true" />
+            <span className="text-xs ml-1 hidden min-[380px]:inline">{t.storyReader.storyNavigation}</span>
           </button>
         )}
 
@@ -74,7 +75,7 @@ export function ReaderHeader({
           aria-label={t.storyReader.prevChapter}
           className={cn(
             'min-h-[44px] min-w-[44px] inline-flex items-center justify-center',
-            'rounded-xl px-3 text-ink-2/70 hover:text-ink hover:bg-surface/60',
+            'rounded-xl px-3 text-ink-2 hover:text-ink hover:bg-surface/60',
             'transition-colors duration-base ease-standard',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             'disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent',
@@ -97,7 +98,7 @@ export function ReaderHeader({
               {chapterTitle}
             </h3>
           )}
-          <div className="flex items-center gap-2 text-xs text-ink-2/60">
+          <div className="flex items-center gap-2 text-xs text-ink-2">
             <BookOpen size={12} className="shrink-0" aria-hidden="true" />
             <span className="font-sans uppercase tracking-wider whitespace-nowrap">
               {t.storyNav.chapter} {currentChapterNum}{totalChapters > 0 ? ` / ${totalChapters}` : ''}
@@ -117,7 +118,7 @@ export function ReaderHeader({
           aria-label={t.storyReader.nextChapter}
           className={cn(
             'min-h-[44px] min-w-[44px] inline-flex items-center justify-center',
-            'rounded-xl px-3 text-ink-2/70 hover:text-ink hover:bg-surface/60',
+            'rounded-xl px-3 text-ink-2 hover:text-ink hover:bg-surface/60',
             'transition-colors duration-base ease-standard',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             'disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent',
@@ -131,7 +132,7 @@ export function ReaderHeader({
       {/* Progress bar (shown when >0 chapters) */}
       {totalChapters > 0 && (
         <div
-          className="mt-2 h-1 bg-surface rounded-full overflow-hidden"
+          className="mt-1 h-0.5 bg-line rounded-full overflow-hidden"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={totalChapters}

@@ -12,7 +12,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Settings as SettingsIcon, FileText, LogOut } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useTranslation } from '../../i18n';
 import { cn } from '../../design-system';
@@ -96,16 +96,17 @@ export function UserMenu() {
         aria-expanded={open}
         aria-label={`${t.layout.accountMenu} (${user.username})`}
         className={cn(
-          'min-h-[44px] inline-flex items-center gap-2 rounded-lg px-2',
-          'text-ink-2 hover:text-ink hover:bg-surface-2',
+          'min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius)] px-2 py-1.5',
+          'text-ink-2 hover:text-ink hover:bg-surface-2 data-[state=open]:bg-surface-2 data-[state=open]:text-ink',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
           'transition-colors duration-fast ease-standard',
         )}
+        data-state={open ? 'open' : 'closed'}
       >
-        <span className="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center text-accent text-xs font-bold">
+        <span className="w-9 h-9 shrink-0 rounded-full bg-accent-soft border border-accent/40 flex items-center justify-center text-accent font-display text-sm font-semibold" aria-hidden="true">
           {user.username.charAt(0).toUpperCase()}
         </span>
-        <ChevronDown className={`w-4 h-4 transition-transform duration-fast ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <ChevronDown className={`w-4 h-4 shrink-0 transition-transform duration-fast ease-standard ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {open && (
@@ -113,37 +114,44 @@ export function UserMenu() {
           ref={menuRef}
           role="menu"
           aria-label={t.layout.accountMenu}
-          className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-surface border border-line shadow-lg py-2 animate-scale-in z-50"
+          className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-[var(--radius-card,1rem)] bg-surface border border-line shadow-xl p-2 animate-scale-in z-50"
         >
-          <div className="px-4 py-2 border-b border-line">
-            <p className="text-sm font-medium text-ink truncate">{user.username}</p>
+          <div className="flex items-center gap-3 px-3 py-2.5 mb-1 border-b border-line">
+            <span className="w-10 h-10 shrink-0 rounded-full bg-accent-soft border border-accent/40 flex items-center justify-center text-accent font-display text-base font-semibold" aria-hidden="true">
+              {user.username.charAt(0).toUpperCase()}
+            </span>
+            <p className="min-w-0 text-base font-display font-medium text-ink truncate">{user.username}</p>
           </div>
           <Link
             to="/settings"
             role="menuitem"
             tabIndex={-1}
             onClick={() => setOpen(false)}
-            className="block px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
+            className="flex items-center gap-3 min-h-[44px] px-3 py-2.5 rounded-[var(--radius)] text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast ease-standard focus:bg-surface-2 focus:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {t.layout.settings}
+            <SettingsIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{t.layout.settings}</span>
           </Link>
           <Link
             to="/drafts"
             role="menuitem"
             tabIndex={-1}
             onClick={() => setOpen(false)}
-            className="block px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
+            className="flex items-center gap-3 min-h-[44px] px-3 py-2.5 rounded-[var(--radius)] text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast ease-standard focus:bg-surface-2 focus:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {t.layout.draftsTitle}
+            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{t.layout.draftsTitle}</span>
           </Link>
+          <div className="my-1.5 border-t border-line" aria-hidden="true" />
           <button
             type="button"
             role="menuitem"
             tabIndex={-1}
             onClick={handleLogout}
-            className="block w-full text-left px-4 py-2 text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast focus:bg-surface-2 focus:outline-none"
+            className="flex items-center gap-3 min-h-[44px] w-full text-left px-3 py-2.5 rounded-[var(--radius)] text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-fast ease-standard focus:bg-surface-2 focus:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {t.layout.logout}
+            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{t.layout.logout}</span>
           </button>
         </div>
       )}

@@ -9,59 +9,22 @@
    real `unicode-range` and Vietnamese diacritics compose correctly. */
 
 @import "tailwindcss";
+@import "./design-system/tokens/themes.css";
 @config "../tailwind.config.ts";
 
 @custom-variant dark (&.dark);
 
-/* ============================================================
-   THEME TOKENS v2 — soft-material design (Design/DESIGN.md §1.2)
-
-   4 themes only: mist (default) | dusk | library | moon, switched via
-   `data-theme` on <html>. Components never hard-code a color — always
-   var(--...) or the Tailwind alias.
-
-   Two token families live side by side:
-   1. New tokens (--bg/--surface/--ink/--accent/--line/--rar-* …)
-      mirrored in design-system/tokens/themes.ts.
-   2. Legacy aliases (--ink-950/--accent-500/--gold-500 …) kept so the
-      existing components keep compiling; they are DERIVED per theme,
-      not independent values.
-
-   The old .theme-light|dark|cyberpunk|sepia|abyssal blocks are gone;
-   utils/themeBridge.ts maps the frozen server enum to these ids.
-   ============================================================ */
-
-/* Preview swatches for the settings theme picker. They must show all four
-   themes simultaneously, so they cannot use the active theme's variables.
-   These are static preview tokens consumed via `bg-swatch-*` utilities;
-   no hex literals live in TSX. Values mirror THEME_TOKENS in
-   design-system/tokens/themes.ts (bg / ink / secondary per theme). */
-:root {
-  --swatch-mist-bg: #F6F4EF;
-  --swatch-mist-ink: #23282A;
-  --swatch-mist-secondary: #4F6F62;
-  --swatch-dusk-bg: #2B2422;
-  --swatch-dusk-ink: #F5EEE6;
-  --swatch-dusk-secondary: #A9BFAE;
-  --swatch-library-bg: #EFE6D6;
-  --swatch-library-ink: #3A3229;
-  --swatch-library-secondary: #8C5736;
-  --swatch-moon-bg: #121D20;
-  --swatch-moon-ink: #E7F0EB;
-  --swatch-moon-secondary: #D8BE86;
-}
-
 /* Shell heights — single source for sticky offsets across pages.
-   --shell-h is the 64px header row; the optional context segment row adds
-   2.75rem. The playthrough segment row is hidden on mobile (the bottom
+   --shell-h includes the header divider; the optional context segment row adds
+   3.5rem. The playthrough segment row is hidden on mobile (the bottom
    MobileContextNav owns contextual navigation there), so its offset drops
    back to just the header row below md. */
 :root {
-  --shell-h: 4rem;
+  --shell-h: calc(4rem + 1px);
   --shell-offset: var(--shell-h);
 }
 [data-shell-context="true"] {
-  --shell-offset: calc(var(--shell-h) + 2.75rem);
+  --shell-offset: calc(var(--shell-h) + 3.5rem);
 }
 @media (max-width: 767px) {
   [data-shell-kind="playthrough"] {
@@ -69,73 +32,12 @@
   }
 }
 
-/* ----- mist (default, light) ----- */
-:root,
-[data-theme="mist"] {
-  color-scheme: light;
 
-  /* Surfaces */
-  --bg: #F6F4EF;
-  --surface: #FFFFFF;
-  --surface-2: #EFEDE6;
-
-  /* Text */
-  --ink: #23282A;
-  --ink-2: #55605F;
-  --line: #DEDCD3;
-
-  /* Accent + semantic */
-  --accent: #A8543C;
-  --accent-ink: #FFFFFF;
-  --accent-soft: #F4E6E0;
-  --secondary: #4F6F62;
-  --success: #3F7460;
-  --success-soft: #E8F0EC;
-  --warning: #9A6A24;
-  --warning-soft: #F5EEDC;
-  --danger: #A23E3E;
-  --danger-soft: #F5E5E5;
-  --danger-ink: #FFFFFF;
-  --destructive: var(--danger);
-  --destructive-ink: var(--danger-ink);
-  --destructive-soft: var(--danger-soft);
-  --error: var(--danger);
-  --info: #4B6A7A;
-  --info-soft: #E5EDF1;
-  --highlight: #8A5B86;
-  --highlight-soft: #F0E8F0;
-  --muted: #8A8D8C;
-  --muted-soft: #F0EFEA;
-  --overlay: #23282A;
-
-  /* Context hues */
-  --arcane: #6A5B96;
-  --arcane-soft: #ECE8F3;
-  --nature: #4F7A56;
-  --nature-soft: #E6EFE7;
-  --ember: #A9603A;
-  --ember-soft: #F4E7DE;
-  --frost: #4E7C8A;
-  --frost-soft: #E4EEF1;
-
-  /* Rarity — 5 levels, border + soft fill (no glow) */
-  --rar-common: #7A8180;
-  --rar-uncommon: #4F7A56;
-  --rar-rare: #3E6D91;
-  --rar-epic: #8A5B86;
-  --rar-legendary: #A4772E;
-  --rar-common-soft: #ECEEED;
-  --rar-uncommon-soft: #E5EDE6;
-  --rar-rare-soft: #E3EAF0;
-  --rar-epic-soft: #F0E8F0;
-  --rar-legendary-soft: #F5EEDC;
-
-  /* Scrim + shadows (soft, never heavy) */
-  --scrim: rgb(35 40 42 / 0.45);
-  --shadow-1: 0 1px 2px rgba(24, 28, 27, .06), 0 6px 18px rgba(24, 28, 27, .04);
-  --shadow-2: 0 12px 32px rgba(24, 28, 27, .12);
-
-  /* Sonner reads these variables from its themed toast root. */
+:root, :where([data-theme]) {
+  --lantern-glow: color-mix(in srgb, var(--warning) 65%, var(--surface));
+  --scrim: color-mix(in srgb, var(--overlay) 58%, transparent);
+  --shadow-1: 0 4px 14px color-mix(in srgb, var(--shadow-color) 8%, transparent);
+  --shadow-2: 0 16px 40px color-mix(in srgb, var(--shadow-color) 19%, transparent);
   --normal-bg: var(--surface);
   --normal-border: var(--line);
   --normal-text: var(--ink);
@@ -146,223 +48,11 @@
   --error-border: var(--danger);
   --error-text: var(--ink);
 }
-
-/* ----- dusk (dark, warm) ----- */
-[data-theme="dusk"] {
-  color-scheme: dark;
-
-  --bg: #2B2422;
-  --surface: #362D2B;
-  --surface-2: #423734;
-
-  --ink: #F5EEE6;
-  --ink-2: #C7B7AC;
-  --line: #554743;
-
-  --accent: #E6A87C;
-  --accent-ink: #2B2422;
-  --accent-soft: #4A352C;
-  --secondary: #A9BFAE;
-  --success: #9FC0A8;
-  --success-soft: #2A3A2E;
-  --warning: #E0BC7E;
-  --warning-soft: #3A3020;
-  --danger: #E39A8B;
-  --danger-soft: #3A2520;
-  --danger-ink: #2B2422;
-  --destructive: var(--danger);
-  --destructive-ink: var(--danger-ink);
-  --destructive-soft: var(--danger-soft);
-  --error: var(--danger);
-  --info: #A9C1D0;
-  --info-soft: #252F36;
-  --highlight: #D3AEC7;
-  --highlight-soft: #352A35;
-  --muted: #8A7E76;
-  --muted-soft: #2E2725;
-  --overlay: #1A1514;
-
-  --arcane: #B8A6DE;
-  --arcane-soft: #2E2838;
-  --nature: #A5C49A;
-  --nature-soft: #26301F;
-  --ember: #E89A6A;
-  --ember-soft: #3A2A1F;
-  --frost: #A6C6D2;
-  --frost-soft: #212C31;
-
-  --rar-common: #B6AC9F;
-  --rar-uncommon: #9FC0A8;
-  --rar-rare: #A9C1D0;
-  --rar-epic: #D3AEC7;
-  --rar-legendary: #E8C483;
-  --rar-common-soft: #2E2A26;
-  --rar-uncommon-soft: #1E2A22;
-  --rar-rare-soft: #1E2830;
-  --rar-epic-soft: #2E2630;
-  --rar-legendary-soft: #2E2618;
-
-  --scrim: rgb(0 0 0 / 0.6);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .16);
-  --shadow-2: 0 14px 36px rgba(0, 0, 0, .32);
-
-  --normal-bg: var(--surface);
-  --normal-border: var(--line);
-  --normal-text: var(--ink);
-  --success-bg: var(--surface);
-  --success-border: var(--success);
-  --success-text: var(--ink);
-  --error-bg: var(--surface);
-  --error-border: var(--danger);
-  --error-text: var(--ink);
-}
-
-/* ----- library (light, aged paper) ----- */
-[data-theme="library"] {
-  color-scheme: light;
-
-  --bg: #EFE6D6;
-  --surface: #F8F2E7;
-  --surface-2: #E5D9C5;
-
-  --ink: #3A3229;
-  --ink-2: #6A5D4E;
-  --line: #D5C6AE;
-
-  --accent: #456770;
-  --accent-ink: #FFFFFF;
-  --accent-soft: #DCE7E7;
-  --secondary: #8C5736;
-  --success: #4F7259;
-  --success-soft: #E0E8E2;
-  --warning: #8E6529;
-  --warning-soft: #F0E8D5;
-  --danger: #9C4C42;
-  --danger-soft: #F0E2DF;
-  --danger-ink: #FFFFFF;
-  --destructive: var(--danger);
-  --destructive-ink: var(--danger-ink);
-  --destructive-soft: var(--danger-soft);
-  --error: var(--danger);
-  --info: #456770;
-  --info-soft: #DCE6E9;
-  --highlight: #785C80;
-  --highlight-soft: #E8DFEA;
-  --muted: #817768;
-  --muted-soft: #E8E2D5;
-  --overlay: #3A3229;
-
-  --arcane: #6E5A86;
-  --arcane-soft: #EAE3EF;
-  --nature: #4F7259;
-  --nature-soft: #E0E8E2;
-  --ember: #9C5A34;
-  --ember-soft: #F0E4DA;
-  --frost: #456E7A;
-  --frost-soft: #DCE7EA;
-
-  --rar-common: #817768;
-  --rar-uncommon: #4F7259;
-  --rar-rare: #456770;
-  --rar-epic: #785C80;
-  --rar-legendary: #9A752F;
-  --rar-common-soft: #E8E2D5;
-  --rar-uncommon-soft: #E0E8E2;
-  --rar-rare-soft: #DCE6E9;
-  --rar-epic-soft: #E8DFEA;
-  --rar-legendary-soft: #F0E8D5;
-
-  --scrim: rgb(58 50 41 / 0.45);
-  --shadow-1: 0 1px 2px rgba(58, 50, 41, .08), 0 6px 18px rgba(58, 50, 41, .06);
-  --shadow-2: 0 12px 32px rgba(58, 50, 41, .14);
-
-  --normal-bg: var(--surface);
-  --normal-border: var(--line);
-  --normal-text: var(--ink);
-  --success-bg: var(--surface);
-  --success-border: var(--success);
-  --success-text: var(--ink);
-  --error-bg: var(--surface);
-  --error-border: var(--danger);
-  --error-text: var(--ink);
-}
-
-/* ----- moon (dark, cool night) ----- */
-[data-theme="moon"] {
-  color-scheme: dark;
-
-  --bg: #121D20;
-  --surface: #1A2A2D;
-  --surface-2: #223538;
-
-  --ink: #E7F0EB;
-  --ink-2: #A9C0B8;
-  --line: #335054;
-
-  --accent: #9FCBB6;
-  --accent-ink: #10201F;
-  --accent-soft: #2A4644;
-  --secondary: #D8BE86;
-  --success: #9FCBB6;
-  --success-soft: #1E3A30;
-  --warning: #D8BE86;
-  --warning-soft: #2E2A1A;
-  --danger: #E1A199;
-  --danger-soft: #3A2220;
-  --danger-ink: #10201F;
-  --destructive: var(--danger);
-  --destructive-ink: var(--danger-ink);
-  --destructive-soft: var(--danger-soft);
-  --error: var(--danger);
-  --info: #A7C5D0;
-  --info-soft: #1E2E36;
-  --highlight: #C6B4D8;
-  --highlight-soft: #2E2638;
-  --muted: #5A6E6A;
-  --muted-soft: #182528;
-  --overlay: #0A1214;
-
-  --arcane: #B4A8DE;
-  --arcane-soft: #272538;
-  --nature: #9BCBA6;
-  --nature-soft: #1B3327;
-  --ember: #E3A98A;
-  --ember-soft: #34251F;
-  --frost: #A3CBDA;
-  --frost-soft: #1B2A31;
-
-  --rar-common: #A7B6B3;
-  --rar-uncommon: #9FCBB6;
-  --rar-rare: #A7C5D0;
-  --rar-epic: #C6B4D8;
-  --rar-legendary: #D8BE86;
-  --rar-common-soft: #1A2224;
-  --rar-uncommon-soft: #1E3A30;
-  --rar-rare-soft: #1E2E36;
-  --rar-epic-soft: #2E2638;
-  --rar-legendary-soft: #2E2A1A;
-
-  --scrim: rgb(2 6 23 / 0.6);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .22);
-  --shadow-2: 0 14px 36px rgba(0, 0, 0, .4);
-
-  --normal-bg: var(--surface);
-  --normal-border: var(--line);
-  --normal-text: var(--ink);
-  --success-bg: var(--surface);
-  --success-border: var(--success);
-  --success-text: var(--ink);
-  --error-bg: var(--surface);
-  --error-border: var(--danger);
-  --error-text: var(--ink);
-}
-
 /* ============================================================
    Shared, theme-independent tokens
    ============================================================ */
 :root {
   /* Typography — self-hosted faces (typography.ts) */
-  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-read: 'Newsreader', Georgia, serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: var(--font-read);
@@ -385,11 +75,11 @@
   --fs-4xl: 38px; --fs-5xl: 48px;
 
   /* Radii — soft (radii.ts) */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-2xl: 24px;
+  --radius-sm: calc(var(--radius) * .75);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: calc(var(--radius-card) + 4px);
   --radius-full: 9999px;
 
   /* Motion — 160/200/240ms ease-out (motion.ts) */
@@ -411,8 +101,6 @@
 
 /* ============================================================
    Legacy aliases — derived from the new tokens per theme.
-   Existing components keep using ink-*, accent-* and gold-* until W5-S03
-   removes the last old-theme usage. Never introduce NEW usages.
    ============================================================ */
 [data-theme] {
   --ink-950: var(--bg);
@@ -572,17 +260,20 @@ textarea:focus {
   float: left;
   font-size: 3.5em;
   line-height: 0.9;
-  padding: 0.05em 0.5em 0 0;
-  color: var(--rar-legendary);
+  padding: 0.05em 0.14em 0 0;
+  color: var(--accent);
   font-weight: 600;
 }
 
-/* Custom text selection (legendary accent) for prose */
-.font-read ::selection,
-.prose-read ::selection,
-[class*='font-serify'] ::selection {
-  background-color: var(--rar-legendary);
-  color: var(--bg);
+::selection {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+:where(h1, h2, h3) { text-wrap: balance; overflow-wrap: anywhere; }
+:where(input, textarea) { caret-color: var(--accent); }
+@media (max-width: 767px) {
+  :is(input, textarea, select):not([type="checkbox"], [type="radio"]) { font-size: 1rem; }
 }
 
 /* Focus ring — 2px accent + 2px offset, always visible (DESIGN.md §1.4) */

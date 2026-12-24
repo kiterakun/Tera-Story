@@ -31,8 +31,8 @@ export function RetryImageButton({ entityType, entityId, showLabel = false, clas
 
   if (status === 'queued') {
     return (
-      <span className={`inline-flex items-center gap-1 text-success ${showLabel ? 'text-xs' : 'text-[10px]'} ${className}`}>
-        <Check size={showLabel ? 14 : 10} />
+      <span role="status" className={`inline-flex items-center gap-1 text-success ${showLabel ? 'text-xs' : 'text-[10px]'} ${className}`}>
+        <Check size={showLabel ? 18 : 16} />
         {showLabel && t.common.imageQueued}
       </span>
     );
@@ -40,12 +40,15 @@ export function RetryImageButton({ entityType, entityId, showLabel = false, clas
 
   return (
     <button
+      type="button"
+      aria-label={t.common.regenerateImage}
+      aria-busy={status === 'loading'}
       onClick={handleRetry}
       disabled={status === 'loading'}
-      className={`inline-flex items-center gap-1 text-accent/70 hover:text-accent transition-colors disabled:opacity-50 ${className}`}
+      className={`inline-flex items-center min-h-11 min-w-11 justify-center gap-2 text-accent hover:underline transition-colors disabled:opacity-50 ${className}`}
       title={t.common.regenerateImage}
     >
-      {status === 'loading' ? <Spinner size="sm" /> : <RefreshCw size={showLabel ? 14 : 10} />}
+      {status === 'loading' ? <Spinner size="sm" /> : <RefreshCw size={showLabel ? 18 : 16} />}
       {showLabel && <span className="text-xs">{status === 'loading' ? t.common.generating : t.common.regenerateImage}</span>}
     </button>
   );

@@ -1,6 +1,6 @@
 export default {
   login: {
-    title: 'Tera-Story',
+    title: 'Đăng nhập',
     subtitle: 'Bước vào vương quốc của vô vàn câu chuyện',
     email: 'Email',
     password: 'Mật khẩu',

@@ -1,12 +1,4 @@
-/**
- * ThemeToggle — cycles the 4 new themes (mist → dusk → library → moon).
- *
- * Icon-only button with an accessible label that names the current and
- * next theme. The cycle order and labels are shared with the Settings
- * theme picker (i18n namespace `settings`).
- */
-
-import { Sun, Moon, BookOpen, Sparkles } from 'lucide-react';
+import { Feather, Flame, Leaf, CloudSun, Orbit } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useUIStore, type AppTheme } from '../../stores/uiStore';
 import { APP_THEMES } from '../../types/theme';
@@ -15,10 +7,11 @@ import { THEME_FALLBACK_LABELS } from '../../design-system/tokens/themes';
 import { useTranslation } from '../../i18n';
 
 const THEME_ICON: Record<AppTheme, LucideIcon> = {
-  mist: Sun,
-  dusk: Moon,
-  library: BookOpen,
-  moon: Sparkles,
+  voyage: Leaf,
+  ink: Feather,
+  ember: Flame,
+  sky: CloudSun,
+  astra: Orbit,
 };
 
 export interface ThemeToggleProps {
@@ -30,7 +23,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
   const setTheme = useUIStore((s) => s.setTheme);
   const t = useTranslation();
   const next = nextTheme(theme);
-  const Icon = THEME_ICON[theme] ?? Sun;
+  const Icon = THEME_ICON[theme] ?? Leaf;
   const themeLabels = t.settings?.themeLabels as Record<string, string> | undefined;
   const currentLabel = themeLabels?.[theme] ?? THEME_FALLBACK_LABELS[theme];
   const nextLabel = themeLabels?.[next] ?? THEME_FALLBACK_LABELS[next];
@@ -46,7 +39,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
         .replace('{current}', currentLabel)
         .replace('{next}', nextLabel)}
       className={
-        'min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 ' +
+        'min-h-[44px] min-w-[44px] rounded-[var(--radius)] gap-1.5 p-2 text-accent ' +
         'hover:text-ink hover:bg-surface ' +
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ' +
         'transition-colors duration-fast ease-standard ' +
@@ -55,7 +48,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       }
     >
       <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
-      <span className="sr-only">{`${currentLabel} → ${nextLabel}`}</span>
+      <span className="hidden sm:inline text-sm font-medium whitespace-nowrap">{currentLabel}</span>
     </button>
   );
 }

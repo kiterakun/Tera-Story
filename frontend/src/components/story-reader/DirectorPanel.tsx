@@ -22,8 +22,8 @@ interface SegmentedProps<T extends string> {
 function Segmented<T extends string>({ label, value, options, onChange, labels }: SegmentedProps<T>) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2/70 mb-2">{label}</p>
-      <div className="inline-flex rounded-xl border border-line/70 bg-surface-2/40 p-1">
+      <p className="text-xs font-sans font-semibold uppercase tracking-[0.18em] text-ink-2 mb-2.5">{label}</p>
+      <div className="flex flex-wrap gap-1 rounded-[var(--radius-card)] border border-line bg-bg p-1.5">
         {options.map((opt) => {
           const active = opt === value;
           return (
@@ -31,10 +31,10 @@ function Segmented<T extends string>({ label, value, options, onChange, labels }
               key={opt}
               type="button"
               onClick={() => onChange(opt)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              className={`flex-1 min-h-11 min-w-[7rem] px-3.5 py-2 text-xs font-sans font-medium rounded-[var(--radius)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 active
-                  ? 'bg-rar-legendary/20 text-rar-legendary shadow-gold'
-                  : 'text-ink-2/70 hover:text-ink'
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
               }`}
               aria-pressed={active}
             >
@@ -119,33 +119,33 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
   };
 
   if (loading) {
-    return <p className="text-sm text-ink-2">{t.director.loading}</p>;
+    return <p className="rounded-[var(--radius-card)] border border-line bg-surface p-4 text-sm font-sans text-ink-2">{t.director.loading}</p>;
   }
 
   if (error) {
-    return <p className="text-sm text-danger">{error}</p>;
+    return <p role="alert" className="rounded-[var(--radius-card)] border border-line bg-surface p-4 text-sm font-sans text-danger">{error}</p>;
   }
 
   return (
-    <Card variant="panel" className="border-accent/20 bg-surface-2">
-      <CardBody>
-        <header className="mb-4">
-          <h3 className="font-display text-lg text-ink">
+    <Card variant="panel" className="border border-line bg-surface shadow-sm">
+      <CardBody className="p-5 sm:p-6">
+        <header className="mb-6">
+          <h3 className="font-display text-xl leading-snug text-ink">
             {t.director.title}
           </h3>
-          <p className="text-xs text-ink-2 mt-1">
+          <p className="text-sm font-sans text-ink-2 mt-2 leading-relaxed">
             {t.director.subtitle}
           </p>
           {/* BE: the writer agent reads these settings when it prepares the
               next chapter, so changes only land from the chapter after the
               current one. Say so — otherwise users think the change is
               broken when the running chapter does not move. */}
-          <p className="text-xs text-accent mt-1">
+          <p className="mt-3 rounded-[var(--radius)] bg-accent-soft px-3.5 py-2.5 text-xs font-sans text-accent leading-relaxed">
             {t.director.effectiveNextChapter}
           </p>
         </header>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Segmented
             label={t.director.narrativeStyle}
             value={state.narrativeStyle}
@@ -153,7 +153,7 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
             onChange={(v) => set('narrativeStyle', v)}
             labels={narrativeStyleLabels}
           />
-          <p className="text-xs text-ink-2/70 -mt-2">
+          <p className="text-xs font-sans text-ink-2 -mt-3 leading-relaxed">
             {t.director.narrativeStyleHint}
           </p>
           <Segmented
@@ -172,7 +172,7 @@ export function DirectorPanel({ playthroughId }: DirectorPanelProps) {
           />
         </div>
 
-        <div className="mt-6 flex gap-2">
+        <div className="mt-7 flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
           <Button variant="ghost" size="sm" onClick={onReset} disabled={saving}>
             {t.director.reset}
           </Button>

@@ -77,14 +77,14 @@ export default function PlayMapPage() {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--shell-offset))] min-h-[520px] w-full max-w-[1600px] flex-col gap-3 px-3 py-4 animate-fade-in sm:px-4">
+    <div className="mx-auto flex h-[calc(100dvh-var(--shell-offset)-4rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-var(--shell-offset))] min-h-[520px] w-full max-w-[1600px] flex-col gap-3 px-3 py-4 animate-fade-in sm:px-4">
       <header className="mb-1 shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-3xl font-display text-ink">{t.map.title}</h1>
-            <p className="text-ink-2/60 mt-1 text-sm">{t.map.subtitle}</p>
+            <h1 className="text-3xl sm:text-4xl tracking-tight font-display text-ink">{t.map.title}</h1>
+            <p className="text-ink-2 mt-1 text-sm">{t.map.subtitle}</p>
             {!isLoading && !loadFailed && (
-              <p className="text-xs text-ink-2/50 mt-2">
+              <p className="text-xs text-ink-2 mt-2">
                 {t.map.locationsCount.replace('{count}', String(discoveredCount))}
               </p>
             )}

@@ -15,9 +15,9 @@ beforeEach(() => {
 
 describe('uiStore', () => {
   describe('initial state', () => {
-    it('defaults to the mist theme', () => {
+    it('defaults to the voyage theme', () => {
       const fresh = useUIStore.getState();
-      expect(fresh.theme).toBe('mist');
+      expect(fresh.theme).toBe('voyage');
     });
 
     it('has sidebarOpen false', () => {
@@ -27,34 +27,34 @@ describe('uiStore', () => {
 
   describe('setTheme', () => {
     it('sets theme and writes data-theme on <html>', () => {
-      useUIStore.getState().setTheme('moon');
+      useUIStore.getState().setTheme('astra');
 
-      expect(useUIStore.getState().theme).toBe('moon');
+      expect(useUIStore.getState().theme).toBe('astra');
       const html = document.documentElement;
-      expect(html.dataset.theme).toBe('moon');
+      expect(html.dataset.theme).toBe('astra');
       expect(html.classList.contains('dark')).toBe(true);
     });
 
     it('replaces the previous theme instead of accumulating classes', () => {
-      useUIStore.getState().setTheme('dusk');
-      useUIStore.getState().setTheme('library');
+      useUIStore.getState().setTheme('ember');
+      useUIStore.getState().setTheme('sky');
 
       const html = document.documentElement;
-      expect(html.dataset.theme).toBe('library');
-      // `dark` is only for Tailwind's dark: variant — dusk leaves it on.
+      expect(html.dataset.theme).toBe('sky');
+      // `dark` is only for Tailwind's dark: variant — ember leaves it on.
       expect(html.classList.contains('dark')).toBe(false);
     });
 
     it('light themes do not get the dark class', () => {
-      useUIStore.getState().setTheme('mist');
+      useUIStore.getState().setTheme('ink');
       expect(document.documentElement.classList.contains('dark')).toBe(false);
 
-      useUIStore.getState().setTheme('library');
+      useUIStore.getState().setTheme('sky');
       expect(document.documentElement.classList.contains('dark')).toBe(false);
     });
 
     it('dark themes get the dark class', () => {
-      for (const theme of ['dusk', 'moon'] as AppTheme[]) {
+      for (const theme of ['ember', 'astra'] as AppTheme[]) {
         useUIStore.getState().setTheme(theme);
         expect(document.documentElement.classList.contains('dark')).toBe(true);
       }
@@ -68,19 +68,12 @@ describe('uiStore', () => {
   });
 
   describe('toggleTheme', () => {
-    it('cycles through the 4 themes in order', () => {
-      useUIStore.setState({ theme: 'mist' });
-      useUIStore.getState().toggleTheme();
-      expect(useUIStore.getState().theme).toBe('dusk');
-
-      useUIStore.getState().toggleTheme();
-      expect(useUIStore.getState().theme).toBe('library');
-
-      useUIStore.getState().toggleTheme();
-      expect(useUIStore.getState().theme).toBe('moon');
-
-      useUIStore.getState().toggleTheme();
-      expect(useUIStore.getState().theme).toBe('mist');
+    it('cycles through the five themes in order', () => {
+      useUIStore.setState({ theme: 'voyage' });
+      for (const next of ['ink', 'sky', 'ember', 'astra', 'voyage']) {
+        useUIStore.getState().toggleTheme();
+        expect(useUIStore.getState().theme).toBe(next);
+      }
     });
   });
 
@@ -115,7 +108,7 @@ describe('uiStore', () => {
 
   describe('persist middleware', () => {
     it('partialize only saves theme, not sidebarOpen', async () => {
-      useUIStore.setState({ theme: 'library', sidebarOpen: true });
+      useUIStore.setState({ theme: 'sky', sidebarOpen: true });
 
       // Force persist write by simulating the middleware
       // Since persist middleware writes to localStorage on state change,
@@ -133,7 +126,7 @@ describe('uiStore', () => {
     it('rehydrates the persisted theme from localStorage', async () => {
       localStorage.setItem(
         'tera-story-ui',
-        JSON.stringify({ state: { theme: 'moon' }, version: 2 }),
+        JSON.stringify({ state: { theme: 'astra' }, version: 2 }),
       );
 
       // Simulate a fresh boot: re-import with the same storage. The `?reload=1`
@@ -142,15 +135,15 @@ describe('uiStore', () => {
       const modulePath = '../../stores/uiStore?reload=1';
       const module = await import(/* @vite-ignore */ modulePath);
       const rehydrated = module.useUIStore.persist.getOptions().migrate?.(
-        { theme: 'moon' } as never,
+        { theme: 'astra' } as never,
         2,
       ) as { theme: AppTheme } | undefined;
 
-      expect(rehydrated?.theme).toBe('moon');
+      expect(rehydrated?.theme).toBe('astra');
     });
 
     it('writes data-theme to <html> on every setTheme (no reload needed)', () => {
-      for (const theme of ['mist', 'dusk', 'library', 'moon'] as AppTheme[]) {
+      for (const theme of ['ink', 'ember', 'sky', 'astra', 'voyage'] as AppTheme[]) {
         useUIStore.getState().setTheme(theme);
         expect(document.documentElement.dataset.theme).toBe(theme);
       }
@@ -177,7 +170,7 @@ describe('uiStore', () => {
     it('rehydrates a persisted reading font via migrate', () => {
       const migrate = useUIStore.persist.getOptions().migrate;
       const migrated = migrate?.(
-        { theme: 'mist', readingFont: 'georgia' } as never,
+        { theme: 'ink', readingFont: 'georgia' } as never,
         2,
       ) as { readingFont: string };
       expect(migrated.readingFont).toBe('georgia');
@@ -186,7 +179,7 @@ describe('uiStore', () => {
     it('falls back to the default reading font for a corrupt persisted value', () => {
       const migrate = useUIStore.persist.getOptions().migrate;
       const migrated = migrate?.(
-        { theme: 'mist', readingFont: 'wingdings' } as never,
+        { theme: 'ink', readingFont: 'wingdings' } as never,
         2,
       ) as { readingFont: string };
       expect(migrated.readingFont).toBe(DEFAULT_READING_FONT);
@@ -206,14 +199,26 @@ describe('uiStore', () => {
         1,
       ) as { theme: AppTheme } | undefined;
 
-      expect(migrated?.theme).toBe('mist');
+      expect(migrated?.theme).toBe('ink');
     });
 
-    it('maps a legacy dark-ish id to moon and keeps a valid new id', () => {
+    it('maps a legacy dark-ish id to astra and keeps a valid new id', () => {
       const migrate = useUIStore.persist.getOptions().migrate;
-      expect((migrate?.({ theme: 'abyssal' } as never, 1) as { theme: AppTheme }).theme).toBe('moon');
-      expect((migrate?.({ theme: 'mist' } as never, 2) as { theme: AppTheme }).theme).toBe('mist');
-      expect((migrate?.({ theme: 'garbage' } as never, 1) as { theme: AppTheme }).theme).toBe('mist');
+      expect((migrate?.({ theme: 'abyssal' } as never, 1) as { theme: AppTheme }).theme).toBe('astra');
+      expect((migrate?.({ theme: 'ink' } as never, 2) as { theme: AppTheme }).theme).toBe('ink');
+      expect((migrate?.({ theme: 'garbage' } as never, 1) as { theme: AppTheme }).theme).toBe('voyage');
     });
+  });
+});
+describe('persist validation', () => {
+  it.each([['mist','ink'],['dusk','ember'],['moon','astra'],['library','voyage']])('upgrades v3 %s', async (theme, expected) => {
+    localStorage.setItem('tera-story-ui', JSON.stringify({ state: { theme, readingFont: 'lora' }, version: 3 }));
+    await useUIStore.persist.rehydrate();
+    expect(useUIStore.getState()).toMatchObject({ theme: expected, readingFont: 'lora' });
+  });
+  it('sanitizes current-version storage without overwriting actions', async () => {
+    localStorage.setItem('tera-story-ui', JSON.stringify({ state: { theme: 'constructor', readingFont: 'bad', setTheme: false }, version: 4 }));
+    await useUIStore.persist.rehydrate();
+    expect(useUIStore.getState()).toMatchObject({ theme: 'voyage', readingFont: 'newsreader', setTheme: expect.any(Function) });
   });
 });

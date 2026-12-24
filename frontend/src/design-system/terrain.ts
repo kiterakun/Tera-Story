@@ -2,7 +2,7 @@
  * Terrain color map — theme-aware design tokens only.
  *
  * Every entry resolves through a CSS custom property, so terrain chips follow
- * the active theme (mist / dusk / library / moon). The matching Tailwind
+ * the active theme (voyage / ink / sky / ember / astra). The matching Tailwind
  * utilities (`bg-terrain-*`) are declared in `tailwind.config.ts` so callers
  * never need inline styles or hex literals.
  */

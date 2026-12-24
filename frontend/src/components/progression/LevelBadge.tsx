@@ -24,15 +24,15 @@ export const LevelBadge: FC<LevelBadgeProps> = ({ level, size = 'md', title, cla
     <span className={cn('inline-flex items-center gap-2', className)}>
       <span
         className={cn(
-          'inline-flex items-center justify-center rounded-full font-bold',
-          'bg-accent text-accent-ink ring-1 ring-inset ring-line',
+          'inline-flex items-center justify-center rounded-full font-display font-semibold tabular-nums',
+          'bg-accent text-accent-ink ring-2 ring-inset ring-accent/20 shadow-sm',
           sizeClasses[size],
         )}
         title={title ?? label}
       >
         {level}
       </span>
-      {title && <span className="text-sm text-ink-2">{title}</span>}
+      {title && <span className="text-sm font-medium text-ink-2">{title}</span>}
     </span>
   );
 };

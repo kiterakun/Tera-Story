@@ -1,5 +1,9 @@
 export default {
   storyReader: {
+    gameShort: 'Game',
+    logShort: 'Log',
+    echoesShort: 'Echoes',
+    whispersShort: 'Whispers',
     storyNavigation: 'Story Navigation',
     navigationPanel: 'Navigation panel',
     backToPlaythrough: 'Back to Playthrough',
@@ -117,7 +121,8 @@ export default {
   },
   choiceCards: {
     whatWillYouDo: 'What will you do?',
-    customPlaceholder: 'Or write your own choice...',
+    customLabel: 'Your own choice',
+    customPlaceholder: 'Write an action…',
     go: 'Go',
     enrichTooltip: 'AI will check your choice for story consistency and suggest improvements',
     aiSuggestions: 'AI Suggestions',

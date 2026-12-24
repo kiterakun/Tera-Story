@@ -5,6 +5,7 @@ import { showSuccess, showError } from '../lib/toast';
 import { createShareToken, type ShareInfo } from '../services/shareApi';
 import { isShareToken, shareUrlFor } from './share/share.contract';
 import { useTranslation } from '../i18n';
+import '../components/journal/journal.css';
 
 interface ShareDialogProps {
   playthroughId: string;
@@ -75,10 +76,10 @@ export function ShareDialog({ playthroughId, open, onClose }: ShareDialogProps) 
       size="md"
     >
       <ModalBody className="space-y-5">
-        <p className="text-sm text-ink-2">{t.share.privacyNote}</p>
+        <p className="text-sm leading-relaxed text-ink-2">{t.share.privacyNote}</p>
         {loading && <p role="status" className="text-sm text-ink-2">{t.share.creating}</p>}
         {failed && !loading && (
-          <div role="alert" className="space-y-3">
+          <div role="alert" className="space-y-3 rd-control border border-danger/30 bg-danger-soft p-3.5">
             <p className="text-sm text-danger">{t.share.createFailed}</p>
             <Button variant="secondary" size="sm" onClick={onClose}>{t.share.close}</Button>
           </div>
@@ -86,7 +87,7 @@ export function ShareDialog({ playthroughId, open, onClose }: ShareDialogProps) 
         {info && !loading && (
           <div className="space-y-4">
             <div>
-              <label htmlFor="share-url" className="mb-1 block text-xs font-medium text-ink-2">
+              <label htmlFor="share-url" className="mb-1.5 block text-xs font-medium text-ink-2">
                 {t.share.previewLabel}
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -97,21 +98,33 @@ export function ShareDialog({ playthroughId, open, onClose }: ShareDialogProps) 
                   value={shareUrl}
                   aria-label={t.share.urlLabel}
                   onFocus={(event) => event.target.select()}
-                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink"
+                  className="min-h-[44px] min-w-0 flex-1 rd-control border border-line bg-surface-2 px-3.5 py-2 text-xs text-ink"
                 />
-                <Button variant="primary" size="sm" onClick={handleCopy} disabled={!shareUrl} leftIcon={copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleCopy}
+                  disabled={!shareUrl}
+                  className="rd-control"
+                  leftIcon={copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                >
                   {copied ? t.share.dialogCopied : t.share.dialogCopy}
                 </Button>
               </div>
             </div>
-            <div className="flex items-start gap-2 rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink-2">
-              <EyeOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 rd-control border border-line bg-surface-2/70 p-3.5 text-xs leading-relaxed text-ink-2">
+              <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
               <p>{t.share.visibilityNote}</p>
             </div>
-            <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-accent hover:underline">
+            <a
+              href={shareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-accent underline-offset-4 hover:underline"
+            >
               <Link2 className="h-4 w-4" aria-hidden="true" />
               {t.share.openNew}
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
         )}

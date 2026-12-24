@@ -33,7 +33,9 @@ import {
   nextTheme,
 } from '../../design-system/tokens/contract';
 
-const CSS = readFileSync(resolve(__dirname, '../../../src/index.css'), 'utf-8');
+const CSS = ['index.css', 'design-system/tokens/themes.css'].map(path =>
+  readFileSync(resolve(__dirname, '../../../src', path), 'utf-8').replaceAll('\r\n', '\n')
+).join('\n');
 
 /** Extracts the `[data-theme="x"] { … }` block for a theme from index.css. */
 function themeBlock(theme: string): string {
@@ -45,8 +47,8 @@ function themeBlock(theme: string): string {
 }
 
 describe('Theme ids', () => {
-  it('exposes exactly the 4 new themes', () => {
-    expect([...THEME_IDS]).toEqual(['mist', 'dusk', 'library', 'moon']);
+  it('exposes exactly the 5 approved themes', () => {
+    expect([...THEME_IDS]).toEqual(['voyage', 'ink', 'sky', 'ember', 'astra']);
   });
 
   it('has a display label for each theme', () => {
@@ -56,16 +58,16 @@ describe('Theme ids', () => {
   });
 
   it('marks the two dark themes', () => {
-    expect([...DARK_THEMES]).toEqual(['dusk', 'moon']);
+    expect([...DARK_THEMES]).toEqual(['ember', 'astra']);
   });
 
-  it('defaults to mist', () => {
-    expect(DEFAULT_THEME).toBe('mist');
+  it('defaults to voyage', () => {
+    expect(DEFAULT_THEME).toBe('voyage');
   });
 
   it('validates theme ids', () => {
-    expect(isThemeId('mist')).toBe(true);
-    expect(isThemeId('moon')).toBe(true);
+    expect(isThemeId('voyage')).toBe(true);
+    expect(isThemeId('astra')).toBe(true);
     expect(isThemeId('cyberpunk')).toBe(false);
     expect(isThemeId('')).toBe(false);
   });
@@ -88,7 +90,7 @@ describe('Token parity across themes', () => {
     }
   });
 
-  it('mirrors every token as a CSS variable in index.css', () => {
+  it('mirrors every token as a CSS variable in the generated stylesheet', () => {
     for (const id of THEME_IDS) {
       const block = themeBlock(id);
       const tokens = THEME_TOKENS[id];
@@ -183,9 +185,26 @@ describe('WCAG AA contrast evidence (DESIGN.md §8)', () => {
 
 describe('Theme cycling', () => {
   it('cycles through the fixed order and wraps', () => {
-    expect(nextTheme('mist')).toBe('dusk');
-    expect(nextTheme('dusk')).toBe('library');
-    expect(nextTheme('library')).toBe('moon');
-    expect(nextTheme('moon')).toBe('mist');
+    expect(nextTheme('voyage')).toBe('ink');
+    expect(nextTheme('ink')).toBe('sky');
+    expect(nextTheme('sky')).toBe('ember');
+    expect(nextTheme('ember')).toBe('astra');
+    expect(nextTheme('astra')).toBe('voyage');
   });
+});
+describe('On-color and soft surface contrast', () => {
+  for (const id of THEME_IDS) {
+    it('maintains legibility for ' + id, () => {
+      const colors = THEME_TOKENS[id];
+      for (const key of TOKEN_KEYS) {
+        if (!key.endsWith('-soft')) continue;
+        const text = TOKEN_KEYS.find(candidate => candidate + '-soft' === key);
+        expect(text).toBeDefined();
+        expect(contrastRatio(colors[text!], colors[key]), key).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrastRatio(colors['danger-ink'], colors.danger)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors['accent-ink'], colors['accent-hover'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.control, colors.surface)).toBeGreaterThanOrEqual(3);
+    });
+  }
 });

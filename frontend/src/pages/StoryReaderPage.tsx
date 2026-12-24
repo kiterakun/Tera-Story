@@ -1,3 +1,4 @@
+import '../components/story-reader/reader.css';
 import { Suspense, lazy, useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useChapterGeneration } from '../hooks/useChapterGeneration';
@@ -837,8 +838,8 @@ export default function StoryReaderPage() {
       {/* Desktop Left rail — Chapter Navigation (200px at 1440, DESIGN.md §3.1).
           Sticky + height-capped so long generated prose scrolls in the center
           only and never drags the rail down with it. */}
-      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface-2/40 p-5 shrink-0 sticky top-[var(--shell-offset)] self-start overflow-y-auto h-[calc(100dvh-var(--shell-offset))]">
-        <h3 className="font-display text-sm text-ink mb-4 border-b border-line pb-3 uppercase tracking-wider">{t.storyReader.storyNavigation}</h3>
+      <div className="hidden lg:flex flex-col w-64 border-r border-line bg-surface/70 p-5 shrink-0 sticky top-[var(--shell-offset)] self-start overflow-y-auto h-[calc(100dvh-var(--shell-offset))]">
+        <h3 className="font-display text-2xl text-ink mb-4 border-b border-line pb-3">{t.storyReader.storyNavigation}</h3>
 
         <ChapterNav
           chapters={chapters}
@@ -862,8 +863,63 @@ export default function StoryReaderPage() {
 
       {/* Center: Reading column */}
       <div className="flex-1 flex flex-col min-w-0">
+        <div
+          className="reader-tools"
+          role="toolbar"
+          aria-label={t.context.playthroughTools}
+        >
+          <button
+            type="button"
+            onClick={openGamePanel}
+            aria-haspopup="dialog"
+            aria-label={t.storyReader.rpgPanel}
+            title={t.storyReader.rpgPanel}
+            className="reader-tool"
+          >
+            <Swords size={18} aria-hidden="true" />
+            <span>{t.storyReader.gameShort}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEventLogOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={t.eventLog.title}
+            title={t.eventLog.title}
+            className="reader-tool"
+          >
+            <ScrollText size={18} aria-hidden="true" />
+            <span>{t.storyReader.logShort}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEchoesOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={t.echoes.indicatorTitle}
+            title={t.echoes.indicatorTitle}
+            className="reader-tool"
+          >
+            <Layers size={18} aria-hidden="true" />
+            <span>{t.storyReader.echoesShort}</span>
+          </button>
+
+          {Boolean(playthrough?.lastActiveAt) && (
+            <button
+              type="button"
+              onClick={() => setWhispersOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={t.whispers.title}
+              title={t.whispers.title}
+              className="reader-tool"
+            >
+              <Sparkles size={18} aria-hidden="true" />
+              <span>{t.storyReader.whispersShort}</span>
+            </button>
+          )}
+        </div>
         {activeChapter && !isNewGame && (
-          <div className="max-w-[65ch] mx-auto w-full px-4 pt-8">
+          <div className="max-w-[46rem] mx-auto w-full px-4 sm:px-6 xl:pt-5">
             <ReaderHeader
               currentChapterIdx={currentChapterIdx}
               totalChapters={totalChapters}
@@ -883,7 +939,7 @@ export default function StoryReaderPage() {
           </div>
         )}
         
-        {/* Hash anchor for the header's in-page "Game" tab. The panel is a
+        {/* Hash anchor for the game menu. The panel is a
             reader drawer on mobile and a dock entry on desktop; opening it
             navigates to `#section-game` via the router (no scroll), so this
             element is only a shareable/bookmarkable target, never scrolled to. */}
@@ -938,63 +994,6 @@ export default function StoryReaderPage() {
           onCombatEnd={() => { loadActiveCombat(); reloadAfterGeneration(); }}
           bottomRef={bottomRef}
         />
-      </div>
-
-      {/* Compact floating action dock — the reader tools stay reachable
-          by accessible name, but occupy one small token-based cluster instead
-          of four wide stacked bars (21st Dock structure, no new deps).
-          The dock's Game button is the Game panel's entry point (the header
-          segment carries no Game tab). */}
-      <div
-        className="fixed bottom-20 right-3 z-30 flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-2)] backdrop-blur-sm sm:bottom-4 sm:right-4"
-        role="toolbar"
-        aria-label={t.context.playthroughTools}
-      >
-        <button
-          type="button"
-          onClick={openGamePanel}
-          aria-haspopup="dialog"
-          aria-label={t.storyReader.rpgPanel}
-          title={t.storyReader.rpgPanel}
-          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Swords size={18} aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setEventLogOpen(true)}
-          aria-haspopup="dialog"
-          aria-label={t.eventLog.title}
-          title={t.eventLog.title}
-          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <ScrollText size={18} aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setEchoesOpen(true)}
-          aria-haspopup="dialog"
-          aria-label={t.echoes.indicatorTitle}
-          title={t.echoes.indicatorTitle}
-          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Layers size={18} aria-hidden="true" />
-        </button>
-
-        {Boolean(playthrough?.lastActiveAt) && (
-          <button
-            type="button"
-            onClick={() => setWhispersOpen(true)}
-            aria-haspopup="dialog"
-            aria-label={t.whispers.title}
-            title={t.whispers.title}
-            className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-ink-2 transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <Sparkles size={18} aria-hidden="true" />
-          </button>
-        )}
       </div>
 
       {/* Mobile navigation and drawers */}

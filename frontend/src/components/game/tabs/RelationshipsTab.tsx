@@ -19,8 +19,8 @@ export function RelationshipsTab({
 }: RelationshipsTabProps) {
   if (relationships.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-2/40">
-        <p className="text-sm font-sans">{t.storyReader.noRelationships}</p>
+      <div className="flex items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line bg-surface px-6 py-14 text-center">
+        <p className="font-display text-base text-ink-2">{t.storyReader.noRelationships}</p>
       </div>
     );
   }
@@ -29,7 +29,7 @@ export function RelationshipsTab({
     <div className="space-y-3 animate-fade-in">
       <button
         onClick={() => setIsRelationshipModalOpen(true)}
-        className="w-full bg-bg/50 border border-line/50 rounded-xl p-3 text-sm text-accent hover:text-accent hover:border-accent/30 transition-colors flex items-center justify-center gap-2"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-card)] border border-line bg-accent-soft p-4 text-sm font-sans font-medium text-accent shadow-sm transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <Network size={16} aria-hidden="true" />
         {t.characterPanel.viewRelationshipWeb}
@@ -45,29 +45,29 @@ export function RelationshipsTab({
             ? ROLE.success.text
             : rel.intensity < -50
               ? ROLE.danger.text
-              : 'text-ink-2/70';
+              : 'text-ink-2';
 
         return (
           <div
             key={`${rel.characterA._id}-${rel.characterB._id}`}
-            className="bg-bg/50 rounded-xl border border-line/50 p-3"
+            className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-sm sm:p-5"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-ink">{charA.name}</span>
-                <span className="text-ink-2/40">&</span>
-                <span className="text-ink">{charB.name}</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 font-display text-base text-ink">
+                <span>{charA.name}</span>
+                <span className="text-ink-2">&</span>
+                <span>{charB.name}</span>
               </div>
               <span className={`text-xs font-mono ${intensityColor}`} aria-label={t.characterPanel.intensityLabel.replace('{value}', String(rel.intensity))}>
                 {rel.intensity}
               </span>
             </div>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-ink-2/50 capitalize">
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
+              <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-sans font-medium uppercase tracking-wide text-accent">
                 {t.director.relationTypes[rel.type as keyof typeof t.director.relationTypes] ?? rel.type}
               </span>
               <div
-                className="flex-1 h-1 bg-surface-2 rounded-full overflow-hidden"
+                className="flex-1 min-w-[6rem] h-1.5 bg-surface-2 rounded-full overflow-hidden"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}

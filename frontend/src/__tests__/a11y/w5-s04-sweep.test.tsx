@@ -8,7 +8,7 @@
  *    in WorldContextBar / PlaythroughContextBar / MobileContextNav, which are
  *    gated on a real `useParams` id (see ContextNav.test.tsx).
  * 2. A `prefers-reduced-motion` override exists in index.css.
- * 3. The four themes each declare `color-scheme` (so the UA picks the right
+ * 3. The five themes each declare `color-scheme` (so the UA picks the right
  *    scrollbar/form styling — a responsive/a11y concern).
  */
 
@@ -50,10 +50,10 @@ describe('W5-S04 — reduced motion + color-scheme', () => {
   });
 
   it('declares color-scheme for every theme', () => {
-    const light = (css.match(/color-scheme:\s*light/g) ?? []).length;
-    const dark = (css.match(/color-scheme:\s*dark/g) ?? []).length;
-    // mist + library are light, dusk + moon are dark.
-    expect(light).toBeGreaterThanOrEqual(2);
-    expect(dark).toBeGreaterThanOrEqual(2);
+    const palette = read("design-system/tokens/themes.css");
+    const light = (palette.match(/color-scheme:\s*light/g) ?? []).length;
+    const dark = (palette.match(/color-scheme:\s*dark/g) ?? []).length;
+    expect(light).toBe(3);
+    expect(dark).toBe(2);
   });
 });

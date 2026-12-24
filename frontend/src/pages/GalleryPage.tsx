@@ -1,22 +1,10 @@
 /**
- * /gallery — user-level story card collection.
+ * /gallery — user-level story card collection across every playthrough.
  *
- * Cards come from EVERY playthrough the user has played (the backend
- * endpoint is per-user, not per-playthrough). The page says so explicitly
- * (W4-S03 must-do) so nobody reads the grid as "one run's gallery".
- *
- * Structure follows Design/gallery.html: eyebrow + h1, a rarity tab strip,
- * then the card grid. Cards use a cover-image frame + caption hierarchy
- * (21st.dev bento-grid / item-02, structure only) with a token-only hover
- * lift. The lightbox is the accessible `Modal` primitive (focus trap, ESC,
- * scrim, focus restore) instead of a hand-rolled overlay, and images degrade
- * gracefully — a broken url, a missing url and a missing thumbnail each
- * fall back to a labelled stand-in frame that says it failed visibly.
- *
- * Share is minted per-playthrough through the v1 share token endpoint
- * and produces a `/share/:token` link — the only public route that
- * exists. The legacy gallery endpoint returns a card UUID, not a v1 token,
- * so it must never be used for the public share route (FE-04).
+ * Restrained travel-journal plate gallery: eyebrow + display heading, inline
+ * rarity tabstrip with counts, client-side keyword search, sort selector,
+ * 2–5 column illustrated card grid, and accessible Modal lightbox with v1
+ * `/share/:token` minting and direct image download.
  */
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
@@ -44,20 +32,20 @@ import {
 } from '../design-system';
 import { createShareToken } from '../services/shareApi';
 import type { StoryCard } from '../services/galleryApi';
-import { rarityBorderBg, rarityText } from '../design-system/colors';
+import { getRarityStyle, rarityBorderBg, rarityText } from '../design-system/colors';
 import { useTranslation, useLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
+import '../components/journal/journal.css';
 
 const RARITIES = ['all', 'common', 'uncommon', 'rare', 'epic'] as const;
 type Rarity = (typeof RARITIES)[number];
 
 type Sort = 'newest' | 'rarity';
 
-/** Shared filter-bar contract — the same pill + field shapes on every page. */
 const FILTER_TAB_BASE =
-  'inline-flex min-h-[44px] items-center justify-center rounded-full border px-3 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+  'inline-flex min-h-[44px] items-center justify-center rounded-full border px-3.5 py-2 text-xs font-medium tabular-nums transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 const SELECT_CLASS =
-  'min-h-[44px] rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+  'min-h-[44px] rd-control border border-line bg-surface px-3.5 py-2 text-base text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:text-sm';
 
 function formatDate(iso: string, lang: string): string {
   try {
@@ -69,9 +57,7 @@ function formatDate(iso: string, lang: string): string {
 
 /**
  * Stand-in art for a card whose illustration is missing or failed.
- * `alt` stays in sync with the i18n label, and the icon is decorative.
- * A failed load keeps the `brokenLabel` visible on the frame — never
- * sr-only — so the failure is an affordance, not a silent swap.
+ * Keeps `brokenLabel` visible on the frame when an image fails to load.
  */
 function CardArt({
   url,
@@ -90,7 +76,7 @@ function CardArt({
   const showImage = Boolean(url) && !failed;
 
   return (
-    <div className={`relative flex items-center justify-center overflow-hidden bg-surface-2 ${className}`}>
+    <div className={`rd-cover-media relative flex items-center justify-center overflow-hidden bg-surface-2 ${className}`}>
       {showImage ? (
         <img
           src={url}
@@ -101,14 +87,14 @@ function CardArt({
         />
       ) : (
         <div className="flex flex-col items-center gap-2 p-6 text-center text-ink-2">
-          <ImageIcon size={40} aria-hidden="true" />
+          <ImageIcon size={36} aria-hidden="true" />
           <span className="text-sm font-medium text-ink">{variantLabel}</span>
         </div>
       )}
       {failed && (
         <span
           role="status"
-          className="absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 text-xs text-ink-2"
+          className="absolute bottom-2.5 left-2.5 inline-flex max-w-[calc(100%-1.25rem)] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink-2 shadow-sm"
         >
           <ImageIcon size={12} aria-hidden="true" />
           <span className="truncate">{brokenLabel}</span>
@@ -118,7 +104,6 @@ function CardArt({
   );
 }
 
-/** One empty-collection card, reused by both "truly empty" render paths. */
 function GalleryEmptyState({
   icon: Icon,
   title,
@@ -131,10 +116,10 @@ function GalleryEmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Card variant="panel" className="py-16 text-center">
+    <Card variant="quiet" className="rd-card py-16 text-center">
       <Icon className="mx-auto h-10 w-10 text-ink-2" aria-hidden="true" />
-      <p className="mt-4 font-read text-lg text-ink">{title}</p>
-      <p className="mt-1 text-sm text-ink-2">{hint}</p>
+      <p className="mt-4 font-display text-xl text-ink">{title}</p>
+      <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">{hint}</p>
       {action && <div className="mt-6 flex justify-center">{action}</div>}
     </Card>
   );
@@ -150,9 +135,6 @@ function CardDetailModal({ card, onClose }: { card: StoryCard | null; onClose: (
     if (!card) return;
     setSharing(true);
     try {
-      // The public snapshot opens the card's playthrough. The legacy
-      // /gallery/:cardId/share endpoint returns a card UUID, which the v1
-      // /share/:token route cannot resolve, so mint a real playthrough token.
       const share = await createShareToken(card.playthroughId);
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
       const url = `${origin}/share/${encodeURIComponent(share.token)}`;
@@ -171,20 +153,20 @@ function CardDetailModal({ card, onClose }: { card: StoryCard | null; onClose: (
   return (
     <Modal open onClose={onClose} title={card.title} description={t.gallery.overlayTitle} size="lg">
       <ModalBody>
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           <CardArt
             url={card.imageUrl}
             alt={t.gallery.imageAlt.replace('{title}', card.title)}
             variantLabel={t.gallery.imageFallback}
             brokenLabel={t.gallery.imageBroken}
-            className="aspect-[4/3] w-full rounded-lg border border-line"
+            className="aspect-[4/3] w-full rd-card border border-line"
           />
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="rarity" rarity={card.rarity} shape="pill">
+              <Badge variant="rarity" rarity={card.rarity} shape="pill" size="md">
                 {t.rarity[card.rarity as Exclude<keyof typeof t.rarity, 'rarity'>] ?? t.gallery.rarityUnknown}
               </Badge>
-              <Badge variant="status" status="active" shape="pill" className="bg-surface-2 text-ink-2">
+              <Badge variant="status" status="active" shape="pill" size="md" className="bg-surface-2 text-ink-2">
                 {t.gallery.cardMeta
                   .replace('{scene}', card.sceneId || '—')
                   .replace('{date}', formatDate(card.unlockedAt, lang))}
@@ -192,11 +174,13 @@ function CardDetailModal({ card, onClose }: { card: StoryCard | null; onClose: (
             </div>
             <p className="font-read text-base leading-relaxed text-narration">{card.description}</p>
             {link && (
-              <p className="break-all rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
+              <p className="break-all rd-control border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
                 {link}
               </p>
             )}
-            <p className="text-xs text-ink-2">{t.gallery.multiPlaythroughNote}</p>
+            <p className="mt-auto border-t border-line pt-3 text-xs text-ink-2">
+              {t.gallery.multiPlaythroughNote}
+            </p>
           </div>
         </div>
       </ModalBody>
@@ -243,8 +227,7 @@ export default function GalleryPage() {
   const { cards, total, stats, isLoading, error, refetch } = useGallery(filters);
   const phase = resolveGalleryPhase(isLoading, error, cards.length);
 
-  // Client-side keyword filter — the API has no keyword param, so filtering
-  // must NOT refetch (that would loop on every keystroke).
+  // Client-side keyword filter — avoids unnecessary refetches on keystroke.
   const visibleCards = useMemo(() => filterByKeyword(cards, filters.keyword), [cards, filters.keyword]);
   const filtersActive = hasActiveFilter(filters);
 
@@ -257,11 +240,11 @@ export default function GalleryPage() {
 
   if (phase === 'error') {
     return (
-      <div className="p-4 md:p-6">
-        <Card variant="panel" className="mx-auto max-w-md py-16 text-center">
-          <p className="font-read text-lg text-ink">{t.errors.somethingWentWrong}</p>
-          {error && <p className="mt-1 text-sm text-ink-2">{error}</p>}
-          <Button variant="primary" size="md" onClick={refetch} className="mt-4">
+      <div className="mx-auto max-w-[1232px] px-4 py-12 sm:px-6 lg:px-8">
+        <Card variant="panel" className="mx-auto max-w-md rd-card py-14 text-center">
+          <p className="font-display text-xl text-ink">{t.errors.somethingWentWrong}</p>
+          {error && <p className="mt-2 text-sm text-ink-2">{error}</p>}
+          <Button variant="primary" size="md" onClick={refetch} className="mt-6">
             {t.gallery.retry}
           </Button>
         </Card>
@@ -270,15 +253,19 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="p-4 md:p-6">
-      <header className="mb-6">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
+    <div className="mx-auto max-w-[1232px] px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <header className="mb-8 border-b border-line pb-7">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           {t.layout.gallery}
         </p>
-        <h1 className="mt-1 font-display text-2xl font-semibold text-ink">{t.gallery.title}</h1>
-        <p className="mt-1 text-sm text-narration">{t.gallery.multiPlaythroughNote}</p>
-        {stats && (
-          <p className="mt-1 text-sm text-ink-2">
+        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+          {t.gallery.title}
+        </h1>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-narration sm:text-base">
+          {t.gallery.multiPlaythroughNote}
+        </p>
+        {stats ? (
+          <p className="mt-3 text-xs font-medium text-ink-2 tabular-nums sm:text-sm">
             {t.gallery.stats
               .replace('{total}', String(stats.totalCards))
               .replace('{common}', String(stats.byRarity?.common || 0))
@@ -286,13 +273,15 @@ export default function GalleryPage() {
               .replace('{rare}', String(stats.byRarity?.rare || 0))
               .replace('{epic}', String(stats.byRarity?.epic || 0))}
           </p>
+        ) : (
+          <p className="mt-3 text-xs font-medium text-ink-2 tabular-nums sm:text-sm">
+            {`${total} ${t.gallery.cards}`}
+          </p>
         )}
-        {!stats && <p className="mt-1 text-sm text-ink-2">{`${total} ${t.gallery.cards}`}</p>}
       </header>
 
-      {/* Filter bar — rarity tabs + sort + keyword, same 44px pill contract as
-          the achievements and friends filter strips. */}
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
+      {/* Filter bar — rarity tablist + keyword search + sort */}
+      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div
           className="flex flex-wrap items-center gap-2"
           role="tablist"
@@ -310,8 +299,8 @@ export default function GalleryPage() {
                 onClick={() => setRarity(r)}
                 className={`${FILTER_TAB_BASE} ${
                   selected
-                    ? 'border-accent/50 bg-accent/10 text-accent'
-                    : 'border-line bg-surface text-ink-2 hover:bg-surface-2'
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface text-ink-2 hover:border-ink-2 hover:text-ink'
                 }`}
               >
                 {r === 'all'
@@ -322,8 +311,8 @@ export default function GalleryPage() {
           })}
         </div>
 
-        <div className="flex flex-col gap-2 md:ml-auto md:flex-row md:items-center">
-          <div className="relative w-full md:w-56">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-56">
             <Input
               label={t.gallery.keywordLabel}
               wrapperClassName="[&>label]:sr-only"
@@ -332,7 +321,7 @@ export default function GalleryPage() {
               value={filters.keyword ?? ''}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder={t.gallery.keywordPlaceholder}
-              className="pl-9"
+              className="bg-surface pl-9 text-base sm:text-sm"
             />
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2"
@@ -372,7 +361,7 @@ export default function GalleryPage() {
           action={
             <Link
               to="/worlds"
-              className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
+              className="inline-flex min-h-[44px] items-center rd-control border border-line bg-surface px-5 text-sm font-medium text-accent transition-colors duration-fast hover:border-accent"
             >
               {t.worldList.title}
             </Link>
@@ -401,7 +390,7 @@ export default function GalleryPage() {
           action={
             <Link
               to="/worlds"
-              className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:text-accent/80"
+              className="inline-flex min-h-[44px] items-center rd-control border border-line bg-surface px-5 text-sm font-medium text-accent transition-colors duration-fast hover:border-accent"
             >
               {t.worldList.title}
             </Link>
@@ -410,16 +399,15 @@ export default function GalleryPage() {
       )}
 
       {phase === 'ready' && visibleCards.length > 0 && (
-        <>
-          {/* Grid — 2 cols at 390px, 3 at 768, 4 at 1024, 5 at 1440.
-              Cover image + caption frame, with a token-only hover lift. */}
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {visibleCards.map((card) => (
+        <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {visibleCards.map((card) => {
+            const rarityMeta = getRarityStyle(card.rarity);
+            return (
               <div key={card._id} className="flex flex-col">
                 <button
                   type="button"
                   onClick={() => setSelectedId(card._id)}
-                  className={`group block text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${rarityBorderBg(card.rarity)} overflow-hidden rounded-xl border-2 shadow-sm transition-all duration-fast ease-standard hover:-translate-y-0.5 hover:shadow-md`}
+                  className={`group flex h-full flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${rarityBorderBg(card.rarity)} overflow-hidden rd-card border shadow-sm transition-all duration-fast ease-standard hover:-translate-y-0.5 hover:shadow-md`}
                   aria-label={`${t.gallery.viewCard} — ${card.title}`}
                 >
                   <CardArt
@@ -429,17 +417,22 @@ export default function GalleryPage() {
                     brokenLabel={t.gallery.imageBroken}
                     className="aspect-[3/4] w-full"
                   />
-                  <span className="block bg-surface px-3 py-2">
-                    <span className="line-clamp-2 text-sm font-medium text-ink">{card.title}</span>
-                    <span className={`mt-1 inline-flex text-xs font-semibold uppercase tracking-wider ${rarityText(card.rarity)}`}>
-                      {t.rarity[card.rarity as Exclude<keyof typeof t.rarity, 'rarity'>] ?? t.gallery.rarityUnknown}
+                  <span className="flex flex-1 flex-col justify-between bg-surface px-3.5 py-3">
+                    <span className="line-clamp-2 font-display text-sm font-medium leading-snug text-ink group-hover:text-accent transition-colors duration-fast">
+                      {card.title}
+                    </span>
+                    <span className={`mt-2 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider ${rarityText(card.rarity)}`}>
+                      <span aria-hidden="true">{rarityMeta.icon}</span>
+                      <span>
+                        {t.rarity[card.rarity as Exclude<keyof typeof t.rarity, 'rarity'>] ?? t.gallery.rarityUnknown}
+                      </span>
                     </span>
                   </span>
                 </button>
               </div>
-            ))}
-          </div>
-        </>
+            );
+          })}
+        </div>
       )}
 
       <CardDetailModal

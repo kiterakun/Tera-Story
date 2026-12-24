@@ -11,7 +11,7 @@ import * as settingsApi from '../../services/settingsApi';
 
 const mockSettings = {
   language: 'en',
-  theme: 'dusk' as const,
+  theme: 'ember' as const,
   aiSettings: {
     contextAgent: { provider: 'openai' as const, model: 'gpt-4' },
     writerAgent: { provider: 'openai' as const, model: 'gpt-4' },

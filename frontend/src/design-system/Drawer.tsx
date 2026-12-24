@@ -21,47 +21,47 @@ export type DrawerWidth = 'sm' | 'md' | 'lg' | 'xl';
 const SIDE_CLASS: Record<DrawerSide, { container: string; panel: string; animation: string }> = {
   right: {
     container: 'justify-end',
-    panel: 'h-full max-h-screen rounded-l-2xl rounded-r-none',
+    panel: 'h-full max-h-[100dvh] rounded-l-[var(--radius-card,1rem)] rounded-r-none',
     animation: 'animate-slide-in-right',
   },
   left: {
     container: 'justify-start',
-    panel: 'h-full max-h-screen rounded-r-2xl rounded-l-none',
+    panel: 'h-full max-h-[100dvh] rounded-r-[var(--radius-card,1rem)] rounded-l-none',
     animation: 'animate-slide-in-left',
   },
   top: {
     container: 'items-start justify-center',
-    panel: 'w-full max-h-[80vh] rounded-b-2xl rounded-t-none',
+    panel: 'w-full max-h-[85dvh] rounded-b-[var(--radius-card,1rem)] rounded-t-none',
     animation: 'animate-slide-in-top',
   },
   bottom: {
     container: 'items-end justify-center',
-    panel: 'w-full max-h-[80vh] rounded-t-2xl rounded-b-none',
+    panel: 'w-full max-h-[85dvh] rounded-t-[var(--radius-card,1rem)] rounded-b-none',
     animation: 'animate-slide-in-bottom',
   },
 };
 
 const WIDTH_CLASS: Record<DrawerWidth, string> = {
-  sm: 'w-72 max-w-[85vw]',
-  md: 'w-96 max-w-[85vw]',
-  lg: 'w-[28rem] max-w-[90vw]',
-  xl: 'w-[36rem] max-w-[95vw]',
+  sm: 'w-72 max-w-[calc(100vw-1.5rem)]',
+  md: 'w-96 max-w-[calc(100vw-1.5rem)]',
+  lg: 'w-[28rem] max-w-[calc(100vw-1.5rem)]',
+  xl: 'w-[36rem] max-w-[calc(100vw-1.5rem)]',
 };
 
 // Top/bottom drawers get a height-based width instead. Left/right keep the
 // width-based classes (empty override → falls back to WIDTH_CLASS).
 const DIMENSION_OVERRIDE: Record<DrawerSide, Partial<Record<DrawerWidth, string>>> = {
   top: {
-    sm: 'h-72 max-h-[60vh] w-full max-w-screen',
-    md: 'h-96 max-h-[70vh] w-full max-w-screen',
-    lg: 'h-[28rem] max-h-[75vh] w-full max-w-screen',
-    xl: 'h-[36rem] max-h-[80vh] w-full max-w-screen',
+    sm: 'h-72 max-h-[65dvh] w-full max-w-[calc(100vw-1.5rem)]',
+    md: 'h-96 max-h-[75dvh] w-full max-w-[calc(100vw-1.5rem)]',
+    lg: 'h-[28rem] max-h-[80dvh] w-full max-w-[calc(100vw-1.5rem)]',
+    xl: 'h-[36rem] max-h-[85dvh] w-full max-w-[calc(100vw-1.5rem)]',
   },
   bottom: {
-    sm: 'h-72 max-h-[60vh] w-full max-w-screen',
-    md: 'h-96 max-h-[70vh] w-full max-w-screen',
-    lg: 'h-[28rem] max-h-[75vh] w-full max-w-screen',
-    xl: 'h-[36rem] max-h-[80vh] w-full max-w-screen',
+    sm: 'h-72 max-h-[65dvh] w-full max-w-[calc(100vw-1.5rem)]',
+    md: 'h-96 max-h-[75dvh] w-full max-w-[calc(100vw-1.5rem)]',
+    lg: 'h-[28rem] max-h-[80dvh] w-full max-w-[calc(100vw-1.5rem)]',
+    xl: 'h-[36rem] max-h-[85dvh] w-full max-w-[calc(100vw-1.5rem)]',
   },
   left: {},
   right: {},

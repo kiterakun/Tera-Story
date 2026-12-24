@@ -23,21 +23,17 @@ export const XPBar: FC<XPBarProps> = ({
   const t = useTranslation();
   const pct = xpToNextLevel > 0 ? Math.min(100, Math.max(0, Math.round((currentXp / xpToNextLevel) * 100))) : 100;
 
-  // ARIA progressbar semantics: valueNow is a percentage (0-100), so valuemax
-  // MUST be 100. Using xpToNextLevel here made AT read e.g. 50/200 = 25%
-  // while the bar was visually half full.
+  // ARIA progressbar semantics: valueNow is a percentage (0–100), valuemax is 100.
   const valueNow = pct;
   const transitionClass = animated && !prefersReducedMotion() ? motionClass : '';
 
-  // The caption at both ends describes what the two numbers mean, so the
-  // bar reads correctly without a legend above it.
   const leftCaption = levelLabel ?? t.progression.xpInLevel.replace('{count}', currentXp.toLocaleString());
   const rightCaption = nextLevelLabel ?? t.progression.xpToNext.replace('{count}', xpToNextLevel.toLocaleString());
 
   return (
     <div className="w-full">
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-xs text-ink-2">
-        <span>{leftCaption}</span>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs text-ink-2 tabular-nums">
+        <span className="font-medium text-ink">{leftCaption}</span>
         <span>{rightCaption}</span>
       </div>
       <div
@@ -54,7 +50,7 @@ export const XPBar: FC<XPBarProps> = ({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="mt-1 text-right text-xs text-ink-2">{pct}%</div>
+      <div className="mt-1 text-right text-xs font-medium text-ink-2 tabular-nums">{pct}%</div>
     </div>
   );
 };

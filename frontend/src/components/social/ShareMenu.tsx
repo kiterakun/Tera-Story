@@ -5,6 +5,7 @@ import { Button, Modal, ModalBody, ModalFooter } from '../../design-system';
 import { showSuccess, showError } from '../../lib/toast';
 import { useTranslation } from '../../i18n';
 import { isShareToken, shareUrlFor } from '../share/share.contract';
+import '../journal/journal.css';
 
 interface ShareMenuProps {
   /** A v1 share token, not a legacy shareId. */
@@ -13,7 +14,7 @@ interface ShareMenuProps {
   imageUrl?: string;
 }
 
-/** Public-link actions. This component receives a token; it never mints one. */
+/** Public-link actions. Receives a validated v1 token; never mints one. */
 export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
   const t = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -57,9 +58,6 @@ export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
       return;
     }
     try {
-      // `imageUrl` is a media asset (Cloudinary/CDN/local upload), not a backend
-      // API call — so this uses raw `fetch`, not the axios `api` client (whose
-      // baseURL + auth/refresh interceptors only apply to /api routes).
       const res = await fetch(imageUrl);
       if (!res.ok) throw new Error('Image request failed');
       const blob = await res.blob();
@@ -93,6 +91,7 @@ export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
         onClick={() => setIsOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        className="rd-control"
         leftIcon={<Share2 className="h-4 w-4" aria-hidden="true" />}
       >
         {t.share.title}
@@ -100,9 +99,9 @@ export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
 
       <Modal open={isOpen} onClose={closeAndFocus} title={t.share.title} description={t.share.privacyNote} size="sm">
         <ModalBody className="space-y-4">
-          {title && <p className="font-read text-lg text-ink">{title}</p>}
+          {title && <p className="font-display text-lg font-medium text-ink">{title}</p>}
           <div>
-            <p className="mb-1 text-xs font-medium text-ink-2">{t.share.previewLabel}</p>
+            <p className="mb-1.5 text-xs font-medium text-ink-2">{t.share.previewLabel}</p>
             {shareUrl ? (
               <input
                 type="text"
@@ -110,28 +109,60 @@ export const ShareMenu: FC<ShareMenuProps> = ({ token, title, imageUrl }) => {
                 value={shareUrl}
                 aria-label={t.share.urlPreview}
                 onFocus={(event) => event.target.select()}
-                className="min-h-[44px] w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink"
+                className="min-h-[44px] w-full rd-control border border-line bg-surface-2 px-3.5 py-2 text-xs text-ink"
               />
             ) : (
               <p role="alert" className="text-sm text-danger">{t.share.invalidToken}</p>
             )}
           </div>
-          <p className="text-xs text-ink-2">{t.share.privacyNote}</p>
+          <p className="text-xs leading-relaxed text-ink-2">{t.share.privacyNote}</p>
         </ModalBody>
         <ModalFooter className="flex-wrap">
-          <Button variant="secondary" size="sm" onClick={handleCopyLink} disabled={!shareUrl} title={!shareUrl ? t.share.invalidToken : undefined} leftIcon={<Copy className="h-4 w-4" aria-hidden="true" />}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleCopyLink}
+            disabled={!shareUrl}
+            title={!shareUrl ? t.share.invalidToken : undefined}
+            leftIcon={<Copy className="h-4 w-4" aria-hidden="true" />}
+          >
             {t.share.copyLink}
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleDownload} disabled={!imageUrl} title={!imageUrl ? t.share.imageUnavailable : undefined} leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleDownload}
+            disabled={!imageUrl}
+            title={!imageUrl ? t.share.imageUnavailable : undefined}
+            leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+          >
             {t.share.downloadPNG}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => openSocial(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)} disabled={!shareUrl} leftIcon={<Facebook className="h-4 w-4" aria-hidden="true" />}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => openSocial(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)}
+            disabled={!shareUrl}
+            leftIcon={<Facebook className="h-4 w-4" aria-hidden="true" />}
+          >
             Facebook
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => openSocial(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(t.share.twitterText)}`)} disabled={!shareUrl} leftIcon={<Twitter className="h-4 w-4" aria-hidden="true" />}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => openSocial(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(t.share.twitterText)}`)}
+            disabled={!shareUrl}
+            leftIcon={<Twitter className="h-4 w-4" aria-hidden="true" />}
+          >
             Twitter
           </Button>
-          <Button variant="ghost" size="sm" onClick={closeAndFocus} aria-label={t.share.closeMenu} leftIcon={<X className="h-4 w-4" aria-hidden="true" />}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={closeAndFocus}
+            aria-label={t.share.closeMenu}
+            leftIcon={<X className="h-4 w-4" aria-hidden="true" />}
+          >
             {t.share.close}
           </Button>
         </ModalFooter>

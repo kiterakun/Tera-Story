@@ -13,8 +13,13 @@ import {
 
 export type { AppTheme, ReadingFontId };
 
-/** Legacy theme ids still present in some users' localStorage. */
-const LEGACY_THEME_IDS = ['light', 'dark', 'cyberpunk', 'sepia', 'abyssal'] as const;
+function preferences(value: unknown) {
+  const raw = value as { theme?: unknown; readingFont?: unknown } | null;
+  return {
+    theme: fromWireTheme(raw?.theme),
+    readingFont: isReadingFontId(raw?.readingFont) ? raw.readingFont : DEFAULT_READING_FONT,
+  };
+}
 
 interface UIState {
   theme: AppTheme;
@@ -70,24 +75,10 @@ export const useUIStore = create<UIState>()(
     {
       name: 'tera-story-ui',
       partialize: (state) => ({ theme: state.theme, readingFont: state.readingFont }),
-      /**
-       * Migration: users who last visited with the old 5 themes have a
-       * legacy id persisted. Map it through the bridge instead of
-       * resetting them to the default. `readingFont` was added in v3.
-       */
-      migrate: (persisted) => {
-        const raw = (persisted as { theme?: unknown; readingFont?: unknown } | null);
-        const theme: AppTheme = isAppTheme(raw?.theme)
-          ? raw.theme
-          : typeof raw?.theme === 'string' && (LEGACY_THEME_IDS as readonly string[]).includes(raw.theme)
-            ? fromWireTheme(raw.theme)
-            : DEFAULT_APP_THEME;
-        const readingFont: ReadingFontId = isReadingFontId(raw?.readingFont)
-          ? raw.readingFont
-          : DEFAULT_READING_FONT;
-        return { theme, readingFont, sidebarOpen: false };
-      },
-      version: 3,
+      migrate: preferences,
+      // Persist skips migration for matching versions. Validate even then.
+      merge: (saved, current) => ({ ...current, ...preferences(saved) }),
+      version: 4,
     },
   ),
 );

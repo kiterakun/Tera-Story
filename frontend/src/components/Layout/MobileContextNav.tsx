@@ -72,19 +72,21 @@ export function MobileContextNav({ playthroughId: playthroughIdProp = null }: Mo
               : (location.pathname === toPath || location.pathname.startsWith(`${toPath}/`)) &&
                 (!toPath.startsWith('/play/') || location.hash !== '#section-game');
           return (
-            <li key={labelKey} className="flex-1">
+            <li key={labelKey} className="flex-1 min-w-0">
               <Link
                 to={to}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 py-1.5',
+                  'relative flex flex-col items-center justify-center h-full gap-1 min-h-[56px] px-1 py-2',
                   'text-[11px] font-medium transition-colors duration-fast ease-standard',
-                  isActive ? 'text-accent' : 'text-ink-2 hover:text-ink',
-                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  isActive
+                    ? 'text-accent bg-accent-soft/70 after:absolute after:inset-x-4 after:top-0 after:h-0.5 after:rounded-full after:bg-accent'
+                    : 'text-ink-2 hover:text-ink hover:bg-surface-2',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                 )}
               >
-                <Icon className="w-5 h-5" aria-hidden="true" />
-                <span className="truncate max-w-full">
+                <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="max-w-full text-center leading-tight text-balance">
                   {t.context?.[labelKey as keyof typeof t.context] ?? labelKey}
                 </span>
               </Link>

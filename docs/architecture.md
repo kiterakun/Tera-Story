@@ -35,4 +35,4 @@ Chi tiết: [Story System](features/story-system/README.md).
 - **Một góc nhìn bản đồ**: context + writer cùng dùng `mapTreeRender.buildMapGeographyBlock()` in toàn bộ cây đã lọc scope (focus set kèm mô tả/mandatory/stats) — không còn LOD theo bán kính.
 - **Không bịa**: mọi ID (`travelTo`, parent khi tạo node) lấy từ graph thật trong snapshot; status item hiển thị rõ.
 - **Scale**: cửa sổ chương do context window kiểm soát (đọc toàn arc đã completed; chặn ở 70% contextWindow của context model, bắt buộc summarize tay hoặc đổi model lớn hơn).
-- **Theme**: 4 themes × 37 tokens; không hardcode màu.
+- **Theme**: 5 themes × 57 color tokens + font/radius/mode (`voyage`/`ink`/`sky`/`ember`/`astra`); sinh từ `catalog.json` → `themes.css`; không hardcode màu.

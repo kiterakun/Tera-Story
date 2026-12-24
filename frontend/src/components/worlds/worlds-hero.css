@@ -1,0 +1,300 @@
+/* ==========================================================================
+   Worlds Hub Hero & Editorial Bookplate Styles
+   Uses semantic var(--...) tokens exclusively; zero hardcoded colors.
+   ========================================================================== */
+
+.rb-wrap {
+  width: min(1232px, 100% - 2 * clamp(18px, 6vw, 110px));
+  margin-inline: auto;
+}
+
+/* ----- Worlds Hub Hero (faithful to worlds-ink-1440 & worlds-ink-390) ----- */
+.rb-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(320px, 29vw, 458px);
+  overflow: hidden;
+}
+
+.rb-hero-art {
+  position: absolute;
+  inset: 0 0 0 30%;
+  width: 70%;
+  height: 100%;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(90deg, transparent 8%, black 43%),
+    linear-gradient(transparent, black 10%, black 85%, transparent);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 8%, black 43%),
+    linear-gradient(transparent, black 10%, black 85%, transparent);
+  -webkit-mask-composite: source-in;
+  animation: rb-hero-reveal 800ms var(--ease-standard, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes rb-hero-reveal {
+  from {
+    opacity: 0.78;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Token bridge for createValleyScene so it reads semantic theme tokens
+   without importing landing.css or hardcoding any palette values. */
+.rb-hero-art-voyage {
+  --cover-type: var(--ink);
+  --cover-sheet: var(--surface);
+  --cover-glow: var(--lantern-glow);
+}
+
+.rb-hero-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 42%;
+  display: block;
+}
+
+.rb-hero-media[hidden] { display: none; }
+
+.rb-hero-art-voyage .rb-hero-media {
+  object-position: 68% 42%;
+}
+
+.rb-hero-art-ink .rb-hero-media {
+  object-position: 58% 46%;
+}
+
+.rb-hero-art-sky .rb-hero-media {
+  object-position: 62% 44%;
+}
+
+.rb-hero-art-ember .rb-hero-media {
+  object-position: 52% 40%;
+}
+
+.rb-hero-art-astra .rb-hero-media {
+  object-position: 60% 42%;
+}
+
+.rb-hero-intro {
+  width: min(52%, 690px);
+  padding-block: 48px;
+}
+
+.rb-hero-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.3rem, 4.6vw, 4.25rem);
+  line-height: 1.13;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.rb-hero-lead {
+  font-size: 1.05rem;
+  line-height: 1.62;
+  color: var(--ink-2);
+  max-width: min(40ch, 84%);
+  margin-top: 16px;
+  margin-bottom: 28px;
+  text-wrap: pretty;
+}
+
+.rb-hero-pause {
+  position: absolute;
+  right: max(18px, calc((100% - min(1232px, 100% - 2 * clamp(18px, 6vw, 110px))) / 2));
+  bottom: 18px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  color: var(--ink);
+  backdrop-filter: blur(6px);
+  transition:
+    color var(--duration-fast, 160ms) var(--ease-standard, ease-out),
+    background-color var(--duration-fast, 160ms) var(--ease-standard, ease-out),
+    border-color var(--duration-fast, 160ms) var(--ease-standard, ease-out);
+}
+
+.rb-hero-pause:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.rb-hero-pause[hidden] {
+  display: none;
+}
+
+/* ----- Daily 3-column action strip (matches worlds-ink-1440 / 390) ----- */
+.rb-daily-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 18px;
+}
+
+.rb-daily-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  min-height: 52px;
+  padding: 6px 8%;
+  text-align: left;
+  border-radius: var(--radius, var(--radius-md));
+  transition:
+    background-color var(--duration-fast, 160ms) var(--ease-standard, ease-out),
+    color var(--duration-fast, 160ms) var(--ease-standard, ease-out);
+}
+
+.rb-daily-btn:first-child {
+  padding-left: 0;
+}
+
+.rb-daily-btn:hover {
+  color: var(--accent);
+}
+
+.rb-daily-btn + .rb-daily-btn {
+  border-left: 1px solid var(--line);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* ----- World Cover 2:1 Card ----- */
+.rb-cover-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--radius-card, var(--radius, var(--radius-md)));
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.rb-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 650ms var(--ease-standard, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .rb-cover-img { transform: scale(1.04); }
+}
+
+/* ----- Responsive Breakpoints ----- */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .rb-hero-art {
+    left: 34%;
+    width: 66%;
+  }
+
+  .rb-hero-intro {
+    width: min(56%, 560px);
+  }
+
+  .rb-hero-title {
+    font-size: clamp(2.1rem, 4.6vw, 3.3rem);
+  }
+
+  .rb-hero-lead {
+    max-width: 78%;
+  }
+}
+
+@media (max-width: 960px) {
+  .rb-daily-btn {
+    gap: 10px;
+    padding: 6px 5%;
+  }
+
+  .rb-daily-chevron {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .rb-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .rb-hero-art {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(176px, 51vw, 280px);
+    mask-image: linear-gradient(transparent, black 10%, black 75%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, black 10%, black 75%, transparent);
+  }
+
+  .rb-hero-intro {
+    width: 100%;
+    padding-block: 6px 24px;
+  }
+
+  .rb-hero-lead {
+    max-width: none;
+    font-size: 0.98rem;
+    margin-top: 10px;
+    margin-bottom: 18px;
+  }
+
+  .rb-hero-pause {
+    top: 12px;
+    bottom: auto;
+    right: 12px;
+  }
+
+  .rb-daily-strip {
+    padding-block: 12px;
+  }
+
+  .rb-daily-btn {
+    padding: 4px 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+  }
+
+  .rb-daily-btn:first-child {
+    padding-left: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-hero-art {
+    animation: none;
+  }
+
+  .group:hover .rb-cover-img {
+    transform: none;
+  }
+}

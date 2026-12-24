@@ -90,7 +90,7 @@ export function ChapterStatusOverlay({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className={`border-l-2 border-accent/30 pl-5 py-6 ${status === 'generating-first' ? 'mt-4' : 'mt-8'} bg-accent/[0.03] rounded-r-2xl`}
+        className={`border border-line bg-surface rounded-[var(--radius-card)] p-5 sm:p-6 shadow-sm ${status === 'generating-first' ? 'mt-4' : 'mt-8'}`}
       >
         {isStreaming && streamingText ? (
           <div className="text-ink">
@@ -107,26 +107,26 @@ export function ChapterStatusOverlay({
           <div className="flex items-center gap-3 text-ink-2">
             <Spinner size="lg" className="w-5 h-5 text-accent" />
             <div>
-              <p className="text-sm font-sans font-medium text-ink">
+              <p className="font-display text-lg leading-snug text-ink">
                 {liveLabel}
               </p>
-              <p className="text-xs font-sans text-ink-2 mt-0.5">{t.storyReader.generatingHint}</p>
+              <p className="text-xs font-sans text-ink-2 mt-1 leading-relaxed">{t.storyReader.generatingHint}</p>
             </div>
           </div>
         )}
 
         {/* Phase pipeline — gives the wait a visible sense of progress. */}
-        <ol className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5" aria-hidden="true">
+        <ol className="mt-5 flex flex-wrap items-center gap-1.5" aria-hidden="true">
           {phaseOrder.map((phase, idx) => {
             const state = idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : 'todo';
             return (
-              <li key={phase} className="flex items-center gap-1.5">
+              <li key={phase} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 ${state === 'active' ? 'bg-accent-soft' : state === 'done' ? 'bg-surface-2' : 'bg-bg border border-line'}`}>
                 <span
                   className={
                     state === 'active'
                       ? 'w-2 h-2 rounded-full bg-accent animate-pulse'
                       : state === 'done'
-                        ? 'w-2 h-2 rounded-full bg-accent/50'
+                        ? 'w-2 h-2 rounded-full bg-accent'
                         : 'w-2 h-2 rounded-full bg-line'
                   }
                 />
@@ -135,8 +135,8 @@ export function ChapterStatusOverlay({
                     state === 'active'
                       ? 'text-xs font-sans font-medium text-accent'
                       : state === 'done'
-                        ? 'text-xs font-sans text-ink-2/50'
-                        : 'text-xs font-sans text-ink-2/30'
+                        ? 'text-xs font-sans text-ink-2'
+                        : 'text-xs font-sans text-ink-2'
                   }
                 >
                   {t.storyReader[phaseLabelKey(phase)]}
@@ -146,7 +146,7 @@ export function ChapterStatusOverlay({
           })}
         </ol>
 
-        <p className="mt-3 text-xs font-sans text-ink-2/40">
+        <p className="mt-3 text-xs font-sans text-ink-2 leading-relaxed">
           {t.storyReader.generatingBackgroundHint}
         </p>
       </div>
@@ -164,12 +164,12 @@ export function ChapterStatusOverlay({
       : 0;
 
     return (
-      <div className="border-l-2 border-danger/30 pl-5 py-6 mt-4 bg-danger/[0.03] rounded-r-2xl ">
+      <div className="border border-line bg-surface rounded-[var(--radius-card)] p-5 sm:p-6 mt-4 shadow-sm">
         <div className="flex items-start gap-3">
           <AlertTriangle size={20} className="text-danger shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-sans font-medium text-danger">{t.storyReader.generationErrorTitle}</p>
-            <p className="text-xs font-sans text-ink-2/50 mt-1">
+            <p className="font-display text-lg text-danger">{t.storyReader.generationErrorTitle}</p>
+            <p className="text-sm font-sans text-ink-2 mt-1 leading-relaxed">
               {t.storyReader.generationErrorHint}
             </p>
 
@@ -183,7 +183,7 @@ export function ChapterStatusOverlay({
             )}
 
             {error && (
-              <p className="text-xs font-mono text-danger/70 mt-2 break-words">{error}</p>
+              <p className="text-xs font-mono text-danger mt-3 rounded-[var(--radius)] border border-line bg-bg p-3 break-words leading-relaxed">{error}</p>
             )}
 
             {showDetails && recentEvents && recentEvents.length > 0 && (
@@ -206,7 +206,7 @@ export function ChapterStatusOverlay({
                 <button
                   onClick={onResume}
                   disabled={busy}
-                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-danger-soft text-danger px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line hover:border-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.generationErrorResume}
@@ -215,7 +215,7 @@ export function ChapterStatusOverlay({
               {onChangeSettings && (
                 <button
                   onClick={onChangeSettings}
-                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-surface hover:bg-accent-soft text-ink-2 hover:text-accent px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <Settings size={14} />
                   {t.storyReader.generationErrorChangeSettings}
@@ -224,7 +224,7 @@ export function ChapterStatusOverlay({
               {onViewLogs && (
                 <button
                   onClick={onViewLogs}
-                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-surface hover:bg-accent-soft text-ink-2 hover:text-accent px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <ScrollText size={14} />
                   {t.storyReader.generationErrorLogs}
@@ -233,7 +233,7 @@ export function ChapterStatusOverlay({
               {recentEvents && recentEvents.length > 0 && (
                 <button
                   onClick={() => setShowDetails((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-sans text-ink-2/40 hover:text-ink-2/60 transition-colors ml-1"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius)] px-2 text-xs font-sans font-medium text-ink-2 hover:bg-accent-soft hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   {showDetails ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   {showDetails ? t.storyReader.generationErrorHideDetails : t.storyReader.generationErrorShowDetails}
@@ -249,12 +249,12 @@ export function ChapterStatusOverlay({
   // Failed chapter (legacy)
   if (status === 'failed') {
     return (
-      <div className="border-l-2 border-danger/30 pl-5 py-6 mt-4 bg-danger/[0.03] rounded-r-2xl ">
+      <div className="border border-line bg-surface rounded-[var(--radius-card)] p-5 sm:p-6 mt-4 shadow-sm">
         <div className="flex items-start gap-3">
           <AlertTriangle size={20} className="text-danger shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="text-sm font-sans font-medium text-danger">{t.storyReader.generationFailed}</p>
-            <p className="text-xs font-sans text-ink-2/50 mt-1">{error || t.storyReader.generationFailedHint}</p>
+            <p className="font-display text-lg text-danger">{t.storyReader.generationFailed}</p>
+            <p className="text-sm font-sans text-ink-2 mt-1 leading-relaxed">{error || t.storyReader.generationFailedHint}</p>
             {errorDetails?.phase && (
               <p className="text-xs font-sans text-ink-2/40 mt-1">
                 {t.storyReader[phaseLabelKey(errorDetails.phase)]}
@@ -265,7 +265,7 @@ export function ChapterStatusOverlay({
                 <button
                   onClick={onRetry}
                   disabled={busy}
-                  className="inline-flex items-center gap-2 bg-danger-soft hover:bg-danger-soft text-danger hover:text-danger px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-danger hover:border-danger disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-danger-soft text-danger px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line hover:border-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.retryGeneration}
@@ -274,7 +274,7 @@ export function ChapterStatusOverlay({
               {onChangeSettings && (
                 <button
                   onClick={onChangeSettings}
-                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-surface hover:bg-accent-soft text-ink-2 hover:text-accent px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <Settings size={14} />
                   {t.storyReader.generationErrorChangeSettings}
@@ -290,7 +290,7 @@ export function ChapterStatusOverlay({
   // Tools running
   if (status === 'tools-running') {
     return (
-      <div className="border-l-2 border-info pl-5 py-4 mt-4 bg-info-soft/[0.03] rounded-r-2xl ">
+      <div className="border border-line bg-surface rounded-[var(--radius-card)] px-5 py-4 mt-4 shadow-sm">
         <div className="flex items-center gap-3 text-ink-2/60">
           <Spinner size="sm" className="w-4 h-4 text-info" />
           <p className="text-sm font-sans font-medium text-info">{t.storyReader.updatingGameState}</p>
@@ -302,18 +302,18 @@ export function ChapterStatusOverlay({
   // Tools failed
   if (status === 'tools-failed') {
     return (
-      <div className="border-l-2 border-warning/30 pl-5 py-5 mt-4 bg-warning/[0.03] rounded-r-2xl ">
+      <div className="border border-line bg-surface rounded-[var(--radius-card)] p-5 sm:p-6 mt-4 shadow-sm">
         <div className="flex items-start gap-3">
           <AlertTriangle size={18} className="text-warning shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="text-sm font-sans font-medium text-warning">{t.storyReader.toolsFailedTitle}</p>
-            <p className="text-xs font-sans text-ink-2/50 mt-1">{t.storyReader.toolsFailedHint}</p>
+            <p className="font-display text-lg text-warning">{t.storyReader.toolsFailedTitle}</p>
+            <p className="text-sm font-sans text-ink-2 mt-1 leading-relaxed">{t.storyReader.toolsFailedHint}</p>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               {onRetryTools && (
                 <button
                   onClick={onRetryTools}
                   disabled={busy}
-                  className="inline-flex items-center gap-2 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-warning hover:border-warning disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-warning-soft text-warning px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw size={14} />
                   {t.storyReader.retryTools}
@@ -322,7 +322,7 @@ export function ChapterStatusOverlay({
               {onChangeSettings && (
                 <button
                   onClick={onChangeSettings}
-                  className="inline-flex items-center gap-2 bg-surface-2 hover:bg-surface text-ink-2 hover:text-ink px-4 py-2 rounded-xl text-sm font-sans font-medium transition-colors border border-line/20 hover:border-accent/40"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 bg-surface hover:bg-accent-soft text-ink-2 hover:text-accent px-4 py-2 rounded-[var(--radius)] text-sm font-sans font-medium transition-colors border border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <Settings size={14} />
                   {t.storyReader.generationErrorChangeSettings}
@@ -338,7 +338,7 @@ export function ChapterStatusOverlay({
   // Retrying tools
   if (status === 'retrying-tools') {
     return (
-      <div className="border-l-2 border-info pl-5 py-4 mt-4 bg-info-soft/[0.03] rounded-r-2xl ">
+      <div className="border border-line bg-surface rounded-[var(--radius-card)] px-5 py-4 mt-4 shadow-sm">
         <div className="flex items-center gap-3">
           <Spinner size="sm" className="w-4 h-4 text-info" />
           <p className="text-sm font-sans font-medium text-info">{t.storyReader.retryingTools}</p>
@@ -350,7 +350,7 @@ export function ChapterStatusOverlay({
   // Generic error
   if (status === 'generic-error') {
     return (
-      <div className="border-l-2 border-warning/30 pl-5 py-4 mt-4 bg-warning/[0.03] rounded-r-2xl ">
+      <div className="border border-line bg-surface rounded-[var(--radius-card)] px-5 py-4 mt-4 shadow-sm">
         <div className="flex items-center gap-2 text-warning">
           <AlertTriangle size={16} />
           <p className="text-sm font-sans">{error}</p>

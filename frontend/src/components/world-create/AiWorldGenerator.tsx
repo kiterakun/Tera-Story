@@ -44,12 +44,12 @@ export function AiWorldGenerator({
   };
 
   return (
-    <div className="bg-gradient-to-br from-accent/10 to-highlight-soft border border-accent/20 rounded-2xl p-6">
-      <h2 className="text-lg font-display text-ink mb-3 flex items-center gap-2">
-        <Sparkles size={18} className="text-accent" aria-hidden="true" />
+    <div className="bg-surface border border-line rounded-[var(--radius-card,var(--radius-lg))] p-6">
+      <h2 className="text-lg font-display font-medium text-ink mb-1.5 flex items-center gap-2">
+        <Sparkles size={18} className="text-accent shrink-0" aria-hidden="true" />
         {t.worldCreate.aiGenerateTitle}
       </h2>
-      <p className="text-xs text-ink-2/60 mb-4">{t.worldCreate.aiGenerateHint}</p>
+      <p className="text-xs text-ink-2 mb-4 leading-relaxed">{t.worldCreate.aiGenerateHint}</p>
 
       <label htmlFor="ai-world-prompt" className="sr-only">
         {t.worldCreate.aiGenerateTitle}
@@ -57,7 +57,7 @@ export function AiWorldGenerator({
       <textarea
         id="ai-world-prompt"
         rows={3}
-        className="w-full bg-bg border border-line rounded-xl px-4 py-3 text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-all resize-none text-sm mb-3"
+        className="w-full bg-bg border border-line rounded-[var(--radius,var(--radius-md))] px-3.5 py-3 text-base text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-all resize-y mb-3"
         placeholder={t.worldCreate.aiPromptPlaceholder}
         value={prompt}
         onChange={(e) => onChange(e.target.value)}
@@ -89,12 +89,12 @@ export function AiWorldGenerator({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div className="flex flex-wrap items-center gap-2.5 mb-3">
         <button
           type="button"
           onClick={onGenerate}
           disabled={isGenerating || !prompt.trim()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent/90 text-accent-ink rounded-xl transition-all duration-200 font-medium text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 bg-accent hover:bg-accent/90 text-accent-ink rounded-[var(--radius,var(--radius-md))] transition-all duration-fast font-semibold text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         >
           {isGenerating ? (
             <>
@@ -112,7 +112,7 @@ export function AiWorldGenerator({
         <button
           type="button"
           onClick={handleInspire}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-ink-2 hover:text-ink border border-line hover:border-line rounded-xl text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-ink-2 hover:text-ink border border-line hover:border-ink-2 rounded-[var(--radius,var(--radius-md))] text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         >
           {t.worldCreate.inspireMe}
         </button>

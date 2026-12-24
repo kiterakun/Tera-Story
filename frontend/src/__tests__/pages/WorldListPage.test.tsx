@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { fireEvent, within } from '@testing-library/react';
 import WorldListPage from '../../pages/WorldListPage';
+import { fromWireTheme } from '../../utils/themeBridge';
 import { renderWithRouter, screen } from '../test-utils';
 import { useWorldStore } from '../../stores/worldStore';
 
@@ -22,8 +24,8 @@ vi.mock('../../stores/worldStore', () => ({
   })),
 }));
 
-// HubDailyStrip pulls /daily/status, /user/progress on mount. The hub test
-// only asserts the world list, so stub the hooks rather than the network.
+vi.mock('../../components/landing/valleyScene', () => ({ createValleyScene: () => vi.fn() }));
+
 const dailyState = {
   dailyStatus: {
     todayClaimed: false,
@@ -32,13 +34,24 @@ const dailyState = {
     weekProgress: [true, true, false, false, false, false, false],
     monthCheckIns: [],
     streakFreezesAvailable: 1,
-    dailyQuests: [],
+    dailyQuests: [
+      {
+        _id: 'q1',
+        questType: 'read_scenes',
+        progress: 2,
+        target: 2,
+        completed: true,
+        claimed: false,
+        xpReward: 50,
+      },
+    ],
     nextResetTime: '',
   },
   loading: false,
   error: null,
+  fetchStatus: vi.fn().mockResolvedValue(undefined),
   claimDaily: vi.fn().mockResolvedValue({ xpEarned: 20, streak: 4, bonus: 0, dayNumber: 3 }),
-  claimQuest: vi.fn(),
+  claimQuest: vi.fn().mockResolvedValue({ xpEarned: 50 }),
 };
 
 const progressionState = {
@@ -103,35 +116,95 @@ function setWorlds(list: Array<Record<string, unknown>>) {
 describe('WorldListPage smoke test', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setWorlds([]);
   });
 
-  it('renders without crashing', () => {
+  it('renders the hero title and primary create / browse templates links', () => {
     renderWithRouter(<WorldListPage />);
 
-    expect(screen.getByText('My Worlds')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'My Worlds' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Create World/i })).toHaveAttribute('href', '/worlds/create');
+    expect(screen.getByRole('link', { name: /Browse templates/i })).toHaveAttribute('href', '/worlds/templates');
+  });
+
+  it('toggles the hero banner animation pause button', async () => {
+    const decode = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode');
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async () => {} });
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+    try {
+      renderWithRouter(<WorldListPage />);
+
+      const pauseBtn = await screen.findByRole('button', { name: /Pause banner animation/i });
+      expect(pauseBtn).toBeVisible();
+      fireEvent.click(pauseBtn);
+
+      const playBtn = screen.getByRole('button', { name: /Resume banner animation/i });
+      expect(playBtn).toBeVisible();
+      fireEvent.click(playBtn);
+      expect(screen.getByRole('button', { name: /Pause banner animation/i })).toBeVisible();
+    } finally {
+      context.mockRestore();
+      if (decode) Object.defineProperty(HTMLImageElement.prototype, 'decode', decode);
+      else Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+    }
   });
 });
 
 describe('WorldListPage hub strip (W3-S01)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setWorlds([]);
   });
 
-  it('mounts the daily check-in strip on the hub', () => {
+  it('mounts the daily check-in strip on the hub and opens the check-in modal', async () => {
     renderWithRouter(<WorldListPage />);
-    // The button label comes from i18n `daily.claimNow`. Its presence proves
-    // DailyCheckInModal + useDaily are wired up (previously dead code).
-    expect(screen.getByRole('button', { name: /Claim Now/i })).toBeInTheDocument();
+    const checkInBtn = screen.getByRole('button', { name: /Claim Now/i });
+    expect(checkInBtn).toBeInTheDocument();
+
+    fireEvent.click(checkInBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText('Daily Check-In')).toBeInTheDocument();
   });
 
-  it('shows the progression panel data', () => {
+  it('shows the progression data and opens the level detail modal', async () => {
     renderWithRouter(<WorldListPage />);
-    expect(screen.getByText(/Wanderer/)).toBeInTheDocument();
+    const progressBtn = screen.getByRole('button', { name: /Wanderer/i });
+    expect(progressBtn).toBeInTheDocument();
+
+    fireEvent.click(progressBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Level & Progress')).toBeInTheDocument();
   });
 
-  it('renders a world card as a link to its detail route', () => {
+  it('opens the daily quests modal from the strip', async () => {
+    renderWithRouter(<WorldListPage />);
+    const questsBtn = screen.getByRole('button', { name: /Quests.*1 claimable/i });
+    fireEvent.click(questsBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('+50 XP')).toBeInTheDocument();
+  });
+
+  it('renders a world card as a link to its detail route (never direct to reader)', () => {
     setWorlds([staleWorld]);
     renderWithRouter(<WorldListPage />);
-    expect(screen.getByRole('link', { name: /Old World/ })).toHaveAttribute('href', '/worlds/w1');
+    const link = screen.getByRole('link', { name: /Old World/ });
+    expect(link).toHaveAttribute('href', '/worlds/w1');
+  });
+});
+
+describe('fromWireTheme', () => {
+  it('maps all 5 approved themes 1:1 and keeps legacy theme fallbacks', () => {
+    expect(fromWireTheme('voyage')).toBe('voyage');
+    expect(fromWireTheme('ink')).toBe('ink');
+    expect(fromWireTheme('sky')).toBe('sky');
+    expect(fromWireTheme('ember')).toBe('ember');
+    expect(fromWireTheme('astra')).toBe('astra');
+    expect(fromWireTheme('mist')).toBe('ink');
+    expect(fromWireTheme('library')).toBe('voyage');
+    expect(fromWireTheme('dusk')).toBe('ember');
+    expect(fromWireTheme('moon')).toBe('astra');
+    expect(fromWireTheme('unknown')).toBe('voyage');
   });
 });

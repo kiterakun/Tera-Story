@@ -86,58 +86,64 @@ export default function MapCustomizePage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-8 sm:py-12">
-      <header className="mb-8">
-        <p className="text-xs uppercase tracking-wider text-ink-2 mb-1">{t.map.customizeEyebrow}</p>
+    <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-8 sm:py-10">
+      <header className="mb-8 border-b border-line pb-6">
+        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-accent mb-1">
+          {t.map.customizeEyebrow}
+        </p>
         <div className="flex items-center gap-3">
-          <Compass size={28} className="text-accent shrink-0" aria-hidden="true" />
-          <h1 className="text-2xl sm:text-3xl font-display text-ink font-bold">{t.map.customizeTitle}</h1>
+          <Compass size={26} className="text-accent shrink-0" aria-hidden="true" />
+          <h1 className="text-2xl sm:text-3xl font-display font-medium tracking-tight text-ink">
+            {t.map.customizeTitle}
+          </h1>
         </div>
-        <p className="text-ink-2 mt-2 text-sm max-w-2xl">{t.map.customizeDesc}</p>
+        <p className="text-ink-2 mt-2 text-sm max-w-2xl leading-relaxed">{t.map.customizeDesc}</p>
       </header>
 
       <div className="space-y-6">
         {/* Area + unit — only meaningful for planet / super-continent scales */}
         {world.mapScale !== 'multiverse' && world.mapScale !== 'world' && (
-        <Card variant="panel" className="p-6 space-y-4">
-          <h2 className="text-base font-display text-ink">{t.map.customizeAreaTitle}</h2>
-          <Input
-            label={t.worldCreate.totalArea}
-            placeholder={t.worldCreate.totalAreaPlaceholder}
-            type="number"
-            min={0}
-            value={totalArea ?? ''}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setTotalArea(raw.trim() === '' ? undefined : Number(raw));
-            }}
-          />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="customize-area-unit" className="text-sm font-medium text-ink">
-              {t.worldCreate.areaUnit}
-            </label>
-            <input
-              id="customize-area-unit"
-              className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
-              placeholder={t.worldCreate.areaUnitPlaceholder}
-              value={areaUnit}
-              onChange={(e) => setAreaUnit(e.target.value)}
+        <Card variant="panel" className="p-6 rounded-[var(--radius-card,var(--radius-lg))] space-y-4">
+          <h2 className="text-base font-display font-medium text-ink">{t.map.customizeAreaTitle}</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            <Input
+              label={t.worldCreate.totalArea}
+              placeholder={t.worldCreate.totalAreaPlaceholder}
+              type="number"
+              min={0}
+              value={totalArea ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setTotalArea(raw.trim() === '' ? undefined : Number(raw));
+              }}
             />
-            <div className="flex flex-wrap gap-1.5">
-              {UNIT_PRESETS.map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => setAreaUnit(u)}
-                  className={`px-2 py-1 rounded-md text-[10px] border transition-colors duration-fast ${
-                    areaUnit === u
-                      ? 'bg-accent-soft border-accent text-accent'
-                      : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
-                  }`}
-                >
-                  {u}
-                </button>
-              ))}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="customize-area-unit" className="text-sm font-medium text-ink">
+                {t.worldCreate.areaUnit}
+              </label>
+              <input
+                id="customize-area-unit"
+                className="w-full min-h-[44px] px-3 py-2 text-base rounded-[var(--radius,var(--radius-md))] bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+                placeholder={t.worldCreate.areaUnitPlaceholder}
+                value={areaUnit}
+                onChange={(e) => setAreaUnit(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {UNIT_PRESETS.map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setAreaUnit(u)}
+                    className={`min-h-[36px] px-3 py-1 rounded-[var(--radius,var(--radius-sm))] text-xs font-medium border transition-colors duration-fast ${
+                      areaUnit === u
+                        ? 'bg-accent-soft border-accent text-accent'
+                        : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <Button variant="primary" onClick={handleSaveArea} loading={isSavingArea} leftIcon={<Save className="w-4 h-4" aria-hidden="true" />}>

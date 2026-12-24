@@ -35,7 +35,7 @@ Tera-Story/
 - **Organization**: dynamicStats, memberIds, goals, structure, status.
 - **Two-pass writer**: P1 prose (entity markup, dừng ở đây), P2 tools (19 tools, tối đa 3 steps để sửa call lỗi) + generateChoices (retry/LLM/static fallback).
 - **Resumable state machine**: ChapterGenerationState; withAgentRetry; resume; postChapterEffects idempotent.
-- **Theme**: 4 themes × 37 tokens (mist/dusk/library/moon); backend enum FROZEN (5 legacy) ↔ themeBridge.
+- **Theme**: 5 themes × 57 color tokens + font/radius/mode (`voyage`/`ink`/`sky`/`ember`/`astra` — Hồng Diệp, Thủy Mặc, Thiên Hải, Tàn Hỏa, Tinh Đồ) sinh từ `catalog.json` → `themes.css`; backend enum FROZEN (5 mã wire cũ) ↔ `themeBridge`; `uiStore` persist v4 tự migrate từ v3.
 
 ## CONVENTIONS
 - TypeScript strict, `noUncheckedIndexedAccess`; path alias `@/` → `src/`.
@@ -75,7 +75,7 @@ cd frontend && npm run dev | build | lint | test
 
 ## NOTES
 - CI: GitHub Actions (lint+test+build, Node 22).
-- Backend tests: MongoDB Memory Server. **Backend 837 test / 81 files; Frontend 897 test / 112 files.**
+- Backend tests: MongoDB Memory Server. **Backend 837 test / 81 files; Frontend 920 test / 113 files.**
 - Per-user provider keys từ `UserSettings.aiSettings` (mã hoá `ENCRYPTION_KEY`).
 - i18n EN/VI custom hook. **MỌI chuỗi hiển thị cho người dùng PHẢI qua `t.*` (i18n), KHÔNG hardcode chuỗi (kể cả tiếng Việt) trong component.** Thêm key ở `i18n/en/*` (nguồn chuẩn) + `i18n/vi/*` (khớp shape). Placeholder như `{name}` dùng `.replace('{name}', …)`.
 - **Khi đổi code: cập nhật docs/ + AGENTS.md; docs và codebase luôn khớp.**

@@ -32,13 +32,13 @@ describe('NavLink', () => {
 
   it('applies active style class when active', () => {
     renderAt('/worlds', <NavLink to="/worlds">Worlds</NavLink>);
-    expect(screen.getByText(/worlds/i)).toHaveClass('bg-accent/10');
+    expect(screen.getByText(/worlds/i)).toHaveClass('bg-accent-soft');
   });
 
   it('applies inactive style class when inactive', () => {
     renderAt('/gallery', <NavLink to="/worlds">Worlds</NavLink>);
     expect(screen.getByText(/worlds/i)).toHaveClass('text-ink-2');
-    expect(screen.getByText(/worlds/i)).not.toHaveClass('bg-accent/10');
+    expect(screen.getByText(/worlds/i)).not.toHaveClass('bg-accent-soft');
   });
 
   it('matches dynamic route segments (FE-01)', () => {

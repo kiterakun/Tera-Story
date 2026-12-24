@@ -11,6 +11,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Badge, Button, Card, Input, Modal, ModalBody, ModalFooter } from '../design-system';
 import { EntityDetailModal, type EntityData } from '../components/EntityDetailModal';
 import { getImageUrl } from '../utils/url';
+import '../components/worlds/worlds-hero.css';
 
 /**
  * /worlds/:worldId/playthroughs/:id — the "info page" shown before pressing
@@ -225,31 +226,32 @@ export default function PlaythroughPage() {
   const hasMultiverseMap = mapNodes.length > 0;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
-      <header className="mb-8">
-        {/* The "back to world" link is owned by PlaythroughContextBar; a
-            second one here pointed at a different target (/worlds/:worldId
-            vs /worlds) and stacked two "back" links. */}
-
+    <div className="rb-wrap py-8 sm:py-10 animate-fade-in">
+      <header className="mb-8 border-b border-line pb-6">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
           <div className="min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-3xl sm:text-4xl font-display text-ink">{currentPlaythrough.name}</h1>
+              <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight text-ink">
+                {currentPlaythrough.name}
+              </h1>
               <Badge variant="status" status={statusBadge.status} size="sm" shape="square">
                 {statusLabel}
               </Badge>
             </div>
-            {/* "Created" is shown once, in the quick-facts list below. */}
           </div>
 
           {/* Responsive action cluster: two columns on narrow screens, a
-              wrapping row on wider ones. Every action keeps the Button
-              primitive's >=44px target. */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
-            {/* Continue uses the id from the URL, never a store value. */}
-            <Button href={`/play/${id}`} variant="primary" size="sm" leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}>
-              {t.playthrough.continueStory}
-            </Button>
+              wrapping row on wider ones. Every action keeps >=44px target. */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-2.5">
+            {protagonist ? (
+              <Button href={`/play/${id}`} variant="primary" size="sm" leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}>
+                {t.playthrough.continueStory}
+              </Button>
+            ) : (
+              <Button href={characterCreateHref} variant="primary" size="sm" leftIcon={<UserRound className="w-4 h-4" aria-hidden="true" />}>
+                {t.playthrough.createProtagonist}
+              </Button>
+            )}
             {currentPlaythrough.status !== 'completed' && (
               <Button
                 variant="secondary"
@@ -324,10 +326,10 @@ export default function PlaythroughPage() {
 
           <section aria-labelledby="playthrough-cast">
             <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
-              <h2 id="playthrough-cast" className="text-lg font-display text-ink">{castLabel}</h2>
+              <h2 id="playthrough-cast" className="text-lg font-display font-medium text-ink">{castLabel}</h2>
               <Link
                 to={characterCreateHref}
-                className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:text-accent/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 text-sm font-medium text-accent hover:underline underline-offset-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md"
               >
                 <Plus size={16} aria-hidden="true" />
                 {t.playthrough.add}
@@ -387,9 +389,7 @@ export default function PlaythroughPage() {
                   <UserRound size={28} className="mx-auto text-ink-2" aria-hidden="true" />
                 </div>
                 <p className="text-ink-2 mb-3 text-sm">{t.playthrough.noProtagonist}</p>
-                <Button href={characterCreateHref} variant="secondary" size="sm">
-                  {t.playthrough.createProtagonist}
-                </Button>
+
               </Card>
             )}
           </section>
@@ -503,11 +503,13 @@ export default function PlaythroughPage() {
                   <BookOpen size={28} className="mx-auto text-ink-2" aria-hidden="true" />
                 </div>
                 <p className="text-ink-2 font-read text-sm">{t.playthrough.storyNotBegun}</p>
-                <div className="mt-4">
-                  <Button href={`/play/${id}`} variant="ghost" size="sm">
-                    {t.playthrough.startFirstChapter}
-                  </Button>
-                </div>
+                {protagonist && (
+                  <div className="mt-4">
+                    <Button href={`/play/${id}`} variant="ghost" size="sm">
+                      {t.playthrough.startFirstChapter}
+                    </Button>
+                  </div>
+                )}
               </Card>
             )}
           </section>

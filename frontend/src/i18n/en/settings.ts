@@ -1,3 +1,5 @@
+import { THEME_FALLBACK_LABELS } from '../../design-system/tokens/themes';
+
 export default {
   settings: {
     title: 'Settings',
@@ -14,12 +16,7 @@ export default {
     readingFontSystem: 'System (sans-serif)',
     readingFontReset: 'Reset to default',
     readingFontSample: 'Dấu tiếng Việt: á à ả ã ạ — sắc, huyền, hỏi, ngã, nặng',
-    themeLabels: {
-      mist: 'Mist (light)',
-      dusk: 'Dusk (warm dark)',
-      library: 'Library (aged paper)',
-      moon: 'Moon (cool night)',
-    } as const,
+    themeLabels: THEME_FALLBACK_LABELS,
     saveGeneral: 'Save General Settings',
     saving: 'Saving...',
     aiConfig: 'AI Configuration',

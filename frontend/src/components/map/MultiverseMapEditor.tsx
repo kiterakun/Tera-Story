@@ -201,14 +201,16 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-display text-ink">{t.map.multiverse.title.replace('{scale}', scale)}</h2>
-        <span className="flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-display font-medium text-ink">
+          {t.map.multiverse.title.replace('{scale}', scale)}
+        </h2>
+        <span className="flex flex-wrap gap-2">
           {!locked && (
             <button
               type="button"
               onClick={() => void addNode(null, topTier)}
-              className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2 hover:text-ink"
+              className="min-h-[44px] px-4 py-2 rounded-[var(--radius,var(--radius-md))] text-sm font-medium bg-surface border border-line text-ink hover:border-accent hover:text-accent transition-colors"
             >
               {t.map.multiverse.createRoot}
             </button>
@@ -216,26 +218,29 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
           <button
             type="button"
             onClick={() => void load()}
-            className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2 hover:text-ink"
+            className="min-h-[44px] px-4 py-2 rounded-[var(--radius,var(--radius-md))] text-sm font-medium bg-surface border border-line text-ink-2 hover:text-ink hover:border-ink-2 transition-colors"
           >
             {t.map.multiverse.reload}
           </button>
         </span>
       </div>
 
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {locked && (
-        <p role="status" className="rounded-xl border border-warning/30 bg-warning/15 px-3 py-2 text-xs text-warning">
+        <p role="status" className="rounded-[var(--radius-card,var(--radius-md))] border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
           {t.map.multiverse.lockedNotice}
         </p>
       )}
 
       {/* AI draft — creation is a mutation, hidden while locked */}
       {!locked && (
-        <div className="border border-line rounded-xl p-3 bg-surface space-y-2">
-          <label className="text-sm font-medium text-ink">{t.map.multiverse.aiDraftTitle}</label>
+        <div className="border border-line rounded-[var(--radius-card,var(--radius-lg))] p-5 bg-surface space-y-3">
+          <label htmlFor="map-ai-draft-prompt" className="block text-sm font-medium text-ink">
+            {t.map.multiverse.aiDraftTitle}
+          </label>
           <textarea
-            className="w-full px-2 py-1 rounded-md bg-bg border border-line text-ink text-xs"
+            id="map-ai-draft-prompt"
+            className="w-full px-3.5 py-2.5 rounded-[var(--radius,var(--radius-md))] bg-bg border border-line text-ink text-base focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             rows={2}
             placeholder={t.map.multiverse.aiDraftPlaceholder}
             value={prompt}
@@ -245,29 +250,29 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
             type="button"
             disabled={generating}
             onClick={() => void handleGenerateDraft()}
-            className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
+            className="min-h-[44px] px-5 py-2 rounded-[var(--radius,var(--radius-md))] text-sm font-semibold bg-accent text-accent-ink hover:bg-accent/90 disabled:opacity-50 transition-colors"
           >
             {generating ? t.map.multiverse.generating : t.map.multiverse.generate}
           </button>
           {draft && (
-            <div className="space-y-2 pt-2">
+            <div className="space-y-3 pt-3 border-t border-line">
               <p className="text-xs text-ink-2">{t.map.multiverse.draftPreview.replace('{count}', String(draft.nodes.length))}</p>
-              <pre className="text-[10px] text-ink-2 bg-bg border border-line rounded-md p-2 overflow-auto max-h-40">
+              <pre className="text-xs text-ink-2 bg-bg border border-line rounded-lg p-3 overflow-auto max-h-48">
                 {JSON.stringify(draft.nodes, null, 2)}
               </pre>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={applying}
                   onClick={() => void handleApplyDraft()}
-                  className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2 rounded-[var(--radius,var(--radius-md))] text-sm font-semibold bg-accent text-accent-ink hover:bg-accent/90 disabled:opacity-50 transition-colors"
                 >
                   {applying ? t.map.multiverse.applying : t.map.multiverse.apply}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDraft(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs bg-surface-2 border border-line text-ink-2"
+                  className="min-h-[44px] px-4 py-2 rounded-[var(--radius,var(--radius-md))] text-sm font-medium bg-surface-2 border border-line text-ink-2 hover:text-ink transition-colors"
                 >
                   {t.map.multiverse.discard}
                 </button>
@@ -281,13 +286,13 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       {loading ? (
         <p className="text-sm text-ink-2">{t.map.loading}</p>
       ) : nodes.length === 0 ? (
-        <div className="border border-dashed border-line rounded-xl p-6 text-center space-y-2">
+        <div className="border border-dashed border-line rounded-[var(--radius-card,var(--radius-lg))] p-8 text-center space-y-3">
           <p className="text-sm text-ink-2">{t.map.multiverse.empty}</p>
           {!locked && (
             <button
               type="button"
               onClick={() => void addNode(null, topTier)}
-              className="px-3 py-1.5 rounded-lg text-xs bg-accent text-accent-foreground"
+              className="min-h-[44px] px-5 py-2 rounded-[var(--radius,var(--radius-md))] text-sm font-semibold bg-accent text-accent-ink hover:bg-accent/90 transition-colors"
             >
               {t.map.multiverse.createRoot}
             </button>
@@ -296,7 +301,7 @@ export function MultiverseMapEditor({ worldId, scale }: MultiverseMapEditorProps
       ) : (
         <section
           aria-label={t.map.multiverse.title.replace('{scale}', scale)}
-          className="h-[calc(100dvh-22rem)] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-surface-2/40"
+          className="h-[calc(100dvh-18rem)] min-h-[480px] overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] border border-line bg-surface-2/40"
         >
           <MapTreeCanvas
             nodes={nodes}

@@ -184,7 +184,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
       role="radiogroup"
       aria-label={t.choiceCards.whatWillYouDo}
     >
-      <h3 className="font-display text-lg text-ink mb-4">
+      <h3 className="font-display text-2xl text-ink mb-4">
         {t.choiceCards.whatWillYouDo}
       </h3>
 
@@ -210,7 +210,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
               disabled={isGenerating}
               className={cn(
                 'group relative w-full text-left rounded-xl border border-line bg-surface',
-                'min-h-[88px] p-4',
+                'min-h-[88px] flex items-center px-4 py-3 sm:px-5',
                 'transition-colors duration-fast ease-standard',
                 !isGenerating && [
                   'hover:border-accent/50 hover:bg-surface-2',
@@ -231,7 +231,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
                   <Icon size={16} aria-hidden="true" />
                 </span>
                 <div className="flex-1 min-w-0">
-                  <span className="font-read text-base leading-relaxed block text-ink">
+                  <span className="font-read text-lg leading-relaxed block text-ink">
                     {choice.text}
                   </span>
                   {travelName && (
@@ -259,16 +259,17 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
 
       {/* Custom choice input */}
       <div className="space-y-3">
-        <div className="flex gap-2">
+        <div className="flex items-end gap-2">
           <Input
-            label={t.choiceCards.customPlaceholder}
+            label={t.choiceCards.customLabel ?? t.choiceCards.customPlaceholder}
+            wrapperClassName="flex-1 min-w-0"
             type="text"
             value={customChoice}
             onChange={e => { setCustomChoice(e.target.value); setEnrichResult(null); }}
             onKeyDown={e => e.key === 'Enter' && handleSubmitChoice()}
             placeholder={t.choiceCards.customPlaceholder}
             disabled={isGenerating || isEnriching}
-            className="flex-1"
+            className="text-base h-11"
           />
           {/* AI Enrich button */}
           <button
@@ -276,7 +277,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
             onClick={handleEnrichChoice}
             disabled={isGenerating || isEnriching || !customChoice.trim()}
             aria-label={t.choiceCards.enrichTooltip}
-            className="px-3 py-3 min-h-[44px] bg-surface-2 text-ink-2 border border-line hover:border-accent/40 hover:text-ink rounded-xl transition-colors duration-fast ease-standard disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-11 h-11 shrink-0 grid place-items-center min-h-[44px] bg-surface-2 text-ink-2 border border-line hover:border-accent/40 hover:text-ink rounded-xl transition-colors duration-fast ease-standard disabled:opacity-30 disabled:cursor-not-allowed"
           >
             {isEnriching ? <Spinner size="sm" /> : <Sparkles size={16} aria-hidden="true" />}
           </button>
@@ -285,7 +286,7 @@ export function ChoiceCards({ choices, isGenerating, playthroughId, onChoiceSele
             type="button"
             onClick={handleSubmitChoice}
             disabled={isGenerating || !customChoice.trim()}
-            className="px-5 py-3 min-h-[44px] bg-accent hover:bg-accent/90 text-accent-ink rounded-xl transition-colors duration-fast ease-standard disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm"
+            className="min-w-11 px-3 h-11 shrink-0 min-h-[44px] bg-accent hover:bg-accent/90 text-accent-ink rounded-xl transition-colors duration-fast ease-standard disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm"
           >
             {t.choiceCards.go}
           </button>

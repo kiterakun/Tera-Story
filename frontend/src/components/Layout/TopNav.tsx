@@ -19,7 +19,7 @@ import { UserMenu } from './UserMenu';
 import { MobileMenu } from './MobileMenu';
 import { useStoryStore } from '../../stores/storyStore';
 import type { ShellContext } from './AppHeader';
-import logo from '../../assets/logo.png';
+import { BrandMark, BrandWordmark } from '../journal/BrandMark';
 
 /**
  * Two-level breadcrumb for the shell header: the context root (worlds hub
@@ -42,6 +42,7 @@ function ContextCrumb({ context, worldId }: { context: ShellContext; worldId: st
     <nav aria-label={t.layout.breadcrumb} className="flex items-center gap-1.5 min-w-0">
       <Link
         to={rootTo}
+          aria-label={rootLabel}
         className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-2 transition-colors duration-fast ease-standard hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         {context.kind === 'world' ? (
@@ -49,7 +50,7 @@ function ContextCrumb({ context, worldId }: { context: ShellContext; worldId: st
         ) : (
           <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
         )}
-        <span className="hidden sm:inline">{rootLabel}</span>
+        <span className="hidden sm:inline whitespace-nowrap">{rootLabel}</span>
       </Link>
       <ChevronRight className="w-4 h-4 shrink-0 text-ink-2/60" aria-hidden="true" />
       <span className="truncate text-sm font-display font-medium text-ink" title={context.title ?? undefined}>
@@ -94,15 +95,13 @@ export function TopNavRow({ leading, context }: TopNavRowProps) {
           to="/worlds"
           className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
         >
-          <img src={logo} alt="" aria-hidden="true" className="h-8 w-8 rounded-lg" />
-          <span className="font-display text-xl text-ink group-hover:text-accent transition-colors duration-fast hidden sm:block">
-            Tera<span className="text-accent">·</span>Story
-          </span>
+          <BrandMark />
+          <BrandWordmark className="text-xl sm:text-2xl" />
         </Link>
       ))}
 
       {/* Desktop nav — user-level only */}
-      <nav aria-label={t.layout.primaryNavigation} className="hidden md:flex items-center gap-1">
+      <nav aria-label={t.layout.primaryNavigation} className="hidden min-[1160px]:flex items-center gap-0.5 shrink-0">
         <NavLink to="/worlds" icon={<Globe className="w-4 h-4" aria-hidden="true" />}>
           {t.layout.worlds}
         </NavLink>
@@ -128,7 +127,7 @@ export function TopNavRow({ leading, context }: TopNavRowProps) {
       </nav>
 
       {/* Mobile right cluster */}
-      <div className="flex items-center gap-2 md:hidden">
+      <div className="flex shrink-0 items-center gap-1 min-[1160px]:hidden">
         <ThemeToggle />
         <MobileMenu />
       </div>

@@ -139,7 +139,7 @@ export default {
     emptyTitle: 'No chapters in Fate Map yet.',
     emptySubtitle: 'Start your journey to discover destiny branches.',
     back: 'Back',
-    metadata: '{chapters} chapters &middot; {branches} branches',
+    metadata: '{chapters} chapters · {branches} branches',
     allArcs: 'All Arcs',
     currentPath: 'Current Path',
     unselectedBranch: 'Unselected Branch',

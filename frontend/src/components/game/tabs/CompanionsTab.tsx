@@ -14,14 +14,18 @@ interface CompanionsTabProps {
 export function CompanionsTab({ sortedNpcs, setDetailEntity, t }: CompanionsTabProps) {
   if (sortedNpcs.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-2/40">
-        <p className="text-sm font-sans">{t.playthrough.noCompanions}</p>
+      <div className="flex items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line bg-surface px-6 py-14 text-center">
+        <p className="font-display text-base text-ink-2">{t.playthrough.noCompanions}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3 animate-fade-in">
+    <div className="space-y-4 animate-fade-in">
+      <div className="flex items-center gap-2.5">
+        <h3 className="font-display text-lg text-ink">{t.characterPanel.characters}</h3>
+        <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-sans font-medium text-accent tabular-nums">{sortedNpcs.length}</span>
+      </div>
       {sortedNpcs.map(npc => {
         const statusLabel = t.entityStatus[npc.status as keyof typeof t.entityStatus] || npc.status;
 

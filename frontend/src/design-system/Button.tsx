@@ -26,7 +26,7 @@ const BASE =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ' +
   'focus-visible:ring-offset-bg ' +
   'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ' +
-  'select-none whitespace-nowrap';
+  'select-none max-w-full text-center leading-snug [overflow-wrap:anywhere]';
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
@@ -47,9 +47,9 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-sm min-h-[44px] min-w-[44px]',
-  md: 'h-11 px-5 text-sm min-w-[44px]',
-  lg: 'h-12 px-6 text-base min-w-[48px]',
+  sm: 'py-1.5 px-3 text-sm min-h-[44px] min-w-[44px]',
+  md: 'min-h-11 py-2 px-5 text-sm min-w-[44px]',
+  lg: 'min-h-12 py-2 px-6 text-base min-w-[48px]',
 };
 
 export interface CommonButtonProps {

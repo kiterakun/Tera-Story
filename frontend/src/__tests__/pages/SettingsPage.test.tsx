@@ -17,7 +17,7 @@ vi.mock('../../lib/toast', () => ({ showSuccess: mocks.showSuccess, showError: m
 const storeState = vi.hoisted(() => ({
   settings: {
     language: 'en',
-    theme: 'abyssal', // legacy wire value → clamps to 'moon'
+    theme: 'astra',
     aiSettings: {
       contextAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
       writerAgent: { provider: 'openai', model: 'gpt-4o', baseUrl: '', apiKey: '' },
@@ -38,7 +38,7 @@ vi.mock('../../stores/settingsStore', () => ({
 
 vi.mock('../../stores/uiStore', () => {
   const state = {
-    theme: 'moon',
+    theme: 'astra',
     setTheme: mocks.setTheme,
     readingFont: 'newsreader',
     setReadingFont: vi.fn(),
@@ -80,7 +80,7 @@ vi.mock('../../i18n', () => ({
       languageHint: 'AI generates in your language.',
       theme: 'Theme',
       themeHint: 'Pick a theme.',
-      themeLabels: { mist: 'Mist', dusk: 'Dusk', library: 'Library', moon: 'Moon' },
+      themeLabels: { voyage: 'Hồng Diệp', ink: 'Thủy Mặc', sky: 'Thiên Hải', ember: 'Tàn Hỏa', astra: 'Tinh Đồ' },
       typography: 'Typography',
       typographyHint: 'Choose the reading face for story prose.',
       readingFont: 'Reading font',
@@ -154,25 +154,26 @@ describe('SettingsPage (W5-S02)', () => {
     mocks.showError.mockClear();
   });
 
-  it('renders the four theme choices with the local theme selected', () => {
+  it('renders the five theme choices with the local theme selected', () => {
     render(<SettingsPage />);
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     const pressed = screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
-    // The active theme (moon) is pressed among the theme swatches.
-    expect(pressed.some((txt) => txt?.includes('Moon'))).toBe(true);
+    for (const name of ['Hồng Diệp', 'Thủy Mặc', 'Thiên Hải', 'Tàn Hỏa', 'Tinh Đồ']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', String(name === 'Tinh Đồ'));
+    }
+    expect(pressed.some((txt) => txt?.includes('Tinh Đồ'))).toBe(true);
   });
 
-  it('applies a theme locally without sending the new id to the server', async () => {
+  it('applies a theme locally and passes local IDs to the settings store', async () => {
     const user = userEvent.setup();
     render(<SettingsPage />);
-    await user.click(screen.getByRole('button', { name: /Dusk/ }));
-    expect(mocks.setTheme).toHaveBeenCalledWith('dusk');
+    await user.click(screen.getByRole('button', { name: /Tàn Hỏa/ }));
+    expect(mocks.setTheme).toHaveBeenCalledWith('ember');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await vi.waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
-    // Payload theme must be a legacy wire value, never 'dusk'/'moon'/etc.
     const payload = mocks.updateSettings.mock.calls[0]![0] as { theme: string };
-    expect(['light', 'dark', 'cyberpunk', 'sepia', 'abyssal']).toContain(payload.theme);
+    expect(payload.theme).toBe('astra');
   });
 
   it('renders all four AI agent cards', () => {

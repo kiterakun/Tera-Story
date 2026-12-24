@@ -1,15 +1,8 @@
 /**
  * ExportMenu — PDF / Markdown / ePub download for one playthrough.
  *
- * W4-S05 must-dos: a real menu button with keyboard navigation
- * (Up/Down/Home/End, type-ahead-free, ESC closes), focus returning to the
- * trigger when it closes, and a live region announcing which format is
- * downloading. The payload is exactly the backend's `{ format }` — the
- * three formats it accepts, nothing else.
- *
- * Downloads use a blob + anchor because the endpoint returns binary with
- * `Content-Disposition`; jsdom cannot honour that header, so the filename
- * comes from the chronicle contract rather than from the response.
+ * Accessible menu button with full keyboard navigation (ArrowUp/ArrowDown/Home/End,
+ * Escape closes + restores focus to trigger) and polite live-region announcements.
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -19,6 +12,7 @@ import { exportFileName, EXPORT_FORMATS, type ExportFormat } from './chronicle/c
 import { Button, cn } from '../design-system';
 import { useTranslation } from '../i18n';
 import { api } from '../services/api';
+import '../components/journal/journal.css';
 
 interface ExportMenuProps {
   playthroughId: string;
@@ -47,14 +41,11 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const menuId = useId();
 
-  // Restore focus to the trigger on close — the dropdown must not strand
-  // the keyboard at the top of the document.
   const close = useCallback((restoreFocus = true) => {
     setOpen(false);
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
 
-  // Move the active item with the arrow keys and wrap at the ends.
   const onTriggerKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -86,7 +77,6 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
         setActiveIndex(EXPORT_FORMATS.length - 1);
         break;
       case 'Tab':
-        // Leaving the menu with Tab closes it (focus is caught by the page).
         close(false);
         break;
       default:
@@ -94,13 +84,11 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
     }
   };
 
-  // Keep DOM focus on the active item so arrow keys are visible.
   useEffect(() => {
     if (!open) return;
     itemRefs.current[activeIndex]?.focus();
   }, [open, activeIndex]);
 
-  // Dismiss on outside pointer, like every other menu in the app.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -120,8 +108,6 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
       setBusy(format);
       setStatus(labels[format]);
       try {
-        // Shared axios client (not raw `fetch`) so an expired access token is
-        // refreshed transparently; responseType 'blob' keeps the binary body.
         const res = await api.post(
           `/v1/playthroughs/${playthroughId}/export`,
           { format },
@@ -147,7 +133,7 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
   );
 
   return (
-    <div className={cn('relative', className)} ref={menuRef}>
+    <div className={cn('relative inline-block', className)} ref={menuRef}>
       <Button
         ref={triggerRef}
         variant="secondary"
@@ -161,10 +147,14 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
         }}
         onKeyDown={onTriggerKeyDown}
         disabled={busy !== null}
+        className="rd-control"
       >
         <FileDown className="h-4 w-4" aria-hidden="true" />
         {t.chronicle.export}
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+        <ChevronDown
+          className={cn('h-3.5 w-3.5 transition-transform duration-fast', open && 'rotate-180')}
+          aria-hidden="true"
+        />
       </Button>
 
       {open && (
@@ -172,7 +162,7 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
           id={menuId}
           role="menu"
           aria-label={t.chronicle.export}
-          className="absolute left-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
+          className="absolute left-0 top-full z-20 mt-2 w-60 overflow-hidden rd-card border border-line bg-surface py-1 shadow-lg"
           onKeyDown={onMenuKeyDown}
         >
           {EXPORT_FORMATS.map((fmt, i) => (
@@ -190,24 +180,22 @@ export function ExportMenu({ playthroughId, playthroughName, className }: Export
                 close();
               }}
               className={cn(
-                'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors',
-                i === activeIndex ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:bg-surface-2',
+                'flex min-h-[44px] w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors duration-fast',
+                i === activeIndex ? 'bg-accent-soft text-accent font-medium' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
                 busy === fmt && 'opacity-70',
               )}
             >
               {busy === fmt ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
               ) : (
-                <FileDown className="h-4 w-4" aria-hidden="true" />
+                <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
-              {labels[fmt]}
+              <span>{labels[fmt]}</span>
             </button>
           ))}
         </div>
       )}
 
-      {/* One polite live region for the whole exporter, so each state
-          change is announced exactly once instead of once per button. */}
       <p className="sr-only" role="status" aria-live="polite">
         {status}
       </p>

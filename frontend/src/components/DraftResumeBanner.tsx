@@ -21,19 +21,19 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
 
   return (
     <div
-      className="mb-4 flex flex-col items-start gap-3 rounded-2xl border border-rar-legendary/30 bg-rar-legendary/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="mb-6 flex flex-col items-start gap-3 rounded-[var(--radius-card,var(--radius-lg))] border border-accent/30 bg-accent-soft/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
       role="status"
       aria-live="polite"
     >
       <div>
-        <p className="font-display text-base text-ink">
+        <p className="font-display text-base font-medium text-ink">
           {t.layout.autosaveTitle}
         </p>
-        <p className="text-sm text-ink-2/75">
+        <p className="text-sm text-ink-2 mt-0.5">
           {t.layout.autosaveBody}
         </p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <Button
           variant="ghost"
           size="sm"
@@ -42,7 +42,7 @@ export function DraftResumeBanner({ hasPersistedDraft, onResume, onDiscard }: Dr
         >
           {t.layout.autosaveDiscard}
         </Button>
-        <Button variant="gold" size="sm" onClick={onResume}>
+        <Button variant="primary" size="sm" onClick={onResume}>
           {t.layout.autosaveResume}
         </Button>
       </div>

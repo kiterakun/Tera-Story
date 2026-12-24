@@ -30,7 +30,6 @@ vi.mock('../../i18n', () => ({
 }));
 
 // Mock image import — jsdom cannot handle .png files
-vi.mock('../../assets/logo.png', () => ({ default: 'test-logo.png' }));
 
 describe('Auth Integration', () => {
   const mockLogin = vi.mocked(authApi.login);

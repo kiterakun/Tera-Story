@@ -34,18 +34,20 @@ export const LevelUpModal: FC<LevelUpModalProps> = ({
       title={t.progression.levelUp}
       className="max-w-sm"
     >
-      <ModalBody className="p-8 text-center animate-scale-in">
-        <Sparkles className="mx-auto mb-3 h-10 w-10 text-accent" aria-hidden="true" />
+      <ModalBody className="px-6 py-8 text-center animate-scale-in">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+          <Sparkles className="h-6 w-6" aria-hidden="true" />
+        </div>
         <div className="mb-3 flex justify-center">
           <LevelBadge level={newLevel} size="lg" />
         </div>
         {levelTitle && (
-          <p className="mb-1 text-lg font-semibold text-ink">{levelTitle}</p>
+          <p className="mb-1.5 font-display text-xl font-medium text-ink">{levelTitle}</p>
         )}
-        <p className="mb-6 text-sm text-ink-2">
+        <p className="mb-6 text-sm text-ink-2 tabular-nums">
           {t.progression.xpToNext.replace('{count}', xpRequiredForNext.toLocaleString())}
         </p>
-        <Button variant="primary" onClick={onClose}>
+        <Button variant="primary" onClick={onClose} className="w-full sm:w-auto">
           {t.progression.awesome}
         </Button>
       </ModalBody>

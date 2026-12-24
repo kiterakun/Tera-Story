@@ -146,14 +146,14 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
         side="right"
         width="md"
       >
-        <DrawerBody className="flex flex-col gap-3 overflow-hidden px-5 py-3">
-          <div className="flex items-center gap-2 text-xs font-sans text-ink-2 shrink-0">
+        <DrawerBody className="flex flex-col gap-4 overflow-hidden px-4 py-4 sm:px-5">
+          <div className="flex items-center gap-2 text-xs font-sans shrink-0">
             <ScrollText size={16} className="text-accent" aria-hidden="true" />
-            {total > 0 && <span>{total}</span>}
+            {total > 0 && <span className="rounded-full bg-accent-soft text-accent px-2.5 py-1 font-medium tabular-nums">{total}</span>}
           </div>
 
           {/* Filters */}
-          <div className="flex items-center gap-1 border-b border-line overflow-x-auto shrink-0">
+          <div className="flex items-center gap-1.5 border-b border-line pb-3 overflow-x-auto shrink-0">
             {SEVERITY_FILTERS.map((f) => {
               const labelKey = f.key === 'all' ? 'filterAll' : f.key === 'error' ? 'filterErrors' : f.key === 'warning' ? 'filterWarnings' : f.key === 'success' ? 'filterSuccess' : 'filterInfo';
               const label = t.eventLog[labelKey] ?? f.key;
@@ -164,7 +164,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
                   type="button"
                   onClick={() => handleFilterChange(f.key)}
                   aria-pressed={active}
-                  className={`min-h-[44px] px-3 rounded-lg text-xs font-sans font-medium transition-colors duration-fast motion-reduce:transition-none whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`min-h-[44px] px-3.5 rounded-full text-xs font-sans font-medium transition-colors duration-fast motion-reduce:transition-none whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     active
                       ? 'bg-accent-soft text-accent'
                       : `${f.color} hover:text-ink hover:bg-surface-2`
@@ -194,29 +194,28 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
                 <Spinner size="md" className="w-5 h-5 text-accent" />
               </div>
             ) : events.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-                <ScrollText size={32} className="text-muted mb-3" aria-hidden="true" />
-                <p className="text-sm font-sans text-muted">{t.eventLog.empty}</p>
+              <div className="flex flex-col items-center justify-center py-14 text-center px-6 rounded-[var(--radius-card)] border border-dashed border-line bg-surface">
+                <ScrollText size={32} className="text-ink-2 mb-3" aria-hidden="true" />
+                <p className="font-display text-base text-ink">{t.eventLog.empty}</p>
               </div>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-2.5">
                 {events.map((ev) => (
                   <li
                     key={ev._id}
-                    className="group flex items-start gap-3 px-2 py-2 rounded-xl hover:bg-surface-2 transition-colors duration-fast motion-reduce:transition-none"
+                    className="group flex items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-3.5 py-3.5 hover:bg-surface-2 transition-colors duration-fast motion-reduce:transition-none"
                   >
-                    <span className={`mt-4 w-2 h-2 rounded-full shrink-0 ${severityDotClass(ev.severity)}`} aria-hidden="true" />
+                    <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${severityDotClass(ev.severity)}`} aria-hidden="true" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-sans text-ink leading-snug">{ev.title}</p>
+                      <p className="text-sm font-sans font-medium text-ink leading-snug">{ev.title}</p>
                       {ev.description && (
-                        <p className="text-xs font-sans text-ink-2 mt-0.5 break-words">{ev.description}</p>
+                        <p className="text-xs font-sans text-ink-2 mt-1 leading-relaxed break-words">{ev.description}</p>
                       )}
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[11px] font-sans text-muted uppercase tracking-wide">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2">
+                        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-sans font-medium text-accent uppercase tracking-wide">
                           {eventTypeLabel(ev.type)}
                         </span>
-                        <span className="text-[11px] font-sans text-muted" aria-hidden="true">·</span>
-                        <span className="text-[11px] font-sans text-muted">
+                        <span className="text-[11px] font-sans text-ink-2">
                           {formatDate(ev.createdAt, language)}
                         </span>
                       </div>
@@ -237,7 +236,7 @@ export function EventLogPanel({ playthroughId, isOpen, onClose }: EventLogPanelP
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-line pt-1 shrink-0">
+            <div className="flex items-center justify-between border-t border-line pt-2 shrink-0">
               <button
                 type="button"
                 onClick={() => load(Math.max(1, page - 1), filter)}
