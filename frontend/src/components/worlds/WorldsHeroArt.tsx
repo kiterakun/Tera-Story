@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
-import valleyBackdrop from '../../assets/landing/valley-backdrop.webp';
 import { createValleyScene } from '../landing/valleyScene';
-import { THEME_ART } from '../../design-system/themeArtwork';
+import { THEME_ART, THEME_BACKDROP } from '../../design-system/themeArtwork';
 import { useInView } from '../../hooks/useInView';
 import { useUIStore, type AppTheme } from '../../stores/uiStore';
 import { useTranslation } from '../../i18n';
@@ -53,17 +52,17 @@ function Scene({ theme, paused, toggle }: SceneProps) {
     if (!visible || status !== 'waiting' || !painting?.decode || !target) return;
     let cancelled = false;
     async function initialize(img: HTMLImageElement, surface: HTMLCanvasElement) {
-      const backdrop = theme === 'voyage' ? new Image() : null;
-      if (backdrop) backdrop.src = valleyBackdrop;
-      await Promise.all([img.decode(), backdrop?.decode()]);
+      const backdrop = new Image();
+      backdrop.src = THEME_BACKDROP[theme];
+      await Promise.all([img.decode(), backdrop.decode()]);
       if (cancelled) return;
       surface.width = img.naturalWidth;
       surface.height = img.naturalHeight;
       const ctx = surface.getContext('2d');
       if (!ctx) { setStatus('static'); return; }
-      const draw = theme === 'voyage' && backdrop
+      const draw = theme === 'voyage'
         ? createValleyScene(ctx, img, backdrop)
-        : theme !== 'voyage' ? createThemeBannerScene(theme, ctx, img) : null;
+        : createThemeBannerScene(theme, ctx, img, backdrop);
       if (!draw) return;
       draw(0);
       renderer.current = draw;
