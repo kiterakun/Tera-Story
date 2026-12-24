@@ -86,7 +86,7 @@ describe('ChroniclePage', () => {
     expect(screen.getByText('Chia sẻ')).toBeInTheDocument();
     // Arc title and its index are separate labels in the new markup.
     expect(screen.getByText('The Beginning')).toBeInTheDocument();
-    expect(screen.getByText('Arc 1')).toBeInTheDocument();
+    expect(screen.getByText('Hồi 1')).toBeInTheDocument();
     expect(screen.getByText('A journey starts')).toBeInTheDocument();
     // Scene count badge
     expect(screen.getByText('3 cảnh')).toBeInTheDocument();
@@ -215,7 +215,7 @@ describe('ChroniclePage', () => {
 
     renderWithRouter(<ChroniclePage />);
 
-    expect(screen.getByText('Chưa có tóm tắt arc nào.')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có tóm tắt hồi nào.')).toBeInTheDocument();
     // Not the "you have not played" hint.
     expect(screen.queryByText('Hoàn thành các cảnh truyện để xem biên niên sử.')).not.toBeInTheDocument();
   });

@@ -4,6 +4,7 @@ import { XPBar } from './XPBar';
 import { useProgression } from '../../hooks/useProgression';
 import { useTranslation } from '../../i18n';
 import { Swords, BookOpen, MousePointerClick, Trophy, Flag } from 'lucide-react';
+import '../journal/journal.css';
 
 export const ProgressPanel: FC = () => {
   const { progress, isLoading, error } = useProgression();
@@ -12,11 +13,11 @@ export const ProgressPanel: FC = () => {
   if (isLoading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-12 bg-surface-2 rounded-lg" />
-        <div className="h-4 bg-surface-2 rounded w-3/4" />
+        <div className="h-12 rd-control bg-surface-2" />
+        <div className="h-4 w-3/4 rounded bg-surface-2" />
         <div className="grid grid-cols-2 gap-3">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-16 bg-surface-2 rounded-lg" />
+            <div key={i} className="h-16 rd-control bg-surface-2" />
           ))}
         </div>
       </div>
@@ -25,7 +26,7 @@ export const ProgressPanel: FC = () => {
 
   if (error || !progress) {
     return (
-      <div className="text-center py-8 text-ink-2">
+      <div className="py-8 text-center text-sm text-ink-2">
         <p>{t.progression.noProgressionData}</p>
       </div>
     );
@@ -40,41 +41,47 @@ export const ProgressPanel: FC = () => {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3">
+    <div className="space-y-6">
+      <div className="flex items-center gap-3.5">
         <LevelBadge level={progress.level} size="lg" />
-        <div>
-          <p className="text-lg font-semibold text-ink">{progress.levelTitle}</p>
-          <p className="text-sm text-ink-2">{t.common.level.replace('{count}', String(progress.level))}</p>
+        <div className="min-w-0">
+          <p className="truncate font-display text-xl font-medium text-ink">{progress.levelTitle}</p>
+          <p className="text-sm text-ink-2 tabular-nums">
+            {t.common.level.replace('{count}', String(progress.level))}
+          </p>
         </div>
       </div>
 
-      {/* xpToNextLevel is the real contract from `/user/progress`; the old
-          code hard-coded 100 and diverged from the API as soon as the level
-          curve changed. */}
       <XPBar currentXp={progress.xpProgress} xpToNextLevel={progress.xpToNextLevel} animated />
 
       <div className="grid grid-cols-2 gap-3">
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-surface-2 rounded-lg p-3 flex items-center gap-2">
-            <stat.icon className="w-4 h-4 text-rar-legendary shrink-0" aria-hidden="true" />
-            <div>
-              <p className="text-lg font-bold text-ink">{(stat.value ?? 0).toLocaleString()}</p>
-              <p className="text-xs text-ink-2">{stat.label}</p>
+          <div
+            key={stat.label}
+            className="flex items-center gap-3 rd-control border border-line bg-surface-2/60 p-3.5"
+          >
+            <stat.icon className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-display text-lg font-medium leading-tight text-ink tabular-nums">
+                {(stat.value ?? 0).toLocaleString()}
+              </p>
+              <p className="truncate text-xs text-ink-2">{stat.label}</p>
             </div>
           </div>
         ))}
       </div>
 
       {(progress.recentXpHistory?.length ?? 0) > 0 && (
-        <div>
-          <p className="text-xs font-medium text-ink-2 mb-2 uppercase tracking-wide">
+        <div className="border-t border-line pt-4">
+          <p className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-ink-2">
             {t.progression.recentActivity}
           </p>
-          <div className="space-y-1">
+          <div className="divide-y divide-line">
             {progress.recentXpHistory.map((entry, i) => (
-              <div key={i} className="flex justify-between text-xs text-ink">
-                <span>{t.achievements.xpReward.replace('{count}', String(entry.amount))}</span>
+              <div key={i} className="flex items-center justify-between py-1.5 text-xs text-ink tabular-nums">
+                <span className="font-medium text-accent">
+                  {t.achievements.xpReward.replace('{count}', String(entry.amount))}
+                </span>
                 <span className="text-ink-2">{new Date(entry.timestamp).toLocaleDateString()}</span>
               </div>
             ))}

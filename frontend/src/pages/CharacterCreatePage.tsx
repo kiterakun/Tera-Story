@@ -49,6 +49,7 @@ import {
   Input,
   Textarea,
 } from '../design-system';
+import '../components/worlds/worlds-hero.css';
 
 /** Extracts an id from a value that may be an id or a populated object. */
 function toId(value: unknown): string | null {
@@ -354,30 +355,30 @@ export default function CharacterCreatePage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+    <div className="rb-wrap py-8 sm:py-12 animate-fade-in">
       <DraftResumeBanner
         hasPersistedDraft={characterDraft.hasPersistedDraft}
         onResume={handleResume}
         onDiscard={handleDiscard}
       />
 
-      <header className="mb-8">
+      <header className="mb-8 border-b border-line pb-6">
         {realWorldId && (
           <Link
             to={`/worlds/${realWorldId}/playthroughs/${playthroughId}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-accent transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md mb-3"
+            className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-ink-2 hover:text-accent transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md mb-2"
           >
             <ChevronLeft size={16} aria-hidden="true" />
             {t.characterCreate.backToPlaythrough}
           </Link>
         )}
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
+        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-accent">
           {t.characterCreate.eyebrow}
         </p>
-        <h1 className="text-3xl sm:text-4xl font-display text-ink mt-1">
+        <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight text-ink mt-1">
           {t.characterCreate.title}
         </h1>
-        <p className="text-ink-2 font-read mt-2 text-sm">
+        <p className="text-ink-2 font-read mt-2 text-base">
           {t.characterCreate.subtitle}
         </p>
       </header>

@@ -5,7 +5,7 @@ import { useWorldStore } from '../stores/worldStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTranslation } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import { Search, BookOpen, Plus, Calendar, Play, Trash2, ImageIcon, Share2, Copy, Globe, Lock, Pencil } from 'lucide-react';
+import { Search, BookOpen, Plus, Calendar, Play, Trash2, Share2, Copy, Globe, Lock, Pencil } from 'lucide-react';
 import * as playthroughApi from '../services/playthroughApi';
 import type { Playthrough } from '../services/playthroughApi';
 import { updateWorld, type World, type ResourceTemplate, type SpecialItemTemplate } from '../services/worldApi';
@@ -28,14 +28,16 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ResourceTemplateSummary } from '../components/ResourceTemplateSummary';
 import { getImageUrl } from '../utils/url';
 import { scrollToSection } from '../utils/scrollToSection';
-import { Badge, Button, Card, cn } from '../design-system';
+import { Button, Card, cn } from '../design-system';
 import { Input, Textarea } from '../design-system';
 import { Modal, ModalBody, ModalFooter } from '../design-system';
+import { BookplateFallback } from '../components/journal/BookplateFallback';
+import '../components/worlds/worlds-hero.css';
 
 /**
  * Status colour comes from the semantic tokens now. The old map used raw
- * green/amber/ink Tailwind palettes, which do not adapt across the four
- * themes (mist/dusk/library/moon).
+ * green/amber/ink Tailwind palettes, which do not adapt across the five
+ * themes (voyage/ink/sky/ember/astra).
  */
 const statusStyle: Record<string, string> = {
   active: 'border-success/40 bg-success/10 text-success',
@@ -413,10 +415,13 @@ export default function WorldDetailPage() {
     completed: t.worldDetail.completed,
   };
 
+  const genreLabels = t.worldTemplates.genres as Record<string, string>;
+  const genreLabel = genreLabels[currentWorld.genre] ?? currentWorld.genre;
+
   const playthroughsPanel = (
-    <Card variant="panel" className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-display text-ink">{t.worldDetail.playthroughs}</h2>
+    <Card variant="panel" className="p-6 sm:p-7 rounded-[var(--radius-card,var(--radius-lg))]">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+        <h2 className="text-2xl font-display font-medium text-ink">{t.worldDetail.playthroughs}</h2>
         <Button
           variant="primary"
           leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
@@ -502,19 +507,21 @@ export default function WorldDetailPage() {
   );
 
   const overviewPanel = (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
       {/* Hero + lore */}
       <div className="lg:col-span-2 space-y-6">
-        <Card variant="panel" className="overflow-hidden">
+        <Card variant="panel" className="overflow-hidden rounded-[var(--radius-card,var(--radius-lg))]">
           <div className="relative w-full bg-surface-2">
             {currentWorld.imageUrl ? (
               // Natural aspect ratio (h-auto) so the whole world image is shown
               // without cropping — the container grows to the image's own size.
               <img src={getImageUrl(currentWorld.imageUrl)} alt={currentWorld.name} className="block w-full h-auto" />
             ) : (
-              <div className="w-full aspect-[7/4] flex flex-col items-center justify-center gap-2">
-                <ImageIcon size={40} className="text-ink-2" aria-hidden="true" />
-                <RetryImageButton entityType="world" entityId={currentWorld._id} showLabel className="mt-1" />
+              <div className="relative w-full aspect-[2/1]">
+                <BookplateFallback title={currentWorld.name} kicker={genreLabel} />
+                <div className="absolute bottom-3 right-3">
+                  <RetryImageButton entityType="world" entityId={currentWorld._id} showLabel />
+                </div>
               </div>
             )}
             {currentWorld.imageUrl && (
@@ -523,28 +530,30 @@ export default function WorldDetailPage() {
               </div>
             )}
           </div>
-          <div className="p-6">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
+          <div className="p-6 sm:p-7">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-5">
               <div>
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
+                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-accent">
                   {t.worldList.eyebrow}
                 </p>
-                <h2 className="text-3xl sm:text-4xl font-display text-ink mt-1">{currentWorld.name}</h2>
+                <h2 className="text-2xl sm:text-3xl font-display font-medium text-ink mt-1">
+                  {currentWorld.name}
+                </h2>
               </div>
-              <Badge size="sm" shape="square">
-                {currentWorld.genre}
-              </Badge>
+              <span className="inline-flex shrink-0 items-center rounded-[var(--radius,var(--radius-sm))] border border-line bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink-2">
+                {genreLabel}
+              </span>
             </div>
             <p className="text-ink-2 leading-relaxed text-base whitespace-pre-wrap">
               {currentWorld.description || t.worldDetail.noDescription}
             </p>
             {currentWorld.mapScale === 'multiverse' || currentWorld.mapScale === 'world' ? (
-              <p className="mt-3 text-xs text-ink-2">
+              <p className="mt-4 pt-4 border-t border-line text-xs text-ink-2">
                 {t.worldDetail.totalAreaLabel}: {t.worldDetail.totalAreaInfinite}
               </p>
             ) : currentWorld.totalArea != null ? (
-              <p className="mt-3 text-xs text-ink-2">
-                {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalArea).toLocaleString('en-US')} {currentWorld.areaUnit || 'km²'}
+              <p className="mt-4 pt-4 border-t border-line text-xs text-ink-2 tabular-nums">
+                {t.worldDetail.totalAreaLabel}: {Math.round(currentWorld.totalArea).toLocaleString(dateLocale)} {currentWorld.areaUnit || 'km²'}
               </p>
             ) : null}
           </div>
@@ -709,13 +718,15 @@ export default function WorldDetailPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8">
-      <header className="mb-6">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
+    <div className="rb-wrap py-8 sm:py-10">
+      <header className="mb-8 border-b border-line pb-6">
+        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-accent">
           {t.context.inWorld}
         </p>
-        <h1 className="text-3xl sm:text-4xl font-display text-ink mt-1">{currentWorld.name}</h1>
-        <p className="text-ink-2 text-sm mt-1 max-w-2xl leading-relaxed">
+        <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight text-ink mt-1">
+          {currentWorld.name}
+        </h1>
+        <p className="text-ink-2 text-sm mt-2 max-w-2xl leading-relaxed">
           {t.worldDetail.worldSubtitle}
         </p>
       </header>

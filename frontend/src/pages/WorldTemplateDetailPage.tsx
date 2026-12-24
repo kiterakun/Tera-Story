@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Sparkles } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { useWorldStore } from '../stores/worldStore';
 import { useTranslation } from '../i18n';
 import { showError } from '../lib/toast';
@@ -8,7 +8,9 @@ import * as worldApi from '../services/worldApi';
 import type { WorldTemplateDetail } from '../services/worldApi';
 import type { ResourceTemplate } from '../types';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { Badge, Button, Input, Spinner } from '../design-system';
+import { Button, Input, Spinner } from '../design-system';
+import { BookplateFallback } from '../components/journal/BookplateFallback';
+import '../components/worlds/worlds-hero.css';
 
 function resourceSummary(res: ResourceTemplate): string {
   const parts: string[] = [res.type];
@@ -24,10 +26,10 @@ function ResourceChips({ items }: { items: ResourceTemplate[] }) {
       {items.map((r) => (
         <li
           key={r.key}
-          className="rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs text-ink-2"
+          className="rounded-[var(--radius,var(--radius-sm))] border border-line bg-surface px-3 py-1.5 text-xs text-ink-2"
         >
           <span className="font-medium text-ink">{r.key}</span>
-          <span className="text-ink-2/60"> — {resourceSummary(r)}</span>
+          <span className="text-ink-2"> — {resourceSummary(r)}</span>
         </li>
       ))}
     </ul>
@@ -99,52 +101,64 @@ export default function WorldTemplateDetailPage() {
 
   if (notLoaded || !template) {
     return (
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 py-12 text-center">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 py-16 text-center">
         <p className="text-ink-2 mb-6">{t.worldTemplates.loadFailedDesc}</p>
-        <Button href="/worlds/templates" variant="secondary">
-          {t.worldTemplates.backToWorlds}
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
-      <header className="mb-8">
         <Link
           to="/worlds/templates"
-          className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink transition-colors duration-fast ease-standard mb-4"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-[var(--radius,var(--radius-md))] border border-line bg-surface text-sm font-medium text-ink hover:bg-surface-2 transition-colors"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {t.worldTemplates.backToWorlds}
         </Link>
-        <div className="flex items-start gap-3">
-          <span className="w-12 h-12 rounded-2xl bg-accent-soft flex items-center justify-center shrink-0">
-            <Sparkles size={22} className="text-accent" aria-hidden="true" />
-          </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-display text-ink">{template.name}</h1>
-              <Badge size="sm" shape="square">
-                {t.worldTemplates.genres[template.genre]}
-              </Badge>
-            </div>
-            <p className="text-ink-2 text-sm mt-1 max-w-2xl leading-relaxed">{template.description}</p>
-          </div>
+      </div>
+    );
+  }
+
+  const genreLabel = t.worldTemplates.genres[template.genre] ?? template.genre;
+  const metaSummary = t.worldTemplates.meta
+    .replace('{resources}', String(template.resourceTemplates.length))
+    .replace('{specialItems}', String(template.specialItemTemplates?.length ?? 0))
+    .replace('{organizations}', String(template.organizationTemplates?.length ?? 0));
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
+      <Link
+        to="/worlds/templates"
+        className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-ink-2 hover:text-accent transition-colors duration-fast ease-standard mb-4"
+      >
+        <ArrowLeft size={15} aria-hidden="true" />
+        {t.worldTemplates.backToWorlds}
+      </Link>
+
+      <header className="mb-10">
+        <div className="rb-cover-frame mb-6 max-h-64">
+          <BookplateFallback title={template.name} kicker={genreLabel} />
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight text-ink">
+            {template.name}
+          </h1>
+          <span className="inline-flex items-center rounded-[var(--radius,var(--radius-sm))] border border-line bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">
+            {genreLabel}
+          </span>
+        </div>
+        <p className="text-xs text-ink-2 mt-2 tabular-nums">{metaSummary}</p>
+        <p className="text-ink-2 text-base mt-3 max-w-2xl leading-relaxed">
+          {template.description}
+        </p>
       </header>
 
       <div className="space-y-8">
-        <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-2 mb-3">
+        <section className="border-t border-line pt-6">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2 mb-3">
             {t.worldTemplates.sections.resources}
           </h2>
           <ResourceChips items={template.resourceTemplates} />
         </section>
 
         {template.locationResourceTemplates && template.locationResourceTemplates.length > 0 && (
-          <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-2 mb-3">
+          <section className="border-t border-line pt-6">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2 mb-3">
               {t.worldTemplates.sections.locationResources}
             </h2>
             <ResourceChips items={template.locationResourceTemplates} />
@@ -152,29 +166,32 @@ export default function WorldTemplateDetailPage() {
         )}
 
         {template.specialItemTemplates && template.specialItemTemplates.length > 0 && (
-          <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-2 mb-3">
+          <section className="border-t border-line pt-6">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2 mb-3">
               {t.worldTemplates.sections.specialItems}
             </h2>
-            <ul className="space-y-3">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {template.specialItemTemplates.map((si) => (
-                <li key={si.category} className="rounded-xl border border-line bg-surface p-4">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-ink text-sm">{si.category}</span>
+                <li
+                  key={si.category}
+                  className="rounded-[var(--radius-card,var(--radius-md))] border border-line bg-surface p-4"
+                >
+                  <div className="font-display text-base font-medium text-ink mb-1">
+                    {si.category}
                   </div>
-                  <p className="text-xs text-ink-2 mb-2 leading-relaxed">{si.description}</p>
+                  <p className="text-xs text-ink-2 mb-2.5 leading-relaxed">{si.description}</p>
                   <ul className="flex flex-wrap gap-1.5">
                     {si.fields.map((f) => (
                       <li
                         key={f.name}
-                        className="rounded-md bg-surface-2 px-2 py-0.5 text-[0.7rem] text-ink-2"
+                        className="rounded-md bg-surface-2 border border-line px-2 py-0.5 text-[0.72rem] text-ink-2"
                       >
-                        {f.name}
-                        <span className="text-ink-2/50">
+                        <span className="text-ink font-medium">{f.name}</span>
+                        <span>
                           {' '}
                           ({f.type}
                           {f.type === 'enum' && f.options?.length ? `: ${f.options.join('/')}` : ''}
-                          {f.required ? ', required' : ''})
+                          {f.required ? ' *' : ''})
                         </span>
                       </li>
                     ))}
@@ -186,15 +203,18 @@ export default function WorldTemplateDetailPage() {
         )}
 
         {template.organizationTemplates && template.organizationTemplates.length > 0 && (
-          <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-2 mb-3">
+          <section className="border-t border-line pt-6">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2 mb-3">
               {t.worldTemplates.sections.organizations}
             </h2>
-            <ul className="space-y-3">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {template.organizationTemplates.map((org) => (
-                <li key={org.type} className="rounded-xl border border-line bg-surface p-4">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-ink text-sm">{org.type}</span>
+                <li
+                  key={org.type}
+                  className="rounded-[var(--radius-card,var(--radius-md))] border border-line bg-surface p-4"
+                >
+                  <div className="font-display text-base font-medium text-ink mb-1">
+                    {org.type}
                   </div>
                   <p className="text-xs text-ink-2 leading-relaxed">{org.description}</p>
                 </li>
@@ -205,8 +225,8 @@ export default function WorldTemplateDetailPage() {
       </div>
 
       {/* Create action */}
-      <div className="mt-10 rounded-2xl border border-line bg-surface p-5">
-        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+      <div className="mt-10 rounded-[var(--radius-card,var(--radius-lg))] border border-line bg-surface p-6">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-4">
           <Input
             id="world-name"
             label={t.worldTemplates.nameLabel}
@@ -217,7 +237,14 @@ export default function WorldTemplateDetailPage() {
           />
           <Button
             variant="primary"
-            leftIcon={isCreating ? <Spinner size="sm" className="w-4 h-4" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
+            size="lg"
+            leftIcon={
+              isCreating ? (
+                <Spinner size="sm" className="w-4 h-4" />
+              ) : (
+                <Plus className="w-4 h-4" aria-hidden="true" />
+              )
+            }
             disabled={isCreating}
             onClick={() => void handleCreate()}
           >

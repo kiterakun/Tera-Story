@@ -5,7 +5,7 @@
  * `fill`/`stroke` attribute strings AND CSS classes. Every node, edge and
  * swatch in the Fate Threads surface now reads the semantic tokens
  * (`--accent`, `--secondary`, `--line`, `--ink`, `--ink-2`) through
- * `var(--…)`, so all four themes resolve automatically.
+ * `var(--…)`, so all five themes resolve automatically.
  *
  * The previous `FATE_THREAD_COLORS` map hard-coded amber/gray hex
  * (`#D4A843`, `#6B7280`, …) — identical in every theme, which is exactly

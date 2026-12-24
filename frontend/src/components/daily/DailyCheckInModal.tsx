@@ -122,18 +122,19 @@ export const DailyCheckInModal: FC<DailyCheckInModalProps> = ({
             ) : (
               <div className="text-center">
                 <button
+                  type="button"
                   onClick={handleClaim}
                   disabled={claiming}
-                  className="w-full py-3 bg-rar-legendary text-accent-ink rounded-xl font-bold text-sm hover:bg-warning-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full min-h-[46px] py-3 px-4 bg-accent text-accent-ink rounded-[var(--radius,var(--radius-md))] font-semibold text-sm hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {claiming ? (
                     <>
-                      <Spinner size="sm" className="border-2 border-bg border-t-transparent rounded-full" />
+                      <Spinner size="sm" className="text-current" />
                       {t.daily.claiming}
                     </>
                   ) : (
                     <>
-                      <Flame className="w-4 h-4" />
+                      <Flame className="w-4 h-4" aria-hidden="true" />
                       {t.daily.claimNow}
                     </>
                   )}

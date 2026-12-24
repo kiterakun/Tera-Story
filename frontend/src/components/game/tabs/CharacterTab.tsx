@@ -15,8 +15,8 @@ interface CharacterTabProps {
 export function CharacterTab({ protagonist, setDetailEntity, t }: CharacterTabProps) {
   if (!protagonist) {
     return (
-      <div className="flex items-center justify-center h-48 text-ink-2/40">
-        <p className="text-sm font-sans">{t.playthrough.noProtagonist}</p>
+      <div className="flex items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line bg-surface px-6 py-14 text-center">
+        <p className="font-display text-base text-ink-2">{t.playthrough.noProtagonist}</p>
       </div>
     );
   }
@@ -36,11 +36,13 @@ export function CharacterTab({ protagonist, setDetailEntity, t }: CharacterTabPr
         statusLabel={statusLabel}
         onClick={() => setDetailEntity({ type: 'character', data: protagonist })}
       />
-      <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
-        <span className="font-medium text-ink">{t.movement.title}: </span>
-        <MovementSummary movement={protagonist.movement} />
-      </div>
-      <p className="text-xs text-ink-2/50 text-center">
+      <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-sm sm:p-5">
+        <h4 className="mb-2 font-display text-base text-ink">{t.movement.title}</h4>
+        <div className="text-sm font-sans leading-relaxed text-ink-2">
+          <MovementSummary movement={protagonist.movement} />
+        </div>
+      </section>
+      <p className="text-center text-xs font-sans text-ink-2">
         {t.characterPanel.viewDetailsHint}
       </p>
     </div>

@@ -47,15 +47,16 @@ export function NavLink({
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg text-sm font-medium',
+        'relative inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-[var(--radius)] text-sm font-medium',
         'transition-colors duration-fast ease-standard',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
         isActive
-          ? 'bg-accent/10 text-accent'
-          : 'text-ink-2 hover:text-ink hover:bg-surface-2',
+          ? 'bg-accent-soft text-accent after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-accent'
+          : 'text-ink-2 hover:text-ink hover:bg-surface-2 focus-visible:bg-surface-2',
         className,
       )}
     >
-      {icon}
+      {icon && <span className="inline-flex shrink-0 [&>svg]:shrink-0" aria-hidden="true">{icon}</span>}
       {children}
     </Link>
   );

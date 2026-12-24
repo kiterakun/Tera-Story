@@ -5,7 +5,7 @@ import type { AppTheme } from '../../../stores/uiStore';
 
 // Mock the UI store — selector-aware so it matches the new ThemeToggle usage.
 const mockSetTheme = vi.fn();
-const mockState = { theme: 'mist' as AppTheme, setTheme: mockSetTheme };
+const mockState = { theme: 'voyage' as AppTheme, setTheme: mockSetTheme };
 vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: typeof mockState) => unknown) =>
     typeof selector === 'function' ? selector(mockState) : mockState,
@@ -34,13 +34,12 @@ describe('ThemeToggle', () => {
   it('calls setTheme with the next theme in cycle', () => {
     render(<ThemeToggle />);
     fireEvent.click(screen.getByRole('button'));
-    // mist → dusk (Design cycle: mist → dusk → library → moon → mist)
-    expect(mockSetTheme).toHaveBeenCalledWith('dusk');
+    expect(mockSetTheme).toHaveBeenCalledWith('ink');
   });
 
   it('exposes the current theme for styling/debugging', () => {
     render(<ThemeToggle />);
-    expect(screen.getByRole('button')).toHaveAttribute('data-theme-current', 'mist');
+    expect(screen.getByRole('button')).toHaveAttribute('data-theme-current', 'voyage');
   });
 
   it('has focus-visible ring for keyboard accessibility', () => {

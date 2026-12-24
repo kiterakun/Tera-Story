@@ -32,14 +32,14 @@ vi.mock('../../services/playthroughApi', () => ({
   deletePlaythrough: mocks.deletePlaythrough,
 }));
 
-const store = vi.hoisted(() => ({ currentPlaythrough: null as Record<string, unknown> | null }));
+const store = vi.hoisted(() => ({ characters: [] as unknown[], currentPlaythrough: null as Record<string, unknown> | null }));
 
 vi.mock('../../stores/storyStore', () => {
   const state = {
     get currentPlaythrough() {
       return store.currentPlaythrough;
     },
-    characters: [] as unknown[],
+    get characters() { return store.characters; },
     arcs: [] as unknown[],
     items: [] as unknown[],
     specialItems: [] as unknown[],
@@ -60,6 +60,7 @@ vi.mock('../../stores/storyStore', () => {
 
 vi.mock('../../i18n', () => ({
   useTranslation: () => ({
+    characterPanel: { details: 'Details' },
     playthrough: {
       backToWorld: 'Back to World',
       notFound: 'Playthrough not found',
@@ -133,6 +134,7 @@ function renderPage() {
 
 describe('PlaythroughPage (W3-S06)', () => {
   beforeEach(() => {
+    store.characters = [];
     mocks.deletePlaythrough.mockClear();
   });
 
@@ -141,8 +143,18 @@ describe('PlaythroughPage (W3-S06)', () => {
     expect(screen.getByText('Playthrough not found')).toBeInTheDocument();
   });
 
+  it('offers protagonist creation before any reading action', () => {
+    setPlaythrough(PT);
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Create Protagonist' })).toHaveAttribute(
+      'href', '/worlds/world-1/playthroughs/playthrough-1/characters/create',
+    );
+    expect(screen.queryByRole('link', { name: 'Continue Story' })).not.toBeInTheDocument();
+  });
+
   it('links "Continue Story" to the reader using the URL id', async () => {
     await setPlaythrough(PT);
+    store.characters = [{ _id: 'hero', role: 'protagonist', name: 'Linh' }];
     renderPage();
     const link = screen.getByRole('link', { name: 'Continue Story' });
     expect(link).toHaveAttribute('href', '/play/playthrough-1');

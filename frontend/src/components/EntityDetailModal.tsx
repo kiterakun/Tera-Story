@@ -28,19 +28,9 @@ export function EntityDetailModal({ entity, onClose }: EntityDetailModalProps) {
       onClose={onClose}
       title={entity.data.name}
       size="md"
-      className={`rounded-3xl ${rc ? `${rc.border} ${rc.glow}` : 'border-line'}`}
+      className={`rounded-[var(--radius-card)] ${rc ? `${rc.border} ${rc.glow}` : 'border-line'}`}
     >
-      {rarity === 'legendary' && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
-          <div className="absolute inset-0 bg-gradient-to-r from-warning-soft via-transparent to-warning-soft animate-pulse" />
-        </div>
-      )}
-      {rarity === 'epic' && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
-          <div className="absolute inset-0 bg-gradient-to-r from-highlight-soft via-transparent to-highlight-soft animate-pulse" />
-        </div>
-      )}
-      <ModalBody className="relative pt-2">
+      <ModalBody className="relative pt-2 [overflow-wrap:anywhere]">
         {entity.type === 'character' && <CharacterDetail data={entity.data} />}
         {entity.type === 'item' && <ItemDetail data={entity.data} />}
         {entity.type === 'special' && <SpecialItemDetail data={entity.data} />}

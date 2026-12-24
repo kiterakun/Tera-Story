@@ -8,7 +8,7 @@ import { OrganizationTemplatesStep } from './OrganizationTemplatesStep';
 import { WizardProgress } from './WizardProgress';
 import { WizardNav } from './WizardNav';
 import { WizardSummary } from './WizardSummary';
-import { Badge, Card, CardBody } from '../../design-system';
+import { Card, CardBody } from '../../design-system';
 import type { ResourceTemplate, World } from '../../services/worldApi';
 import type { OrganizationTemplate, SpecialItemTemplate } from '../../types/entities';
 import { sectionId, WORLD_CREATE_STEPS, type WorldCreateStepId } from './worldCreate.contract';
@@ -128,14 +128,19 @@ export function WorldCreateWizard({
   const canSubmit = basicValid && resourcesValid && specialItemsValid && organizationsValid;
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
-      <div className="flex-1 min-w-0 space-y-6">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[200px_minmax(0,1fr)_280px] xl:grid-cols-[220px_minmax(0,1fr)_310px] items-start">
+      {/* Left rail: vertical step list on desktop, horizontal bar below lg */}
+      <nav className="lg:sticky lg:top-8">
         <WizardProgress
           steps={steps}
           currentStep={activeStep}
           completed={completed}
           onStepClick={goToStep}
         />
+      </nav>
+
+      {/* Center workspace: active step form + validation + nav */}
+      <div className="min-w-0 space-y-6">
 
         {activeStep === 'basic' && (
           <div id={sectionId('basic')}>
@@ -207,13 +212,13 @@ export function WorldCreateWizard({
 
         {activeStep === 'map' && (
           <div id={sectionId('map')}>
-            <Card variant="quiet">
-              <CardBody className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Badge size="sm" shape="square">
+            <Card variant="quiet" className="rounded-[var(--radius-card,var(--radius-lg))]">
+              <CardBody className="space-y-3 p-6">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex items-center rounded-[var(--radius,var(--radius-sm))] bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">
                     {t.worldCreate.mapStep}
-                  </Badge>
-                  <h2 className="font-display text-lg text-ink">
+                  </span>
+                  <h2 className="font-display text-xl font-medium text-ink">
                     {t.worldCreate.mapAutoTitle}
                   </h2>
                 </div>
@@ -244,20 +249,21 @@ export function WorldCreateWizard({
         />
       </div>
 
-      <aside className="lg:w-80 shrink-0">
+      {/* Right rail: live preview summary */}
+      <aside className="min-w-0">
         <div className="lg:sticky lg:top-8">
           <WizardSummary
-            world={{ name: state.name, genre: state.genre } as World}
+            world={{ name: state.name, description: state.description, genre: state.genre } as World}
             resources={state.resources}
             specialCount={state.specialItemTemplates.length}
             organizationCount={state.organizationTemplates.length}
           />
           {!canSubmit ? (
-            <p role="alert" className="mt-3 text-xs text-danger">
+            <p role="alert" className="mt-3 text-xs text-danger leading-relaxed">
               {t.worldCreate.submitBlockedHint}
             </p>
           ) : (
-            <p className="mt-3 text-xs text-ink-2">
+            <p className="mt-3 text-xs text-ink-2 leading-relaxed">
               {t.worldCreate.templateKindRecommended}
             </p>
           )}

@@ -78,7 +78,7 @@ export const EchoList: FC<EchoListProps> = ({ isOpen = true, onClose, playthroug
                 value={narrative}
                 onChange={(e) => setNarrative(e.target.value)}
                 placeholder={t.echoes.resolvePlaceholder}
-                className="w-full text-sm bg-surface border border-line rounded-lg p-2 text-ink placeholder:text-ink-2/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[60px] resize-y"
+                className="w-full text-sm bg-surface border border-line rounded-lg p-2 text-ink placeholder:text-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[60px] resize-y"
                 rows={2}
               />
               <div className="flex gap-2">

@@ -1,5 +1,6 @@
 export default {
   daily: {
+    loading: 'Đang tải…',
     checkInTitle: 'Điểm danh hằng ngày',
     streakRecord: 'Kỷ lục: {count} ngày',
     streakFreezes: '({count} lần đóng băng)',
@@ -25,6 +26,8 @@ export default {
       unlock_achievement: 'Mở khóa {count} thành tựu',
       collect_card: 'Sưu tầm {count} thẻ bài',
     },
+    questShort: 'Nhiệm vụ',
+    noQuests: 'Chưa có nhiệm vụ',
     todayQuests: 'Nhiệm vụ hôm nay',
     allQuestsDone: 'Tuyệt vời! Hoàn thành hết nhiệm vụ hôm nay',
     backTomorrow: 'Quay lại vào ngày mai để nhận nhiệm vụ mới',
@@ -39,5 +42,11 @@ export default {
     viewProgress: 'Tiến trình',
     openDrafts: 'Mở bản nháp',
     loadFailed: 'Không thể tải dữ liệu điểm danh',
+    stripAriaLabel: 'Hoạt động hôm nay',
+    checkInShort: 'Điểm danh',
+    streakDays: 'Chuỗi {count} ngày',
+    questsProgress: 'Đã xong {done}/{total}',
+    levelProgressTitle: 'Cấp độ & Tiến trình',
+    xpRatio: '{current} / {next} XP',
   },
 };

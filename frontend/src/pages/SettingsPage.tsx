@@ -7,16 +7,16 @@ import {
   READING_FONTS,
   DEFAULT_READING_FONT,
 } from '../design-system/tokens/typography';
-import { toWireTheme } from '../utils/themeBridge';
+import { THEME_ART } from '../design-system/themeArtwork';
 import { useTranslation, persistLanguage } from '../i18n';
 import { showSuccess, showError } from '../lib/toast';
-import type { AgentConfig, AISettings, ImageAgentConfig, LLMProvider, ReasoningEffort, UserSettings } from '../stores/settingsStore';
+import type { AgentConfig, AISettings, ImageAgentConfig, LLMProvider, ReasoningEffort } from '../stores/settingsStore';
 import { checkModel, type ModelCheckResult } from '../services/settingsApi';
 import { PrivacySettings, type PrivacySettingsData } from '../components/social/PrivacySettings';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
 import { Button, Card, Input, Spinner } from '../design-system';
 import { cn } from '../design-system';
-import { Brain, PenTool, Sparkles, Image, Palette, Languages, ShieldCheck, Cpu, Type } from 'lucide-react';
+import { Check, Brain, PenTool, Sparkles, Image, Palette, Languages, ShieldCheck, Cpu, Type } from 'lucide-react';
 
 const agentIcons: Record<keyof AISettings, React.FC<{ size?: number; className?: string }>> = {
   contextAgent: Brain,
@@ -62,16 +62,6 @@ const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
   { value: 'vi', label: 'Tiếng Việt' },
 ];
-
-/** Visual swatch per theme — static preview tokens so all four themes can
- *  be shown at once. Values live in `index.css` (`--swatch-*`) and are
- *  exposed as `bg-swatch-*` utilities; no hex literals in TSX. */
-const THEME_SWATCH: Record<AppTheme, { bg: string; a: string; b: string }> = {
-  mist: { bg: 'bg-swatch-mist-bg', a: 'bg-swatch-mist-ink', b: 'bg-swatch-mist-secondary' },
-  dusk: { bg: 'bg-swatch-dusk-bg', a: 'bg-swatch-dusk-ink', b: 'bg-swatch-dusk-secondary' },
-  library: { bg: 'bg-swatch-library-bg', a: 'bg-swatch-library-ink', b: 'bg-swatch-library-secondary' },
-  moon: { bg: 'bg-swatch-moon-bg', a: 'bg-swatch-moon-ink', b: 'bg-swatch-moon-secondary' },
-};
 
 function SectionHeading({ icon: Icon, children }: { icon: React.FC<{ size?: number; className?: string }>; children: React.ReactNode }) {
   return (
@@ -345,7 +335,7 @@ function AgentConfigCard({ agentKey }: { agentKey: keyof AISettings }) {
 
 export default function SettingsPage() {
   const t = useTranslation();
-  const themeLabels = t.settings.themeLabels as Record<AppTheme, string>;
+  const themeLabels = t.settings.themeLabels;
   const { settings, isLoading, fetchSettings, updateSettings } = useSettingsStore();
   const { theme, setTheme, readingFont, setReadingFont } = useUIStore();
   const privacy = usePrivacySettings();
@@ -361,10 +351,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (settings) {
       setLanguage(settings.language || 'en');
-      // Local theme is the source of truth (theme.ts). The server theme is
-      // only a seed for fresh installs — applied once by App.tsx on boot.
-      // Re-applying it here would revert the user's theme click whenever
-      // `settings` is re-fetched, so we deliberately do NOT call setTheme.
+
     }
     // Only re-sync the language when the server document changes.
   }, [settings]);
@@ -382,13 +369,7 @@ export default function SettingsPage() {
   const saveGeneral = async () => {
     setIsSaving(true);
     try {
-      // Never send the new theme id up — the backend enum is frozen. Convert
-      // the local theme to its legacy wire value first. The store types the
-      // payload as Partial<UserSettings> (whose `theme` is the local AppTheme),
-      // so Object.assign carries the legacy wire value without a type escape.
-      const payload: Partial<UserSettings> = { language };
-      Object.assign(payload, { theme: toWireTheme(theme) });
-      await updateSettings(payload);
+      await updateSettings({ language, theme });
       showSuccess(t.toast.settingsSaved);
     } catch {
       showError(t.toast.settingsSaveFailed);
@@ -399,8 +380,8 @@ export default function SettingsPage() {
 
   if (isLoading && !settings) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <h1 className="font-display text-3xl sm:text-4xl text-ink mb-8">{t.settings.title}</h1>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <h1 className="font-display text-4xl sm:text-5xl tracking-tight text-ink mb-8">{t.settings.title}</h1>
         <div className="flex items-center gap-3 text-ink-2">
           <Spinner size="md" />
           <span className="text-sm">{t.settings.loading}</span>
@@ -413,8 +394,8 @@ export default function SettingsPage() {
   // is the load-failed state (distinct from the initial loading spinner).
   if (!settings) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <h1 className="font-display text-3xl sm:text-4xl text-ink mb-8">{t.settings.title}</h1>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <h1 className="font-display text-4xl sm:text-5xl tracking-tight text-ink mb-8">{t.settings.title}</h1>
         <Card variant="panel" className="p-6 text-center">
           <p role="alert" className="text-sm text-danger mb-3">{t.toast.loadFailed}</p>
           <Button variant="secondary" onClick={() => setFetchAttempt((n) => n + 1)}>
@@ -429,21 +410,20 @@ export default function SettingsPage() {
   const languageIsDirty = language !== (settings.language || 'en');
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
-      <header className="mb-8">
-        <h1 className="font-display text-3xl sm:text-4xl text-ink">{t.settings.title}</h1>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+      <header className="mb-8 border-b border-line pb-6">
+        <h1 className="font-display text-4xl sm:text-5xl tracking-tight text-ink">{t.settings.title}</h1>
         <p className="text-ink-2 text-sm mt-2">{t.settings.pageDesc}</p>
       </header>
 
       {/* Appearance */}
       <section className="mb-10">
         <SectionHeading icon={Palette}>{t.settings.theme}</SectionHeading>
-        <Card variant="panel" className="p-6">
+        <Card variant="panel" className="p-3 sm:p-6">
           <fieldset>
             <legend className="sr-only">{t.settings.theme}</legend>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {APP_THEMES.map((id) => {
-                const swatch = THEME_SWATCH[id];
                 const selected = theme === id;
                 return (
                   <button
@@ -452,16 +432,16 @@ export default function SettingsPage() {
                     aria-pressed={selected}
                     onClick={() => handleThemeSelect(id)}
                     className={cn(
-                      'group flex flex-col items-stretch gap-2 rounded-xl border p-2 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
-                      selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent/50',
+                      'group overflow-hidden rounded-[var(--radius-card)] border-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                      selected ? 'border-accent ring-2 ring-accent/20' : 'border-line hover:border-accent/70',
                     )}
                   >
-                    <span className={cn('block h-16 rounded-lg overflow-hidden relative', swatch.bg)}>
-                      <span aria-hidden="true" className={cn('absolute left-2 top-2 h-5 w-5 rounded-full', swatch.a)} />
-                      <span aria-hidden="true" className={cn('absolute left-9 top-2 h-5 w-5 rounded-full', swatch.b)} />
-                    </span>
-                    <span className={cn('text-sm font-medium px-1 pb-1', selected ? 'text-accent' : 'text-ink')}>
-                      {themeLabels[id] ?? id}
+                    <span className="block bg-bg text-ink" data-theme={id}>
+                      <img className="aspect-[1.85] w-full object-cover object-[65%_40%]" alt="" src={THEME_ART[id]} />
+                      <span className="flex min-h-12 items-center justify-between gap-1 px-2 font-display text-base md:px-3">
+                        {themeLabels[id]}
+                        {selected && <Check size={18} className="shrink-0 text-accent" aria-hidden="true" />}
+                      </span>
                     </span>
                   </button>
                 );
@@ -475,7 +455,7 @@ export default function SettingsPage() {
       {/* Language */}
       <section className="mb-10">
         <SectionHeading icon={Languages}>{t.settings.language}</SectionHeading>
-        <Card variant="panel" className="p-6">
+        <Card variant="panel" className="p-3 sm:p-6">
           <fieldset>
             <legend className="sr-only">{t.settings.language}</legend>
             <div className="flex flex-wrap gap-2">
@@ -517,7 +497,7 @@ export default function SettingsPage() {
       {/* Typography */}
       <section className="mb-10">
         <SectionHeading icon={Type}>{t.settings.typography}</SectionHeading>
-        <Card variant="panel" className="p-6">
+        <Card variant="panel" className="p-3 sm:p-6">
           <fieldset>
             <legend className="sr-only">{t.settings.readingFont}</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

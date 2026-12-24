@@ -140,13 +140,13 @@ export default function ChapterNav({
               onKeyDown={handleChapterKey}
               disabled={isGenerating}
               className={cn(
-                'w-full text-left px-3 py-2 rounded-xl text-sm',
+                'w-full min-h-11 text-left px-3 py-2 rounded-xl text-sm',
                 'transition-all duration-base ease-standard',
                 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 'disabled:opacity-40 disabled:cursor-not-allowed',
                 isActive
-                  ? 'bg-accent/20 text-accent border border-accent/30 font-medium'
-                  : 'text-ink-2/70 hover:bg-surface/50 hover:text-ink border border-transparent',
+                  ? 'bg-accent-soft text-accent border border-accent/30 font-medium'
+                  : 'text-ink-2 hover:bg-surface/50 hover:text-ink border border-transparent',
               )}
             >
               <span className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export default function ChapterNav({
           );
         })}
         {chapters.length === 0 && (
-          <p className="text-sm text-ink-2/40 italic">{t.storyReader.navigationPanel}</p>
+          <p className="text-sm text-ink-2 italic">{t.storyReader.navigationPanel}</p>
         )}
       </div>
 
@@ -179,27 +179,27 @@ export default function ChapterNav({
         <div className="border-t border-line pt-3 mb-3 shrink-0">
           <div className="flex items-center gap-1.5 mb-1.5">
             <Zap size={12} className="text-warning" aria-hidden="true" />
-            <span className="text-[10px] text-ink-2/60 uppercase tracking-wider font-medium">
+            <span className="text-xs text-ink-2 uppercase tracking-wider font-medium">
               {t.storyReader.contextTokens}
             </span>
           </div>
-          <p className="text-sm font-mono text-ink mb-1">
+          <p className="text-sm font-sans tabular-nums text-ink mb-1">
             {formatMetric(contextTokens)}
             {contextWindow && contextWindow > 0 ? (
               <>
-                <span className="text-ink-2/60"> / {formatMetric(contextWindow)}</span>
-                <span className="ml-1.5 text-[10px] text-ink-2/60">
+                <span className="text-ink-2"> / {formatMetric(contextWindow)}</span>
+                <span className="ml-1.5 text-xs text-ink-2">
                   ({Math.round((contextTokens / contextWindow) * 100)}%)
                 </span>
               </>
             ) : null}
           </p>
-          <p className="text-[10px] text-ink-2/40 mb-2.5">{t.storyReader.contextTokensHint}</p>
+          <p className="text-xs text-ink-2 mb-2.5">{t.storyReader.contextTokensHint}</p>
           <button
             type="button"
             onClick={handleSummarizeArc}
             disabled={isSummarizingArc || isGenerating}
-            className="w-full inline-flex items-center justify-center gap-1.5 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-3 py-2 rounded-xl text-xs font-sans font-medium transition-colors duration-base ease-standard border border-warning hover:border-warning disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-warning"
+            className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 bg-warning-soft hover:bg-warning-soft text-warning hover:text-warning px-3 py-2 rounded-xl text-xs font-sans font-medium transition-colors duration-base ease-standard border border-warning hover:border-warning disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-warning"
           >
             {isSummarizingArc ? (
               <>

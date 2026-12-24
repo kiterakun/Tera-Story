@@ -8,7 +8,7 @@
  */
 
 /** Font roles used by the CSS variables `--font-*`. */
-export const FONT_DISPLAY = "'Fraunces', Georgia, 'Times New Roman', serif";
+export const FONT_DISPLAY = 'var(--font-display)';
 export const FONT_READ = "'Newsreader', Georgia, serif";
 export const FONT_READ_LORA = "'Lora', Georgia, serif";
 export const FONT_UI = "'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";

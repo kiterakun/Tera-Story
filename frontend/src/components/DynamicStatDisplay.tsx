@@ -38,12 +38,12 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-1.5 text-xs font-medium text-ink-2 hover:text-ink transition-colors w-full"
+          className="flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink transition-colors w-full"
           aria-expanded={isExpanded}
         >
           {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           <span className="break-words">{stat.k}</span>
-          <span className="text-[10px] text-ink-2/60">({count})</span>
+          <span className="text-xs text-ink-2">({count})</span>
         </button>
         {isExpanded && (
           <div className="ml-4 space-y-1.5 border-l border-line pl-3">
@@ -60,7 +60,7 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
                 );
               })
             ) : (
-              <p className="text-xs text-ink-2/60 italic">—</p>
+              <p className="text-xs text-ink-2 italic">—</p>
             )}
           </div>
         )}
@@ -72,19 +72,19 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
   if (stat.t === 'pool') {
     const current = typeof stat.v === 'number' ? stat.v : 0;
     const max = stat.maxV ?? current;
-    const pct = max > 0 ? Math.min((current / max) * 100, 100) : 0;
+    const pct = max > 0 ? Math.max(0, Math.min((current / max) * 100, 100)) : 0;
 
     return (
       <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3 justify-between [overflow-wrap:anywhere] tabular-nums">
           <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
           <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>
             {formatPoolValue(current, max, template?.displayFormat)}
           </span>
         </div>
-        <div className="w-full bg-surface-2 rounded-full h-1.5">
+        <div role="progressbar" aria-label={stat.k} aria-valuenow={pct} className="w-full bg-surface-2 rounded-full h-1.5">
           <div
-            className="h-1.5 rounded-full bg-gradient-to-r from-danger/80 to-danger transition-all"
+            className="h-1.5 rounded-full bg-combat-hp transition-[width]"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -96,11 +96,11 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
   if (stat.t === 'progress') {
     const val = typeof stat.v === 'number' ? stat.v : 0;
     const max = template?.max ?? 100;
-    const pct = max > 0 ? Math.min((val / max) * 100, 100) : 0;
+    const pct = max > 0 ? Math.max(0, Math.min((val / max) * 100, 100)) : 0;
 
     return (
       <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3 justify-between [overflow-wrap:anywhere] tabular-nums">
           <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
           <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>
             {template?.displayFormat
@@ -108,9 +108,9 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
               : String(val)}
           </span>
         </div>
-        <div className="w-full bg-surface-2 rounded-full h-1.5">
+        <div role="progressbar" aria-label={stat.k} aria-valuenow={pct} className="w-full bg-surface-2 rounded-full h-1.5">
           <div
-            className="h-1.5 rounded-full bg-gradient-to-r from-accent/80 to-accent transition-all"
+            className="h-1.5 rounded-full bg-accent transition-[width]"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -123,7 +123,7 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
     const isValid = !template?.options || template.options.length === 0 || template.options.includes(String(stat.v));
 
     return (
-      <div className="flex items-center justify-between">
+      <div className="flex items-center gap-3 justify-between [overflow-wrap:anywhere] tabular-nums">
         <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
         <div className="flex items-center gap-1.5">
           <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium ${isValid ? 'text-ink' : 'text-danger'}`}>
@@ -145,7 +145,7 @@ export function DynamicStatDisplay({ stat, template, compact = false }: DynamicS
     : String(stat.v);
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center gap-3 justify-between [overflow-wrap:anywhere] tabular-nums">
       <span className={`${compact ? 'text-xs' : 'text-sm'} text-ink-2`}>{stat.k}</span>
       <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-ink`}>{formattedValue}</span>
     </div>

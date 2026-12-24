@@ -1,5 +1,5 @@
 /**
- * Theme a11y sweep — runs axe-core over the shell in all four themes.
+ * Theme a11y sweep — runs axe-core over the shell in all five themes.
  *
  * DESIGN.md §8 criterion: 0 axe violations per theme. The theme is
  * applied through `<html data-theme>`, which is also how the app shell
@@ -26,8 +26,8 @@ vi.mock('../../stores/storyStore', () => ({
 vi.mock('../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) =>
     typeof selector === 'function'
-      ? selector({ theme: 'mist', setTheme: vi.fn() })
-      : { theme: 'mist', setTheme: vi.fn() },
+      ? selector({ theme: 'voyage', setTheme: vi.fn() })
+      : { theme: 'voyage', setTheme: vi.fn() },
   ),
 }));
 

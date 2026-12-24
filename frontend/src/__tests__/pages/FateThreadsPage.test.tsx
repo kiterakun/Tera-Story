@@ -171,7 +171,7 @@ describe('FateThreadsPage', () => {
     renderPageAt('/play/p1/threads');
 
     // Must read as "chưa đủ dữ liệu", not a failure.
-    expect(await screen.findByText('Chưa có chapter nào trong Bản Đồ Định Mệnh.')).toBeInTheDocument();
+    expect(await screen.findByText('Sau chương đầu tiên, các lựa chọn của bạn sẽ hiện ở đây.')).toBeInTheDocument();
     expect(screen.queryByText(/Tải.*thất bại|Failed to load/i)).not.toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('FateThreadsPage', () => {
     // The route still mounts, but the page must not pretend to have data.
     hoisted.getThreads.mockResolvedValue({ data: emptyGraph });
     renderPageAt('/threads');
-    expect(await screen.findByText('Chưa có chapter nào trong Bản Đồ Định Mệnh.')).toBeInTheDocument();
+    expect(await screen.findByText('Sau chương đầu tiên, các lựa chọn của bạn sẽ hiện ở đây.')).toBeInTheDocument();
   });
 
   it('peeks a ghost branch using the real chapter id and choice index', async () => {
@@ -231,7 +231,7 @@ describe('FateThreadsPage', () => {
   it('has no axe violations in the empty state', async () => {
     hoisted.getThreads.mockResolvedValue({ data: emptyGraph });
     const { container } = renderPageAt('/play/p1/threads');
-    await screen.findByText('Chưa có chapter nào trong Bản Đồ Định Mệnh.');
+    await screen.findByText('Sau chương đầu tiên, các lựa chọn của bạn sẽ hiện ở đây.');
     const results = await axe(container);
     expect(results.violations).toEqual([]);
   });

@@ -33,7 +33,7 @@ describe('DiscoverPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Eldoria')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Eldoria' })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Eldoria/ });
     expect(link).toHaveAttribute('href', '/discover/worlds/w1');
     await waitFor(() => expect(listMock).toHaveBeenCalled());

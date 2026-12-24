@@ -117,22 +117,22 @@ export function GameShell({ activeTab, onTabChange, onClose, t, children }: Game
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t.playthrough.gameMenu}
       ref={panelRef}
     >
       <div className="absolute inset-0 bg-scrim backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div className="relative bg-surface border border-line rounded-2xl shadow-[var(--shadow-2)] w-full max-w-4xl h-[90vh] md:h-auto max-h-[90vh] md:max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-line shrink-0">
-          <h2 className="font-display text-base sm:text-lg text-ink">{t.playthrough.gameMenu}</h2>
+      <div className="relative bg-surface border border-line sm:rounded-2xl shadow-[var(--shadow-2)] w-full max-w-4xl h-dvh sm:h-[90dvh] md:h-[min(85dvh,48rem)] flex flex-col overflow-hidden animate-fade-in">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-2 sm:py-4 border-b border-line shrink-0">
+          <h2 className="font-display text-2xl sm:text-3xl text-ink">{t.playthrough.gameMenu}</h2>
           <button onClick={onClose} className="w-11 h-11 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-2 flex items-center justify-center transition-colors" aria-label={t.layout.closeGamePanel}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
-          <div className="w-full md:w-48 border-b md:border-b-0 md:border-r border-line bg-surface-2 p-2 shrink-0 flex md:flex-col overflow-x-auto md:overflow-y-auto gap-1.5 md:gap-0 scrollbar-none" role="tablist" aria-label={t.playthrough.gameTabs}>
+          <div className="w-full md:w-52 border-b md:border-b-0 md:border-r border-line bg-surface-2 p-2 shrink-0 flex md:flex-col overflow-x-auto md:overflow-y-auto gap-1.5 md:gap-1" role="tablist" aria-label={t.playthrough.gameTabs}>
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -143,7 +143,7 @@ export function GameShell({ activeTab, onTabChange, onClose, t, children }: Game
                   role="tab"
                   id={`tab-${tab.id}`}
                   aria-selected={isActive}
-                  aria-controls={`panel-${tab.id}`}
+                  aria-controls={isActive ? `panel-${tab.id}` : undefined}
                   tabIndex={TABS.indexOf(tab) === focusedIndex ? 0 : -1}
                   onKeyDown={handleTabKey}
                   onFocus={() => setFocusedIndex(TABS.indexOf(tab))}
@@ -160,7 +160,7 @@ export function GameShell({ activeTab, onTabChange, onClose, t, children }: Game
               the active tab (inactive tabs intentionally omit aria-controls
               since their panel does not exist in the DOM). */}
           <div
-            className="flex-1 overflow-y-auto p-4 md:p-6"
+            className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-6 [overflow-wrap:anywhere]"
             role="tabpanel"
             id={`panel-${activeTab}`}
             aria-labelledby={`tab-${activeTab}`}

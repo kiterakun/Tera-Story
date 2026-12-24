@@ -49,7 +49,7 @@ function FieldWrapper({
   const describedBy = errorId ?? helperId;
 
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <label
         htmlFor={id}
         className="text-sm font-medium text-ink flex items-center gap-1"
@@ -81,7 +81,7 @@ function FieldWrapper({
 // ============================================================
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line ' +
+  'w-full min-h-[44px] px-3 py-2 rounded-lg bg-surface border border-line ' +
   'text-ink placeholder:text-muted ' +
   'transition-colors duration-fast ease-standard ' +
   'focus:outline-none focus:border-accent focus-visible:ring-2 ' +
@@ -146,7 +146,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 // ============================================================
 
 const TEXTAREA_CLASS =
-  'w-full min-h-[80px] px-3 py-2 rounded-lg bg-bg border border-line ' +
+  'w-full min-h-[80px] px-3 py-2 rounded-lg bg-surface border border-line ' +
   'text-ink placeholder:text-muted resize-y ' +
   'transition-colors duration-fast ease-standard ' +
   'focus:outline-none focus:border-accent focus-visible:ring-2 ' +

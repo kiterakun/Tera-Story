@@ -83,14 +83,20 @@ export function MobileMenu() {
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
 
-  const linkClass = (path: string, icon = false) =>
+  const linkClass = (path: string) =>
     cn(
-      'flex items-center gap-2.5 min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium',
+      'relative flex items-center gap-3.5 min-h-[52px] w-full px-3 py-2 overflow-hidden rounded-[var(--radius)] text-[15px] font-medium',
       'transition-colors duration-fast ease-standard',
+      'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
       isActive(path)
-        ? 'bg-accent/10 text-accent'
-        : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
-      icon && 'w-full',
+        ? 'bg-accent-soft text-accent font-semibold'
+        : 'text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:bg-surface-2',
+    );
+
+  const iconClass = (path: string) =>
+    cn(
+      'w-9 h-9 shrink-0 rounded-[var(--radius)] flex items-center justify-center',
+      isActive(path) ? 'bg-surface text-accent ring-1 ring-accent/30' : 'bg-surface-2 text-ink-2',
     );
 
   // USER-LEVEL ONLY. Context tools live in MobileContextNav.
@@ -111,9 +117,10 @@ export function MobileMenu() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t.layout.openMenu}
+        aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          'md:hidden min-h-[44px] min-w-[44px] rounded-lg p-2',
+          'min-[1160px]:hidden min-h-[44px] min-w-[44px] rounded-[var(--radius)] p-2',
           'text-ink-2 hover:text-ink hover:bg-surface-2',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
           'transition-colors duration-fast ease-standard',
@@ -137,20 +144,20 @@ export function MobileMenu() {
             aria-modal="true"
             aria-label={t.layout.mobileMenu}
             className={cn(
-              'fixed top-0 right-0 bottom-0 z-50 w-72 max-w-[85vw]',
-              'bg-surface border-l border-line shadow-lg',
+              'fixed top-0 right-0 bottom-0 z-50 w-[20rem] max-w-[92vw] max-h-[100dvh]',
+              'bg-surface border-l border-line shadow-xl',
               'flex flex-col animate-slide-in-right',
             )}
           >
-            <div className="flex items-center justify-between px-4 h-16 border-b border-line">
-              <span className="font-display text-lg text-ink">
+            <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-surface-2/50">
+              <span className="font-display text-xl font-semibold leading-snug text-ink truncate">
                 {t.layout.mobileMenu}
               </span>
               <button
                 type="button"
                 onClick={closeMenu}
                 aria-label={t.layout.closeMenu}
-                className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
+                className="min-h-[44px] min-w-[44px] shrink-0 rounded-[var(--radius)] p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -158,22 +165,45 @@ export function MobileMenu() {
 
             <nav
               aria-label={t.layout.mobileNavigation}
-              className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3"
             >
-              {items.map(({ to, icon: Icon, label }) => (
-                <Link key={to} to={to} onClick={closeMenu} className={linkClass(to)}>
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {label}
-                </Link>
-              ))}
+              <ul className="space-y-1">
+                {items.map(({ to, icon: Icon, label }) => (
+                  <li key={to}>
+                    {to === '/drafts' && (
+                      <div className="mx-3 my-2.5 border-t border-line" aria-hidden="true" />
+                    )}
+                    <Link
+                      to={to}
+                      onClick={closeMenu}
+                      aria-current={isActive(to) ? 'page' : undefined}
+                      className={linkClass(to)}
+                    >
+                      {isActive(to) && (
+                        <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-accent" aria-hidden="true" />
+                      )}
+                      <span className={iconClass(to)} aria-hidden="true">
+                        <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1 leading-snug text-balance">{label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </nav>
 
             {user && (
-              <div className="border-t border-line p-2">
+              <div className="shrink-0 border-t border-line bg-surface-2/50 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <div className="flex items-center gap-3 px-3 pb-2.5 min-w-0">
+                  <span className="w-10 h-10 shrink-0 rounded-full bg-accent-soft border border-accent/40 flex items-center justify-center text-accent font-display text-base font-semibold" aria-hidden="true">
+                    {user.username.charAt(0).toUpperCase()}
+                  </span>
+                  <p className="min-w-0 truncate font-display text-base font-medium text-ink">{user.username}</p>
+                </div>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex items-center gap-2 min-h-[44px] w-full px-4 py-2 rounded-lg text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors duration-fast"
+                  className="flex items-center min-h-[44px] w-full px-3.5 py-2.5 rounded-[var(--radius)] text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:bg-surface-2"
                 >
                   {t.layout.logout} ({user.username})
                 </button>

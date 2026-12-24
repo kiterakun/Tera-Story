@@ -35,7 +35,7 @@ const SIZE_CLASS: Record<ModalSize, string> = {
   md: 'max-w-lg',
   lg: 'max-w-2xl',
   xl: 'max-w-4xl',
-  full: 'max-w-[95vw] max-h-[95vh]',
+  full: 'max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)]',
 };
 
 export interface ModalProps {
@@ -124,7 +124,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
 
   const content = (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
       role="presentation"
     >
       {/* Scrim */}
@@ -141,8 +141,8 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'relative z-10 w-full rounded-xl bg-surface border border-line shadow-xl',
-          'flex flex-col max-h-[90vh]',
+          'relative z-10 w-full rounded-[var(--radius-card,1rem)] bg-surface border border-line shadow-xl',
+          'flex flex-col min-h-0 max-h-[calc(100dvh-1.5rem)]',
           'animate-scale-in',
           SIZE_CLASS[size],
           className,
@@ -155,9 +155,9 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-danger hover:bg-danger-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] shrink-0 rounded-[var(--radius)] p-2 text-ink-2 hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </ModalHeader>
         )}
@@ -166,9 +166,9 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(function Modal(
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="absolute top-4 right-4 min-h-[44px] min-w-[44px] rounded-lg p-2 text-ink-2 hover:text-danger hover:bg-danger-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
+            className="absolute top-3 right-3 z-10 min-h-[44px] min-w-[44px] rounded-[var(--radius)] border border-line bg-surface p-2 text-ink-2 shadow-sm hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent inline-flex items-center justify-center"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         )}
         {description && (
@@ -198,7 +198,7 @@ export function ModalHeader({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 px-6 py-4 border-b border-line',
+        'flex shrink-0 items-start justify-between gap-3 px-5 py-4 sm:px-6 sm:py-5 border-b border-line bg-surface-2/40 rounded-t-[var(--radius-card,1rem)]',
         className,
       )}
     >
@@ -219,7 +219,7 @@ export function ModalTitle({
   return (
     <h2
       id={id}
-      className={cn('font-display text-xl text-ink truncate', className)}
+      className={cn('min-w-0 flex-1 font-display text-[1.35rem] font-semibold leading-snug text-balance text-ink', className)}
     >
       {children}
     </h2>
@@ -234,7 +234,7 @@ export function ModalBody({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn('flex-1 overflow-y-auto px-6 py-4', className)}>
+    <div className={cn('flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5', className)}>
       {children}
     </div>
   );
@@ -250,7 +250,7 @@ export function ModalFooter({
   return (
     <div
       className={cn(
-        'flex items-center justify-end gap-2 px-6 py-4 border-t border-line',
+        'flex shrink-0 flex-wrap items-center justify-end gap-2.5 px-5 py-4 sm:px-6 sm:py-5 border-t border-line bg-surface-2/40 pb-[max(1rem,env(safe-area-inset-bottom))]',
         className,
       )}
     >

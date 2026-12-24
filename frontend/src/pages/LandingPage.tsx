@@ -99,7 +99,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div id="top" className="ts-landing" lang={locale} data-theme="library">
+    <div id="top" className="ts-landing" lang={locale} data-theme="voyage">
       <meta name="description" content={t.hero.subtitle} />
       <a href="#content" className="ts-skip">{t.skipToContent}</a>
       <Masthead t={t} signedIn={signedIn} onLanguageChange={switchLanguage} />

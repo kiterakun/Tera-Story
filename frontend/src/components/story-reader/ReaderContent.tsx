@@ -1,3 +1,4 @@
+import { ThemeArtwork } from '../journal/ThemeArtwork';
 import React, { useState } from 'react';
 import { BookOpen, GitCompareArrows } from 'lucide-react';
 import { useTranslation } from '../../i18n';
@@ -98,8 +99,11 @@ export function ReaderContent({
   const showFailed = isOnLatest && isLatestFailed && !isGenerating && !showAwaitingUser && !showToolsFailed;
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <article className="max-w-[68ch] mx-auto prose-read text-ink leading-[1.75] text-lg py-8 px-4 md:py-16">
+    <div className="flex-1 min-w-0">
+      <article className="max-w-[46rem] mx-auto prose-read text-ink leading-[1.78] text-[1.2rem] sm:text-[1.32rem] py-5 px-5 md:px-8 md:py-8 [overflow-wrap:anywhere]">
+        {(isNewGame || activeChapter?.chapterIndex === 0) && (
+          <ThemeArtwork variant="strip" className="mb-5 h-32 sm:h-44 rounded-xl" />
+        )}
         {/* Begin Story — fresh playthrough with no chapters */}
         {isNewGame && chapters.length === 0 && !isGenerating && (
           <div className="text-center py-16 animate-fade-in">
@@ -107,7 +111,7 @@ export function ReaderContent({
               <BookOpen size={48} className="mx-auto text-accent/60" />
             </div>
             <h2 className="font-display text-2xl text-ink mb-3">{t.storyReader.beginAdventure}</h2>
-            <p className="text-ink-2/60 text-base mb-8 max-w-md mx-auto">{t.storyReader.beginAdventureDesc}</p>
+            <p className="text-ink-2 text-base mb-8 max-w-md mx-auto">{t.storyReader.beginAdventureDesc}</p>
             <button
               onClick={onBeginStory}
               className="inline-flex items-center gap-2 bg-accent hover:bg-accent/90 text-accent-ink px-8 py-3.5 rounded-2xl font-display text-base transition-all duration-200 shadow-glow"
@@ -119,7 +123,7 @@ export function ReaderContent({
 
         {/* Current chapter content (with entity highlighting) */}
         {activeChapter && activeChapter.content && activeChapter.status !== 'failed' && (
-          <div className="text-ink-2/90 animate-fade-in">
+          <div className="text-ink-2 animate-fade-in">
             <StoryContent
               text={activeChapter.content}
               onEntityClick={onEntityClick}
@@ -133,7 +137,7 @@ export function ReaderContent({
             <button
               type="button"
               onClick={() => setShowChanges(true)}
-              className="inline-flex items-center gap-2 rounded-2xl border border-line bg-surface-2 px-5 py-2.5 text-sm font-medium text-ink hover:border-rar-legendary/50 hover:bg-surface transition-colors"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface-2 px-5 py-2.5 text-sm font-medium text-ink hover:border-rar-legendary/50 hover:bg-surface transition-colors"
             >
               <GitCompareArrows className="h-4 w-4 text-rar-legendary" aria-hidden="true" />
               {t.storyReader.changesButton}
@@ -232,7 +236,7 @@ export function ReaderContent({
 
         {/* Choice Cards — only on the latest chapter */}
         {showChoices && (
-          <div className="mt-16 md:mt-24 animate-fade-in">
+          <div className="mt-8 md:mt-10 animate-fade-in">
             <ChoiceCards
               choices={choices}
               isGenerating={isGenerating}

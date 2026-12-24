@@ -4,8 +4,8 @@ import { api } from '../../services/api';
 import { showSuccess, showError } from '../../lib/toast';
 import { Lock, Globe, Users, Eye, BookOpen, Award, UserPlus, Trophy } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import { Button, Card } from '../../design-system';
-import { cn } from '../../design-system';
+import { Button, Card, cn } from '../../design-system';
+import '../journal/journal.css';
 
 export type Visibility = 'private' | 'friends' | 'public';
 
@@ -26,9 +26,11 @@ interface PrivacySettingsProps {
 function VisibilitySelect({
   value,
   onChange,
+  groupLabel,
 }: {
   value: Visibility;
   onChange: (v: Visibility) => void;
+  groupLabel: string;
 }) {
   const t = useTranslation();
   const VISIBILITY_OPTIONS: { value: Visibility; label: string; icon: FC<{ size?: number }> }[] = [
@@ -38,7 +40,11 @@ function VisibilitySelect({
   ];
 
   return (
-    <div className="flex gap-1 rounded-xl bg-surface-2 ring-1 ring-inset ring-line p-1">
+    <div
+      role="group"
+      aria-label={groupLabel}
+      className="inline-flex flex-wrap gap-1 rd-control bg-surface-2 p-1 ring-1 ring-inset ring-line"
+    >
       {VISIBILITY_OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const isActive = value === opt.value;
@@ -49,10 +55,10 @@ function VisibilitySelect({
             aria-pressed={isActive}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+              'inline-flex min-h-[38px] items-center gap-1.5 rd-control px-3 py-1.5 text-xs font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
               isActive
                 ? 'bg-accent text-accent-ink shadow-sm'
-                : 'text-ink-2 hover:text-ink hover:bg-surface',
+                : 'text-ink-2 hover:bg-surface hover:text-ink',
             )}
           >
             <Icon size={14} />
@@ -68,27 +74,30 @@ function ToggleSwitch({
   checked,
   onChange,
   disabled,
+  label,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  label: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
         checked ? 'bg-accent' : 'bg-line',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
       )}
     >
       <span
         className={cn(
-          'inline-block h-4 w-4 rounded-full bg-accent-ink transition-transform duration-200',
+          'inline-block h-5 w-5 rounded-full bg-accent-ink shadow-sm transition-transform duration-fast',
           checked ? 'translate-x-6' : 'translate-x-1',
         )}
       />
@@ -105,17 +114,17 @@ interface SettingRowProps {
 
 function SettingRow({ icon: Icon, label, description, children }: SettingRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 py-4 border-b border-line last:border-b-0">
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+    <div className="flex flex-col gap-3.5 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 items-start gap-3.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rd-control bg-accent-soft text-accent">
           <Icon size={18} />
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium text-ink">{label}</p>
-          <p className="text-xs text-ink-2 mt-0.5">{description}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-2">{description}</p>
         </div>
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="shrink-0 sm:pl-2">{children}</div>
     </div>
   );
 }
@@ -150,7 +159,7 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
   };
 
   return (
-    <Card variant="panel" className="p-6">
+    <Card variant="quiet" className="rd-card p-5 sm:p-6">
       <div className="divide-y divide-line">
         <SettingRow
           icon={Eye}
@@ -160,6 +169,7 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
           <VisibilitySelect
             value={local.profileVisibility}
             onChange={(v) => updateField('profileVisibility', v)}
+            groupLabel={t.privacySettings.profileVisibility}
           />
         </SettingRow>
 
@@ -171,6 +181,7 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
           <VisibilitySelect
             value={local.storyVisibility}
             onChange={(v) => updateField('storyVisibility', v)}
+            groupLabel={t.privacySettings.storyVisibility}
           />
         </SettingRow>
 
@@ -182,6 +193,7 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
           <VisibilitySelect
             value={local.achievementVisibility}
             onChange={(v) => updateField('achievementVisibility', v)}
+            groupLabel={t.privacySettings.achievementVisibility}
           />
         </SettingRow>
 
@@ -193,6 +205,7 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
           <ToggleSwitch
             checked={local.allowFriendRequests}
             onChange={(v) => updateField('allowFriendRequests', v)}
+            label={t.privacySettings.allowFriendRequests}
           />
         </SettingRow>
 
@@ -204,12 +217,19 @@ export const PrivacySettings: FC<PrivacySettingsProps> = ({
           <ToggleSwitch
             checked={local.showOnLeaderboard}
             onChange={(v) => updateField('showOnLeaderboard', v)}
+            label={t.privacySettings.showOnLeaderboard}
           />
         </SettingRow>
       </div>
 
-      <div className="pt-6 flex justify-end">
-        <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving || loading}>
+      <div className="mt-2 flex justify-end border-t border-line pt-5">
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleSave}
+          disabled={isSaving || loading}
+          className="rd-control"
+        >
           {isSaving ? t.privacySettings.saving : t.privacySettings.saveChanges}
         </Button>
       </div>

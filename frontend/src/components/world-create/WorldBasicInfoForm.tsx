@@ -54,9 +54,8 @@ export function WorldBasicInfoForm({
   const showTotalArea = mapScale !== 'multiverse' && mapScale !== 'world';
 
   return (
-    <div className="bg-surface border border-line rounded-2xl p-6 space-y-5">
-      <h2 className="text-lg font-display text-ink flex items-center gap-2">
-        <span className="w-1.5 h-5 bg-accent rounded-full" aria-hidden="true" />
+    <div className="bg-surface border border-line rounded-[var(--radius-card,var(--radius-lg))] p-6 space-y-5">
+      <h2 className="text-xl font-display font-medium text-ink border-b border-line pb-3">
         {t.worldCreate.generalInfo}
       </h2>
 
@@ -74,7 +73,7 @@ export function WorldBasicInfoForm({
         </label>
         <select
           id="world-genre"
-          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          className="w-full min-h-[44px] px-3 py-2 text-base rounded-[var(--radius,var(--radius-md))] bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           value={genre}
           onChange={(e) => onGenreChange(e.target.value as World['genre'])}
         >
@@ -92,7 +91,7 @@ export function WorldBasicInfoForm({
         </label>
         <select
           id="world-map-scale"
-          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          className="w-full min-h-[44px] px-3 py-2 text-base rounded-[var(--radius,var(--radius-md))] bg-bg border border-line text-ink transition-colors duration-fast ease-standard focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           value={mapScale}
           onChange={(e) => onMapScaleChange(e.target.value as World['mapScale'])}
           required
@@ -143,7 +142,7 @@ export function WorldBasicInfoForm({
                 key={u}
                 type="button"
                 onClick={() => onAreaUnitChange(u)}
-                className={`px-2 py-1 rounded-md text-[10px] border transition-colors duration-fast ${
+                className={`min-h-[36px] px-3 py-1 rounded-[var(--radius,var(--radius-sm))] text-xs font-medium border transition-colors duration-fast ${
                   areaUnit === u
                     ? 'bg-accent-soft border-accent text-accent'
                     : 'bg-surface-2 border-line text-ink-2 hover:text-ink'

@@ -21,12 +21,12 @@ import { LevelBadge } from '../components/progression/LevelBadge';
 import { LeaderboardWidget } from '../components/social/LeaderboardWidget';
 import { PrivacySettings } from '../components/social/PrivacySettings';
 import { useTranslation } from '../i18n';
+import '../components/journal/journal.css';
 
 type Tab = 'friends' | 'requests' | 'blocked' | 'board' | 'privacy';
 
-/** Same pill contract as the gallery and achievements filter strips. */
 const FILTER_TAB_BASE =
-  'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+  'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -52,7 +52,7 @@ function PersonIdentity({
 
   return (
     <>
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-ink-2">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 font-display text-sm font-semibold text-ink-2">
         {user.avatar ? (
           <img src={user.avatar} alt="" className="h-11 w-11 rounded-full object-cover" />
         ) : (
@@ -60,18 +60,18 @@ function PersonIdentity({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-ink">{nameToUse}</p>
+        <p className="truncate font-display text-base font-medium text-ink">{nameToUse}</p>
         <p className="truncate text-xs text-ink-2">{hint}</p>
       </div>
     </>
   );
 }
 
-/** A single, token-only panel for every "nothing here" state. */
+/** Token-only quiet panel for every empty state. */
 function EmptyPanel({ icon: Icon, message }: { icon: LucideIcon; message: string }) {
   return (
-    <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
-      <Icon size={40} className="mb-3 text-ink-2" aria-hidden="true" />
+    <Card variant="quiet" className="rd-card flex flex-col items-center justify-center py-16 text-center">
+      <Icon size={36} className="mb-3 text-ink-2" aria-hidden="true" />
       <p className="text-sm text-ink-2">{message}</p>
     </Card>
   );
@@ -95,22 +95,26 @@ function FriendCard({
   const t = useTranslation();
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent/40">
-      <PersonIdentity
-        user={user}
-        hint={`@${user.username}`}
-        unknownLabel={t.worldCreate.unnamed}
-      />
-      <LevelBadge level={user.level} size="sm" />
-      <Button
-        variant={destructive ? 'ghost' : primary ? 'primary' : 'secondary'}
-        size="sm"
-        onClick={action}
-        leftIcon={<ActionIcon size={14} />}
-        className={destructive ? 'shrink-0 text-ink-2 hover:text-danger' : 'shrink-0'}
-      >
-        {actionLabel}
-      </Button>
+    <div className="flex flex-wrap items-center gap-3 rd-card border border-line bg-surface px-4 py-3.5 transition-colors duration-fast hover:border-accent/40 sm:flex-nowrap">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <PersonIdentity
+          user={user}
+          hint={`@${user.username}`}
+          unknownLabel={t.worldCreate.unnamed}
+        />
+      </div>
+      <div className="flex shrink-0 items-center gap-2.5 ml-auto">
+        <LevelBadge level={user.level} size="sm" />
+        <Button
+          variant={destructive ? 'ghost' : primary ? 'primary' : 'secondary'}
+          size="sm"
+          onClick={action}
+          leftIcon={<ActionIcon size={14} />}
+          className={destructive ? 'shrink-0 text-ink-2 hover:text-danger' : 'shrink-0'}
+        >
+          {actionLabel}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -123,23 +127,23 @@ function RequestCard({
 }: {
   request: FriendRequest;
   isIncoming: boolean;
-  /** Only incoming requests have an accept action. */
   onAccept?: () => void;
-  /** Accepting aside, this also cancels an outgoing request (rejectRequest). */
   onReject: () => void;
 }) {
   const t = useTranslation();
   const user = request.user;
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent/40">
-      <PersonIdentity
-        user={user}
-        hint={isIncoming ? t.friends.wantsToFriend : t.friends.sentRequest}
-        unknownLabel={t.worldCreate.unnamed}
-      />
-      <LevelBadge level={user.level} size="sm" />
-      <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-3 rd-card border border-line bg-surface px-4 py-3.5 transition-colors duration-fast hover:border-accent/40 sm:flex-nowrap">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <PersonIdentity
+          user={user}
+          hint={isIncoming ? t.friends.wantsToFriend : t.friends.sentRequest}
+          unknownLabel={t.worldCreate.unnamed}
+        />
+      </div>
+      <div className="flex shrink-0 items-center gap-2 ml-auto">
+        <LevelBadge level={user.level} size="sm" />
         {isIncoming && onAccept && (
           <Button variant="primary" size="sm" onClick={onAccept} leftIcon={<UserCheck size={14} />}>
             {t.friends.accept}
@@ -179,7 +183,6 @@ export default function FriendsPage() {
   const prevDebouncedRef = useRef('');
   const genericError = t.errors?.somethingWentWrong ?? t.friends.loadFailed ?? '';
 
-  // Confirm dialog state for destructive friend actions.
   const [confirm, setConfirm] = useState<
     | { kind: 'block' | 'unblock'; userId: string; name: string }
     | null
@@ -190,17 +193,14 @@ export default function FriendsPage() {
 
   useEffect(() => {
     const run = async () => {
-      // Query empty → clear results, keep dropdown open
       if (searchQuery.trim().length === 0) {
         searchUsers('');
         prevDebouncedRef.current = '';
         return;
       }
-      // Debounce hasn't caught up yet
       if (debouncedQuery.trim().length < 3) {
         return;
       }
-      // Skip duplicate searches for same query
       if (debouncedQuery === prevDebouncedRef.current) {
         return;
       }
@@ -275,25 +275,27 @@ export default function FriendsPage() {
   const hasSearchQuery = searchQuery.trim().length > 0;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <header className="mb-6">
-        <h1 className="font-display text-2xl text-ink">{t.friends.title}</h1>
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+      <header className="mb-8 border-b border-line pb-6">
+        <h1 className="font-display text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+          {t.friends.title}
+        </h1>
       </header>
 
-      {/* Search — same Input surface and 44px height as the other pages. */}
+      {/* Player search bar */}
       <div className="relative mb-6">
         <label htmlFor="friends-search" className="sr-only">{t.friends.searchPlaceholder}</label>
-        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden="true" />
+        <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden="true" />
         <input
           id="friends-search"
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t.friends.searchPlaceholder}
-          className="w-full min-h-[44px] rounded-lg border border-line bg-bg px-3 py-2 pl-10 text-sm text-ink placeholder:text-ink-2 transition-colors duration-fast ease-standard focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          className="min-h-[44px] w-full rd-control border border-line bg-surface py-2 pl-10 pr-10 text-base text-ink placeholder:text-ink-2 transition-colors duration-fast ease-standard focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:text-sm"
         />
         {isSearching && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+          <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
             <Spinner size="sm" />
           </div>
         )}
@@ -301,8 +303,8 @@ export default function FriendsPage() {
 
       {hasSearchQuery ? (
         <div>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-2">
               {t.friends.searchResults}
             </h2>
             <Button variant="ghost" size="sm" onClick={() => setSearchQuery('')}>
@@ -311,7 +313,7 @@ export default function FriendsPage() {
           </div>
 
           {isSearching ? (
-            <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+            <Card variant="quiet" className="rd-card flex flex-col items-center justify-center py-16 text-center">
               <Spinner size="md" />
               <p className="mt-3 text-sm text-ink-2">{t.friends.searching}</p>
             </Card>
@@ -320,7 +322,7 @@ export default function FriendsPage() {
           ) : searchResults.length === 0 ? (
             <EmptyPanel icon={UserX} message={t.friends.noPlayers} />
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {searchResults.map((user) => (
                 <FriendCard
                   key={user._id}
@@ -336,9 +338,8 @@ export default function FriendsPage() {
         </div>
       ) : (
         <>
-          {/* Tabs — the same pill strip as gallery/achievements, with the
-              section icons and counts kept intact. */}
-          <div role="tablist" aria-label={t.friends.title} className="mb-4 flex flex-wrap items-center gap-2">
+          {/* Section tab strip */}
+          <div role="tablist" aria-label={t.friends.title} className="mb-6 flex flex-wrap items-center gap-2">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -354,16 +355,18 @@ export default function FriendsPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`${FILTER_TAB_BASE} ${
                     active
-                      ? 'border-accent/50 bg-accent/10 text-accent'
-                      : 'border-line bg-surface text-ink-2 hover:bg-surface-2'
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-line bg-surface text-ink-2 hover:border-ink-2 hover:text-ink'
                   }`}
                 >
                   {Icon && <Icon size={14} />}
-                  {tab.label}
+                  <span>{tab.label}</span>
                   {tab.count !== undefined && tab.count > 0 && (
-                    <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                      active ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-2'
-                    }`}>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                        active ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-ink-2'
+                      }`}
+                    >
                       {tab.count}
                     </span>
                   )}
@@ -372,9 +375,8 @@ export default function FriendsPage() {
             })}
           </div>
 
-          {/* Content */}
           {error ? (
-            <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+            <Card variant="quiet" className="rd-card flex flex-col items-center justify-center py-16 text-center">
               <p role="alert" className="mb-3 text-sm text-ink-2">{genericError}</p>
               {error !== 'loadFailed' && <p className="mb-3 text-xs text-ink-2">{error}</p>}
               <Button variant="secondary" size="sm" onClick={fetchFriends}>
@@ -390,7 +392,7 @@ export default function FriendsPage() {
               {friends.length === 0 ? (
                 <EmptyPanel icon={UserPlus} message={t.friends.noFriends} />
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {friends.map((friend) => (
                     <FriendCard
                       key={friend._id}
@@ -409,13 +411,13 @@ export default function FriendsPage() {
               {requests.incoming.length === 0 && requests.outgoing.length === 0 ? (
                 <EmptyPanel icon={Clock} message={t.friends.noRequests} />
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   {requests.incoming.length > 0 && (
                     <div>
-                      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-2">
+                      <p className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-ink-2 tabular-nums">
                         {t.friends.incoming} ({requests.incoming.length})
                       </p>
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         {requests.incoming.map((req) => (
                           <RequestCard
                             key={req.requestId}
@@ -430,13 +432,11 @@ export default function FriendsPage() {
                   )}
                   {requests.outgoing.length > 0 && (
                     <div>
-                      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-2">
+                      <p className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-ink-2 tabular-nums">
                         {t.friends.outgoing} ({requests.outgoing.length})
                       </p>
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         {requests.outgoing.map((req) => (
-                          /* rejectRequest doubles as "cancel request" for
-                             outgoing invites — no accept stub is rendered. */
                           <RequestCard
                             key={req.requestId}
                             request={req}
@@ -455,7 +455,7 @@ export default function FriendsPage() {
               {blockedUsers.length === 0 ? (
                 <EmptyPanel icon={Ban} message={t.friends.noBlocked} />
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {blockedUsers.map((blocked) => (
                     <FriendCard
                       key={blocked._id}
@@ -476,11 +476,11 @@ export default function FriendsPage() {
           ) : (
             <div role="tabpanel" id="friends-panel-privacy" aria-labelledby="friends-tab-privacy">
               {privacy.isLoading ? (
-                <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+                <Card variant="quiet" className="rd-card flex flex-col items-center justify-center py-16 text-center">
                   <Spinner size="md" />
                 </Card>
               ) : privacy.error ? (
-                <Card variant="panel" className="flex flex-col items-center justify-center py-16 text-center">
+                <Card variant="quiet" className="rd-card flex flex-col items-center justify-center py-16 text-center">
                   <p role="alert" className="mb-3 text-sm text-ink-2">
                     {t.errors?.somethingWentWrong ?? t.privacySettings.loadFailed}
                   </p>
@@ -503,7 +503,7 @@ export default function FriendsPage() {
         title={confirm?.kind === 'block' ? t.friends.blockConfirmTitle : t.friends.unblockConfirmTitle}
       >
         <ModalBody>
-          <p className="text-sm text-ink-2">
+          <p className="text-sm leading-relaxed text-ink-2">
             {(confirm?.kind === 'block' ? t.friends.blockConfirmMsg : t.friends.unblockConfirmMsg)
               .replace('{name}', confirm?.name ?? '')}
           </p>

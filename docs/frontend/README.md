@@ -5,7 +5,7 @@ React SPA: Vite + TailwindCSS v4 + Zustand. Bản đồ hiển thị dạng cây
 ## Cấu trúc
 ```
 frontend/src/
-├── components/      # Layout, game (7 tabs + Memory Inspector trong Director), story-reader, social, daily, whispers, echoes, fate, world-create, map
+├── components/      # Layout, game (7 tabs + Memory Inspector trong Director), story-reader, social, daily, whispers, echoes, fate, world-create, map, journal, worlds
 ├── pages/           # route pages (lazy)
 ├── stores/          # Zustand: auth, story, settings, ui, draft, world
 ├── services/        # axios API clients (api.ts, mapApi, storyApi, discoverApi, …)
@@ -13,7 +13,7 @@ frontend/src/
 ├── types/           # entity/story/combat/theme types
 ├── utils/           # themeBridge, url
 ├── i18n/            # en/, vi/ (TS modules per namespace)
-├── design-system/   # tokens/themes (4×37), primitives, colors.ts
+├── design-system/   # tokens/themes (5×57 từ catalog.json → themes.css), primitives, colors.ts, themeArtwork.ts
 ├── lib/             # toast
 └── __tests__/       # Vitest + Testing Library
 ```
@@ -26,7 +26,7 @@ frontend/src/
 - **World area**: `World.totalArea` + `areaUnit` (default km²); ô nhập + preset đơn vị ở create form (ẩn với multiverse/world); hiển thị ở WorldDetailPage.
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con. `ResourceTemplateEditor` (create + edit world): pool hiện default + max (không còn rơi xuống input đơn), min/max/progress có hint, và `DisplayFormatField` cho **preview trực tiếp** thay `{v}` bằng default value (không phải tự hiểu `{v}`).
 - **Character create stats**: `CharacterStatsEditor` (components/character) cho chỉnh chỉ số ban đầu (number/text/enum/pool/object đệ quy); `characterStats.ts` (`buildDefaultStats`/`mergeSuggestedStats`) mirror default backend; `CharacterCreatePage` gửi `dynamicStats` (backend `buildDynamicStatsFromInput` validate theo template); AI `enrichCharacter` merge `suggestedStats`.
-- **Theme**: 4 themes × 37 tokens; không hardcode màu; `utils/themeBridge.ts` map ↔ backend enum đóng băng.
+- **Theme**: 5 themes × 57 color tokens + display font + radius + light/dark mode (`voyage`/`ink`/`sky`/`ember`/`astra` — Hồng Diệp mặc định cục bộ, Thủy Mặc, Thiên Hải, Tàn Hỏa, Tinh Đồ); nguồn chuẩn tại `design-system/tokens/themes/catalog.json`, sinh `themes.css` qua `npm run themes`; không hardcode màu; `utils/themeBridge.ts` map 1-1 ↔ backend enum đóng băng; `uiStore` persist v4 tự migrate từ v3. Minh họa 16:9 HD + lớp nền tách thực thể (`*-backdrop.webp`) ở `src/assets/themes/` cho `components/worlds/WorldsHeroArt.tsx` + `themeBannerScenes.ts` (canvas động tách thực thể có nút dừng + reduced motion) và `components/journal/` (`ThemeArtwork`, `BookplateFallback`, `BookBrand`).
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
 - **Settings AI**: Image Agent có thêm provider `custom` (OpenAI-compatible) — khi chọn Custom, hint dưới ô Base URL giải thích cần endpoint có `POST /images/generations` (`customImageProviderHint`, EN+VI).
@@ -35,7 +35,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **897 test / 112 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **920 test / 113 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

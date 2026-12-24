@@ -1,20 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Castle, Rocket, Swords, Building2, Wand2, ArrowLeft } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, Wand2 } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import * as worldApi from '../services/worldApi';
 import type { WorldTemplateSummary } from '../services/worldApi';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { Badge, Button } from '../design-system';
-
-const GENRE_ICONS: Record<string, LucideIcon> = {
-  fantasy: Castle,
-  'sci-fi': Rocket,
-  wuxia: Swords,
-  modern: Building2,
-  custom: Wand2,
-};
+import { Button } from '../design-system';
+import { BookplateFallback } from '../components/journal/BookplateFallback';
+import '../components/worlds/worlds-hero.css';
 
 type GenreFilter = 'all' | 'fantasy' | 'sci-fi' | 'wuxia' | 'modern' | 'custom';
 const FILTERS: GenreFilter[] = ['all', 'fantasy', 'sci-fi', 'wuxia', 'modern', 'custom'];
@@ -63,56 +56,68 @@ export default function WorldTemplatesPage() {
       .replace('{organizations}', String(tpl.organizationCount));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12">
-      <header className="mb-8">
+    <div className="rb-wrap py-8 sm:py-12">
+      <header className="mb-8 border-b border-line pb-6">
         <Link
           to="/worlds"
-          className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink transition-colors duration-fast ease-standard mb-4"
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-ink-2 hover:text-accent transition-colors duration-fast ease-standard mb-2"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {t.worldTemplates.backToWorlds}
         </Link>
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
+        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-accent">
           {t.worldTemplates.eyebrow}
         </p>
-        <h1 className="text-3xl sm:text-4xl font-display text-ink mt-1">{t.worldTemplates.title}</h1>
-        <p className="text-ink-2 text-sm mt-2 max-w-2xl leading-relaxed">{t.worldTemplates.subtitle}</p>
+        <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight text-ink mt-1">
+          {t.worldTemplates.title}
+        </h1>
+        <p className="text-ink-2 text-base mt-2 max-w-2xl leading-relaxed">
+          {t.worldTemplates.subtitle}
+        </p>
       </header>
 
-      {/* Genre filter tabs */}
-      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface p-1 mb-5 w-fit">
-        {FILTERS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-            className={
-              'min-h-[36px] px-3 rounded-lg text-sm font-medium transition-colors duration-fast ease-standard ' +
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ' +
-              (filter === key
-                ? 'bg-accent text-accent-ink'
-                : 'text-ink-2 hover:text-ink hover:bg-surface-2')
-            }
-          >
-            {t.worldTemplates.genres[key]}
-          </button>
-        ))}
-      </div>
+      {/* Genre filter bar + count */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-7">
+        <div
+          role="group"
+          aria-label={t.worldList.filterLabel}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {FILTERS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              className={
+                'min-h-[44px] px-3.5 rounded-[var(--radius,var(--radius-md))] text-sm font-medium transition-colors duration-fast ease-standard border ' +
+                'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ' +
+                (filter === key
+                  ? 'bg-accent text-accent-ink border-accent'
+                  : 'bg-surface text-ink-2 border-line hover:text-ink hover:border-ink-2')
+              }
+            >
+              {t.worldTemplates.genres[key]}
+            </button>
+          ))}
+        </div>
 
-      <p className="text-sm text-ink-2 tabular-nums mb-5">
-        {t.worldTemplates.count.replace('{count}', String(visible.length))}
-      </p>
+        <p className="text-sm text-ink-2 tabular-nums">
+          {t.worldTemplates.count.replace('{count}', String(visible.length))}
+        </p>
+      </div>
 
       {isLoading ? (
         <LoadingSkeleton variant="card-grid" />
       ) : loadError ? (
-        <div className="rounded-3xl border border-line bg-surface p-12 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-danger-soft flex items-center justify-center mx-auto mb-5">
-            <Wand2 size={28} className="text-danger" aria-hidden="true" />
+        <div className="rounded-[var(--radius-card,var(--radius-lg))] border border-line bg-surface p-10 sm:p-12 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-danger-soft flex items-center justify-center mx-auto mb-5">
+            <Wand2 size={26} className="text-danger" aria-hidden="true" />
           </div>
           <h2 className="text-2xl font-display text-ink mb-3">{t.worldTemplates.loadFailedTitle}</h2>
-          <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">{t.worldTemplates.loadFailedDesc}</p>
+          <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">
+            {t.worldTemplates.loadFailedDesc}
+          </p>
           <Button
             variant="secondary"
             size="lg"
@@ -130,33 +135,52 @@ export default function WorldTemplatesPage() {
           </Button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-3xl border border-line bg-surface p-12 text-center">
-          <p className="text-ink-2">{t.worldTemplates.empty}</p>
+        <div className="rounded-[var(--radius-card,var(--radius-lg))] border border-line bg-surface p-10 sm:p-12 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-surface-2 border border-line flex items-center justify-center mx-auto mb-5">
+            <Wand2 size={24} className="text-accent" aria-hidden="true" />
+          </div>
+          <p className="text-ink text-lg font-display mb-2">{t.worldTemplates.empty}</p>
+          <p className="text-ink-2 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+            {t.worldList.noWorldsDesc}
+          </p>
+          <Link
+            to="/worlds/create"
+            className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-[var(--radius,var(--radius-md))] bg-accent text-accent-ink font-semibold text-sm hover:bg-accent/90 transition-colors"
+          >
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {t.worldTemplates.createWorld}
+          </Link>
         </div>
       ) : (
-        <ul role="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <ul
+          role="list"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-9"
+        >
           {visible.map((tpl) => {
-            const Icon = GENRE_ICONS[tpl.genre] || Wand2;
+            const genreLabel = t.worldTemplates.genres[tpl.genre] ?? tpl.genre;
             return (
               <li key={tpl.id}>
                 <Link
                   to={`/worlds/templates/${tpl.id}`}
-                  className="group flex flex-col h-full rounded-2xl border border-line bg-surface p-5 hover:border-accent/40 transition-colors duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="group flex flex-col h-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg rounded-[var(--radius-card,var(--radius-md))]"
                 >
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <span className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
-                      <Icon size={20} className="text-accent" aria-hidden="true" />
-                    </span>
-                    <Badge size="sm" shape="square">
-                      {t.worldTemplates.genres[tpl.genre]}
-                    </Badge>
+                  <div className="rb-cover-frame mb-4">
+                    <BookplateFallback title={tpl.name} kicker={genreLabel} />
                   </div>
-                  <h2 className="text-lg font-display text-ink group-hover:text-accent transition-colors mb-1">
-                    {tpl.name}
+                  <h2 className="flex items-center justify-between gap-3 font-display text-xl font-medium leading-snug text-ink group-hover:text-accent transition-colors">
+                    <span className="min-w-0 truncate">{tpl.name}</span>
+                    <ArrowRight
+                      className="w-4 h-4 shrink-0 text-ink-2 group-hover:text-accent group-hover:translate-x-0.5 transition-all"
+                      aria-hidden="true"
+                    />
                   </h2>
-                  <p className="text-sm text-ink-2 leading-relaxed line-clamp-3 mb-3">{tpl.description}</p>
-                  <p className="text-xs text-ink-2/60 mt-auto mb-4">{metaLine(tpl)}</p>
-                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-accent">
+                  <p className="mt-1 text-xs text-ink-2 tabular-nums">
+                    {genreLabel} · {metaLine(tpl)}
+                  </p>
+                  <p className="mt-2.5 text-sm text-ink-2 leading-relaxed line-clamp-3">
+                    {tpl.description}
+                  </p>
+                  <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent group-hover:underline underline-offset-4">
                     {t.worldTemplates.viewDetails}
                   </span>
                 </Link>

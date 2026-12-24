@@ -7,7 +7,7 @@
  * - resolve a token to a CSS `var(--...)` reference
  */
 
-import { THEME_IDS, THEME_TOKENS, type ThemeId, type ThemeTokens } from './themes';
+import { THEME_TOKENS, type ThemeId, type ThemeTokens } from './themes';
 
 /** CSS variable name for a color token, e.g. `--accent`. */
 export function cssVarName(token: keyof ThemeTokens): string {
@@ -63,6 +63,21 @@ export const TOKEN_KEYS: readonly (keyof ThemeTokens)[] = [
   'rar-rare-soft',
   'rar-epic-soft',
   'rar-legendary-soft',
+  'focus',
+  'control',
+  'accent-hover',
+  'on-selected',
+  'selected',
+  'graph-edge',
+  'graph-portal',
+  'map-current',
+  'reader-paper',
+  'reader-ink',
+  'combat-hp',
+  'gain',
+  'loss',
+  'xp',
+  'shadow-color',
 ];
 
 /** Parses `#rgb` / `#rrggbb` into 0-255 channels. Returns null if invalid. */
@@ -133,12 +148,4 @@ export function accentInkContrast(themeId: ThemeId): number {
   return contrastRatio(tokens['accent-ink'], tokens.accent);
 }
 
-/** Themes ordered for pickers and theme-cycling helpers. */
-export const THEME_ORDER: readonly ThemeId[] = THEME_IDS;
-
-/** Next theme in the fixed order (wraps). */
-export function nextTheme(current: ThemeId): ThemeId {
-  const index = THEME_ORDER.indexOf(current);
-  const next = THEME_ORDER[(index + 1) % THEME_ORDER.length];
-  return next ?? THEME_ORDER[0]!;
-}
+export { THEME_ORDER, nextTheme } from './themes';

@@ -1,7 +1,7 @@
 export default {
   worldList: {
     title: 'My Worlds',
-    subtitle: 'Create and manage your story universes',
+    subtitle: 'Return to an unfinished adventure or create a new world.',
     eyebrow: 'Library',
     createWorld: 'Create World',
     loading: 'Loading worlds...',
@@ -32,6 +32,10 @@ export default {
     badgeDraft: 'Draft',
     count: '{count} worlds',
     viewAllTemplates: 'View all templates',
+    browseTemplates: 'Browse templates',
+    libraryHeading: 'Library',
+    pauseBanner: 'Pause banner animation',
+    playBanner: 'Resume banner animation',
   },
   worldTemplates: {
     eyebrow: 'Template Gallery',

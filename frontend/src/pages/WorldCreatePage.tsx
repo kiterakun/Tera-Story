@@ -5,6 +5,7 @@ import { CreationOverlay, WorldCreateWizard } from '../components/world-create';
 import { useWorldDraft } from '../hooks/useWorldDraft';
 import { useWorldCreateActions } from '../hooks/useWorldCreateActions';
 import { DraftResumeBanner } from '../components/DraftResumeBanner';
+import '../components/worlds/worlds-hero.css';
 
 export default function WorldCreatePage() {
   const t = useTranslation();
@@ -13,11 +14,18 @@ export default function WorldCreatePage() {
   const actions = useWorldCreateActions(draft.state);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+    <div className="rb-wrap py-8 sm:py-12 animate-fade-in">
       {actions.isSubmitting && <CreationOverlay label={t.worldCreate.forging} />}
-      <header className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-display text-ink">{t.worldCreate.title}</h1>
-        <p className="text-ink-2/60 mt-2 text-sm">{t.worldCreate.subtitle}</p>
+      <header className="mb-8 border-b border-line pb-6">
+        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-accent">
+          {t.worldList.eyebrow}
+        </p>
+        <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight text-ink mt-1">
+          {t.worldCreate.title}
+        </h1>
+        <p className="text-ink-2 mt-2 text-sm max-w-2xl leading-relaxed">
+          {t.worldCreate.subtitle}
+        </p>
       </header>
       <DraftResumeBanner
         hasPersistedDraft={draft.hasPersistedDraft}

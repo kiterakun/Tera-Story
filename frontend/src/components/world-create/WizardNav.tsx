@@ -27,8 +27,8 @@ export function WizardNav({
   const t = useTranslation();
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-5 mt-2 border-t border-line">
+      <div className="flex flex-wrap items-center gap-2">
         {onBack && (
           <Button variant="ghost" onClick={onBack} disabled={isSubmitting}>
             {t.worldCreate.back}
@@ -44,7 +44,7 @@ export function WizardNav({
 
       <div className="flex items-center gap-3">
         {onNext && !isFinalStep && (
-          <Button variant="secondary" onClick={onNext} disabled={isNextDisabled || isSubmitting} loading={isSubmitting}>
+          <Button variant="primary" onClick={onNext} disabled={isNextDisabled || isSubmitting} loading={isSubmitting}>
             {t.worldCreate.next}
           </Button>
         )}

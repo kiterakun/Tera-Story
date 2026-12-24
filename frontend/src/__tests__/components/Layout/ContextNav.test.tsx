@@ -39,8 +39,8 @@ vi.mock('../../../stores/storyStore', () => ({
 vi.mock('../../../stores/uiStore', () => ({
   useUIStore: vi.fn((selector?: (s: { theme: string; setTheme: () => void }) => unknown) =>
     typeof selector === 'function'
-      ? selector({ theme: 'mist', setTheme: vi.fn() })
-      : { theme: 'mist', setTheme: vi.fn() },
+      ? selector({ theme: 'voyage', setTheme: vi.fn() })
+      : { theme: 'voyage', setTheme: vi.fn() },
   ),
 }));
 
@@ -268,7 +268,7 @@ describe('Layout — context gating', () => {
 
   it('keeps a skip link to main content', () => {
     renderShellAt('/worlds', '/worlds');
-    expect(screen.getByRole('link', { name: /skip to content/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /skip to content|Chuyển đến nội dung chính/i })).toHaveAttribute(
       'href',
       '#main-content',
     );

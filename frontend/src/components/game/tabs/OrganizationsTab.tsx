@@ -52,7 +52,7 @@ export function OrganizationsTab({
 
   if (fetchState === 'loading') {
     return (
-      <div className="flex items-center justify-center h-48">
+      <div className="flex items-center justify-center rounded-[var(--radius-card)] border border-line bg-surface px-6 py-14">
         <Spinner size="md" />
       </div>
     );
@@ -60,8 +60,8 @@ export function OrganizationsTab({
 
   if (organizations.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48">
-        <p className="text-sm text-ink-2">
+      <div className="flex items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line bg-surface px-6 py-14 text-center">
+        <p className="font-display text-base text-ink-2">
           {t.playthrough.noOrganizations}
         </p>
       </div>
@@ -69,7 +69,7 @@ export function OrganizationsTab({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5 animate-fade-in">
       {organizations.map((org: Organization) => {
         const statusStyle =
           ORGANIZATION_STATUS_STYLES[org.status as keyof typeof ORGANIZATION_STATUS_STYLES] ||
@@ -79,7 +79,7 @@ export function OrganizationsTab({
             key={org._id}
             type="button"
             onClick={() => setDetailEntity({ type: 'organization', data: org })}
-            className="w-full bg-surface-2 rounded-xl border border-line p-4 cursor-pointer hover:border-accent/40 transition-colors duration-fast ease-standard text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="w-full bg-surface rounded-[var(--radius-card)] border border-line p-4 shadow-sm cursor-pointer hover:bg-accent-soft transition-colors duration-fast ease-standard text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:p-5"
           >
             <div className="flex items-start gap-3">
               {org.imageUrl ? (
@@ -99,25 +99,25 @@ export function OrganizationsTab({
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h4 className="text-sm font-medium text-ink truncate">{org.name}</h4>
-                    <p className="text-xs text-ink-2 mt-0.5 capitalize">{org.type}</p>
+                    <h4 className="font-display text-base leading-snug text-ink">{org.name}</h4>
+                    <p className="mt-1 inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-sans font-medium uppercase tracking-wide text-accent">{org.type}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusStyle}`}>
                     {t.entityStatus[org.status as keyof typeof t.entityStatus] || org.status}
                   </span>
                 </div>
                 {org.description && (
-                  <p className="text-xs text-ink-2 mt-2 line-clamp-2">{org.description}</p>
+                  <p className="text-xs font-sans leading-relaxed text-ink-2 mt-2.5 line-clamp-2">{org.description}</p>
                 )}
-                <div className="flex items-center gap-3 mt-2 text-xs text-ink-2">
-                  <span>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-sans text-ink-2">
+                  <span className="rounded-full border border-line bg-bg px-2.5 py-1">
                     {t.characterPanel.membersCount.replace(
                       '{count}',
                       String(Array.isArray(org.memberIds) ? org.memberIds.length : 0),
                     )}
                   </span>
                   {org.dynamicStats.length > 0 && (
-                    <span>
+                    <span className="rounded-full border border-line bg-bg px-2.5 py-1">
                       {t.characterPanel.statsCount.replace('{count}', String(org.dynamicStats.length))}
                     </span>
                   )}

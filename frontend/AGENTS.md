@@ -10,7 +10,7 @@ React SPA: Vite + TailwindCSS v4 + Zustand. AI interactive storytelling, world/c
 ## STRUCTURE
 ```
 frontend/src/
-├── components/      # Layout, game (7 tabs), story-reader, social, daily, whispers, echoes, fate, world-create, map
+├── components/      # Layout, game (7 tabs), story-reader, social, daily, whispers, echoes, fate, world-create, map, journal, worlds
 ├── pages/           # route pages (lazy)
 ├── stores/          # Zustand: auth, story, settings, ui, draft, world
 ├── services/        # axios clients (api.ts, mapApi, storyApi, discoverApi, …)
@@ -18,7 +18,7 @@ frontend/src/
 ├── types/           # entity/story/combat/theme
 ├── utils/           # themeBridge, url
 ├── i18n/            # en/, vi/ (TS modules per namespace)
-├── design-system/   # tokens/themes (4×37) + primitives + colors.ts
+├── design-system/   # tokens/themes (5×57 từ catalog.json → themes.css) + primitives + colors.ts + themeArtwork.ts
 ├── lib/             # toast
 └── __tests__/       # Vitest + Testing Library
 ```
@@ -30,7 +30,7 @@ frontend/src/
 | Add state | `stores/` | Zustand persist cho auth/settings |
 | Add API | `services/` | axios `api.ts`; 401 auto-refresh |
 | Map | `services/mapApi.ts`, `components/map/MultiverseMapEditor.tsx`, `pages/MapCustomizePage.tsx` (editor cấp world), `pages/PlayMapPage.tsx` (journal trong lúc chơi) | cây MapNode đa tầng (thêm/sửa/xoá node + AI draft ở customizer; read-only journal siêu scope lượt chơi khi chơi) |
-| Theme tokens | `design-system/tokens/themes/` | 4×37; contract test |
+| Theme tokens | `design-system/tokens/themes/` | 5×57 từ `catalog.json` → `npm run themes` sinh `themes.css`; contract test |
 | Theme bridge | `utils/themeBridge.ts` | ↔ backend enum frozen |
 | Colors | `design-system/colors.ts` | rarity/status/relationship/fate/node |
 | Game tabs | `components/game/tabs/` | 7 tabs + Memory Inspector lồng trong Director |
@@ -59,13 +59,14 @@ frontend/src/
 
 ## NOTES
 - Vite proxy `/api` → `localhost:3001`. Env `VITE_`.
-- 4 themes: mist/dusk/library/moon qua `data-theme`. Backend enum frozen ↔ themeBridge.
-- 37 tokens/theme (surfaces/text/accent/semantic/highlight/muted/overlay/context hues/rarity). Contract test `__tests__/design-system/tokens.test.ts`.
+- 5 themes: `voyage` (Hồng Diệp, mặc định cục bộ), `ink` (Thủy Mặc), `sky` (Thiên Hải), `ember` (Tàn Hỏa), `astra` (Tinh Đồ) qua `data-theme`; nguồn chuẩn là `design-system/tokens/themes/catalog.json` (chạy `npm run themes` để sinh `themes.css`). Backend enum frozen ↔ `themeBridge` (ánh xạ 1-1). `uiStore` persist v4 tự migrate từ v3 (`mist/dusk/library/moon`).
+- 57 color tokens/theme (surfaces/text/accent/semantic/highlight/muted/overlay/context hues/rarity/soft/graph/reader/combat) + display font + radius + light/dark mode. Contract test `__tests__/design-system/tokens.test.ts`.
+- Banner & minh họa theo theme: `components/worlds/WorldsHeroArt.tsx` + `themeBannerScenes.ts` (canvas động tách lớp nền `*-backdrop.webp` + cắt thực thể vật lý trên `/worlds`, hỗ trợ pause & reduced motion) và `components/journal/` (`ThemeArtwork`, `BookplateFallback`, `BookBrand`, `BrandMark`, `journal.css`) dùng ảnh 16:9 HD trong `src/assets/themes/` và `src/assets/landing/valley.webp`.
 - Fonts self-hosted `@fontsource/*`, weight-level từ `src/main.tsx`.
 - Reading font custom (Settings → Typography): `uiStore.readingFont` → `--font-read`.
 - Game panel: Reader/Game là hai trạng thái của `/play/:id` tách bằng hash `#section-game` (đồng bộ từ `useLocation().hash` trong StoryReaderPage, ghi hash bằng router `navigate` — KHÔNG `window.history`+`hashchange`, pushState không bắn hashchange). Entry duy nhất là nút `Swords` trong floating dock reader (header segment KHÔNG có tab Game).
 - **Map**: cây đa tầng MapNode — `MultiverseMapEditor` + `MapCustomizePage` (sửa cấp world, mặc định chỉ node world-level) và `PlayMapPage` (journal read-only trong lúc chơi, scope world + lượt hiện tại, node `undiscovered` hiện "Unknown"); text-based, hiển thị tier/diện tích/hướng/lân cận; di chuyển Dijkstra (`movementGraph`) + portal edge (giữa các world, cần teleport/sự kiện). Mạng lưới quan hệ (`RelationshipWebModal`) + Bản Đồ Định Mệnh (`FateThreadsPage`) cũng dựng trên `@xyflow/react` — cùng engine với map; `react-force-graph-2d` đã xoá.
-- **Tests: 897 / 112 files.** tsc (tsconfig.app.json) + ESLint + build.
+- **Tests: 920 / 113 files.** tsc (tsconfig.app.json) + ESLint + build.
 - **Movement read-only**: travel capability do AI/truyện quyết định — form tạo nhân vật và modal chi tiết chỉ hiển thị `MovementSummary` + chú thích AI-managed, không có editor/nút sửa, payload tạo không gửi `movement`.
 - **World wizard/detail**: cả 3 bước template bắt buộc ≥1 mục hợp lệ mới qua bước/submit/lưu (khuyến khích 3–4 qua gợi ý), lỗi hiển thị inline qua `t.*`.
 - **Khi đổi code: cập nhật docs/frontend (và docs/features/story-system nếu ảnh hưởng hiển thị story/map).**

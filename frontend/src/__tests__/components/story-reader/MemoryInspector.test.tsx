@@ -60,7 +60,7 @@ describe('MemoryInspector', () => {
     expect(screen.getByText('Archivists')).toBeInTheDocument();
 
     // New sections: arcs, chapters, relationships, consequences, world.
-    const arcsBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Arc'));
+    const arcsBtn = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Hồi'));
     fireEvent.click(arcsBtn!);
     expect(screen.getByText(/Beginning/)).toBeInTheDocument();
 

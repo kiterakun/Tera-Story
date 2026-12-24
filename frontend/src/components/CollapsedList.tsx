@@ -34,7 +34,7 @@ export function CollapsedList({ collapsedLabel, children, defaultExpanded = fals
             type="button"
             onClick={() => setExpanded(false)}
             aria-expanded="true"
-            className="mb-2 inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-xs font-medium text-ink-2 transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="mb-2 inline-flex min-h-[44px] items-center gap-1 rounded-[var(--radius,var(--radius-sm))] px-2.5 text-xs font-medium text-ink-2 transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
             {t.worldDetail.collapse}
@@ -46,7 +46,7 @@ export function CollapsedList({ collapsedLabel, children, defaultExpanded = fals
           type="button"
           onClick={() => setExpanded(true)}
           aria-expanded="false"
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-accent transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[var(--radius,var(--radius-sm))] px-2.5 py-2 text-left text-sm text-accent transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span className="truncate">{collapsedLabel}</span>
           <span className="inline-flex shrink-0 items-center gap-1 text-xs">

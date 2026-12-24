@@ -1,5 +1,6 @@
 export default {
   daily: {
+    loading: 'Loading…',
     checkInTitle: 'Daily Check-In',
     streakRecord: 'Record: {count} days',
     streakFreezes: '({count} freezes)',
@@ -25,6 +26,8 @@ export default {
       unlock_achievement: 'Unlock {count} achievements',
       collect_card: 'Collect {count} cards',
     },
+    questShort: 'Quests',
+    noQuests: 'No quests yet',
     todayQuests: 'Today\'s Quests',
     allQuestsDone: 'Great job! Completed all quests for today',
     backTomorrow: 'Come back tomorrow for new quests',
@@ -39,5 +42,11 @@ export default {
     viewProgress: 'Progress',
     openDrafts: 'Open drafts',
     loadFailed: 'Could not load daily data',
+    stripAriaLabel: 'Today\'s activity',
+    checkInShort: 'Check-in',
+    streakDays: '{count}-day streak',
+    questsProgress: '{done}/{total} done',
+    levelProgressTitle: 'Level & Progress',
+    xpRatio: '{current} / {next} XP',
   },
 };

@@ -80,7 +80,7 @@ describe('Modal primitive', () => {
 
     it('ModalBody renders with padding', () => {
       const { container } = render(<ModalBody>Body content</ModalBody>);
-      expect(container.firstChild).toHaveClass('px-6');
+      expect(container.firstChild).toHaveClass('px-5', 'py-4', 'sm:px-6', 'sm:py-5');
     });
 
     it('ModalFooter renders with top border', () => {

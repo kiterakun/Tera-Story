@@ -1,15 +1,12 @@
 import { useState, type FC } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, ChevronRight, Sparkles } from 'lucide-react';
+import { CalendarCheck, ChevronRight, ClipboardCheck, Sparkles } from 'lucide-react';
 import { useTranslation } from '../../i18n';
-import { cn } from '../../design-system';
-import { Spinner } from '../../design-system/Spinner';
+import { cn, Modal, ModalBody, ModalFooter } from '../../design-system';
 import { useDaily } from '../../hooks/useDaily';
 import { useProgression } from '../../hooks/useProgression';
-import { DailyCheckInModal } from '../daily/DailyCheckInModal';
-import { DailyQuestsWidget } from '../daily/DailyQuestsWidget';
-import { MonthCheckInCalendar } from '../daily/MonthCheckInCalendar';
-import { StreakBadge } from '../daily/StreakBadge';
+import { DailyCheckInModal } from './DailyCheckInModal';
+import { DailyQuestsWidget } from './DailyQuestsWidget';
 import { ProgressPanel } from '../progression/ProgressPanel';
 import { showSuccess, showError } from '../../lib/toast';
 import type { DailyStatus } from '../../services/dailyApi';
@@ -26,27 +23,17 @@ const EMPTY_STATUS: DailyStatus = {
   nextResetTime: '',
 };
 
-/**
- * HubDailyStrip — the "Hôm nay / Tiến trình / Nhiệm vụ" band on `/worlds`.
- *
- * W3-S01 mounts the daily + progression components that had code but no
- * caller (DailyCheckInModal, DailyQuestsWidget, StreakBadge, ProgressPanel,
- * LevelUpModal). They read exactly the endpoints that already exist:
- * `/daily/status`, `/daily/claim`, `/daily/quests/:id/claim`, `/user/progress`.
- *
- * Backend rules honoured here:
- * - XP is only credited by the server. `claimDaily()` returns the earned
- *   amount; we never guess it.
- * - A level-up discovered during check-in opens `LevelUpModal` (same shape
- *   the reader uses after a chapter) instead of a toast only.
- * - Everything here is user-level data, so it lives on the hub, not in a
- *   world or playthrough route.
- */
-
 interface HubDailyStripProps {
   className?: string;
 }
 
+/**
+ * HubDailyStrip — restrained 3-button activity bar on `/worlds`.
+ *
+ * Replaces three heavy cards with three clean action controls (Check-in,
+ * Level/XP, Quests) that surface real user data and open their respective
+ * detail modals (`DailyCheckInModal`, `ProgressPanel`, `DailyQuestsWidget`).
+ */
 export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
   const t = useTranslation();
   const {
@@ -57,13 +44,17 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
     claimDaily,
     claimQuest,
   } = useDaily();
-  const { error: progressError } = useProgression();
+  const {
+    progress,
+    isLoading: progressLoading,
+    error: progressError,
+  } = useProgression();
 
-  // `useDaily` stores an i18n key; translate it here so the strip and its
-  // children (quests widget, check-in modal) all receive a localized string.
   const dailyErrorMsg = dailyError === 'loadFailed' ? t.daily.loadFailed : dailyError;
 
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState(false);
 
   const handleClaim = async () => {
     try {
@@ -71,15 +62,8 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
       showSuccess(
         t.daily.claimed + (result.xpEarned > 0 ? ` · +${result.xpEarned} XP` : ''),
       );
-      // The claim response carries XP/streak only, not the resulting level,
-      // so we never guess a level-up from here. Level-ups surface from the
-      // reader SSE handler (W2-S05) and from `/user/progress` on next mount.
       return result;
     } catch (err) {
-      // The backend returns 400 (AlreadyClaimedError) when today's reward was
-      // already taken — e.g. a second tab, or a stale status. Surface it as a
-      // friendly message and refresh so the UI reflects todayClaimed, then
-      // rethrow so the modal can clear its own pending state.
       const httpStatus = (err as { response?: { status?: number } })?.response?.status;
       showError(httpStatus === 400 ? t.daily.checkedInToday : t.daily.loadFailed);
       await fetchStatus();
@@ -97,122 +81,207 @@ export const HubDailyStrip: FC<HubDailyStripProps> = ({ className }) => {
   };
 
   const quests = dailyStatus?.dailyQuests ?? [];
+  const completedQuests = quests.filter((q) => q.completed).length;
   const pendingQuests = quests.filter((q) => q.completed && !q.claimed).length;
+
+  const checkInSubtext = dailyErrorMsg
+    ? dailyErrorMsg
+    : dailyLoading && !dailyStatus
+      ? t.daily.loading
+      : dailyStatus?.todayClaimed
+        ? t.daily.checkedInToday
+        : dailyStatus
+          ? t.daily.streakDays.replace('{count}', String(dailyStatus.currentStreak))
+          : t.daily.claimNow;
+
+  const levelTitleText = progress
+    ? t.common.level.replace('{count}', String(progress.level))
+    : t.daily.progress;
+
+  const progressSubtext = progressError
+    ? t.toast.loadFailed
+    : progressLoading && !progress
+      ? t.daily.loading
+      : progress
+        ? t.daily.xpRatio
+            .replace('{current}', progress.xpProgress.toLocaleString())
+            .replace('{next}', progress.xpToNextLevel.toLocaleString())
+        : t.daily.viewProgress;
+
+  const questsSubtext = dailyErrorMsg
+    ? dailyErrorMsg
+    : dailyLoading && !dailyStatus
+      ? t.daily.loading
+      : quests.length > 0
+        ? pendingQuests > 0
+          ? `${t.daily.questsProgress
+              .replace('{done}', String(completedQuests))
+              .replace('{total}', String(quests.length))} · ${t.daily.claimable.replace('{count}', String(pendingQuests))}`
+          : t.daily.questsProgress
+              .replace('{done}', String(completedQuests))
+              .replace('{total}', String(quests.length))
+        : t.daily.noQuests;
 
   return (
     <section
-      aria-label={t.daily.todayQuests}
-      className={cn(
-        'grid gap-4 lg:grid-cols-3',
-        className,
-      )}
+      aria-label={t.daily.stripAriaLabel}
+      className={cn('rb-daily-strip', className)}
     >
-      {/* Hôm nay — check-in + streak */}
-      <article className="rounded-2xl border border-line bg-surface p-5 flex flex-col gap-4">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
-              {t.daily.today}
-            </p>
-            <h2 className="font-display text-xl text-ink mt-1">
-              {dailyStatus?.todayClaimed ? t.daily.checkedInToday : t.daily.checkInCta}
-            </h2>
-          </div>
-          {dailyStatus && <StreakBadge streak={dailyStatus.currentStreak} size="md" />}
-        </header>
-
-        {dailyErrorMsg ? (
-          <p role="alert" className="text-sm text-danger">{dailyErrorMsg}</p>
-        ) : (
-          <p className="text-sm text-ink-2 leading-relaxed">
-            {dailyStatus
-              ? t.daily.streakRecord.replace('{count}', String(dailyStatus.longestStreak))
-              : t.daily.checkInHint}
-          </p>
-        )}
-
-        {dailyStatus && (
-          <MonthCheckInCalendar
-            monthCheckIns={dailyStatus.monthCheckIns ?? []}
-            className="rounded-xl bg-surface-2 border border-line p-3"
-          />
-        )}
-
-        <div className="mt-auto flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setCheckInOpen(true)}
-            disabled={!dailyStatus || dailyLoading}
+      {/* 1. Check-in */}
+      <button
+        type="button"
+        onClick={() => setCheckInOpen(true)}
+        className="rb-daily-btn group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      >
+        <CalendarCheck
+          className="w-6 h-6 shrink-0 text-accent"
+          strokeWidth={1.65}
+          aria-hidden="true"
+        />
+        <span className="min-w-0">
+          <span className="block text-[0.95rem] font-semibold text-ink group-hover:text-accent transition-colors leading-snug">
+            {t.daily.checkInShort}
+            {dailyStatus && !dailyStatus.todayClaimed && <span className="sr-only"> {t.daily.claimNow}</span>}
+          </span>
+          <span
+            role={dailyErrorMsg ? 'alert' : undefined}
             className={cn(
-              'inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-sm font-medium',
-              'bg-accent text-accent-ink hover:bg-accent/90',
-              'transition-colors duration-fast ease-standard',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
-              'disabled:opacity-50 disabled:pointer-events-none',
+              'block text-xs sm:text-[0.84rem] mt-0.5 tabular-nums [overflow-wrap:anywhere]',
+              dailyErrorMsg ? 'text-danger' : 'text-ink-2',
             )}
           >
-            {dailyLoading ? <Spinner size="sm" className="text-current" /> : <CalendarCheck className="w-4 h-4" aria-hidden="true" />}
-            {dailyLoading ? t.daily.claiming : t.daily.claimNow}
-          </button>
-          <Link
-            to="/achievements"
-            className="text-sm text-ink-2 hover:text-ink inline-flex items-center gap-1 min-h-[44px] px-2"
-          >
-            {t.daily.viewProgress}
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      </article>
-
-      {/* Tiến trình — level + XP + counts */}
-      <article className="rounded-2xl border border-line bg-surface p-5">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
-          {t.daily.progress}
-        </p>
-        <div className="mt-3">
-          {progressError ? (
-            <p role="alert" className="text-sm text-danger">{progressError}</p>
-          ) : (
-            <ProgressPanel />
-          )}
-        </div>
-      </article>
-
-      {/* Nhiệm vụ & nháp */}
-      <article className="rounded-2xl border border-line bg-surface p-5 flex flex-col gap-4">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
-              {t.daily.quests}
-            </p>
-            <h2 className="font-display text-xl text-ink mt-1">{t.daily.todayQuests}</h2>
-          </div>
-          {pendingQuests > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
-              <Sparkles className="w-3 h-3" aria-hidden="true" />
-              {t.daily.claimable.replace('{count}', String(pendingQuests))}
-            </span>
-          )}
-        </header>
-
-        <DailyQuestsWidget
-          quests={quests}
-          isLoading={dailyLoading}
-          error={dailyErrorMsg}
-          onClaim={handleQuestClaim}
+            {checkInSubtext}
+          </span>
+        </span>
+        <ChevronRight
+          className="rb-daily-chevron w-4 h-4 shrink-0 ml-auto text-ink-2 group-hover:text-accent transition-colors"
+          aria-hidden="true"
         />
-      </article>
+      </button>
 
+      {/* 2. Level / Progression */}
+      <button
+        type="button"
+        onClick={() => setProgressOpen(true)}
+        className="rb-daily-btn group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      >
+        <Sparkles
+          className="w-6 h-6 shrink-0 text-accent"
+          strokeWidth={1.65}
+          aria-hidden="true"
+        />
+        <span className="min-w-0">
+          <span className="block text-[0.95rem] font-semibold text-ink group-hover:text-accent transition-colors leading-snug tabular-nums">
+            {levelTitleText}
+            {progress?.levelTitle && <span className="sr-only"> {progress.levelTitle}</span>}
+          </span>
+          <span
+            role={progressError ? 'alert' : undefined}
+            className={cn(
+              'block text-xs sm:text-[0.84rem] mt-0.5 tabular-nums [overflow-wrap:anywhere]',
+              progressError ? 'text-danger' : 'text-ink-2',
+            )}
+          >
+            {progressSubtext}
+          </span>
+        </span>
+        <ChevronRight
+          className="rb-daily-chevron w-4 h-4 shrink-0 ml-auto text-ink-2 group-hover:text-accent transition-colors"
+          aria-hidden="true"
+        />
+      </button>
+
+      {/* 3. Daily Quests */}
+      <button
+        type="button"
+        onClick={() => setQuestsOpen(true)}
+        className="rb-daily-btn group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      >
+        <ClipboardCheck
+          className="w-6 h-6 shrink-0 text-accent"
+          strokeWidth={1.65}
+          aria-hidden="true"
+        />
+        <span className="min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-[0.95rem] font-semibold text-ink group-hover:text-accent transition-colors leading-snug">
+            <span>{t.daily.questShort}</span>
+            {pendingQuests > 0 && (
+              <span
+                className="inline-block w-2 h-2 rounded-full bg-accent shrink-0"
+                aria-hidden="true"
+              />
+            )}
+          </span>
+          <span
+            role={dailyErrorMsg ? 'alert' : undefined}
+            className={cn(
+              'block text-xs sm:text-[0.84rem] mt-0.5 tabular-nums [overflow-wrap:anywhere]',
+              dailyErrorMsg ? 'text-danger' : 'text-ink-2',
+            )}
+          >
+            {questsSubtext}
+          </span>
+        </span>
+        <ChevronRight
+          className="rb-daily-chevron w-4 h-4 shrink-0 ml-auto text-ink-2 group-hover:text-accent transition-colors"
+          aria-hidden="true"
+        />
+      </button>
+
+      {/* Check-in modal (calendar + streak + claim) */}
       <DailyCheckInModal
         isOpen={checkInOpen}
-        // Only open once the status has loaded: `DailyStatus` is a required
-        // prop and the modal cannot render a meaningful week without it.
         status={dailyStatus ?? EMPTY_STATUS}
         isLoading={dailyLoading}
         error={dailyErrorMsg}
         onClaim={handleClaim}
         onClose={() => setCheckInOpen(false)}
       />
+
+      {/* Progression modal */}
+      <Modal
+        open={progressOpen}
+        onClose={() => setProgressOpen(false)}
+        title={t.daily.levelProgressTitle}
+        size="md"
+      >
+        <ModalBody>
+          {progressError ? (
+            <p role="alert" className="text-sm text-danger py-4">
+              {t.toast.loadFailed}
+            </p>
+          ) : (
+            <ProgressPanel />
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Link
+            to="/achievements"
+            onClick={() => setProgressOpen(false)}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium text-accent hover:underline underline-offset-4"
+          >
+            {t.daily.viewProgress}
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </ModalFooter>
+      </Modal>
+
+      {/* Quests modal */}
+      <Modal
+        open={questsOpen}
+        onClose={() => setQuestsOpen(false)}
+        title={t.daily.todayQuests}
+        size="md"
+      >
+        <ModalBody>
+          <DailyQuestsWidget
+            quests={quests}
+            isLoading={dailyLoading}
+            error={dailyErrorMsg}
+            onClaim={handleQuestClaim}
+          />
+        </ModalBody>
+      </Modal>
     </section>
   );
 };

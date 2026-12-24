@@ -1,14 +1,16 @@
-/* Theme overrides for @xyflow/react on the playthrough map overview.
-   Colors come from the design tokens only (no hard-coded values) so all
-   four themes keep working. Imported AFTER the xyflow stylesheet. */
+/* Theme overrides for @xyflow/react on the map tree canvas.
+   Colors come from semantic design tokens only (no hard-coded values) so all
+   5 approved themes (and pre-merge themes) work cleanly. Imported AFTER xyflow CSS. */
 
 .react-flow__edge-path {
-  stroke: var(--line);
+  stroke: var(--graph-edge, var(--line));
   stroke-width: 1.5;
+  transition: stroke var(--duration-fast, 160ms) var(--ease-standard, ease-out);
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--accent);
+  stroke-width: 2;
 }
 
 .react-flow__handle {
@@ -17,6 +19,11 @@
 
 .react-flow__node:focus {
   outline: none;
+}
+
+.react-flow__node:focus-visible > div {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 2px;
 }
 
 .react-flow__attribution {

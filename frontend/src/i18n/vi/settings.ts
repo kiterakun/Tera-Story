@@ -1,3 +1,5 @@
+import { THEME_FALLBACK_LABELS } from '../../design-system/tokens/themes';
+
 export default {
   settings: {
     title: 'Cài đặt',
@@ -14,18 +16,13 @@ export default {
     readingFontSystem: 'Hệ thống (sans-serif)',
     readingFontReset: 'Về mặc định',
     readingFontSample: 'Dấu tiếng Việt: á à ả ã ạ — sắc, huyền, hỏi, ngã, nặng',
-    themeLabels: {
-      mist: 'Sương sáng',
-      dusk: 'Hoàng hôn',
-      library: 'Thư viện',
-      moon: 'Đêm trăng',
-    } as const,
+    themeLabels: THEME_FALLBACK_LABELS,
     saveGeneral: 'Lưu cài đặt chung',
     saving: 'Đang lưu...',
     aiConfig: 'Cấu hình AI',
-    aiConfigDesc: 'Cấu hình model AI cho từng agent riêng biệt.',
+    aiConfigDesc: 'Chọn mô hình riêng cho từng công việc, từ viết truyện đến vẽ minh họa.',
     provider: 'Nhà cung cấp',
-    modelName: 'Tên model',
+    modelName: 'Tên mô hình',
     apiUrl: 'URL API cơ sở',
     apiUrlHint: 'Ghi đè endpoint mặc định cho provider này',
     customImageProviderHint: 'Chuẩn OpenAI-compatible: trỏ URL này tới base URL có sẵn POST /images/generations (ví dụ https://gateway-của-bạn/v1). Chỉ các tham số ảnh chuẩn OpenAI mới được gửi.',

@@ -1,19 +1,30 @@
+import { fromWireTheme, toWireTheme } from '../utils/themeBridge';
 import { api } from './api';
 import type { AgentConfig, ImageAgentConfig, UserSettings } from '@/types';
 
-export async function getSettings(): Promise<UserSettings> {
-  const response = await api.get('/settings');
-  return response.data.settings;
+type SettingsResponse = { settings: Omit<UserSettings, 'theme'> & { theme?: unknown } };
+export type GeneralSettings = Partial<Pick<UserSettings, 'theme' | 'language'>>;
+
+function decode({ settings }: SettingsResponse): UserSettings {
+  return { ...settings, theme: fromWireTheme(settings.theme) };
 }
 
-export async function updateSettings(data: unknown): Promise<UserSettings> {
-  const response = await api.put('/settings', data);
-  return response.data.settings;
+export async function getSettings(): Promise<UserSettings> {
+  const response = await api.get<SettingsResponse>('/settings');
+  return decode(response.data);
+}
+
+export async function updateSettings({ language, theme }: GeneralSettings): Promise<UserSettings> {
+  const response = await api.put<SettingsResponse>('/settings', {
+    ...(language !== undefined && { language }),
+    ...(theme !== undefined && { theme: toWireTheme(theme) }),
+  });
+  return decode(response.data);
 }
 
 export async function updateAIConfig(data: unknown): Promise<UserSettings> {
-  const response = await api.put('/settings/ai', data);
-  return response.data.settings;
+  const response = await api.put<SettingsResponse>('/settings/ai', data);
+  return decode(response.data);
 }
 
 export interface ModelCheckResult {

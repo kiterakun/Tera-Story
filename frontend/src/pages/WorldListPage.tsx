@@ -1,21 +1,41 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Globe, Plus } from 'lucide-react';
 import { useWorldStore } from '../stores/worldStore';
 import { useTranslation } from '../i18n';
-import { Castle, Rocket, Swords, Building2, Wand2, Globe, Plus } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { getImageUrl } from '../utils/url';
-import { Badge, Button } from '../design-system';
+import { Button } from '../design-system';
 import { HubDailyStrip } from '../components/daily/HubDailyStrip';
+import { WorldsHeroArt } from '../components/worlds/WorldsHeroArt';
+import { BookplateFallback } from '../components/journal/BookplateFallback';
+import '../components/worlds/worlds-hero.css';
 
-const genreIcons: Record<string, LucideIcon> = {
-  fantasy: Castle,
-  'sci-fi': Rocket,
-  wuxia: Swords,
-  modern: Building2,
-  custom: Wand2,
-};
+function WorldCover({
+  imageUrl,
+  title,
+  genreLabel,
+}: {
+  imageUrl?: string;
+  title: string;
+  genreLabel: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (!imageUrl || imgFailed) {
+    return <BookplateFallback title={title} kicker={genreLabel} />;
+  }
+
+  return (
+    <img
+      src={getImageUrl(imageUrl)}
+      alt={title}
+      className="rb-cover-img"
+      loading="lazy"
+      onError={() => setImgFailed(true)}
+    />
+  );
+}
 
 export default function WorldListPage() {
   const t = useTranslation();
@@ -32,117 +52,142 @@ export default function WorldListPage() {
     };
   }, [fetchWorlds]);
 
-  const GenreIcon = ({ genre }: { genre: string }) => {
-    const Icon = genreIcons[genre] || Wand2;
-    return <Icon size={22} className="text-accent" aria-hidden="true" />;
+  const translateGenre = (genre: string): string => {
+    const map = t.worldTemplates.genres as Record<string, string>;
+    return map[genre] ?? genre;
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12">
-      <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-        <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-ink-2">
-            {t.worldList.eyebrow}
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-display text-ink mt-1">{t.worldList.title}</h1>
-          <p className="text-ink-2 text-sm mt-1">{t.worldList.subtitle}</p>
-        </div>
-        <Button href="/worlds/create" variant="primary" leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}>
-          {t.worldList.createWorld}
-        </Button>
-      </header>
-
-      {/* User-level daily / progression band (W3-S01). Mounts the daily and
-          progression components that had code but no caller. */}
-      <HubDailyStrip className="mb-12" />
-
-      <p className="text-sm text-ink-2 tabular-nums mb-5">
-        {t.worldList.count.replace('{count}', String(worlds.length))}
-      </p>
-
-      {isLoading && worlds.length === 0 ? (
-        <LoadingSkeleton variant="card-grid" />
-      ) : loadError && worlds.length === 0 ? (
-        <div className="rounded-3xl border border-line bg-surface p-12 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-danger-soft flex items-center justify-center mx-auto mb-5">
-            <Globe size={28} className="text-danger" aria-hidden="true" />
-          </div>
-          <h2 className="text-2xl font-display text-ink mb-3">{t.worldList.loadFailedTitle}</h2>
-          <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">{t.worldList.loadFailedDesc}</p>
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={() => {
-              setLoadError(false);
-              fetchWorlds().catch(() => setLoadError(true));
-            }}
-          >
-            {t.worldList.retry}
-          </Button>
-        </div>
-      ) : worlds.length === 0 ? (
-        <div className="rounded-3xl border border-line bg-surface p-12 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-surface-2 flex items-center justify-center mx-auto mb-5">
-            <Globe size={28} className="text-ink-2" aria-hidden="true" />
-          </div>
-          <h2 className="text-2xl font-display text-ink mb-3">{t.worldList.noWorldsTitle}</h2>
-          <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">{t.worldList.noWorldsDesc}</p>
-          <Button href="/worlds/create" size="lg">
-            {t.worldList.startFromScratch}
-          </Button>
-        </div>
-      ) : (
-        <ul role="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {worlds.map((world) => (
-            <li key={world._id}>
+    <div className="pb-16">
+      {/* Illustrated per-theme hero */}
+      <section className="rb-hero">
+        <WorldsHeroArt />
+        <div className="rb-wrap">
+          <div className="rb-hero-intro">
+            <h1 className="rb-hero-title">{t.worldList.title}</h1>
+            <p className="rb-hero-lead">{t.worldList.subtitle}</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link
-                to={`/worlds/${world._id}`}
-                className="group block h-full rounded-2xl border border-line bg-surface overflow-hidden hover:border-accent/40 transition-colors duration-fast ease-standard"
+                to="/worlds/create"
+                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-[var(--radius,var(--radius-md))] bg-accent text-accent-ink font-semibold text-sm hover:bg-accent/90 active:translate-y-px transition-all duration-fast ease-standard focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
               >
-                <div className="w-full h-32 bg-surface-2">
-                  {world.imageUrl ? (
-                    <img src={getImageUrl(world.imageUrl)} alt={world.name} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <GenreIcon genre={world.genre} />
-                    </div>
-                  )}
-                </div>
-                <div className="p-5">
-                  <div className="flex justify-between items-start gap-2 mb-3">
-                    <h2 className="text-lg font-display text-ink group-hover:text-accent transition-colors">
-                      {world.name}
-                    </h2>
-                    <span className="shrink-0">
-                      <Badge size="sm" shape="square">
-                        {world.genre}
-                      </Badge>
-                    </span>
-                  </div>
-                  <p className="text-ink-2 mb-4 line-clamp-3 text-sm leading-relaxed">
-                    {world.description || t.worldDetail.noDescription}
-                  </p>
-                  <div className="flex justify-between items-center text-xs text-ink-2 pt-3 border-t border-line">
-                    <span>{world.resourceTemplates?.length || 0} {t.worldList.resources}</span>
-                  </div>
-                </div>
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {t.worldList.createWorld}
               </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* Quick Start Templates */}
-      <div className="mt-16">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-6">
-          <div>
-            <h3 className="text-xl font-display text-ink">{t.worldList.quickStartTitle}</h3>
-            <p className="text-ink-2 text-sm mt-1 max-w-xl leading-relaxed">{t.worldList.quickStartDesc}</p>
+              <Link
+                to="/worlds/templates"
+                className="inline-flex items-center gap-2 min-h-[44px] px-1 text-sm font-semibold text-accent hover:underline underline-offset-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              >
+                {t.worldList.browseTemplates}
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-          <Button href="/worlds/templates" variant="primary" leftIcon={<Wand2 className="w-4 h-4" aria-hidden="true" />}>
-            {t.worldList.viewAllTemplates}
-          </Button>
         </div>
+      </section>
+
+      <div className="rb-wrap">
+        {/* Compact 3-action daily / progression / quests strip */}
+        <HubDailyStrip />
+
+        {/* Library section header */}
+        <div className="flex items-baseline justify-between gap-4 mt-9 mb-5">
+          <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight text-ink">
+            {t.worldList.libraryHeading}
+          </h2>
+          <span className="text-sm text-ink-2 tabular-nums">
+            {t.worldList.count.replace('{count}', String(worlds.length))}
+          </span>
+        </div>
+
+        {/* World shelf / states */}
+        {isLoading && worlds.length === 0 ? (
+          <LoadingSkeleton variant="card-grid" />
+        ) : loadError && worlds.length === 0 ? (
+          <div className="rounded-[var(--radius-card,var(--radius-lg))] border border-line bg-surface p-10 sm:p-12 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-danger-soft flex items-center justify-center mx-auto mb-5">
+              <Globe size={26} className="text-danger" aria-hidden="true" />
+            </div>
+            <h3 className="text-2xl font-display text-ink mb-3">{t.worldList.loadFailedTitle}</h3>
+            <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">
+              {t.worldList.loadFailedDesc}
+            </p>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => {
+                setLoadError(false);
+                fetchWorlds().catch(() => setLoadError(true));
+              }}
+            >
+              {t.worldList.retry}
+            </Button>
+          </div>
+        ) : worlds.length === 0 ? (
+          <div className="rounded-[var(--radius-card,var(--radius-lg))] border border-line bg-surface p-10 sm:p-12 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-surface-2 border border-line flex items-center justify-center mx-auto mb-5">
+              <Globe size={26} className="text-accent" aria-hidden="true" />
+            </div>
+            <h3 className="text-2xl font-display text-ink mb-3">{t.worldList.noWorldsTitle}</h3>
+            <p className="text-ink-2 mb-8 max-w-md mx-auto text-sm leading-relaxed">
+              {t.worldList.noWorldsDesc}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <Link
+                to="/worlds/create"
+                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-[var(--radius,var(--radius-md))] bg-accent text-accent-ink font-semibold text-sm hover:bg-accent/90 transition-colors"
+              >
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {t.worldList.startFromScratch}
+              </Link>
+              <Link
+                to="/worlds/templates"
+                className="inline-flex items-center gap-2 min-h-[44px] px-3 text-sm font-semibold text-accent hover:underline underline-offset-4"
+              >
+                {t.worldList.viewAllTemplates}
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <ul
+            role="list"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-9"
+          >
+            {worlds.map((world) => {
+              const genreLabel = translateGenre(world.genre);
+              return (
+                <li key={world._id}>
+                  <Link
+                    to={`/worlds/${world._id}`}
+                    className="group block text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg rounded-[var(--radius-card,var(--radius-md))]"
+                  >
+                    <div className="rb-cover-frame mb-4">
+                      <WorldCover
+                        imageUrl={world.imageUrl}
+                        title={world.name}
+                        genreLabel={genreLabel}
+                      />
+                    </div>
+                    <h3 className="flex items-center justify-between gap-3 font-display text-xl sm:text-[1.35rem] font-medium leading-snug text-ink group-hover:text-accent transition-colors">
+                      <span className="min-w-0 truncate">{world.name}</span>
+                      <ArrowRight
+                        className="w-4 h-4 shrink-0 text-ink-2 group-hover:text-accent group-hover:translate-x-0.5 transition-all"
+                        aria-hidden="true"
+                      />
+                    </h3>
+                    <p className="mt-1 text-sm text-ink-2 tabular-nums">
+                      {genreLabel} · {world.resourceTemplates?.length || 0} {t.worldList.resources}
+                    </p>
+                    <p className="mt-2.5 text-[0.95rem] leading-relaxed text-ink-2 line-clamp-3">
+                      {world.description || t.worldDetail.noDescription}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </div>
   );

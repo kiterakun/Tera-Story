@@ -210,7 +210,7 @@ function FateNodeCard({ data, selected }: NodeProps<Node<FateNodeData>>) {
         {truncateLabel(thread.title, 28)}
       </p>
       {thread.summary && (
-        <p className="mt-1 line-clamp-2 text-[10px] leading-snug" style={{ color: subtitleColor }}>
+        <p className="mt-1 line-clamp-2 text-xs leading-snug" style={{ color: subtitleColor }}>
           {truncateLabel(thread.summary, 50)}
         </p>
       )}
@@ -618,7 +618,7 @@ function FateThreadsGraph() {
         {arcs.map((arc) => (
           <div
             key={arc.arcId}
-            className="pointer-events-none absolute left-3 rounded-md border border-dashed border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-2 bg-surface/70 backdrop-blur-sm"
+            className="pointer-events-none absolute left-3 rounded-md border border-dashed border-line px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-ink-2 bg-surface/70 backdrop-blur-sm"
             style={{ top: arc.y - 8 }}
           >
             {t.fateThreads.arcLabel.replace('{index}', arc.label)}
@@ -626,13 +626,13 @@ function FateThreadsGraph() {
         ))}
 
         {/* ── Zoom controls (compact, like the map toolbar) ── */}
-        <div className="absolute bottom-6 left-6 flex flex-col gap-1.5">
+        <div className="absolute bottom-4 left-3 md:left-6 flex flex-col gap-1.5">
           <button
             type="button"
             onClick={() => zoomBy(1.25)}
             aria-label={t.fateThreads.zoomIn}
             title={t.fateThreads.zoomIn}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ZoomIn size={15} aria-hidden="true" />
           </button>
@@ -641,7 +641,7 @@ function FateThreadsGraph() {
             onClick={() => zoomBy(0.8)}
             aria-label={t.fateThreads.zoomOut}
             title={t.fateThreads.zoomOut}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ZoomOut size={15} aria-hidden="true" />
           </button>
@@ -650,14 +650,14 @@ function FateThreadsGraph() {
             onClick={fitToView}
             aria-label={t.fateThreads.fitToView}
             title={t.fateThreads.fitToView}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface/90 text-ink-2 shadow-sm backdrop-blur transition-colors hover:text-ink hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <Maximize2 size={15} aria-hidden="true" />
           </button>
         </div>
 
         {/* Mobile legend (shown below sm breakpoint) */}
-        <div className="absolute top-3 left-3 sm:hidden flex gap-3 text-[10px] text-ink-2 bg-surface/90 rounded-lg px-3 py-1.5 border border-line">
+        <div className="absolute top-3 left-3 sm:hidden flex flex-wrap gap-3 text-xs text-ink-2 bg-surface/90 rounded-lg px-3 py-1.5 border border-line">
           <span className="flex items-center gap-1">
             <span className={`w-2 h-2 rounded-full ${FATE_THREAD_SWATCH_CLASS.current}`} aria-hidden="true" />
             {t.fateThreads.currentPath}

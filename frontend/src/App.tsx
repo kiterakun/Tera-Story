@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect } from 'react'
+import { DARK_THEMES } from './design-system/tokens/themes'
 import { Toaster } from 'sonner'
 import { BrowserRouter, Routes, Route, useParams } from 'react-router-dom'
 import { useAuthStore } from './stores/authStore'
@@ -73,10 +74,7 @@ function App() {
   }, [theme])
 
   // Sync server language → local store once fetched.
-  // The local theme is ALWAYS the source of truth — the server theme is
-  // only a fallback for fresh installs with no local theme persisted.
-  // We deliberately do NOT seed from the server on boot: the user's
-  // local theme choice must survive F5 refreshes.
+  // Keep the device theme and reading preferences independent of language sync.
   useEffect(() => {
     if (serverLanguage) {
       persistLanguage(serverLanguage)
@@ -129,7 +127,7 @@ function App() {
         </Suspense>
         <Toaster
           position="bottom-right"
-          theme={theme === 'mist' || theme === 'library' ? 'light' : 'dark'}
+          theme={DARK_THEMES.includes(theme) ? 'dark' : 'light'}
           richColors
           toastOptions={{
             className: 'font-sans',

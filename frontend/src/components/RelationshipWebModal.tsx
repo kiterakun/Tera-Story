@@ -109,7 +109,7 @@ function RelationshipCard({ data, selected }: NodeProps) {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium text-ink">{character.name}</span>
-        <span className="block text-[10px] uppercase tracking-wide text-ink-2">
+        <span className="block text-xs uppercase tracking-wide text-ink-2">
           {isProtagonist ? 'Protagonist' : 'NPC'}
         </span>
       </span>
@@ -305,7 +305,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             className="flex flex-col gap-1 max-h-60 md:max-h-full overflow-y-auto"
           >
             {cast.length === 0 && (
-              <p className="text-xs text-ink-2/60 italic">
+              <p className="text-xs text-ink-2 italic">
                 {t.relationship.noCharacters}
               </p>
             )}
@@ -343,7 +343,7 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
               </button>
             ))}
           </div>
-          <div className="mt-2 text-[10px] text-ink-2/60">
+          <div className="mt-2 text-xs text-ink-2">
             {t.relationship.navigationHint}
           </div>
         </div>
@@ -357,11 +357,11 @@ export function RelationshipWebModal({ isOpen, onClose, relationships, character
             {(Object.keys(RELATIONSHIP_TYPE_COLORS) as Array<keyof typeof RELATIONSHIP_TYPE_COLORS>).map((key) => (
               <div key={key} data-testid="relationship-legend-item" className="flex items-center gap-1.5">
                 <span className={cn('w-2 h-2 rounded-full', RELATIONSHIP_TYPE_COLORS[key].swatchClass)} aria-hidden="true" />
-                <span className="text-[10px] text-ink capitalize">{(t.relationship as Record<string, string>)[key] || key}</span>
+                <span className="text-xs text-ink capitalize">{(t.relationship as Record<string, string>)[key] || key}</span>
               </div>
             ))}
           </div>
-          <div className="mt-3 text-[9px] text-ink-2/60 italic">
+          <div className="mt-3 text-[9px] text-ink-2 italic">
             {t.relationship.intensityHint}
           </div>
         </div>

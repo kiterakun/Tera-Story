@@ -80,13 +80,13 @@ function ContextSegment({ context }: { context: ShellContext }) {
     <div
       data-testid="context-segment"
       className={cn(
-        'border-t border-line/60 bg-surface-2/40',
+        'border-t border-line bg-surface-2/50',
         hiddenOnMobile,
       )}
     >
       <nav
         aria-label={context.kind === 'world' ? t.context.worldTools : t.context.playthroughTools}
-        className="mx-auto flex max-w-7xl items-center gap-0.5 overflow-x-auto px-page-x py-1 md:px-page-x-lg"
+        className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-page-x py-1.5 md:px-page-x-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((tab) => {
           const active = isActive(tab);
@@ -96,14 +96,15 @@ function ContextSegment({ context }: { context: ShellContext }) {
               key={tab.labelKey}
               to={tab.to}
               onClick={handleTabClick(tab)}
+              aria-label={label}
               aria-current={active ? 'page' : undefined}
               title={label}
               className={cn(
-                'inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-fast ease-standard',
+                'relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] px-3.5 py-2 text-sm font-medium transition-colors duration-fast ease-standard',
                 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 active
-                  ? 'bg-surface text-accent shadow-[var(--shadow-2)] ring-1 ring-accent/30'
-                  : 'text-ink-2 hover:bg-surface hover:text-ink',
+                  ? 'bg-surface text-accent font-semibold shadow-[var(--shadow-1)] ring-1 ring-accent/30 after:absolute after:inset-x-3.5 after:bottom-1 after:h-0.5 after:rounded-full after:bg-accent'
+                  : 'text-ink-2 hover:bg-surface hover:text-ink focus-visible:bg-surface',
               )}
             >
               {tab.icon}

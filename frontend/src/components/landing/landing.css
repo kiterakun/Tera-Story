@@ -44,6 +44,7 @@
 .ts-nav {
   min-height: 5.75rem;
   justify-content: space-between;
+  gap: .75rem;
   border-bottom: 1px solid var(--cover-line);
 }
 .ts-brand { min-height: 44px; gap: .75rem; font: 500 1.78rem/1 var(--serif); letter-spacing: -.04em; white-space: nowrap; }
@@ -270,7 +271,7 @@
 .ts-footer { background: linear-gradient(var(--cover-page), var(--cover-wash)); }
 .ts-closing { border-top: 1px solid var(--cover-line); text-align: center; padding-block: clamp(4rem, 8vw, 7.5rem); }
 .ts-closing .ts-button { margin-top: 2rem; }
-.ts-baseline { display: flex; justify-content: space-between; align-items: center; font-size: .9rem; color: var(--cover-body); padding-block: 1.5rem; border-top: 1px solid var(--cover-line); }
+.ts-baseline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; font-size: .9rem; color: var(--cover-body); padding-block: 1.5rem; border-top: 1px solid var(--cover-line); }
 
 /* Intro text only. The landscape has an independent playback control. */
 @keyframes ts-lift {
@@ -340,15 +341,15 @@
   .ts-scroll, .ts-pause { bottom: 1.2rem; }
 }
 @media (max-width: 760px) {
-  .ts-section { min-height: auto; padding-block: 4.5rem; }
+  .ts-section { min-height: auto; padding-block: clamp(3.5rem, 8vw, 4.75rem); }
   .ts-how .ts-wrap, .ts-faq .ts-wrap { grid-template-columns: 1fr; gap: 2rem; }
 
-  .ts-landing h2 { font-size: 2.4rem; }
+  .ts-landing h2 { font-size: clamp(1.95rem, 7.2vw, 2.5rem); }
   .ts-book { aspect-ratio: 1.55; }
   .ts-how li { gap: 1rem; }
   .ts-how ul { margin-top: 1.5rem; }
 
-  .ts-questions summary { padding-block: 1.1rem; }
+  .ts-questions summary { padding-block: 1.1rem; min-height: 44px; }
   .ts-baseline { font-size: .82rem; }
 }
 @media (max-width: 540px) {
@@ -364,8 +365,11 @@
   .ts-intro .ts-button { flex: 1 1 auto; gap: .4rem; padding-inline: .55rem; }
 }
 @media (max-width: 375px) {
-  .ts-actions { flex-direction: column; }
+  .ts-landing { --gutter: 1rem; }
+  .ts-hero { padding-block: clamp(19rem, 43svh, 28rem) 5.25rem; }
+  .ts-actions { flex-direction: column; width: 100%; }
+  .ts-actions .ts-button { width: 100%; }
   .ts-account .ts-signup { display: none; }
-  .ts-brand { gap: .2rem; }
-  .ts-account { gap: .5rem; }
+  .ts-brand { gap: .2rem; font-size: 1.25rem; }
+  .ts-account { gap: .4rem; }
 }

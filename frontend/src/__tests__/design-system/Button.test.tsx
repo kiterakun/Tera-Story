@@ -8,7 +8,7 @@ describe('Button primitive', () => {
     const btn = screen.getByRole('button', { name: /save/i });
     expect(btn).toBeInTheDocument();
     expect(btn).toHaveClass('bg-accent');
-    expect(btn).toHaveClass('h-11');
+    expect(btn).toHaveClass('min-h-11');
   });
 
   it('renders all 5 variants with the expected class signature', () => {
@@ -29,9 +29,9 @@ describe('Button primitive', () => {
 
   it('renders all 3 sizes with the expected minimum height', () => {
     const sizes = [
-      { s: 'sm', min: 'h-9' },
-      { s: 'md', min: 'h-11' },
-      { s: 'lg', min: 'h-12' },
+      { s: 'sm', min: 'min-h-[44px]' },
+      { s: 'md', min: 'min-h-11' },
+      { s: 'lg', min: 'min-h-12' },
     ] as const;
     for (const { s, min } of sizes) {
       const { unmount } = render(<Button size={s}>x</Button>);
