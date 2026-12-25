@@ -1,3 +1,5 @@
+import { renderPainting } from '../../design-system/painting';
+
 // Coordinates are in valley.webp's 1672 × 941 artboard. The empty backdrop
 // starts at (768, 0). Keep the original paper, architecture and ground fixed.
 type Brush = CanvasRenderingContext2D;
@@ -43,7 +45,7 @@ function removePaper(layer: Brush, x: number, width: number) {
   layer.putImageData(pixels, x, 0);
 }
 
-function pigment(image: HTMLImageElement, x: number, y: number, width: number, height: number, outline?: string) {
+function pigment(image: HTMLCanvasElement, x: number, y: number, width: number, height: number, outline?: string) {
   const layer = surface(width, height);
   layer.translate(-x, -y);
   if (outline) layer.clip(new Path2D(outline));
@@ -52,9 +54,8 @@ function pigment(image: HTMLImageElement, x: number, y: number, width: number, h
   return layer.canvas;
 }
 
-function scenery(image: HTMLImageElement, backdrop: HTMLImageElement) {
-  const base = surface(904, 752);
-  base.translate(-768, 0);
+function scenery(image: HTMLCanvasElement, backdrop: HTMLCanvasElement) {
+  const base = surface(1672, 941);
   base.drawImage(image, 0, 0);
   const mask = surface(904, 752);
   mask.translate(-768, 0);
@@ -82,7 +83,7 @@ function pivot(ctx: Brush, x: number, y: number, angle: number) {
   ctx.translate(-x, -y);
 }
 
-function makeTraveler(image: HTMLImageElement, light: string) {
+function makeTraveler(image: HTMLCanvasElement, light: string) {
   const body = surface(480, 380);
   body.translate(-1140, -370);
   const outline = new Path2D(traveler);
@@ -140,7 +141,7 @@ function makeTraveler(image: HTMLImageElement, light: string) {
   };
 }
 
-function makeTree(image: HTMLImageElement) {
+function makeTree(image: HTMLCanvasElement) {
   const branches = pigment(image, 1250, 0, 422, 469, crown);
   return (ctx: Brush, time: number, wind: number) => {
     ctx.save();
@@ -154,7 +155,7 @@ function makeTree(image: HTMLImageElement) {
   };
 }
 
-function makeFlags(image: HTMLImageElement) {
+function makeFlags(image: HTMLCanvasElement) {
   const ribbons = flags.map(([x, y, width]) => ({ x, y, width, ink: pigment(image, x, y, width, 17) }));
   return (ctx: Brush, time: number, wind: number) => {
     for (const { x, y, width, ink } of ribbons) {
@@ -166,7 +167,7 @@ function makeFlags(image: HTMLImageElement) {
   };
 }
 
-function makeLeaves(image: HTMLImageElement) {
+function makeLeaves(image: HTMLCanvasElement) {
   const leaves = petals.map(([x, y, w, h]) => pigment(image, x, y, w, h));
   return (ctx: Brush, time: number, wind: number) => {
     for (let i = 0; i < 14; i++) {
@@ -248,17 +249,18 @@ function makeFalls(paper: string) {
   };
 }
 
-export function createValleyScene(ctx: Brush, image: HTMLImageElement, backdrop: HTMLImageElement) {
+export function createValleyScene(ctx: Brush, poster: HTMLImageElement, background: HTMLImageElement) {
+  const image = renderPainting(poster);
+  const backdrop = renderPainting(background);
   const styles = getComputedStyle(ctx.canvas);
   const base = scenery(image, backdrop);
   const layers = [
     makeFlags(image), makeFlock(styles.getPropertyValue('--cover-type')), makeFalls(styles.getPropertyValue('--cover-sheet')),
     makeTree(image), makeTraveler(image, styles.getPropertyValue('--cover-glow')), makeLeaves(image),
   ];
-  ctx.drawImage(image, 0, 0);
   return (time: number) => {
     const wind = .74 * sin(time * 1.52) + .35 * sin(time * 2.83 - 1) + .24 * sin(time * .67);
-    ctx.drawImage(base, 768, 0);
+    ctx.drawImage(base, 0, 0);
     for (const draw of layers) draw(ctx, time, wind);
   };
 }

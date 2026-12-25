@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePaintingSize } from '../../hooks/usePaintingSize';
+import { Painting } from '../journal/Painting';
 import { Pause, Play } from 'lucide-react';
 import { createValleyScene } from '../landing/valleyScene';
 import { THEME_ART, THEME_BACKDROP } from '../../design-system/themeArtwork';
@@ -32,6 +34,7 @@ function Scene({ theme, paused, toggle }: SceneProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<((seconds: number) => void) | null>(null);
   const elapsed = useRef(0);
+  usePaintingSize(canvas, renderer, elapsed, status === 'ready');
   const visible = inView && !hidden && !reduced;
 
   useEffect(() => {
@@ -52,18 +55,21 @@ function Scene({ theme, paused, toggle }: SceneProps) {
     if (!visible || status !== 'waiting' || !painting?.decode || !target) return;
     let cancelled = false;
     async function initialize(img: HTMLImageElement, surface: HTMLCanvasElement) {
-      const backdrop = new Image();
-      backdrop.src = THEME_BACKDROP[theme];
-      await Promise.all([img.decode(), backdrop.decode()]);
+      // The observatory animates light on the painting itself.
+      let backdrop = null;
+      if (theme !== 'astra') {
+        backdrop = new Image();
+        backdrop.src = THEME_BACKDROP[theme];
+      }
+      await Promise.all([img.decode(), backdrop?.decode()]);
       if (cancelled) return;
       surface.width = img.naturalWidth;
       surface.height = img.naturalHeight;
       const ctx = surface.getContext('2d');
       if (!ctx) { setStatus('static'); return; }
       const draw = theme === 'voyage'
-        ? createValleyScene(ctx, img, backdrop)
+        ? createValleyScene(ctx, img, backdrop!)
         : createThemeBannerScene(theme, ctx, img, backdrop);
-      if (!draw) return;
       draw(0);
       renderer.current = draw;
       setStatus('ready');
@@ -96,7 +102,8 @@ function Scene({ theme, paused, toggle }: SceneProps) {
   return (
     <>
       <div ref={ref} className={'rb-hero-art rb-hero-art-' + theme} data-banner-theme={theme} aria-hidden="true">
-        <img ref={image} src={THEME_ART[theme]} alt="" className="rb-hero-media" fetchPriority="high" hidden={animated} />
+        <Painting imageRef={image} src={THEME_ART[theme]} className="rb-hero-media"
+          hidden={animated} still={reduced || status === 'static'} />
         <canvas ref={canvas} className="rb-hero-media" hidden={!animated} />
       </div>
       <button type="button" className="rb-hero-pause" hidden={!animated}
