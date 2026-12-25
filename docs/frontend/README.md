@@ -27,6 +27,8 @@ frontend/src/
 - **Object stats/templates**: `DynamicStatDisplay` render object đệ quy (kèm badge số con, object rỗng vẫn hiện); `ResourceTemplateSummary` render template object đầy đủ ở WorldDetailPage; `ResourceTemplateEditor.ObjectChildrenEditor` cho sửa default/min/max/options của từng trường con. `ResourceTemplateEditor` (create + edit world): pool hiện default + max (không còn rơi xuống input đơn), min/max/progress có hint, và `DisplayFormatField` cho **preview trực tiếp** thay `{v}` bằng default value (không phải tự hiểu `{v}`).
 - **Character create stats**: `CharacterStatsEditor` (components/character) cho chỉnh chỉ số ban đầu (number/text/enum/pool/object đệ quy); `characterStats.ts` (`buildDefaultStats`/`mergeSuggestedStats`) mirror default backend; `CharacterCreatePage` gửi `dynamicStats` (backend `buildDynamicStatsFromInput` validate theo template); AI `enrichCharacter` merge `suggestedStats`.
 - **Theme**: 5 themes × 57 color tokens + display font + radius + light/dark mode (`voyage`/`ink`/`sky`/`ember`/`astra` — Hồng Diệp mặc định cục bộ, Thủy Mặc, Thiên Hải, Tàn Hỏa, Tinh Đồ); nguồn chuẩn tại `design-system/tokens/themes/catalog.json`, sinh `themes.css` qua `npm run themes`; không hardcode màu; `utils/themeBridge.ts` map 1-1 ↔ backend enum đóng băng; `uiStore` persist v4 tự migrate từ v3. Minh họa 16:9 HD + lớp nền tách thực thể (`*-backdrop.webp`) ở `src/assets/themes/` cho `components/worlds/WorldsHeroArt.tsx` + `themeBannerScenes.ts` (canvas động tách thực thể có nút dừng + reduced motion) và `components/journal/` (`ThemeArtwork`, `BookplateFallback`, `BookBrand`).
+- **Hiển thị tranh**: `design-system/painting.ts` xử lý độ sáng cục bộ một lần trên mỗi lớp khi giải mã, giảm hạt ở vùng phẳng và tăng nét có giới hạn ở biên. Ảnh WebP gốc vẫn là phương án dự phòng. `journal/Painting.tsx` hiển thị tranh tĩnh, `hooks/usePaintingSize.ts` căn canvas động theo khung `cover` và mật độ điểm ảnh, giữ thời gian khi đổi kích thước. Tọa độ cảnh theo tranh gốc (Thủy Mặc 1344 × 756, bốn chủ đề còn lại 1672 × 941). Khi thay tranh, kiểm tra vị trí chủ thể, vùng chuyển màu cạnh chữ và mặt nạ thác nước, mặt biển. Chạy `npm test -- painting WorldListPage LandingPage`.
+- **Chuyển động trên `/worlds`**: Thiên Hải dùng mảnh nền 800 × 244 tại (120, 32) sau rồng. Tàn Hỏa dùng mảnh 368 × 326 tại (0, 324) sau áo choàng, giữ nguyên người và kiếm. `movingLayer` dùng chung mặt nạ cho mảnh nền và phần chuyển động. Tinh Đồ chỉ dùng tranh chính, hiệu ứng nằm trong các ô cửa kính, mặt pha lê, dọc theo vòng đồng và tại tim nến. Hồng Diệp và Thủy Mặc giữ lớp nền riêng như cũ.
 - **State**: Zustand; persist cho auth/settings. Theme local-first (`uiStore`).
 - **API**: mọi call qua axios `api` (auto refresh 401). Ngoại lệ raw fetch: SSE stream (`storyApi`), ShareMenu image download.
 - **Settings AI**: Image Agent có thêm provider `custom` (OpenAI-compatible) — khi chọn Custom, hint dưới ô Base URL giải thích cần endpoint có `POST /images/generations` (`customImageProviderHint`, EN+VI).
@@ -35,7 +37,7 @@ frontend/src/
 - **Modal**: luôn truyền `title`.
 
 ## Testing
-Vitest + Testing Library. Full suite hiện **920 test / 113 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
+Vitest + Testing Library. Full suite hiện **923 test / 114 files**. `tsc` (tsconfig.app.json) + ESLint + build phải sạch.
 
 ## Khi thay đổi
 Nếu đụng cách hiển thị dữ liệu story/map, cập nhật docs/backend + docs/features/story-system. Giữ `AGENTS.md` (frontend) đồng bộ.

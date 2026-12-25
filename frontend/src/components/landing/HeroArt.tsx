@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePaintingSize } from '../../hooks/usePaintingSize';
+import { Painting } from '../journal/Painting';
 import { Pause, Play } from 'lucide-react';
 import valley from '../../assets/landing/valley.webp';
 import backdropUrl from '../../assets/landing/valley-backdrop.webp';
@@ -15,6 +17,7 @@ export function HeroArt({ t }: { t: Translations }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const render = useRef<ReturnType<typeof createValleyScene> | null>(null);
   const elapsed = useRef(0);
+  usePaintingSize(canvas, render, elapsed, status === 'ready');
   const label = paused ? t.hero.play : t.hero.pause;
 
   useEffect(() => {
@@ -71,7 +74,7 @@ export function HeroArt({ t }: { t: Translations }) {
   return (
     <>
       <div className="ts-landscape" ref={ref} aria-hidden="true">
-        <img ref={image} src={valley} alt="" width="1672" height="941" fetchPriority="high" hidden={animated} />
+        <Painting imageRef={image} src={valley} hidden={animated} still={reduce || status === 'failed'} />
         <canvas ref={canvas} width="1672" height="941" hidden={!animated} />
       </div>
       <button className="ts-pause" type="button" hidden={reduce || status === 'failed'} onClick={() => setPaused(!paused)}

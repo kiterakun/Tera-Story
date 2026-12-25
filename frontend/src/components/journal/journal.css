@@ -42,15 +42,24 @@
   user-select: none;
 }
 
-.rd-art-img[data-art="voyage"] { object-position: 72% 38%; }
-.rd-art-img[data-art="ink"] { object-position: 62% 45%; }
-.rd-art-img[data-art="sky"] { object-position: 60% 42%; }
-.rd-art-img[data-art="ember"] { object-position: 48% 38%; }
-.rd-art-img[data-art="astra"] { object-position: 62% 45%; }
+.rd-art-img[hidden] { display: none; }
+
+/* Share the crop between the decoded poster and the detailed still. */
+[data-art="voyage"] .rd-art-img { object-position: 82% 48%; }
+[data-art="ink"] .rd-art-img { object-position: 72% 54%; }
+[data-art="sky"] .rd-art-img { object-position: 71% 14%; }
+[data-art="ember"] .rd-art-img { object-position: 21% 29%; }
+[data-art="astra"] .rd-art-img { object-position: 72% 24%; }
 
 /* Soft edge feathering into paper background for auth split-margin */
 .rd-art-margin {
-  mask-image: linear-gradient(to bottom, black 72%, transparent);
+  mask-image: linear-gradient(to bottom, black 82%, transparent);
+}
+
+@media (max-width: 1023px) {
+  .rd-art-margin {
+    min-height: min(46vw, 22rem);
+  }
 }
 
 @media (min-width: 1024px) {
@@ -64,7 +73,8 @@
 
 /* Subtle horizontal paper vignette for SharePage / header accents */
 .rd-art-strip {
-  mask-image: linear-gradient(to bottom, black 62%, transparent);
+  min-height: min(30vw, 14rem);
+  mask-image: linear-gradient(to bottom, black 81%, transparent);
 }
 
 /* One-time calm entrance for primary hero artwork */

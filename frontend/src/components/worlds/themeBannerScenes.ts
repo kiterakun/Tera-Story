@@ -1,8 +1,7 @@
-// Layered cutout & physics-driven canvas scenes for ink, sky, ember, and astra.
-// Matches valleyScene.ts: clean inpainted backdrop plates + real painted cutouts
-// extracted via pixel difference, animated with strip-wave cloth/creature physics,
-// pivoting foliage, articulated birds, flowing waterfalls, and token-resolved light.
-// Coordinates are in each theme painting's 1344 × 756 artboard.
+import { renderPainting } from '../../design-system/painting';
+
+// Scene coordinates are native painting pixels. Ink uses a full backdrop,
+// sky and ember use small inpainted patches, and astra uses the poster alone.
 
 type Brush = CanvasRenderingContext2D;
 
@@ -32,7 +31,7 @@ interface CutoutOptions {
   low?: number;
   span?: number;
   clipPath?: string;
-  keepPixel?: (r: number, g: number, b: number, lx: number, ly: number) => boolean;
+  patch?: boolean;
 }
 
 /**
@@ -41,8 +40,8 @@ interface CutoutOptions {
  * to keep dark/bright interior cores pinhole-free with crisp anti-aliased edges.
  */
 function extractCutout(
-  image: HTMLImageElement,
-  backdrop: HTMLImageElement,
+  image: HTMLCanvasElement,
+  backdrop: HTMLCanvasElement,
   x: number,
   y: number,
   w: number,
@@ -55,7 +54,7 @@ function extractCutout(
   const orig = surface(w, h);
   orig.drawImage(image, x, y, w, h, 0, 0, w, h);
   const bg = surface(w, h);
-  bg.drawImage(backdrop, x, y, w, h, 0, 0, w, h);
+  bg.drawImage(backdrop, opts.patch ? 0 : x, opts.patch ? 0 : y, w, h, 0, 0, w, h);
 
   const oImg = orig.getImageData(0, 0, w, h);
   const bImg = bg.getImageData(0, 0, w, h);
@@ -89,10 +88,7 @@ function extractCutout(
         }
       }
       const idx = p * 4;
-      let alpha = clamp((m - low) / span);
-      if (alpha > 0 && opts.keepPixel && !opts.keepPixel(oData[idx]!, oData[idx + 1]!, oData[idx + 2]!, lx, ly)) {
-        alpha = 0;
-      }
+      const alpha = clamp((m - low) / span);
       oData[idx + 3] = Math.round(oData[idx + 3]! * alpha);
     }
   }
@@ -170,8 +166,8 @@ function makeArticulatedFlock(
 
 export function createInkScene(
   ctx: Brush,
-  image: HTMLImageElement,
-  backdrop: HTMLImageElement,
+  image: HTMLCanvasElement,
+  backdrop: HTMLCanvasElement,
 ): (time: number) => void {
   const styles = getComputedStyle(ctx.canvas);
   const mistColor = readToken(styles, '--bg');
@@ -192,9 +188,9 @@ export function createInkScene(
   const pineCanopy = extractCutout(image, backdrop, 670, 0, 674, 240);
   const pineTrunk = extractCutout(image, backdrop, 1110, 228, 234, 278);
 
-  const fallsMask = new Path2D();
-  fallsMask.rect(144, 326, 102, 192);
-  fallsMask.rect(1038, 344, 92, 114);
+  const fallsMask = new Path2D(
+    'M152 327 Q188 352 190 504 H245 Q235 368 202 339 Z M1060 370 L1044 443 H1082 L1108 356 Z',
+  );
 
   const mistBands = [
     { y: 492, rx: 320, ry: 66, speed: 0.011, offset: 0.06, alpha: 0.28 },
@@ -280,7 +276,7 @@ export function createInkScene(
       const grad = ctx.createRadialGradient(0, 0, band.rx * 0.08, 0, 0, band.rx);
       grad.addColorStop(0, mistColor);
       grad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = band.alpha * fade;
+      ctx.globalAlpha = band.alpha * fade * 0.55;
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(0, 0, band.rx, 0, PI * 2);
@@ -344,269 +340,138 @@ export function createInkScene(
 }
 
 // ============================================================================
-// 2. THIÊN HẢI (sky.webp — 1344 × 756)
-// Undulating white sky dragon swimming through sunlit clouds, swaying white
-// blossom branches + drifting real petals, 3 cliff waterfalls, sunlit ocean,
-// and articulated sea gulls.
-// ============================================================================
+// The mask is shared by the moving paint and the hole it leaves. Only replace
+// covered pixels, preserving the original grain, clouds and structures around it.
+function movingLayer(
+  image: HTMLCanvasElement, patch: HTMLCanvasElement, x: number, y: number,
+  clipPath: string, low: number,
+) {
+  const { width, height } = patch;
+  const layer = extractCutout(image, patch, x, y, width, height, { clipPath, low, span: 16, patch: true });
+  const plate = patch.getContext('2d')!;
+  plate.globalCompositeOperation = 'destination-in';
+  plate.drawImage(layer, 0, 0);
+  image.getContext('2d')!.drawImage(patch, x, y);
 
-export function createSkyScene(
-  ctx: Brush,
-  image: HTMLImageElement,
-  backdrop: HTMLImageElement,
-): (time: number) => void {
-  const styles = getComputedStyle(ctx.canvas);
-  const glintColor = readToken(styles, '--surface');
-  const goldColor = readToken(styles, '--warning');
-  const cloudColor = readToken(styles, '--bg');
-
-  // Real painted cutouts — diagonal partition y = 0.75*x + 110 keeps dragon
-  // and upper-left blossom branch 100% disjoint with zero shared pixels.
-  const dragon = extractCutout(image, backdrop, 30, 36, 704, 200, {
-    low: 12,
-    span: 18,
-    keepPixel: (_r, _g, _b, lx, ly) => (ly + 36) < (lx + 30) * 0.75 + 110,
-  });
-  const dragonBuf = surface(704, 256);
-
-  const upperBranch = extractCutout(image, backdrop, 0, 145, 215, 240, {
-    keepPixel: (_r, _g, _b, lx, ly) => (ly + 145) >= lx * 0.75 + 110,
-  });
-  const lowerBranch = extractCutout(image, backdrop, 0, 460, 270, 296);
-
-  // Real white blossom petals sampled from the foreground cluster with soft petal mask
-  const petalBoxes = [
-    [102, 672, 26, 22],
-    [178, 564, 24, 20],
-    [108, 534, 24, 20],
-    [52, 564, 22, 18],
-  ] as const;
-  const realPetals = petalBoxes.map(([px, py, pw, ph]) => {
-    const c = surface(pw, ph);
-    c.beginPath();
-    c.ellipse(pw / 2, ph / 2, pw * 0.46, ph * 0.42, -0.2, 0, PI * 2);
-    c.clip();
-    c.drawImage(lowerBranch, px, py - 460, pw, ph, 0, 0, pw, ph);
-    // Keep only bright white/cream blossom pixels so surrounding dark green leaves drop out
-    const imgData = c.getImageData(0, 0, pw, ph);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const lum = (d[i]! + d[i + 1]! + d[i + 2]!) / 3;
-      const keep = clamp((lum - 165) / 45);
-      d[i + 3] = Math.round(d[i + 3]! * keep);
+  // Composite at native resolution so adjacent columns can't separate at
+  // fractional display scales. Reserve room for the full travel at both ends.
+  const pad = 32;
+  const buf = surface(width, height + pad * 2);
+  return (ctx: Brush, offset: (u: number) => number) => {
+    buf.clearRect(0, 0, width, buf.canvas.height);
+    for (let i = 0; i < width; i++) {
+      buf.drawImage(layer, i, 0, 1, height, i, pad + offset(i / (width - 1)), 1, height);
     }
-    c.putImageData(imgData, 0, 0);
-    return c.canvas;
-  });
-
-  const fallsMask = new Path2D();
-  fallsMask.rect(438, 362, 68, 142);
-  fallsMask.rect(624, 418, 66, 98);
-  fallsMask.rect(816, 444, 184, 108);
-
-  const glints = Array.from({ length: 42 }, (_, i) => {
-    const depth = (i * 0.6180339887) % 1;
-    return {
-      x: ((i * 0.271 + 0.06) % 0.9) + 0.05,
-      y: 0.63 + depth * 0.33,
-      len: (16 + depth * 38),
-      thick: 1.0 + depth * 1.7,
-      speed: 1.5 + (i % 5) * 0.35,
-      phase: i * 1.73,
-      warm: i % 5 === 0,
-    };
-  });
-
-  const clouds = [
-    { y: 108, rx: 230, ry: 44, speed: 0.007, offset: 0.05, alpha: 0.2 },
-    { y: 188, rx: 280, ry: 52, speed: 0.0055, offset: 0.38, alpha: 0.17 },
-    { y: 78, rx: 190, ry: 36, speed: 0.009, offset: 0.72, alpha: 0.16 },
-    { y: 236, rx: 215, ry: 40, speed: 0.006, offset: 0.9, alpha: 0.13 },
-  ];
-
-  const drawGulls = makeArticulatedFlock(glintColor, {
-    count: 7,
-    xStart: 690,
-    xSpan: 540,
-    yBase: 225,
-    yRise: 62,
-    speedDiv: 19,
-    scale: 0.78,
-    maxAlpha: 0.74,
-  });
-
-  return (time: number) => {
-    const breeze = 0.68 * sin(time * 1.35) + 0.34 * sin(time * 2.4 - 0.7) + 0.2 * sin(time * 0.6);
-    ctx.drawImage(backdrop, 0, 0, 1344, 756);
-
-    // 1. Drifting sunlit cloud wisps
-    ctx.save();
-    for (let i = 0; i < clouds.length; i++) {
-      const c = clouds[i]!;
-      const p = ((c.offset + time * c.speed) % 1.35) - 0.15;
-      const cx = p * 1344;
-      const cy = c.y + 6 * sin(time * 0.4 + i);
-      const fade = clamp(min((p + 0.15) * 4, (1.2 - p) * 4));
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, c.ry / c.rx);
-      const grad = ctx.createRadialGradient(0, 0, c.rx * 0.1, 0, 0, c.rx);
-      grad.addColorStop(0, cloudColor);
-      grad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = c.alpha * fade;
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, c.rx, 0, PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-
-    // 2. All 3 coastal cliff waterfalls + splash foam mist
-    ctx.save();
-    ctx.clip(fallsMask);
-    ctx.strokeStyle = glintColor;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 34; i++) {
-      const zone = i < 10 ? 0 : i < 18 ? 1 : 2;
-      const t = (time * (0.85 + (i % 4) * 0.1) + i * 0.31) % 1;
-      const x = zone === 0
-        ? 444 + (i % 10) * 5.6
-        : zone === 1
-          ? 632 + (i % 8) * 6.8
-          : 824 + (i % 16) * 10.6;
-      const yStart = zone === 0 ? 364 : zone === 1 ? 420 : 446;
-      const span = zone === 0 ? 132 : zone === 1 ? 92 : 98;
-      const y = yStart + span * t * t;
-      ctx.globalAlpha = 0.48 * sin(PI * t);
-      ctx.lineWidth = 1.2 + (i % 3) * 0.65;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 1.5 * t, y + 9 + 16 * t);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    for (const [fx, fy, fr] of [[470, 498, 56], [656, 514, 48], [906, 542, 92]] as const) {
-      const grad = ctx.createRadialGradient(fx, fy, fr * 0.08, fx, fy, fr);
-      grad.addColorStop(0, glintColor);
-      grad.addColorStop(1, 'transparent');
-      ctx.save();
-      ctx.globalAlpha = 0.24 + 0.07 * sin(time * 1.5 + fx);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(fx + 5 * sin(time * 0.8 + fx), fy - ((time * 10) % 12), fr, 0, PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 3. Shimmering turquoise sea glints
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (const g of glints) {
-      const shimmer = 0.5 + 0.5 * sin(time * g.speed + g.phase);
-      const pulse = shimmer * shimmer;
-      if (pulse < 0.08) continue;
-      const x = g.x * 1344 + sin(time * 0.8 + g.phase) * 9;
-      const y = g.y * 756;
-      ctx.strokeStyle = g.warm ? goldColor : glintColor;
-      ctx.lineWidth = g.thick;
-      ctx.globalAlpha = pulse * (g.warm ? 0.38 : 0.6);
-      ctx.beginPath();
-      ctx.moveTo(x - g.len * 0.5 * pulse, y);
-      ctx.lineTo(x + g.len * 0.5 * pulse, y);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 4. Distant sunlit sea gulls
-    drawGulls(ctx, time);
-
-    // 5. White Sky Dragon: full-body sinusoidal flight undulation + gentle soaring bob
-    dragonBuf.clearRect(0, 0, 704, 256);
-    const soarY = 4.2 * sin(time * 1.25);
-    for (let i = 0; i < 704; i++) {
-      const xNorm = i / 704; // 0 = far left tail/cloud, 1 = dragon head on right
-      const cloudTaper = clamp(xNorm / 0.16);
-      // Traveling wave flows backward from head toward tail so the dragon swims forward!
-      const wave = time * 2.95 + xNorm * 6.6;
-      const bodyAmp = (1 - xNorm * 0.42) * 10.5 * cloudTaper;
-      const dy = bodyAmp * sin(wave) + 2.8 * sin(wave * 1.7 + 0.8) * cloudTaper + soarY * cloudTaper;
-      const stretch = 3.2 * cos(wave - 1.1) * cloudTaper;
-      dragonBuf.drawImage(dragon, i, 0, 1, 200, i, 28 + dy, 1, 200 + stretch);
-    }
-    ctx.drawImage(dragonBuf.canvas, 30 + 3.5 * sin(time * 0.85), 8);
-
-    // Subtle sunlit air motes trailing from the dragon's mane
-    ctx.save();
-    ctx.fillStyle = glintColor;
-    for (let i = 0; i < 14; i++) {
-      const t = (time * 0.11 + i * 0.173) % 1;
-      const x = 130 + (1 - t) * 560;
-      const y = 96 + 38 * sin(t * PI * 2 + i) + (i % 3) * 18;
-      const r = 1.3 + (i % 2) * 0.8;
-      ctx.globalAlpha = 0.48 * sin(PI * t);
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 6. Swaying foreground white blossom branches
-    ctx.save();
-    pivot(ctx, 0, 285, 0.024 * breeze + 0.01 * sin(time * 1.9));
-    ctx.drawImage(upperBranch, 0, 145);
-    ctx.restore();
-
-    ctx.save();
-    pivot(ctx, 0, 720, 0.019 * breeze + 0.008 * sin(time * 2.15 - 1.0));
-    ctx.drawImage(lowerBranch, 0, 460);
-    ctx.restore();
-
-    // 7. Real white blossom petals drifting on the ocean breeze
-    for (let i = 0; i < 10; i++) {
-      const petal = realPetals[i % realPetals.length]!;
-      const age = (time / (7.5 + (i % 4) * 1.2) + i * 0.382) % 1;
-      const spin = age * 9 + i;
-      const x = 40 + ((i * 89) % 210) + age * 460 + 22 * sin(spin) + breeze * 12;
-      const y = 240 + ((i * 107) % 360) + age * 140 + 28 * cos(spin);
-      const size = 0.36 + (i % 4) * 0.12;
-      ctx.save();
-      ctx.globalAlpha = clamp(min(age, 1 - age) * 5.5) * 0.88;
-      ctx.translate(x, y);
-      ctx.rotate(spin * 0.62);
-      ctx.scale(size, size * (0.62 + 0.38 * sin(spin * 1.25)));
-      ctx.drawImage(petal, -petal.width / 2, -petal.height / 2);
-      ctx.restore();
-    }
+    ctx.drawImage(buf.canvas, x, y - pad);
   };
 }
 
-// ============================================================================
-// 3. TÀN HỎA (ember.webp — 1344 × 756)
-// Dark armored knight breathing on the cliff with fiercely billowing tattered
-// crimson cloak, living solar eclipse corona, flickering cathedral firelight,
-// rolling chasm ash smoke, and rising wind-driven embers.
-// ============================================================================
+function glow(ctx: Brush, x: number, y: number, radius: number, color: string, alpha: number) {
+  const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  light.addColorStop(0, color);
+  light.addColorStop(1, 'transparent');
+  ctx.fillStyle = light;
+  ctx.globalAlpha = alpha;
+  ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+}
 
-export function createEmberScene(
-  ctx: Brush,
-  image: HTMLImageElement,
-  backdrop: HTMLImageElement,
-): (time: number) => void {
+// Thiên Hải · 1672 × 941
+export function createSkyScene(ctx: Brush, image: HTMLCanvasElement, patch: HTMLCanvasElement) {
+  const styles = getComputedStyle(ctx.canvas);
+  const pearl = readToken(styles, '--surface');
+  const dragon = movingLayer(image, patch, 120, 32,
+    'M138 104 L240 81 L335 77 L440 95 L490 39 L799 36 L911 134 V205 L680 219 '
+    + 'L548 268 L410 239 L280 182 L217 196 L175 154 L138 132 Z', 30);
+  const birds = makeArticulatedFlock(readToken(styles, '--ink'), {
+    count: 6, xStart: 400, xSpan: 470, yBase: 321, yRise: 63, speedDiv: 16, scale: 0.78, maxAlpha: 0.64,
+  });
+
+  // The tall waterfall continues behind the bridge. Leave its stonework intact.
+  const cascades = new Path2D(
+    'M707 469 L742 462 Q717 495 707 604 L665 615 Q681 508 707 469 Z '
+    + 'M1209 368 L1254 360 Q1222 393 1217 541 L1166 535 Q1173 402 1209 368 Z '
+    + 'M1171 589 Q1197 542 1214 577 L1173 634 Z',
+  );
+  const water = new Path2D(
+    'M226 560 L339 560 L273 611 L574 630 L760 645 L760 672 L1230 696 L1672 727 '
+    + 'V791 L1140 797 L924 876 L706 795 L720 750 L369 727 L226 666 Z',
+  );
+
+  return (time: number) => {
+    ctx.drawImage(image, 0, 0);
+    birds(ctx, time);
+    dragon(ctx, u => {
+      // Keep the head rigid and let the wave travel back along the spine.
+      const tail = clamp((0.85 - u) / 0.72);
+      return 6 * sin(time * 1.2) + tail * (14 * sin(time * 2.4 - 6.8 * tail) + 3 * cos(time * 4 - 11 * tail));
+    });
+
+    ctx.save();
+    ctx.strokeStyle = pearl;
+    ctx.lineCap = 'round';
+    ctx.save();
+    ctx.clip(cascades);
+    for (let i = 0; i < 48; i++) {
+      const right = i >= 20;
+      const t = (time * (right ? 0.72 : 0.96) + i * 0.38197) % 1;
+      const x = (right ? 1212 : 708) + ((i * 17) % (right ? 43 : 33)) - (right ? 46 : 38) * t;
+      const y = (right ? 363 : 465) + (right ? 272 : 145) * t * t;
+      ctx.globalAlpha = 0.56 * sin(PI * t);
+      ctx.lineWidth = 1.4 + (i % 4) * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 3, y + 8 + 34 * t);
+      ctx.stroke();
+    }
+    ctx.restore();
+    glow(ctx, 684, 610, 48, pearl, 0.23 + 0.11 * sin(time * 2.3));
+
+    ctx.clip(water);
+    for (let i = 0; i < 46; i++) {
+      const t = time * (1.7 + (i % 5) * 0.42) + i * 2.7;
+      const x = 247 + (i * 383) % 1400 + 13 * sin(t * 0.33);
+      const y = 591 + (i * 71) % 226 + 2 * sin(t);
+      const pulse = (0.5 + 0.5 * cos(t)) ** 2;
+      ctx.globalAlpha = pulse * 0.68;
+      ctx.lineWidth = 1.2 + (i % 3) * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + pulse * (16 + i % 6 * 6), y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Petals released by the white blossom branch turn edge-on in the breeze.
+    ctx.save();
+    ctx.fillStyle = pearl;
+    for (let i = 0; i < 12; i++) {
+      const age = (time / (10 + i % 4) + i * 0.618) % 1;
+      const turn = age * 13 + i * 1.7;
+      ctx.save();
+      ctx.translate(130 + age * 740 + 25 * cos(turn), 120 + (i * 93) % 320 + age * 273 + 32 * sin(turn));
+      ctx.rotate(turn * 0.8);
+      ctx.scale(1, 0.75 * cos(turn * 1.5));
+      ctx.globalAlpha = 0.8 * sin(age * PI);
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.bezierCurveTo(1, -1, 4, -11, 9, -2);
+      ctx.bezierCurveTo(8, 5, 0, 6, -9, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+}
+
+// Tàn Hỏa · 1672 × 941
+export function createEmberScene(ctx: Brush, image: HTMLCanvasElement, patch: HTMLCanvasElement) {
   const styles = getComputedStyle(ctx.canvas);
   const accentColor = readToken(styles, '--accent');
   const secondaryColor = readToken(styles, '--secondary');
-  const smokeColor = readToken(styles, '--surface-2');
-
-  // Real painted knight + tattered crimson cloak cutout
-  const knight = extractCutout(image, backdrop, 6, 302, 394, 244);
-  const knightBuf = surface(394, 304);
-  // Armored torso, boots, and sword stay pinned on the right (x: 274..394);
-  // the 274px tattered crimson cloak billows fiercely to the left!
-  const capeSplit = 274;
-  knightBuf.drawImage(knight, capeSplit, 0, 394 - capeSplit, 244, capeSplit, 30, 394 - capeSplit, 244);
+  const cape = movingLayer(image, patch, 0, 324,
+    'M0 334 H195 L275 375 L368 370 V639 H277 L190 649 H93 L88 615 L0 592 Z', 25);
+  const windows = [[1203, 232, 68], [1204, 310, 94], [1209, 435, 59],
+    [1076, 426, 38], [1326, 380, 31]] as const;
 
   const embers = Array.from({ length: 40 }, (_, i) => ({
     baseX: ((i * 0.371 + 0.04) % 0.94) + 0.03,
@@ -618,144 +483,44 @@ export function createEmberScene(
     bright: i % 3 === 0,
   }));
 
-  const smokePlumes = [
-    { y: 558, rx: 320, ry: 84, speed: 0.009, offset: 0.1, alpha: 0.25 },
-    { y: 635, rx: 380, ry: 92, speed: 0.012, offset: 0.46, alpha: 0.26 },
-    { y: 484, rx: 270, ry: 68, speed: 0.007, offset: 0.78, alpha: 0.2 },
-    { y: 588, rx: 295, ry: 76, speed: 0.01, offset: 0.92, alpha: 0.22 },
-  ];
-
-  // Cathedral glowing windows & furnace arches
-  const hearths = [
-    { x: 980, y: 175, r: 105, freq: 1.6, phase: 0.4 },
-    { x: 985, y: 245, r: 135, freq: 2.3, phase: 1.3 },
-    { x: 990, y: 332, r: 95, freq: 3.1, phase: 2.6 },
-    { x: 805, y: 348, r: 58, freq: 2.7, phase: 4.1 },
-    { x: 1098, y: 336, r: 62, freq: 2.1, phase: 5.2 },
-  ];
-
   return (time: number) => {
     const gale = 0.78 * sin(time * 1.68) + 0.4 * sin(time * 3.15 - 1.1) + 0.24 * sin(time * 0.72);
-    ctx.drawImage(backdrop, 0, 0, 1344, 756);
+    ctx.drawImage(image, 0, 0);
+    cape(ctx, u => {
+      // Anchor the folds against the armor and delay each gust at the hem.
+      const reach = 1 - u;
+      const phase = time * 3.65 - reach * 7.8;
+      return reach ** 1.25 * (13 * sin(phase) + 4 * sin(phase * 1.85) - 7 * gale);
+    });
 
-    // 1. Living Solar Eclipse corona + rotating solar flares
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const ex = 460;
-    const ey = 155;
-    const eclipsePulse = 0.16 + 0.055 * sin(time * 1.1) + 0.025 * sin(time * 2.9);
-    const er = 185 + 8 * sin(time * 1.1);
-    const eGrad = ctx.createRadialGradient(ex, ey, 84, ex, ey, er);
-    eGrad.addColorStop(0, secondaryColor);
-    eGrad.addColorStop(0.32, accentColor);
-    eGrad.addColorStop(1, 'transparent');
-    ctx.globalAlpha = eclipsePulse;
-    ctx.fillStyle = eGrad;
-    ctx.beginPath();
-    ctx.arc(ex, ey, er, 0, PI * 2);
-    ctx.fill();
-
-    // Subtle slow-drifting corona hot spots along the eclipse rim
+    // Confine the corona to the visible arc, above the bank of clouds.
     for (let i = 0; i < 6; i++) {
-      const ang = time * (i % 2 === 0 ? 0.18 : -0.14) + i * (PI / 3);
-      const fx = ex + cos(ang) * 96;
-      const fy = ey + sin(ang) * 96;
-      const fr = 48 + 12 * sin(time * 2.2 + i * 1.7);
-      const fGrad = ctx.createRadialGradient(fx, fy, 4, fx, fy, fr);
-      fGrad.addColorStop(0, secondaryColor);
-      fGrad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = 0.14 + 0.06 * sin(time * 2.5 + i);
-      ctx.fillStyle = fGrad;
-      ctx.beginPath();
-      ctx.arc(fx, fy, fr, 0, PI * 2);
-      ctx.fill();
+      const a = 1.66 + i * 0.84 + 0.23 * sin(time * 0.73 + i);
+      glow(ctx, 568 + 117 * cos(a), 185 + 117 * sin(a), 45 + 12 * sin(time + i),
+        accentColor, 0.13 + 0.07 * sin(time * 2 + i));
     }
-
-    // 2. Flickering cathedral firelight
-    for (const h of hearths) {
-      const flicker = 0.1 + 0.04 * sin(time * h.freq + h.phase) + 0.02 * sin(time * h.freq * 2.3 + h.phase);
-      const nGrad = ctx.createRadialGradient(h.x, h.y, h.r * 0.08, h.x, h.y, h.r);
-      nGrad.addColorStop(0, secondaryColor);
-      nGrad.addColorStop(0.45, accentColor);
-      nGrad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = flicker;
-      ctx.fillStyle = nGrad;
-      ctx.beginPath();
-      ctx.arc(h.x, h.y, h.r, 0, PI * 2);
-      ctx.fill();
+    windows.forEach(([x, y, r], i) => {
+      const pulse = 0.09 + 0.04 * sin(time * (2.8 + i * 0.44)) + 0.02 * cos(time * 7 + i);
+      glow(ctx, x, y, r, secondaryColor, pulse);
+    });
+    const shine = (time / 5.4) % 1;
+    if (shine < 0.27) {
+      const t = shine / 0.27;
+      glow(ctx, 474 + 52 * t, 526 + 119 * t, 13, secondaryColor, 0.48 * sin(PI * t));
     }
     ctx.restore();
 
-    // 3. Slow drifting volcanic ash smoke in the chasm
-    ctx.save();
-    for (let i = 0; i < smokePlumes.length; i++) {
-      const s = smokePlumes[i]!;
-      const p = ((s.offset + time * s.speed) % 1.35) - 0.15;
-      const cx = p * 1344;
-      const cy = s.y + 11 * sin(time * 0.38 + i * 2.1);
-      const fade = clamp(min((p + 0.15) * 3.5, (1.2 - p) * 3.5));
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, s.ry / s.rx);
-      const grad = ctx.createRadialGradient(0, 0, s.rx * 0.1, 0, 0, s.rx);
-      grad.addColorStop(0, smokeColor);
-      grad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = s.alpha * fade;
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, s.rx, 0, PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-
-    // 4. Dark Armored Knight + fiercely billowing tattered crimson cloak
-    ctx.save();
-    pivot(ctx, 306, 514, 0.008 * gale + 0.003 * sin(time * 1.4));
-    ctx.translate(0, 514);
-    ctx.scale(1, 1 + 0.005 * sin(time * 1.55));
-    ctx.translate(0, -514);
-
-    knightBuf.clearRect(0, 0, capeSplit, 304);
-    for (let i = 0; i < capeSplit; i++) {
-      const reach = (capeSplit - i) / capeSplit; // 0 at armored shoulder, 1 at tattered tips
-      const wave = time * 4.25 - reach * 7.4;
-      const lift = reach * (13.5 * sin(wave) + 5.8 * sin(wave * 1.82) - 10.5 * gale);
-      const roll = reach * (12.5 * sin(wave - 1.35) - 5.5 * cos(wave * 1.58));
-      knightBuf.drawImage(knight, i, 0, 1, 244, i, 30 + lift, 1, 244 + roll);
-    }
-    ctx.drawImage(knightBuf.canvas, 6, 272);
-
-    // Subtle fiery glint running down the longsword blade
-    const glintT = (time * 0.35) % 1;
-    if (glintT < 0.35) {
-      const u = glintT / 0.35;
-      const sx = 342 + u * 44;
-      const sy = 420 + u * 78;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const sGrad = ctx.createRadialGradient(sx, sy, 1, sx, sy, 14);
-      sGrad.addColorStop(0, secondaryColor);
-      sGrad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = 0.52 * sin(PI * u);
-      ctx.fillStyle = sGrad;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 14, 0, PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-
-    // 5. Rising glowing embers with subtle wind-driven spark trails
+    // Rising glowing embers with subtle wind-driven spark trails
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (let i = 0; i < embers.length; i++) {
       const e = embers[i]!;
       const age = (time * e.speed + e.offset) % 1;
-      const x = (e.baseX + e.swayAmp * sin(time * e.swayFreq + i * 1.7) - age * 0.055) * 1344;
-      const y = (0.97 - age * 0.86) * 756;
+      const x = (e.baseX + e.swayAmp * sin(time * e.swayFreq + i * 1.7) - age * 0.055) * 1672;
+      const y = (0.97 - age * 0.86) * 941;
       const flicker = 0.6 + 0.4 * sin(time * 4.6 + i * 3.1);
       const alpha = sin(PI * age) * flicker * (e.bright ? 0.9 : 0.62);
       if (alpha <= 0.03) continue;
@@ -780,264 +545,108 @@ export function createEmberScene(
   };
 }
 
-// ============================================================================
-// 4. TINH ĐỒ (astra.webp — 1344 × 756)
-// Levitating amethyst crystal inside stationary 3D golden armillary rings,
-// 9 real floating enchanted parchment pages, 3D orbiting arcane motes,
-// twinkling observatory stars + shooting star, shimmering floor reflection,
-// and flickering candle flames.
-// ============================================================================
-
-export function createAstraScene(
-  ctx: Brush,
-  image: HTMLImageElement,
-  backdrop: HTMLImageElement,
-): (time: number) => void {
+// Tinh Đồ · 1672 × 941
+export function createAstraScene(ctx: Brush, image: HTMLCanvasElement) {
   const styles = getComputedStyle(ctx.canvas);
-  const accentColor = readToken(styles, '--accent');
-  const goldColor = readToken(styles, '--secondary');
-  const starColor = readToken(styles, '--ink');
-
-  // Crystal prism polygon (excludes halo glow & warm brass rings so crystal floats inside!)
-  const crystalPolygon =
-    'M905 66 L944 134 L954 196 L948 262 L906 318 L864 260 L856 196 L866 134 Z';
-  const crystal = extractCutout(image, backdrop, 850, 62, 112, 262, {
-    low: 14,
-    span: 22,
-    clipPath: crystalPolygon,
-    // Keep cool lilac/white crystal facets; mask out warm golden brass ring pixels crossing y≈115
-    keepPixel: (r, g, b, _lx, ly) => !(ly > 44 && ly < 78 && r > b + 16 && g > b - 10),
+  const violet = readToken(styles, '--accent');
+  const gold = readToken(styles, '--secondary');
+  const light = readToken(styles, '--ink');
+  const crystal = new Path2D('M1104 115 L1161 221 V329 L1105 427 L1045 329 V221 Z');
+  // Keep the stars and meteor behind the leaded panes.
+  const panes = new Path2D(
+    'M213 244 Q246 153 282 247 V466 H213 Z M290 248 Q325 151 357 248 V555 H290 Z '
+    + 'M388 261 Q426 175 455 269 V585 H388 Z M464 279 Q495 193 524 291 V582 H464 Z',
+  );
+  const candles = [[66, 482, 54], [134, 566, 49], [794, 455, 22], [1514, 241, 28],
+    [1588, 178, 25], [1548, 576, 35], [1397, 502, 22], [1348, 510, 21]] as const;
+  // Trace the visible segments of the hand-painted rings. Fade at the
+  // crossings behind the crystal and the frame.
+  const rails = [
+    'M1091 411 C1012 410 946 397 864 363 C783 339 728 305 729 246 C729 150 866 85 987 54',
+    'M1270 139 C1466 200 1458 298 1321 355 Q1226 402 1117 410',
+    'M1104 455 C930 451 740 379 746 298 Q744 232 848 181',
+    'M941 125 Q1090 75 1244 125',
+    'M1136 166 C1232 175 1348 205 1340 297',
+  ].map(d => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    return { path, length: path.getTotalLength() };
   });
-
-  // Thin front-crossing golden brass ring slice from backdrop to layer ON TOP of the levitating crystal
-  const frontRingSlice = surface(120, 40);
-  frontRingSlice.drawImage(backdrop, 848, 102, 120, 40, 0, 0, 120, 40);
-  const ringData = frontRingSlice.getImageData(0, 0, 120, 40);
-  for (let i = 0; i < ringData.data.length; i += 4) {
-    const r = ringData.data[i]!, g = ringData.data[i + 1]!, b = ringData.data[i + 2]!;
-    // Keep only warm golden brass pixels (high warmth relative to blue)
-    const warmth = clamp((r - b - 12) / 28) * clamp((r + g - 150) / 140);
-    ringData.data[i + 3] = Math.round(255 * warmth);
-  }
-  frontRingSlice.putImageData(ringData, 0, 0);
-
-  // All 9 real floating enchanted parchment pages extracted cleanly from astra.webp
-  const pageSpecs = [
-    { x: 56, y: 172, w: 106, h: 74, ampY: 8.5, ampX: 3.5, rot: 0.06, speed: 0.95, phase: 0.2 },
-    { x: 126, y: 258, w: 156, h: 78, ampY: 9.5, ampX: 4.2, rot: 0.055, speed: 0.82, phase: 1.4 },
-    { x: 280, y: 364, w: 102, h: 72, ampY: 7.8, ampX: 3.0, rot: 0.065, speed: 1.05, phase: 2.5 },
-    { x: 424, y: 366, w: 140, h: 94, ampY: 8.2, ampX: 3.8, rot: 0.05, speed: 0.9, phase: 3.7 },
-    { x: 672, y: 504, w: 138, h: 80, ampY: 10.0, ampX: 4.5, rot: 0.06, speed: 0.88, phase: 4.8 },
-    { x: 934, y: 584, w: 102, h: 46, ampY: 7.0, ampX: 3.2, rot: 0.055, speed: 1.12, phase: 0.9 },
-    { x: 1102, y: 540, w: 112, h: 68, ampY: 8.8, ampX: 4.0, rot: 0.065, speed: 0.92, phase: 2.1 },
-    { x: 1170, y: 598, w: 164, h: 78, ampY: 9.2, ampX: 4.4, rot: 0.05, speed: 0.78, phase: 3.4 },
-  ] as const;
-
-  const pages = pageSpecs.map(spec => ({
-    ...spec,
-    canvas: extractCutout(image, backdrop, spec.x, spec.y, spec.w, spec.h, { low: 14, span: 20 }),
+  const stars = Array.from({ length: 44 }, (_, i) => ({
+    x: 215 + (i * 137) % 303, y: 234 + (i * 83) % 310, phase: i * 1.72,
   }));
-
-  // Stars strictly inside the tall starry gothic windows
-  const stars = Array.from({ length: 34 }, (_, i) => ({
-    x: 165 + ((i * 157) % 345),
-    y: 44 + ((i * 239) % 410),
-    r: 1.0 + (i % 3) * 0.65,
-    speed: 1.35 + (i % 5) * 0.45,
-    phase: i * 1.9,
-    cross: i % 4 === 0,
-  }));
-
-  const centerX = 905;
-  const centerY = 196;
-
-  // 3 tilted 3D orbital rings aligned to the brass armillary sphere
-  const orbits = [
-    { rx: 215, ry: 96, tilt: -0.27, speed: 0.36, count: 9, gold: false },
-    { rx: 268, ry: 76, tilt: 0.42, speed: -0.26, count: 9, gold: true },
-    { rx: 165, ry: 138, tilt: 0.14, speed: 0.44, count: 7, gold: false },
-  ];
-
-  // Desk & candelabra candle flames
-  const candles = [
-    { x: 34, y: 386, r: 44, flameH: 13 },
-    { x: 86, y: 454, r: 42, flameH: 12 },
-    { x: 556, y: 518, r: 26, flameH: 7 },
-    { x: 649, y: 558, r: 48, flameH: 14 },
-    { x: 1260, y: 484, r: 34, flameH: 8 },
-  ];
 
   return (time: number) => {
-    ctx.drawImage(backdrop, 0, 0, 1344, 756);
-
-    // 1. Twinkling observatory stars + periodic shooting star in the gothic window
+    ctx.drawImage(image, 0, 0);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (const s of stars) {
-      const twinkle = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * sin(time * s.speed + s.phase), 2);
-      ctx.fillStyle = starColor;
-      ctx.globalAlpha = twinkle * 0.78;
+    ctx.save();
+    ctx.clip(panes);
+    ctx.fillStyle = light;
+    for (const star of stars) {
+      const pulse = (0.5 + 0.5 * sin(time * 2.3 + star.phase)) ** 2;
+      ctx.globalAlpha = 0.64 * pulse;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, PI * 2);
+      ctx.arc(star.x, star.y, 0.8 + pulse * 1.5, 0, PI * 2);
       ctx.fill();
-
-      if (s.cross && twinkle > 0.52) {
-        const arm = s.r * 3.8 * twinkle;
-        ctx.strokeStyle = accentColor;
-        ctx.lineWidth = max(0.9, s.r * 0.65);
-        ctx.globalAlpha = twinkle * 0.52;
-        ctx.beginPath();
-        ctx.moveTo(s.x - arm, s.y);
-        ctx.lineTo(s.x + arm, s.y);
-        ctx.moveTo(s.x, s.y - arm);
-        ctx.lineTo(s.x, s.y + arm);
-        ctx.stroke();
-      }
     }
-
-    // Delicate shooting star across the starry cathedral window every 7.5s
-    const shootCycle = time % 7.5;
-    if (shootCycle < 1.1) {
-      const u = shootCycle / 1.1;
-      const sx = 205 + u * 240;
-      const sy = 115 + u * 155;
-      const grad = ctx.createLinearGradient(sx, sy, sx - 58, sy - 38);
-      grad.addColorStop(0, starColor);
-      grad.addColorStop(0.4, accentColor);
-      grad.addColorStop(1, 'transparent');
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 2.1;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.75 * sin(PI * u);
+    const shoot = (time % 8.5) / 1.35;
+    if (shoot < 1) {
+      const x = 207 + 370 * shoot;
+      const y = 235 + 187 * shoot;
+      const trail = ctx.createLinearGradient(x, y, x - 73, y - 37);
+      trail.addColorStop(0, light);
+      trail.addColorStop(1, 'transparent');
+      ctx.strokeStyle = trail;
+      ctx.globalAlpha = 0.85 * sin(shoot * PI);
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx - 58, sy - 38);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 73, y - 37);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 2. Back half of 3D orbiting arcane motes (behind crystal)
+    // The prism is fixed to two pins. Refract a ribbon of light inside the
+    // facets instead of shifting the entire stone away from the mount.
+    const pulse = 0.5 + 0.5 * sin(time * 1.45);
+    glow(ctx, 1104, 273, 188, violet, 0.06 + 0.10 * pulse);
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let ringIdx = 0; ringIdx < orbits.length; ringIdx++) {
-      const ring = orbits[ringIdx]!;
-      const cosT = cos(ring.tilt);
-      const sinT = sin(ring.tilt);
-      for (let i = 0; i < ring.count; i++) {
-        const angle = time * ring.speed + (i / ring.count) * PI * 2 + ringIdx * 1.1;
-        if (sin(angle) >= 0) continue; // back half only
-        const lx = cos(angle) * ring.rx;
-        const ly = sin(angle) * ring.ry;
-        const x = centerX + lx * cosT - ly * sinT;
-        const y = centerY + lx * sinT + ly * cosT;
-        const depth = 0.5 + 0.5 * sin(angle);
-        ctx.fillStyle = ring.gold ? goldColor : accentColor;
-        ctx.globalAlpha = 0.22 + depth * 0.45;
-        ctx.beginPath();
-        ctx.arc(x, y, 1.3 + depth * 1.4, 0, PI * 2);
-        ctx.fill();
-      }
-    }
+    ctx.clip(crystal);
+    const t = (time / 4.8) % 1;
+    const y = 520 - 525 * t;
+    const ray = ctx.createLinearGradient(1050, y, 1083, y + 72);
+    ray.addColorStop(0, 'transparent');
+    ray.addColorStop(0.5, light);
+    ray.addColorStop(1, 'transparent');
+    ctx.fillStyle = ray;
+    ctx.globalAlpha = 0.27;
+    ctx.fillRect(1040, 110, 130, 320);
     ctx.restore();
 
-    // 3. Levitating Amethyst Crystal Prism inside the brass armillary sphere
-    const floatY = 6.5 * sin(time * 1.45);
-    const crystalAuraR = 135 + 14 * sin(time * 1.45);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const cGrad = ctx.createRadialGradient(centerX, centerY + floatY, 8, centerX, centerY + floatY, crystalAuraR);
-    cGrad.addColorStop(0, starColor);
-    cGrad.addColorStop(0.28, accentColor);
-    cGrad.addColorStop(1, 'transparent');
-    ctx.globalAlpha = 0.24 + 0.08 * sin(time * 1.45);
-    ctx.fillStyle = cGrad;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY + floatY, crystalAuraR, 0, PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.drawImage(crystal, 850, 62 + floatY);
-    // Keep the front-crossing golden brass ring visually in front of the crystal
-    ctx.drawImage(frontRingSlice.canvas, 848, 102);
-    ctx.restore();
-
-    // 4. Front half of 3D orbiting arcane motes (in front of crystal)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let ringIdx = 0; ringIdx < orbits.length; ringIdx++) {
-      const ring = orbits[ringIdx]!;
-      const cosT = cos(ring.tilt);
-      const sinT = sin(ring.tilt);
-      for (let i = 0; i < ring.count; i++) {
-        const angle = time * ring.speed + (i / ring.count) * PI * 2 + ringIdx * 1.1;
-        if (sin(angle) < 0) continue; // front half
-        const lx = cos(angle) * ring.rx;
-        const ly = sin(angle) * ring.ry;
-        const x = centerX + lx * cosT - ly * sinT;
-        const y = centerY + lx * sinT + ly * cosT;
-        const depth = 0.5 + 0.5 * sin(angle);
-        const r = 1.6 + depth * 1.9;
-        ctx.fillStyle = ring.gold ? goldColor : accentColor;
-        ctx.globalAlpha = 0.38 + depth * 0.56;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // 5. Shimmering starlight reflection on the polished marble floor
-    const fGrad = ctx.createRadialGradient(930, 672, 10, 930, 672, 115);
-    fGrad.addColorStop(0, accentColor);
-    fGrad.addColorStop(1, 'transparent');
-    ctx.globalAlpha = 0.14 + 0.06 * sin(time * 1.45 - 0.5);
-    ctx.fillStyle = fGrad;
-    ctx.beginPath();
-    ctx.ellipse(930, 672, 115, 58, 0, 0, PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 6. All 9 real floating enchanted parchment pages bobbing & tilting in zero gravity
-    for (let i = 0; i < pages.length; i++) {
-      const p = pages[i]!;
-      const t = time * p.speed + p.phase;
-      const dy = p.ampY * sin(t);
-      const dx = p.ampX * cos(t * 0.72);
-      const angle = p.rot * sin(t * 0.85 + 0.6);
-      const cx = p.x + p.w * 0.5 + dx;
-      const cy = p.y + p.h * 0.5 + dy;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(angle);
-      ctx.scale(1, 1 + 0.03 * sin(t * 1.3));
-      ctx.drawImage(p.canvas, -p.w * 0.5, -p.h * 0.5);
-      ctx.restore();
-    }
-
-    // 7. Dancing warm candle flames & haloes
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < candles.length; i++) {
-      const c = candles[i]!;
-      const sway = sin(time * 5.2 + i * 2.1) * 1.2;
-      const pulse = 0.19 + 0.06 * sin(time * 3.4 + i * 2.4) + 0.03 * sin(time * 7.8 + i);
-      const grad = ctx.createRadialGradient(c.x + sway, c.y, 2, c.x + sway, c.y, c.r);
-      grad.addColorStop(0, starColor);
-      grad.addColorStop(0.28, goldColor);
-      grad.addColorStop(1, 'transparent');
-      ctx.globalAlpha = pulse;
-      ctx.fillStyle = grad;
+    rails.forEach(({ path, length }, index) => {
+      const phase = (time * (58 + 8 * index) / length + index * 0.38) % 1;
+      const { x, y } = path.getPointAtLength(phase * length);
+      const brightness = sin(PI * phase);
+      glow(ctx, x, y, 21, gold, 0.45 * brightness);
+      ctx.fillStyle = light;
+      ctx.globalAlpha = 0.9 * brightness;
       ctx.beginPath();
-      ctx.arc(c.x + sway, c.y, c.r, 0, PI * 2);
+      ctx.arc(x, y, 3.4, 0, PI * 2);
       ctx.fill();
+    });
 
-      // Subtle dancing bright flame core tip
-      ctx.fillStyle = starColor;
-      ctx.globalAlpha = 0.34 + 0.14 * sin(time * 6.5 + i * 1.9);
+    candles.forEach(([x, y, r], i) => {
+      const sway = 1.7 * sin(time * 5.4 + i);
+      const flicker = 0.17 + 0.08 * sin(time * 3.4 + i) + 0.045 * cos(time * 8 + i);
+      glow(ctx, x + sway, y, r, gold, flicker);
+      ctx.fillStyle = light;
+      ctx.globalAlpha = flicker * 1.45;
       ctx.beginPath();
-      ctx.ellipse(c.x + sway * 0.6, c.y - c.flameH * 0.18, 2.2, c.flameH * 0.45, sway * 0.08, 0, PI * 2);
+      ctx.ellipse(x + sway, y - r * 0.19, r * 0.08, r * 0.34, sway * 0.14, 0, PI * 2);
       ctx.fill();
-    }
+    });
+    glow(ctx, 1105, 809, 98, violet, 0.04 + pulse * 0.07);
     ctx.restore();
   };
 }
@@ -1045,9 +654,13 @@ export function createAstraScene(
 export function createThemeBannerScene(
   theme: AmbientTheme,
   ctx: Brush,
-  image: HTMLImageElement,
-  backdrop: HTMLImageElement,
+  poster: HTMLImageElement,
+  background: HTMLImageElement | null,
 ): (time: number) => void {
+  const image = renderPainting(poster);
+  if (theme === 'astra') return createAstraScene(ctx, image);
+  if (!background) throw new Error('Missing painting layer');
+  const backdrop = renderPainting(background);
   switch (theme) {
     case 'ink':
       return createInkScene(ctx, image, backdrop);
@@ -1055,7 +668,5 @@ export function createThemeBannerScene(
       return createSkyScene(ctx, image, backdrop);
     case 'ember':
       return createEmberScene(ctx, image, backdrop);
-    case 'astra':
-      return createAstraScene(ctx, image, backdrop);
   }
 }

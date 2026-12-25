@@ -20,20 +20,18 @@
 
 .rb-hero-art {
   position: absolute;
-  inset: 0 0 0 30%;
-  width: 70%;
+  inset: 0 0 0 auto;
+  width: min(70%, 1120px);
+  --fade-start: 9%;
+  --fade-end: 39%;
   height: 100%;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
   mask-image:
-    linear-gradient(90deg, transparent 8%, black 43%),
-    linear-gradient(transparent, black 10%, black 85%, transparent);
+    linear-gradient(90deg, transparent var(--fade-start), black var(--fade-end)),
+    linear-gradient(transparent, black 6%, black 91%, transparent);
   mask-composite: intersect;
-  -webkit-mask-image:
-    linear-gradient(90deg, transparent 8%, black 43%),
-    linear-gradient(transparent, black 10%, black 85%, transparent);
-  -webkit-mask-composite: source-in;
   animation: rb-hero-reveal 800ms var(--ease-standard, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
@@ -44,7 +42,7 @@
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: none;
   }
 }
 
@@ -69,23 +67,24 @@
 .rb-hero-media[hidden] { display: none; }
 
 .rb-hero-art-voyage .rb-hero-media {
-  object-position: 68% 42%;
+  object-position: 74% 22%;
 }
 
 .rb-hero-art-ink .rb-hero-media {
-  object-position: 58% 46%;
+  object-position: 66% 42%;
 }
 
 .rb-hero-art-sky .rb-hero-media {
-  object-position: 62% 44%;
+  object-position: 60% 3%;
 }
 
+/* The knight is on the left quarter of the painting, just beyond the copy. */
 .rb-hero-art-ember .rb-hero-media {
-  object-position: 52% 40%;
+  object-position: 20% 15%;
 }
 
 .rb-hero-art-astra .rb-hero-media {
-  object-position: 60% 42%;
+  object-position: 66% 0%;
 }
 
 .rb-hero-intro {
@@ -206,7 +205,6 @@
 /* ----- Responsive Breakpoints ----- */
 @media (min-width: 721px) and (max-width: 1100px) {
   .rb-hero-art {
-    left: 34%;
     width: 66%;
   }
 
@@ -220,6 +218,26 @@
 
   .rb-hero-lead {
     max-width: 78%;
+  }
+}
+
+@media (min-width: 721px) {
+  .rb-hero-art-voyage { width: min(64%, 1030px); }
+  .rb-hero-art-astra { width: min(64%, 1024px); }
+  .rb-hero-art-sky { width: min(66%, 1060px); }
+  .rb-hero-art-ember {
+    width: min(61%, 976px);
+    --fade-start: 3%;
+    --fade-end: 23%;
+  }
+}
+
+@media (min-width: 1601px) {
+  .rb-hero-art {
+    right: calc((100% - 1600px) / 2);
+    mask-image:
+      linear-gradient(90deg, transparent var(--fade-start), black var(--fade-end), black 91%, transparent),
+      linear-gradient(transparent, black 6%, black 91%, transparent);
   }
 }
 
@@ -246,9 +264,8 @@
     position: relative;
     inset: auto;
     width: 100%;
-    height: clamp(176px, 51vw, 280px);
-    mask-image: linear-gradient(transparent, black 10%, black 75%, transparent);
-    -webkit-mask-image: linear-gradient(transparent, black 10%, black 75%, transparent);
+    height: clamp(180px, 56.25vw, 326px);
+    mask-image: linear-gradient(transparent, black 6%, black 87%, transparent);
   }
 
   .rb-hero-intro {

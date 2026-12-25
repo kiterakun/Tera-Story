@@ -329,7 +329,7 @@
   .ts-landscape { height: min(60%, clamp(24rem, 58svh, 48rem)); --sky: 3.8rem; }
   .ts-landscape :is(img, canvas) { object-position: 95% center; }
   .ts-landscape::after {
-    background: linear-gradient(to bottom, var(--cover-page), transparent 21%, transparent 58%, var(--cover-page) 94%);
+    background: linear-gradient(to bottom, var(--cover-page), transparent 21%, transparent 68%, var(--cover-page) 94%);
   }
   .ts-intro { text-align: center; margin: auto; max-width: 100%; }
   .ts-intro .ts-kicker { justify-content: center; }
